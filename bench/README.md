@@ -14,7 +14,11 @@ node bench/run.mjs --check --strict  # and every failure is one its task's `know
 node bench/run.mjs --write         # write bench/scorecard.json and bench/scorecard.txt from this run
 ```
 
-It needs the crate (`cargo build --release` and `npm run build` in
+The [paired handler benchmarks](../eval/micro/README.md) measure snapshot
+reads and held writes separately. Run `node --test eval/micro/*.test.mjs`
+for an offline check of their fixtures, grading and replay.
+
+The representative-task suite needs the crate (`cargo build --release` and `npm run build` in
 `compiler/`), the runtime (`npm run build` in `runtime/`), the language
 server's packages (`npm ci` in `tooling/rx-language-server`), Node 22.6 or
 later, and the network once: `bench/package.json` is installed into
@@ -23,6 +27,44 @@ linked in as an app would install them (a task with a `package.json` of its
 own beside its `task.mjs` has an install of its own, for a library that pins
 another version: TanStack Start pins its router). `scripts/setup.sh` builds all but the
 last.
+
+## Query callback checks
+
+Run `node bench/run.mjs query-forward query-mutation projection-selection`
+to check promise-returning callbacks and typed drafts together. The query
+fixtures consume the installed package's TypeScript types. Their RX overlays
+also describe how the host runs each callback. The query reads tracked
+inputs. Solid Query 6 runs the mutation through its action and the query-core
+retryer. The benchmark therefore checks a write in a tracked query as an RX
+error and a mutation missing its promised result as a TypeScript error.
+
+The missing-key case keeps the browser check. Selecting the second todo
+must show its title even if the query function captures an input omitted
+from the key. A stale title remains a failure when the checker accepts it.
+
+## Async benchmark assumptions
+
+The sequential-awaits fixture declares its three backend reads `pure`.
+The test backend records concurrency but does not change the requested
+data. With an unreviewed I/O declaration, the checker preserves call
+order. Each explicit purity annotation counts in the declaration budget.
+
+For that reason `scorecard.json` raises the sequential-awaits budget for
+handwritten declaration words from 0 to 3. The three words are the `pure`
+on `loadUser`, `loadTeam` and `loadNews`, and the user reviewed them. The
+three reads are required. `rx-declare` drafts every backend call as I/O
+whose order may matter. Under that draft the checker cannot treat
+`loadUser(7)` and `loadNews()` as independent, so it gives no
+`ASYNC_WATERFALL` advice for the bad variant that awaits them one after the
+other. The committed scorecard records that miss (bad caught 2/3, 0 words).
+With the three declarations both checkers give the advice (3/3), and the
+good program's run still asserts two calls in flight at once. Only this
+task's budget changed. The other budgets, the strict gates and the
+historical runs below are unchanged.
+
+A guess makes a handler an inferred action under AC-1b. The optimistic
+fixture checks advice when no work keeps the change open, and separately
+checks the error for a guess in an effect apply block.
 
 ## Incremental editor benchmark
 

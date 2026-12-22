@@ -1,0 +1,38 @@
+// Adapted from @solid-primitives/broadcast-channel/src/index.ts (MIT).
+import { share } from "./broadcast-channel-platform.js"
+
+export type OnMessageCB<T> = (event: MessageEvent<T>) => void
+type Listener = { id: Symbol; cb: OnMessageCB<any> }
+export type TBroadcastChannelInstance<T> = {
+  onMessageCBList: Listener[]
+  instanceCount: number
+  instance: {
+    onMessage: (cb: OnMessageCB<T>, options?: boolean | AddEventListenerOptions) => void
+    postMessage: (props: T) => void
+    close: () => void
+    channelName: string
+    instance: BroadcastChannel
+  }
+}
+
+// One name has one browser channel. Releasing a consumer removes all its
+// subscriptions, including multiple callbacks registered by the same owner.
+fn release(count: number, listeners: Listener[], id: Symbol) => {
+  instanceCount: count - 1,
+  onMessageCBList: listeners.filter(entry => entry.id !== id)
+}
+
+export fn makeBroadcastChannel<T>(name: string) {
+  channel = share<T>(name, release)
+  channel
+}
+
+export fn createBroadcastChannel<T>(name: string) {
+  source last: T | null := null
+  action receive(event: MessageEvent<T>) { last := () => event.data }
+  channel = share<T>(name, release, receive)
+  {
+    message: () => last, postMessage: channel.postMessage, channelName: channel.channelName,
+    instance: channel.instance, close: channel.close
+  }
+}

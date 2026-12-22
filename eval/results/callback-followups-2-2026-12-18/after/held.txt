@@ -1,0 +1,85 @@
+ok   local unsafe updater answers bump                            rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 24ms
+ok   import unsafe updater answers bump                           rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   local safe updater answers bump                              rust [] 8ms ref [] 4ms
+ok   import safe updater answers bump                             rust [] 8ms ref [] 5ms
+ok   local unsafe record written                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe record written                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe record written                                    rust [] 8ms ref [] 4ms
+ok   import safe record written                                   rust [] 24ms ref [] 13ms
+ok   local unsafe field updater                                   rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe field updater                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   local safe field updater                                     rust [] 9ms ref [] 4ms
+ok   import safe field updater                                    rust [] 9ms ref [] 4ms
+ok   local unsafe record via reach                                rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import unsafe record via reach                               rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   local safe record via reach                                  rust [] 8ms ref [] 3ms
+ok   import safe record via reach                                 rust [] 9ms ref [] 3ms
+ok   local unsafe whole via reachAll                              rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe whole via reachAll                             rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe whole via reachAll                                rust [] 8ms ref [] 3ms
+ok   import safe whole via reachAll                               rust [] 9ms ref [] 4ms
+ok   local unsafe alias in the effect                             rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import unsafe alias in the effect                            rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local safe alias in the effect                               rust [] 8ms ref [] 3ms
+ok   import safe alias in the effect                              rust [] 8ms ref [] 4ms
+ok   local unsafe selection                                       rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe selection                                      rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local safe selection                                         rust [] 8ms ref [] 3ms
+ok   import safe selection                                        rust [] 10ms ref [] 4ms
+ok   local unsafe local action calls it                           rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe local action calls it                          rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe local action calls it                             rust [] 9ms ref [] 4ms
+ok   import safe local action calls it                            rust [] 9ms ref [] 3ms
+ok   local unsafe written by a local action                       rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import unsafe written by a local action                      rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe written by a local action                         rust [] 7ms ref [] 3ms
+ok   import safe written by a local action                        rust [] 9ms ref [] 4ms
+ok   local unsafe written by a named closure                      rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import unsafe written by a named closure                     rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe written by a named closure                        rust [] 10ms ref [] 3ms
+ok   import safe written by a named closure                       rust [] 6ms ref [] 4ms
+ok   local unsafe written through a let                           rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe written through a let                          rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe written through a let                             rust [] 8ms ref [] 3ms
+ok   import safe written through a let                            rust [] 6ms ref [] 3ms
+ok   local unsafe two writes, one unsafe                          rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe two writes, one unsafe                         rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local safe two writes, one unsafe                            rust [] 8ms ref [] 3ms
+ok   import safe two writes, one unsafe                           rust [] 7ms ref [] 4ms
+ok   local unsafe written by an unnamed closure                   rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 10ms
+ok   import unsafe written by an unnamed closure                  rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe written by an unnamed closure, data               rust [] 5ms ref [] 2ms
+ok   import safe written by an unnamed closure, data              rust [] 5ms ref [] 4ms
+ok   local unsafe unnamed closure, record item                    rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe unnamed closure, record item                   rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   local safe a ref callback (the element)                      rust [] 6ms ref [] 3ms
+ok   import safe a ref callback (the element)                     rust [] 5ms ref [] 2ms
+ok   local unsafe outer action's parameter (any)                  rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe outer action's parameter (any)                 rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local safe outer action's parameter (data)                   rust [] 5ms ref [] 4ms
+ok   import safe outer action's parameter (data)                  rust [] 7ms ref [] 4ms
+ok   local unsafe equation alias                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe equation alias                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local safe equation alias                                    rust [] 5ms ref [] 3ms
+ok   import safe equation alias                                   rust [] 5ms ref [] 3ms
+ok   local unsafe first value                                     rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe first value                                    rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local safe first value                                       rust [] 7ms ref [] 2ms
+ok   import safe first value                                      rust [] 8ms ref [] 3ms
+ok   local unsafe given from elsewhere (opaque)                   rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe given from elsewhere (opaque)                  rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local safe given from elsewhere, data                        rust [] 8ms ref [] 2ms
+ok   import safe given from elsewhere, data                       rust [] 9ms ref [] 3ms
+ok   local safe deferred (made, not called)                       rust [] 6ms ref [] 4ms
+ok   import safe deferred (made, not called)                      rust [] 8ms ref [] 3ms
+ok   local safe effect not reading count                          rust [] 7ms ref [] 3ms
+ok   import safe effect not reading count                         rust [] 7ms ref [] 4ms
+ok   local unsafe source holds a keeper                           rust ["REGION_ESCAPE"] 8ms ref ["REGION_ESCAPE"] 5ms
+ok   import unsafe source holds a keeper                          rust ["REGION_ESCAPE"] 8ms ref ["REGION_ESCAPE"] 3ms
+ok   local safe source holds no keeper                            rust [] 9ms ref [] 2ms
+ok   import safe source holds no keeper                           rust [] 5ms ref [] 2ms
+ok   local unsafe source holds a keeper (whole)                   rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 3ms
+ok   import unsafe source holds a keeper (whole)                  rust ["REGION_ESCAPE"] 8ms ref ["REGION_ESCAPE"] 5ms
+ok   local safe source holds no keeper (whole)                    rust [] 8ms ref [] 4ms
+ok   import safe source holds no keeper (whole)                   rust [] 6ms ref [] 3ms
+0 bad of 84

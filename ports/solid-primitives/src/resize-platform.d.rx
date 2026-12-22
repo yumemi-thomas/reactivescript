@@ -1,0 +1,12 @@
+export type ResizeHandler
+export type Callback
+export type Targets
+export pure fn browser(): Window | undefined
+export pure fn round(v: number): number
+export pure fn refs<T extends Element>(targets: import("./resize-platform.js").Targets<T>): T[]
+export pure fn observer<T extends Element>(callback: handler (entries: ResizeObserverEntry[], ro: ResizeObserver) => void, options?: ResizeObserverOptions): { observe: (element: T) => void; unobserve: (element: T) => void } instantiates
+export pure fn observeMany<T extends Element>(callback: handler (rect: DOMRectReadOnly, target: T, entry: ResizeObserverEntry) => void, options: ResizeObserverOptions | undefined, measure: (rect: DOMRectReadOnly, previous?: import("./resize-platform.js").Size) => import("./resize-platform.js").Size | undefined, diff: (next: Element[], prev: Element[]) => { add: Element[]; remove: Element[] }): (targets: T[]) => void instantiates
+export pure fn listen<T>(visual: boolean, frame: boolean, read: () => T, callback: handler (next: T) => void): () => void instantiates
+export pure fn viewport<T>(visual: boolean, frame: boolean, shared: boolean, initial: T, read: () => T): T instantiates
+export pure fn current(input: import("./resize-platform.js").Input): import("./resize-platform.js").MaybeElement
+export pure fn element<T>(input: import("./resize-platform.js").Input, read: (target: import("./resize-platform.js").MaybeElement) => T): { size: T; watch: (element: import("./resize-platform.js").MaybeElement) => VoidFunction | undefined } instantiates

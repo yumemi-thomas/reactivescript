@@ -1,0 +1,167 @@
+{
+  "oracle": {
+    "cases": 144,
+    "oldMisses": 58,
+    "oldFalsePositives": 0
+  },
+  "retention": {
+    "cases": 24,
+    "oldMisses": 12
+  },
+  "oldBoundary": [
+    {
+      "instructions": 494362321792,
+      "peakMiB": 51.7
+    },
+    {
+      "instructions": 1569327957283,
+      "peakMiB": 318.58
+    }
+  ],
+  "newBoundary": [
+    {
+      "instructions": 98479837197,
+      "peakMiB": 25.55
+    },
+    {
+      "instructions": 799858867169,
+      "peakMiB": 267.72
+    }
+  ],
+  "scale": {
+    "pairs": 88,
+    "reversePairs": 44,
+    "oldBoundaryCuts": 32,
+    "maxima": {
+      "final": {
+        "wall": 2.89,
+        "rss": 58.08,
+        "instructions": 34706758242
+      },
+      "refFinal": {
+        "wall": 7.87,
+        "rss": 321.72,
+        "instructions": 75076254788
+      }
+    },
+    "originalOrderMaxima": {
+      "final": {
+        "wall": 0.41,
+        "rss": 25.55,
+        "instructions": 4631684450
+      },
+      "refFinal": {
+        "wall": 2.55,
+        "rss": 267.72,
+        "instructions": 27290271251
+      }
+    },
+    "reversedMaxima": {
+      "final": {
+        "wall": 0.4,
+        "rss": 25.7,
+        "instructions": 4161847185
+      },
+      "refFinal": {
+        "wall": 3.33,
+        "rss": 246.62,
+        "instructions": 25792674149
+      }
+    }
+  },
+  "depth": {
+    "maxima": {
+      "final": {
+        "wall": 6.86,
+        "rss": 137.33,
+        "instructions": 121739358703
+      },
+      "refFinal": {
+        "wall": 8.87,
+        "rss": 361.88,
+        "instructions": 105447064413
+      }
+    },
+    "at127": {
+      "final": {
+        "wall": 0.43,
+        "rss": 50.11,
+        "instructions": 7017238720
+      },
+      "refFinal": {
+        "wall": 0.68,
+        "rss": 222.7,
+        "instructions": 16813781725
+      }
+    }
+  },
+  "cycles": {
+    "inputs": 372,
+    "changed": 112,
+    "removedDiagnostics": 16,
+    "signatures": 96,
+    "oldCharacters": 59102,
+    "newCharacters": 780808,
+    "largest": 11553
+  },
+  "focused": {
+    "inputs": 508,
+    "changed": 160,
+    "removedDiagnostics": 0,
+    "signatures": 160,
+    "oldCharacters": 156688,
+    "newCharacters": 1378710,
+    "largest": 11864
+  },
+  "targeted": {
+    "inputs": 600,
+    "changed": 92,
+    "removedDiagnostics": 48,
+    "signatures": 44,
+    "oldCharacters": 23966,
+    "newCharacters": 239916,
+    "largest": 9268
+  },
+  "equivalence": {
+    "inputs": 5725,
+    "sigs": 13389,
+    "diags": 2002
+  },
+  "orders": {
+    "inputs": 2592,
+    "sigs": 6048,
+    "diags": 1296
+  },
+  "limits": {
+    "inputs": 1640,
+    "sigs": 1216,
+    "diags": 1485
+  },
+  "rings": {
+    "inputs": 248,
+    "sigs": 248,
+    "diags": 124
+  },
+  "projects": {
+    "instructions": {
+      "before": 78691028074,
+      "after": 78406944586
+    },
+    "artifacts": {
+      "before": 2907,
+      "after": 2907,
+      "beforeDigest": "331bf8774d587ff66d8d9b1445db511ca4fbd497535d282bdca157f6791226b2",
+      "afterDigest": "331bf8774d587ff66d8d9b1445db511ca4fbd497535d282bdca157f6791226b2",
+      "changed": []
+    },
+    "comparisons": 3960,
+    "before": {
+      "medianMiB": 12.734375,
+      "maxMiB": 88.53125
+    },
+    "after": {
+      "medianMiB": 12.6875,
+      "maxMiB": 91.390625
+    }
+  }
+}

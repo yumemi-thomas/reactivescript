@@ -1,0 +1,4 @@
+{"case": "branch", "version": "final", "wall": 0.01, "cpu": 0.01, "rss": 14.97, "instructions": 87658005, "sha": "f525b8575ad97176", "diagnostics": [["ANALYSIS_TOO_DEEP", 1]]}
+{"case": "branch", "version": "refFinal", "wall": 0.56, "cpu": 0.38, "rss": 130.7, "instructions": 2816942476, "sha": "057123fbe34a0502", "diagnostics": [["ANALYSIS_TOO_DEEP", 1]]}
+{"case": "previous", "version": "final", "wall": 0.01, "cpu": 0.0, "rss": 12.42, "instructions": 63738456, "sha": "a798ab1f0aad0f76", "diagnostics": [["ANALYSIS_TOO_DEEP", 1]]}
+{"case": "previous", "version": "refFinal", "wall": 0.59, "cpu": 0.34, "rss": 122.97, "instructions": 2589774434, "sha": "057123fbe34a0502", "diagnostics": [["ANALYSIS_TOO_DEEP", 1]]}

@@ -1,0 +1,2 @@
+1000 schedules from seed 1 (development build, a record key), 4.4 s: {"steps":41716,"held":19100,"hungSaves":1127,"hungReads":493,"hungLists":804,"lateLists":464,"broughtBack":691,"afterFailing":49,"refused":3807,"accepted":4249,"failedReads":862,"aheadOfServer":1198,"refusedShown":0,"failureHidden":0,"restWrong":0}
+  ✓ 0 of them wrong

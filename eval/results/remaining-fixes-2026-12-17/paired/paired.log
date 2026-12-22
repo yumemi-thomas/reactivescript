@@ -1,0 +1,250 @@
+[primitives/reviewed] control: 0 RX, 0 TS, runtime 22/22
+@rx-ports/solid-primitives built 110 modules (1253 files)
+[primitives/native] control: 0 RX, 0 TS, runtime 22/22
+[primitives/reviewed] p01: rx DISPOSER_DROPPED proj - ts - run not-compiled
+[primitives/reviewed] p02: rx IO_IN_REACTIVE proj - ts - run not-compiled
+[primitives/reviewed] p03: rx DISPOSER_DROPPED proj - ts - run not-compiled
+[primitives/reviewed] p04: rx - proj - ts - run silent-wrong
+[primitives/reviewed] p05: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/reviewed] p06: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/reviewed] p07: rx IO_IN_REACTIVE proj - ts TS2345 run not-compiled
+[primitives/native] p01: rx - proj - ts - run no-observed-effect
+[primitives/native] p02: rx - proj - ts - run no-observed-effect
+[primitives/native] p03: rx DISPOSER_DROPPED proj - ts - run not-compiled
+[primitives/reviewed] p08: rx - proj - ts TS2339 run silent-wrong
+[primitives/reviewed] p09: rx - proj - ts TS2345,TS2345 run no-observed-effect
+[primitives/reviewed] p10: rx DISPOSER_DROPPED proj - ts - run not-compiled
+[primitives/native] p04: rx - proj - ts - run silent-wrong
+[primitives/native] p05: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/reviewed] p11: rx IO_IN_REACTIVE proj - ts - run not-compiled
+[primitives/native] p06: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/reviewed] p12: rx DISPOSER_DROPPED proj - ts - run not-compiled
+[primitives/native] p07: rx IO_IN_REACTIVE proj - ts TS2345 run not-compiled
+[primitives/reviewed] p13: rx INSTANTIATION_NOT_BOUND proj - ts TS2365 run not-compiled
+[primitives/reviewed] p14: rx - proj - ts TS2345 run no-observed-effect
+[primitives/reviewed] p15: rx SNAPSHOT_INITIALIZER proj - ts - run not-compiled
+[primitives/reviewed] p16: rx SNAPSHOT_IN_EFFECT proj - ts - run not-compiled
+[primitives/reviewed] p17: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/reviewed] p18: rx ACTION_CALLED_IN_OWNED_SCOPE proj - ts TS2345 run not-compiled
+[primitives/native] p08: rx - proj - ts TS2339 run silent-wrong
+[primitives/native] p09: rx - proj - ts TS2345,TS2345 run no-observed-effect
+[primitives/native] p10: rx DISPOSER_DROPPED proj - ts - run not-compiled
+[primitives/native] p11: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/native] p12: rx - proj - ts - run no-observed-effect
+[primitives/native] p13: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/native] p14: rx - proj - ts TS2345 run no-observed-effect
+[primitives/native] p15: rx SNAPSHOT_INITIALIZER proj - ts - run not-compiled
+[primitives/native] p16: rx SNAPSHOT_IN_EFFECT proj - ts - run not-compiled
+[primitives/native] p17: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/native] p18: rx ACTION_CALLED_IN_OWNED_SCOPE proj - ts TS2345 run not-compiled
+[primitives/reviewed] p19: rx - proj - ts - run silent-wrong
+[primitives/native] p19: rx - proj - ts - run silent-wrong
+[primitives/native] p20: rx - proj - ts TS2345 run runtime-error
+[primitives/native] p21: rx REJECTION_DROPPED proj - ts - run not-compiled
+[primitives/native] p22: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/native] p23: rx - proj - ts TS2345 run no-observed-effect
+[primitives/native] p24: rx EXPIRED_EVENT_FIELD proj - ts - run not-compiled
+[primitives/native] p25: rx - proj - ts - run no-observed-effect
+[primitives/native] p26: rx SNAPSHOT_KEPT proj - ts - run not-compiled
+[primitives/native] p27: rx - proj - ts - run silent-wrong
+[primitives/native] p28: rx SNAPSHOT_INITIALIZER proj - ts - run not-compiled
+[primitives/native] p29: rx - proj - ts - run no-observed-effect
+[primitives/native] p30: rx IO_IN_REACTIVE proj - ts TS2345 run not-compiled
+[primitives/native] p31: rx - proj - ts - run silent-wrong
+[primitives/native] p32: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/native] p33: rx SNAPSHOT_KEPT proj - ts - run not-compiled
+[primitives/native] p34: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/native] p35: rx - proj - ts TS2367 run silent-wrong
+[primitives/native] p36: rx - proj - ts - run no-observed-effect
+[primitives/native] p37: rx UNCAUGHT_ACTION_FAILURE proj - ts - run not-compiled
+[primitives/native] p38: rx - proj - ts - run silent-wrong
+[primitives/native] p39: rx - proj - ts TS2345 run no-observed-effect
+[primitives/native] p40: rx - proj - ts - run no-observed-effect
+[primitives/reviewed] p20: rx - proj - ts TS2345 run runtime-error
+[primitives/reviewed] p21: rx REJECTION_DROPPED proj - ts - run not-compiled
+[primitives/reviewed] p22: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/reviewed] p23: rx - proj - ts TS2345 run no-observed-effect
+[primitives/reviewed] p24: rx EXPIRED_EVENT_FIELD proj - ts - run not-compiled
+[primitives/reviewed] p25: rx - proj - ts - run no-observed-effect
+[primitives/reviewed] p26: rx SNAPSHOT_KEPT proj - ts - run not-compiled
+[primitives/reviewed] p27: rx - proj - ts - run silent-wrong
+[primitives/reviewed] p28: rx SNAPSHOT_INITIALIZER proj - ts - run not-compiled
+[primitives/reviewed] p29: rx - proj - ts - run no-observed-effect
+[primitives/reviewed] p30: rx IO_IN_REACTIVE proj - ts TS2345 run not-compiled
+[primitives/reviewed] p31: rx - proj - ts - run silent-wrong
+[primitives/reviewed] p32: rx INSTANTIATION_NOT_BOUND proj - ts - run not-compiled
+[primitives/reviewed] p33: rx SNAPSHOT_KEPT proj - ts - run not-compiled
+[primitives/reviewed] p34: rx INSTANTIATION_NOT_BOUND proj - ts TS2367 run not-compiled
+[primitives/reviewed] p35: rx - proj - ts TS2367 run silent-wrong
+[primitives/reviewed] p36: rx - proj - ts - run no-observed-effect
+[primitives/reviewed] p37: rx UNCAUGHT_ACTION_FAILURE proj - ts - run not-compiled
+[primitives/reviewed] p38: rx - proj - ts - run silent-wrong
+[primitives/reviewed] p39: rx IO_IN_REACTIVE proj - ts TS2769 run not-compiled
+[primitives/reviewed] p40: rx IO_IN_REACTIVE proj - ts - run not-compiled
+done; now: node bench/misuse/report.mjs
+{
+  "compiler": "7f59422a7f802b048add2545a9c648f2645ce4dc65026bf3ac187e3f8cfb89e1",
+  "reviewed": {
+    "checks": 22,
+    "variants": 10,
+    "cases": 40,
+    "rx": 26,
+    "ts": 12,
+    "projected": 0,
+    "combined": 32,
+    "misses": {
+      "p04": "silent-wrong",
+      "p19": "silent-wrong",
+      "p25": "no-observed-effect",
+      "p27": "silent-wrong",
+      "p29": "no-observed-effect",
+      "p31": "silent-wrong",
+      "p36": "no-observed-effect",
+      "p38": "silent-wrong"
+    }
+  },
+  "native": {
+    "checks": 22,
+    "variants": 10,
+    "cases": 40,
+    "rx": 21,
+    "ts": 10,
+    "projected": 0,
+    "combined": 28,
+    "misses": {
+      "p01": "no-observed-effect",
+      "p02": "no-observed-effect",
+      "p04": "silent-wrong",
+      "p12": "no-observed-effect",
+      "p19": "silent-wrong",
+      "p25": "no-observed-effect",
+      "p27": "silent-wrong",
+      "p29": "no-observed-effect",
+      "p31": "silent-wrong",
+      "p36": "no-observed-effect",
+      "p38": "silent-wrong",
+      "p40": "no-observed-effect"
+    }
+  }
+}
+# chromium
+✓ development Escape during action, success
+✓ development Escape during action, failure
+✓ development Escape during handler, success
+✓ development Escape during handler, failure
+✓ development optimistic delete
+✓ development optimistic close
+✓ development cleanup autosave
+✓ development parent arrow as child listener
+✓ development manual release after root disposal
+✓ development handler keeps release in a source
+✓ development setup, factory, method, copied, dropped, ordinary and early releases
+✓ development failed apply
+✓ development reentrant disposal
+✓ development event named
+✓ development event helper
+✓ development event prop
+✓ development expression listener with nested closure
+✓ development ordinary record field
+✓ development bounded feedback ping-pong
+✓ development bounded feedback prop onFlush
+✓ development bounded feedback factory
+✓ development finite burst 1,500 MessageChannel tasks
+✓ development finite burst 1,500 WebSocket frames
+✓ development finite burst 1,500 cached awaits
+✓ development slow burst 3,000 MessageChannel tasks at 1 ms
+✓ development slow burst 3,000 worker messages at 1 ms
+✓ development slow burst 3,000 WebSocket frames at 1 ms
+✓ development slow burst 1,500 cached awaits at 1 ms
+✓ development slow burst 3,000 MessageChannel tasks at 1 ms without postTask
+✓ development slow burst 3,000 worker messages at 1 ms without postTask
+✓ development slow burst 3,000 WebSocket frames at 1 ms without postTask
+✓ development slow burst 1,500 cached awaits at 1 ms without postTask
+✓ development bounded keyed remount via onFlush
+✓ development bounded keyed remount via cached await
+✓ development bounded keyed remount via callback
+✓ development bounded keyed remount via onSettled
+✓ development focus lock kept by its listener
+✓ development action launched from an effect
+✓ development acquisitions through callbacks
+✓ development independent flush callbacks
+✓ production Escape during action, success
+✓ production Escape during action, failure
+✓ production Escape during handler, success
+✓ production Escape during handler, failure
+✓ production optimistic delete
+✓ production optimistic close
+✓ production cleanup autosave
+✓ production parent arrow as child listener
+✓ production manual release after root disposal
+✓ production handler keeps release in a source
+✓ production setup, factory, method, copied, dropped, ordinary and early releases
+✓ production failed apply
+✓ production reentrant disposal
+✓ production event named
+✓ production event helper
+✓ production event prop
+✓ production expression listener with nested closure
+✓ production ordinary record field
+✓ production bounded feedback ping-pong
+✓ production bounded feedback prop onFlush
+✓ production bounded feedback factory
+✓ production finite burst 1,500 MessageChannel tasks
+✓ production finite burst 1,500 WebSocket frames
+✓ production finite burst 1,500 cached awaits
+✓ production slow burst 3,000 MessageChannel tasks at 1 ms
+✓ production slow burst 3,000 worker messages at 1 ms
+✓ production slow burst 3,000 WebSocket frames at 1 ms
+✓ production slow burst 1,500 cached awaits at 1 ms
+✓ production slow burst 3,000 MessageChannel tasks at 1 ms without postTask
+✓ production slow burst 3,000 worker messages at 1 ms without postTask
+✓ production slow burst 3,000 WebSocket frames at 1 ms without postTask
+✓ production slow burst 1,500 cached awaits at 1 ms without postTask
+✓ production bounded keyed remount via onFlush
+✓ production bounded keyed remount via cached await
+✓ production bounded keyed remount via callback
+✓ production bounded keyed remount via onSettled
+✓ production bounded keyed remount via onFlush without postTask
+✓ production bounded keyed remount via cached await without postTask
+✓ production bounded keyed remount via callback without postTask
+✓ production bounded keyed remount via onSettled without postTask
+✓ production focus lock kept by its listener
+✓ production action launched from an effect
+✓ production acquisitions through callbacks
+✓ production independent flush callbacks
+@rx-ports/solid-primitives built 110 modules (1253 files)
+base [ { open: 1, closed: 0 }, { open: 1, closed: 0 } ]
+p01 [ { open: 1, closed: 0 }, { open: 1, closed: 0 } ]
+p01-copy [ { open: 1, closed: 0 }, { open: 1, closed: 0 } ]
+p02 [ { open: 1, closed: 0 }, { open: 1, closed: 0 } ]
+p03 refused
+p03-copy refused
+base flash timers armed, pending, fired [ 1, 0, 0 ]
+p12 flash timers armed, pending, fired [ 1, 0, 0 ]
+base { ticksAtUnmount: 0, ticksAfterUnmount: 0 }
+p40 { ticksAtUnmount: 1, ticksAfterUnmount: 0 }
+conditional { ticksAtUnmount: 1, ticksAfterUnmount: 0 }
+cleanup { ticksAtUnmount: 1, ticksAfterUnmount: 0 }
+reviewed p36 {"id":2,"body":"draft A"}
+reviewed keyed {"id":2,"body":"note 2"}
+reviewed base sustained typing {"during":[],"final":"apricot"}
+reviewed p25 sustained typing {"during":["apr","apr","aprico"],"final":"apricot"}
+reviewed base replace [1,1,1,0]
+reviewed p29 replace [1,2,3,0]
+@rx-ports/solid-primitives built 110 modules (1253 files)
+native p36 {"id":2,"body":"draft A"}
+native keyed {"id":2,"body":"note 2"}
+native base sustained typing {"during":[],"final":"apricot"}
+native p25 sustained typing {"during":["apr","apr","aprico"],"final":"apricot"}
+native base replace [1,1,1,0]
+native p29 replace [1,1,1,0]
+✔ a shifted baseline occurrence cannot hide an earlier duplicate (1.635792ms)
+✔ reviewed and native controls fail closed while drafts keep their baseline (0.228833ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 52.175959

@@ -1,0 +1,7 @@
+// accepted: a click handler calls the rejecting command directly
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  <button onClick={() => { save("a"); note := "saved" }}>save</button>
+  <p>{note}</p>
+}

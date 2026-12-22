@@ -1,0 +1,26 @@
+[
+ {
+  "id": "p02",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 50,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] makeEventListener(…) is io and is called in reactive scope (R-io-3) — but only by @solid-primitives/event-listener's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "p11",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 44,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] makeTimer(…) is io and is called in reactive scope (R-io-3) — but only by @solid-primitives/timer's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/timer.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ }
+]

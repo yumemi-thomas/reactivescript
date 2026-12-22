@@ -1,0 +1,6 @@
+import { fileStorage } from "./tauri-platform.js"
+
+export fn tauriStorage(name?: string) {
+  store = fileStorage(name ?? "solid-storage.dat")
+  store
+}

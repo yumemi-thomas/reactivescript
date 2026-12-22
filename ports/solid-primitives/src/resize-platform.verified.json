@@ -1,0 +1,64 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "types": "40b87d340420",
+    "module resize-platform.js": "769017f63106566a",
+    "probe": "none",
+    "fixture": "3e96e3ff541add25",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency singleton-owner.js": "9c3834eb10852235",
+    "dependency rootless-platform.js": "7050696b7f296808",
+    "dependency fields.js": "a2a916ab039305e7"
+  },
+  "rows": {
+    "bf4c9a8520e36b61": {
+      "line": 7,
+      "status": "ok",
+      "what": "observer: observer delivery and cleanup"
+    },
+    "68b186c9e6839c18": {
+      "line": 4,
+      "status": "unverified",
+      "what": "browser: the export not checked by running; browser: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "c496ddd1f5fbc9cb": {
+      "line": 5,
+      "status": "unverified",
+      "what": "round: the export not checked by running; round: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "16917bcb0df113bb": {
+      "line": 6,
+      "status": "unverified",
+      "what": "refs: the export not checked by running; refs: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "6dc12120438218ed": {
+      "line": 8,
+      "status": "unverified",
+      "what": "observeMany: the export not checked by running; observeMany: callback callback (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; observeMany: callback measure (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; observeMany: callback diff (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "549c392d66b87b4b": {
+      "line": 9,
+      "status": "unverified",
+      "what": "listen: the export not checked by running; listen: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; listen: callback callback (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "5b24be359d1deb9a": {
+      "line": 10,
+      "status": "unverified",
+      "what": "viewport: the export not checked by running; viewport: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "3d6c7dd74a87ce19": {
+      "line": 11,
+      "status": "unverified",
+      "what": "current: the export not checked by running; current: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "59dc689c1c3b740a": {
+      "line": 12,
+      "status": "unverified",
+      "what": "element: the export not checked by running; element: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

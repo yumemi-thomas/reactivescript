@@ -1,0 +1,70 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module sse-platform.js": "1d9c42a1abf89840",
+    "probe": "none",
+    "fixture": "aaef56640e0513e7",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "fdb977c850876f2f": {
+      "line": 6,
+      "status": "ok",
+      "what": "delay: delivery outside tracking, cancellation and disposal"
+    },
+    "863a7e7e0be211b2": {
+      "line": 7,
+      "status": "ok",
+      "what": "watchUrl: effect delivery and cleanup"
+    },
+    "b8e10a0389aa6cb2": {
+      "line": 1,
+      "status": "unverified",
+      "what": "isPending: the export not checked by running"
+    },
+    "fee0ae9065059557": {
+      "line": 2,
+      "status": "unverified",
+      "what": "onSettled: the export not checked by running; onSettled: callback callback (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "acd765b2a38d9085": {
+      "line": 3,
+      "status": "unverified",
+      "what": "NotReadyError: the export not checked by running"
+    },
+    "edef3ca54df09d2a": {
+      "line": 4,
+      "status": "unverified",
+      "what": "unlimited: the export not checked by running"
+    },
+    "f4a98a3c286f2212": {
+      "line": 5,
+      "status": "unverified",
+      "what": "stateOf: the export not checked by running"
+    },
+    "394bdaa3deebd1ac": {
+      "line": 8,
+      "status": "unverified",
+      "what": "channel: the export not checked by running"
+    },
+    "ac04dc343836b6d9": {
+      "line": 9,
+      "status": "unverified",
+      "what": "makeSSE: the export not checked by running"
+    },
+    "9d516e39bce4da7a": {
+      "line": 10,
+      "status": "unverified",
+      "what": "iterable: the export not checked by running; iterable: pure not checked by running: give it in a probe, or mark the row `trusted`; iterable: callback decode (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "ca2cb83945d194b1": {
+      "line": 11,
+      "status": "unverified",
+      "what": "consume: the export not checked by running; consume: callback send (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; consume: callback fail (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

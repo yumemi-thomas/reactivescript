@@ -1,0 +1,12 @@
+import keyboard from "@rx-ports/solid-primitives/keyboard";
+import { createApp } from "@reactivescript/runtime";
+const call = name => (...args) => keyboard(createApp({ root: null }))[name](...args);
+export const useKeyDownEvent = call("useKeyDownEvent");
+export const useKeyDownList = call("useKeyDownList");
+export const useCurrentlyHeldKey = call("useCurrentlyHeldKey");
+export const useKeyDownSequence = call("useKeyDownSequence");
+export const createKeyHold = call("createKeyHold");
+export const createKeyDown = (...args) => void call("createKeyDown")(...args);
+export const createShortcut = (...args) => void call("createShortcut")(...args);
+export const makeShortcutRegistry = (...args) => call("makeShortcutRegistry")(...args)();
+export const createShortcuts = (...args) => void call("createShortcuts")(...args);

@@ -1,0 +1,8 @@
+// refused (IO_IN_REACTIVE) once the declaration marks `run` io (S-module-69): ../promise.rx with io/thing.d.rx
+import { useThing } from "./thing.js"
+export default component App() {
+  source name := "a"
+  thing = useThing()
+  sent = thing.run(name)
+  <p>{name}</p>
+}

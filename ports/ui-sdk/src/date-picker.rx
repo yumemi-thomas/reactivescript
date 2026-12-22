@@ -1,0 +1,114 @@
+// Adapted from packages/solid/src/date-picker.tsx.
+import { datePicker, makeDatePickerController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import { Container } from "./popup-host.js"
+import { hasChildren, monthOffsets, presetId } from "./list-host.js"
+import { startingText } from "./text-host.js"
+import { nearestField, ControlText } from "./field.rx"
+import { inherited, PopupLocation, SheetViewport } from "./popup.rx"
+import { calendarOwner, CalendarGrid, CalendarPrevious, CalendarHeading, CalendarNext } from "./calendar.rx"
+import { usePart, usePrimitive, Block, ButtonElement, Inline, TextInput } from "./part.rx"
+import type { Native, Renderable } from "./part.rx"
+import type { DatePickerView, PickerInputView, PickerContentView, PickerTriggerView, PickerClearView,
+  PickerHintView, PickerPresetView } from "./parts.js"
+
+context picker: Owner
+context count: number | undefined
+context location: Container
+
+export fn createDatePickerController() {
+  controller = makeDatePickerController()
+  controller
+}
+
+export component DatePicker(props: Native<DatePickerView>) {
+  { mode, value, defaultValue, onValueChange, month, defaultMonth, onMonthChange, open, defaultOpen,
+    onOpenChange, onOpenChangeComplete, closeOnSelect, presentation, dismissible, onDismissAttempt,
+    min, max, unavailable, disabled, readOnly, months, pageBy, locale, weekStartsOn, weekdayFormat,
+    monthFormat, fixedWeeks, showOutsideDays, today, timeZone, minDays, maxDays, allowUnavailable,
+    name, startName, endName, form, required, container, controller, debug, children, ...rest } = props
+  field = use nearestField
+  formName = name ?? field?.name
+  owner = usePrimitive(datePicker, { mode, value, defaultValue, onValueChange, month, defaultMonth,
+    onMonthChange, open, defaultOpen, onOpenChange, onOpenChangeComplete, closeOnSelect, presentation,
+    dismissible, onDismissAttempt, min, max, unavailable, disabled: disabled || field?.disabled,
+    readOnly, months, pageBy, locale, weekStartsOn, weekdayFormat, monthFormat, fixedWeeks,
+    showOutsideDays, today, timeZone, minDays, maxDays, allowUnavailable, name: formName, startName,
+    endName, form, required, controller, debug })
+  root = usePart(owner, "root", {}, rest)
+  start = usePart(owner, "hidden-input", { id: "start" }, {})
+  end = usePart(owner, "hidden-input", { id: "end", end: true }, {})
+  range = root.state.mode == "range"
+  provide picker = owner
+  provide calendarOwner = owner
+  provide location = container
+  provide count = months
+  <Block slot={root}>
+    {if children == undefined {
+      <DatePickerInput />
+      {if range { <DatePickerInput end /> }}
+      <DatePickerTrigger />
+      <DatePickerContent />
+    } else {
+      {childrenView(children, root.state)}
+    }}
+    {if range ? (startName ?? formName) : formName { <TextInput slot={start} /> }}
+    {if range && (endName ?? formName) { <TextInput slot={end} /> }}
+  </Block>
+}
+
+export component DatePickerInput(props: Renderable<PickerInputView>) {
+  { end, ...rest } = props
+  slot = usePart(use picker, "input", { end, id: end ? "end" : "start" }, rest)
+  field = use nearestField
+  text = startingText(peek slot, false)
+  <ControlText slot={text} field={end ? null : field} />
+}
+
+export component DatePickerTrigger(props: Native<PickerTriggerView>) {
+  part = usePart(use picker, "trigger", {}, props)
+  <ButtonElement slot={part}>
+    {if hasChildren(props) { {childrenView(props.children, part.state)} } else {
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+        <rect x="2" y="3" width="12" height="11" rx="1.5" />
+        <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
+      </svg>
+    }}
+  </ButtonElement>
+}
+
+export component DatePickerContent(props: Native<PickerContentView>) {
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, finalFocus,
+    keepMounted, container, ...rest } = props
+  target = container ?? (use location) ?? (use inherited)
+  owner = use picker
+  months = use count
+  part = usePart(owner, "content", { side, align, sideOffset, alignOffset, collisionPadding,
+    arrowPadding, anchor, finalFocus, keepMounted }, rest)
+  provide nearestField = null
+  {if part.present {
+    <PopupLocation container={target}>
+      <SheetViewport owner={owner}>
+        <Block slot={part}>
+          {if hasChildren(props) { {childrenView(props.children, part.state)} } else {
+            <div><CalendarPrevious /><CalendarHeading /><CalendarNext /></div>
+            {for n in monthOffsets(months) { <CalendarGrid offset={n} /> }}
+          }}
+        </Block>
+      </SheetViewport>
+    </PopupLocation>
+  }}
+}
+export component DatePickerHint(props: Native<PickerHintView>) {
+  part = usePart(use picker, "hint", {}, props)
+  <Inline slot={part} children={childrenView(props.children, part.state) ?? part.state.placeholder} />
+}
+export component DatePickerClear(props: Native<PickerClearView>) {
+  part = usePart(use picker, "clear", {}, props)
+  <ButtonElement slot={part} children={childrenView(props.children, part.state)} />
+}
+export component DatePickerPreset(props: Native<PickerPresetView>) {
+  { value, ...rest } = props
+  part = usePart(use picker, "preset", { value, id: presetId(value) }, rest)
+  <ButtonElement slot={part} children={childrenView(props.children, part.state)} />
+}

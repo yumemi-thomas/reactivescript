@@ -1,0 +1,4 @@
+{
+  "observe": { "change": "apply", "cleanup": null, "initial": false },
+  "untilStopped": { "subscription": "once", "initial": false }
+}

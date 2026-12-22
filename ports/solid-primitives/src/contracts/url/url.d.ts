@@ -1,0 +1,51 @@
+import type { SetterValue } from "./common.js";
+import { ReactiveSearchParams } from "./searchParams.js";
+export type URLRecord = {
+    readonly hash: string;
+    readonly host: string;
+    readonly hostname: string;
+    readonly href: string;
+    readonly origin: string;
+    readonly password: string;
+    readonly pathname: string;
+    readonly port: string;
+    readonly protocol: string;
+    readonly search: string;
+    readonly username: string;
+};
+export type WritableURLFields = Exclude<keyof URLRecord, "origin">;
+export type URLSetter = {
+    (record: SetterValue<URLRecord, URLSetterRecord>): URLRecord;
+    (key: WritableURLFields, value: SetterValue<string>): URLRecord;
+};
+export type URLSetterRecord = Partial<Record<WritableURLFields, string>>;
+export declare function createURLRecord(url: string | URL, base?: string | URL): [store: URLRecord, setter: URLSetter];
+export declare function createURL(url: string, base?: string): ReactiveURL;
+export declare class ReactiveURL implements Pick<URL, WritableURLFields | "origin" | "toJSON"> {
+    #private;
+    constructor(url: string, base?: string);
+    get hash(): string;
+    set hash(hash: string);
+    get host(): string;
+    set host(host: string);
+    get hostname(): string;
+    set hostname(hostname: string);
+    get href(): string;
+    set href(href: string);
+    get origin(): string;
+    get password(): string;
+    set password(password: string);
+    get pathname(): string;
+    set pathname(pathname: string);
+    get port(): string;
+    set port(port: string);
+    get protocol(): string;
+    set protocol(protocol: string);
+    get search(): string;
+    set search(search: string);
+    get username(): string;
+    set username(username: string);
+    toString(): string;
+    toJSON(): string;
+    get searchParams(): ReactiveSearchParams;
+}

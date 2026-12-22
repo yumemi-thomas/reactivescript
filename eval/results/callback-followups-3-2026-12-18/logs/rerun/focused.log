@@ -1,0 +1,15 @@
+
+> focused
+> node --experimental-strip-types focused.ts
+
+{
+  probes: 617,
+  parsed: 608,
+  exploratory: 18,
+  missed: 0,
+  extra: 38,
+  syntax: 29,
+  parity: 0,
+  wrong: 40
+}
+95 JavaScript controls plus legacy and unknown-version rebuild checks passed

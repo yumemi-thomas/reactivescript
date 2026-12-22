@@ -19,7 +19,8 @@ import { checkModules } from "../src/check.ts";
 import { compileDynamic, compileDynamicExpr, CompileError } from "../compile/emit.ts";
 import { buildSync } from "esbuild";
 import { build, type Built } from "../compile/lowered.ts";
-import { createApp, generateHydrationScript } from "../compile/rt-server.ts";
+import { createApp, Flight, generateHydrationScript } from "../compile/rt-server.ts";
+import { flightsInAll } from "../compile/flights-all.ts";
 import { transformDirectives } from "@solidjs/compiler";
 import { handleServerFunctionRequest } from "@solidjs/web/server-functions";
 
@@ -45,6 +46,7 @@ process.on("unhandledRejection", () => {});
 const { chromium } = createRequire(import.meta.url)("playwright");
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+flightsInAll(Flight);
 const outDir = fileURLToPath(new URL(`./.out/${process.pid}/`, import.meta.url)); mkdirSync(outDir, { recursive: true });
 export const REDACTED = "Internal Server Error";   // what Solid sends for an error not marked safe
 
@@ -59,7 +61,8 @@ const page = await browser.newPage();
 const pageErrors: string[] = []; page.on("pageerror", (e: Error) => pageErrors.push(e.message)); page.on("console", (m: any) => { if (m.type() === "error" || (m.type() === "warning" && /hydrat/i.test(m.text()))) pageErrors.push(m.text()); });
 const textOf = () => page.evaluate(() => {
   const root = document.getElementById("app"); if (!root) return "";
-  let s = ""; const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => { for (let p = n.parentElement; p && p !== root; p = p.parentElement) if (p.tagName === "SCRIPT" || p.tagName === "TEMPLATE" || p.tagName === "STYLE") return NodeFilter.FILTER_REJECT; return NodeFilter.FILTER_ACCEPT; } });
+  let s = ""; const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => { for (let p = n.parentElement; p && p !== root; p = p.parentElement) if (p.tagName === "SCRIPT" || p.tagName === "TEMPLATE") return NodeFilter.FILTER_REJECT; return NodeFilter.FILTER_ACCEPT; } });
+  // a <style> the view writes is an element (CSS-1a), its text in the frame as the client runners' serialize has it
   for (let n = w.nextNode(); n; n = w.nextNode()) s += n.nodeValue;
   // RG-8: what portals show at the end of the document (Solid's Portal appends to <body>), after the page's own text
   let p = ""; for (const c of [...document.body.childNodes]) { if (c === root || (c as Element).tagName === "SCRIPT" || (c as Element).tagName === "TEMPLATE" || (c as Element).tagName === "STYLE") continue; p += c.textContent ?? ""; }
@@ -108,7 +111,7 @@ async function serve(sc: Scenario, src: string, rows: Row[], title: string, line
     const f = key === undefined ? undefined : app.flights.get(key);
     if (!f) { if (ended) break; lines.push(`  ✗ ${title} instant ${r.instant}: the server has no flight for ${m[2]}`); return false; }
     const v = parseStmts(m[3])[0];
-    const value = v.k === "expr" ? new Function("__rt", "__B", `return ${compileDynamicExpr(v.e)};`)(app, app.B) : undefined;
+    const value = v.k === "expr" ? new Function("__rt", "__B", `return ${compileDynamicExpr(v.e)};`)(app, app.b) : undefined;
     if (m[1] === "reject") f.reject(value instanceof Error ? value : new Error(String(value))); else f.resolve(value);
     await wait(60);
     got.push(norm(await textOf()));
@@ -122,7 +125,7 @@ const rtWeb = fileURLToPath(new URL("../compile/rt-web.ts", import.meta.url));
 function bundle(dir: string, views: Map<string, string>, entry: string) {
   const cdir = dir + "client/"; mkdirSync(cdir, { recursive: true });
   for (const [name, js] of views) writeFileSync(cdir + name, directives(js, dir + name, "client"));   // the server's filename: the same ids
-  writeFileSync(cdir + "client-entry.mjs", `import main from "./${entry}";\nimport { createApp, flush } from ${JSON.stringify(rtWeb)};\nimport { sharedConfig } from "solid-js";\nconst app = createApp({ conformance: true, root: document.getElementById("app") });\nwindow.__client = { app, flush, sharedConfig, main };\n`);
+  writeFileSync(cdir + "client-entry.mjs", `import main from "./${entry}";\nimport { createApp, Flight, flush } from ${JSON.stringify(rtWeb)};\nimport { flightsInAll } from ${JSON.stringify(rtWeb.replace("rt-web", "flights-all"))};\nimport { sharedConfig } from "solid-js";\nflightsInAll(Flight);\nconst app = createApp({ conformance: true, root: document.getElementById("app") });\nwindow.__client = { app, flush, sharedConfig, main };\n`);
   // the dev builds: Solid reports a hydration key miss, a tag mismatch and unclaimed server nodes on the console
   const r = buildSync({ entryPoints: [cdir + "client-entry.mjs"], bundle: true, write: false, format: "esm", platform: "browser", conditions: ["browser", "development"], logLevel: "silent", tsconfigRaw: "{}" });   // (not next's tsconfig paths, which map solid-js to its source)
   return r.outputFiles[0].text;
@@ -180,7 +183,7 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
     if (!server) {   // a flight the client asked (after hydration, a new question is the client's)
       const done = await page.evaluate(([kind, name, key, js]: string[]) => {
         const c = (window as any).__client; const k = key || c.app.lastKey.get(name); const f = k && c.app.flights.get(k); if (!f) return false;
-        const value = new Function("__rt", "__B", `return ${js};`)(c.app, c.app.B);
+        const value = new Function("__rt", "__B", `return ${js};`)(c.app, c.app.b);
         if (kind === "reject") f.reject(value instanceof Error ? value : new Error(String(value))); else f.resolve(value);
         return true;
       }, [m[1], m[2], named ?? "", js]);
@@ -191,7 +194,7 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
     const owner = key === undefined ? undefined : [app, ...[...rpcApps].reverse()].find(a => a.flights.has(key));   // the page's request, or a server function's
     const f = owner?.flights.get(key!);
     if (!f) return false;
-    const value = new Function("__rt", "__B", `return ${js};`)(owner, owner!.B);
+    const value = new Function("__rt", "__B", `return ${js};`)(owner, owner!.b);
     if (m[1] === "reject") f.reject(value instanceof Error ? value : new Error(String(value))); else f.resolve(value);
     return true;
   };
@@ -240,7 +243,7 @@ async function hydrated(sc: Scenario, t: Scenario["tables"][number], src: string
       await wait(60); continue;
     }
     try {
-      if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); await page.evaluate((b: string) => { const c = (window as any).__client; new Function("__rt", "__B", b)(c.app, c.app.B); c.flush(); }, body); }
+      if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); await page.evaluate((b: string) => { const c = (window as any).__client; new Function("__rt", "__B", b)(c.app, c.app.b); c.flush(); }, body); }
       else if (/^(resolve|reject)\s/.test(r.action)) { if (!(await land(r, false))) { const k = known(r); if (k) { lines.push(`  ${k.ruled ? "✓" : "≠"} ${t.title} [${label}] instant ${r.instant}: the question was never asked on the client  — ${k.ruled ? "SV-3b hydration window" : "recorded (hydrated)"}`); break; } ok = false; lines.push(`  ✗ ${t.title} [${label}] instant ${r.instant}: no flight on either side for ${r.action}`); break; } }
       else { lines.push(`  ~ ${t.title} [${label}] instant ${r.instant}: ${r.action} not driven in the browser`); break; }
     } catch (e) { ok = false; lines.push(`  ✗ ${t.title} [${label}] instant ${r.instant}: ${(e as Error).message.split("\n")[0]}`); break; }

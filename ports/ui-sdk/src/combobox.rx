@@ -1,0 +1,255 @@
+// Adapted from packages/solid/src/combobox.tsx and list-items.tsx.
+import { combobox, makeComboboxController, comboboxArrow, comboboxClear, comboboxEmpty, comboboxItemIcons, comboboxItemIndicator, comboboxItemText, comboboxSelectAll, comboboxStatus, comboboxTrigger, comboboxChips, comboboxCreate, comboboxValue } from "./core.js"
+import { Owner, childrenView, withFeature, uniqueId } from "./host.js"
+import { childCount, markChild, ChildCount, keyOf, hasType, isString, selectAllKey, prepareSelection, hasChildren } from "./list-host.js"
+import { Container, register, sheetTarget } from "./popup-host.js"
+import { inherited, PopupLocation, SheetViewport } from "./popup.rx"
+import { header, SearchInput, SearchHeader } from "./search.rx"
+import { nearestField } from "./field.rx"
+import { FormInputs } from "./listbox.rx"
+import { usePrimitive, usePart, Block, ButtonElement, Inline, LabelElement } from "./part.rx"
+import type { Native, Renderable } from "./part.rx"
+import type { ComboboxArrowView, ComboboxClearView, ComboboxContentView, ComboboxEmptyView,
+  ComboboxInputView, ComboboxItemIconView, ComboboxItemIndicatorView, ComboboxItemTextView,
+  ComboboxItemView, ComboboxListView, ComboboxProps, ComboboxSelectAllView,
+  ComboboxStatusView, ComboboxTriggerView, MenuBlockView, SearchLabelView,
+  SelectIconView, ComboboxValueView, ComboboxChipsOverflowView, ComboboxRemoveView,
+  ComboboxChipView, ComboboxCreateView } from "./parts.js"
+
+context root: Owner
+context nearest: Owner | null = null
+context explicit: ChildCount | null = null
+context location: Container
+context groupId: string
+context nearestGroup: string | undefined = undefined
+context current: { value: string; label?: string }
+context itemKey: string | undefined = undefined
+
+export fn createComboboxController<T = string, Multiple extends boolean | undefined = false>() {
+  controller = makeComboboxController<T, Multiple>()
+  controller
+}
+export component Combobox<T = string, Multiple extends boolean | undefined = false>(props: ComboboxProps<T, Multiple>) {
+  { children, container, ...options } = props
+  field = use nearestField
+  owner = usePrimitive(combobox, { ...options, name: props.name ?? field?.name, disabled: props.disabled || field?.disabled })
+  effect (props.controller, owner) { return register($0, $1) }
+  effect (!props.itemToLabel, owner) { if ($0) { prepareSelection($1) } }
+  sheet = sheetTarget()
+  provide header = sheet
+  count = childCount()
+  provide root = owner
+  provide nearest = owner
+  provide explicit = count
+  provide location = container
+  {children}
+  {if props.items && !count.present() {
+    provide explicit = null
+    <ComboboxContent />
+  }}
+  <FormInputs owner={owner} multiple={props.multiple} />
+}
+
+
+export component ComboboxLabel(props: Native<SearchLabelView>) {
+  item = usePart(use root, "label", {}, props)
+  <LabelElement slot={item} children={childrenView(props.children, item.state)} />
+}
+export component ComboboxInput(props: Renderable<ComboboxInputView>) {
+  <SearchInput owner={use root} user={props} />
+}
+export component ComboboxTrigger(props: Native<ComboboxTriggerView>) {
+  owner = withFeature(use root, comboboxTrigger)
+  item = usePart(owner, "trigger", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+export component ComboboxContent(props: Native<ComboboxContentView>) {
+  own = markChild(use explicit)
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, keepMounted, container, ...rest } = props
+  target = container ?? (use location) ?? (use inherited)
+  owner = use root
+  item = usePart(owner, "content", { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, keepMounted }, rest)
+  provide nearestField = null
+  {if item.present {
+    <PopupLocation container={target}>
+      <SheetViewport owner={owner}>
+        <Block slot={item}>
+          <SearchHeader owner={owner} />
+          {if hasChildren(props) { {childrenView(props.children, item.state)} } else {
+            {if item.state.items { <ComboboxList /> }}
+          }}
+        </Block>
+      </SheetViewport>
+    </PopupLocation>
+  }}
+}
+export component ComboboxList(props: Native<ComboboxListView>) {
+  own = markChild(use explicit)
+  item = usePart(use root, "list", {}, props)
+  content = props.children
+  <Block slot={item}>
+    {if content != undefined { {childrenView(content, item.state)} } else {
+      <ComboboxItems items={item.state.items ?? []} />
+    }}
+  </Block>
+}
+export component ComboboxItem<T = string>(props: Native<ComboboxItemView<T>>) {
+  { value, label, keywords, disabled, index, ...rest } = props
+  owner = use root
+  id = keyOf(owner, value)
+  item = usePart(owner, "item", { value, label, keywords, disabled, index, group: use nearestGroup }, rest)
+  provide current = { value: id, label }
+  provide itemKey = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component ComboboxSelectAll(props: Native<ComboboxSelectAllView>) {
+  owner = withFeature(use root, comboboxSelectAll)
+  item = usePart(owner, "select-all", { id: selectAllKey(use nearestGroup) }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component ComboboxItemIndicator(props: Native<ComboboxItemIndicatorView>) {
+  { keepMounted, ...rest } = props
+  id = uniqueId()
+  owner = withFeature(use root, comboboxItemIndicator)
+  item = usePart(owner, "item-indicator", { id, item: (use current).value, keepMounted }, rest)
+  {if item.present { <Inline slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component ComboboxValueIcon(props: Renderable<SelectIconView>) {
+  target = use nearest
+  {if target != null {
+    owner = withFeature(peek target, comboboxItemIcons)
+    item = usePart(owner, "value-icon", {}, props)
+    <Inline slot={item} />
+  }}
+}
+export component ComboboxClear(props: Native<ComboboxClearView>) {
+  { keepMounted, ...rest } = props
+  owner = withFeature(use root, comboboxClear)
+  item = usePart(owner, "clear", { keepMounted }, rest)
+  {if item.present { <ButtonElement slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component ComboboxItemText(props: Native<ComboboxItemTextView>) {
+  item = use current
+  text = isString(props.children) ? props.children : (item.label ?? item.value)
+  owner = withFeature(use root, comboboxItemText)
+  part = usePart(owner, "item-text", { id: item.value, text }, props)
+  <Inline slot={part}>
+    {if typeof props.children == "function" { {childrenView(props.children, part.state)} } else {
+      {for segment in part.state.segments {
+        {if segment.match { <mark>{segment.text}</mark> } else { {segment.text} }}
+      }}
+    }}
+  </Inline>
+}
+
+export component ComboboxItemIcon(props: Native<ComboboxItemIconView>) {
+  { mirror, ...rest } = props
+  id = uniqueId()
+  owner = withFeature(use root, comboboxItemIcons)
+  part = usePart(owner, "item-icon", { id, item: use itemKey, mirror }, rest)
+  <Inline slot={part} children={childrenView(props.children, part.state)} />
+}
+export component ComboboxGroup(props: Native<MenuBlockView>) {
+  generated = uniqueId()
+  id = props.id || generated
+  item = usePart(use root, "group", { id }, props)
+  provide groupId = id
+  provide nearestGroup = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component ComboboxGroupLabel(props: Native<MenuBlockView>) {
+  group = use groupId
+  item = usePart(use root, "group-label", { group, id: props.id ?? group }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component ComboboxSeparator(props: Native<MenuBlockView>) {
+  item = usePart(use root, "separator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component ComboboxEmpty(props: Native<ComboboxEmptyView>) {
+  owner = withFeature(use root, comboboxEmpty)
+  item = usePart(owner, "empty", {}, props)
+  <Block slot={item}>
+    {if item.state.empty || typeof props.children == "function" { {childrenView(props.children, item.state)} }}
+  </Block>
+}
+
+export component ComboboxStatus(props: Native<ComboboxStatusView>) {
+  owner = withFeature(use root, comboboxStatus)
+  item = usePart(owner, "status", {}, props)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component ComboboxArrow(props: Native<ComboboxArrowView>) {
+  owner = withFeature(use root, comboboxArrow)
+  item = usePart(owner, "arrow", {}, props)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+component ComboboxRow(props: { entry: string | import("@ui-sdk/core/select").ListItem<any> }) {
+  row = props.entry
+  {if isString(row) {
+    <ComboboxItem value={row}>{row}</ComboboxItem>
+  } else {
+    <ComboboxItem value={row.value} label={row.label} disabled={row.disabled} keywords={row.keywords}>{row.label}</ComboboxItem>
+  }}
+}
+
+export component ComboboxItems(props: { items: import("@ui-sdk/core/combobox").ListData<unknown> }) {
+  {for entry in props.items {
+    {if hasType(entry) {
+      {if entry.type == "separator" {
+        <ComboboxSeparator />
+      } else {
+        <ComboboxGroup>
+          {if entry.label {
+            <ComboboxGroupLabel>{entry.label}</ComboboxGroupLabel>
+          }}
+          {for row in entry.items { <ComboboxRow entry={row} /> }}
+        </ComboboxGroup>
+      }}
+    } else {
+      <ComboboxRow entry={entry} />
+    }}
+  }}
+}
+
+
+context chip: unknown
+
+export component ComboboxValue(props: ComboboxValueView) {
+  owner = withFeature(use root, comboboxValue)
+  item = usePart(owner, "value", { maxLabels: props.maxLabels, getMoreLabel: props.getMoreLabel }, {})
+  {childrenView(props.children, item.state) ?? item.state.label}
+}
+export component ComboboxCreate(props: Native<ComboboxCreateView>) {
+  { minLength, onCreate, ...rest } = props
+  owner = withFeature(use root, comboboxCreate)
+  item = usePart(owner, "create", { minLength, onCreate }, rest)
+  {if item.present {
+    <Block slot={item} children={childrenView(props.children, item.state) ?? ("Create “" + item.state.query + "”")} />
+  }}
+}
+export component ComboboxChips(props: Native<MenuBlockView>) {
+  owner = withFeature(use root, comboboxChips)
+  item = usePart(owner, "chips", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component ComboboxChipsOverflow(props: Native<ComboboxChipsOverflowView>) {
+  owner = withFeature(use root, comboboxChips)
+  item = usePart(owner, "chips-overflow", {}, props)
+  {if item.present {
+    <Inline slot={item} children={childrenView(props.children, item.state) ?? ("+" + str(item.state.count) + " more")} />
+  }}
+}
+export component ComboboxChip<T = string>(props: Native<ComboboxChipView<T>>) {
+  { value, ...rest } = props
+  owner = withFeature(use root, comboboxChips)
+  item = usePart(owner, "chip", { id: keyOf(owner, value), value }, rest)
+  provide chip = value
+  <Block slot={item} children={childrenView(props.children, item.state) ?? item.state.label} />
+}
+export component ComboboxChipRemove(props: Native<ComboboxRemoveView>) {
+  owner = withFeature(use root, comboboxChips)
+  value = use chip
+  item = usePart(owner, "chip-remove", { id: keyOf(owner, value), value }, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}

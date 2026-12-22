@@ -1,0 +1,9 @@
+export const traps: ProxyHandler<any>
+export pure fn view<T>(get: (key: PropertyKey) => any, has: (key: keyof T) => boolean, keys: () => PropertyKey[]): T
+export pure fn merged(sources: object[]): any
+export pure fn memo<T>(compute: tracked () => T): ref T instantiates
+export pure fn dictionary(keys?: string[]): Record<PropertyKey, any>
+export pure fn bind(callback: Function, arg: unknown): Function
+export pure fn enumerableKeys(obj: object): string[]
+export pure fn trailingName(text: string): string
+export pure fn stripHyphens(name: string): string

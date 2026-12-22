@@ -1,0 +1,8 @@
+export const server: boolean
+export fn arm(run: handler () => void, wait: number | undefined, idle: boolean): VoidFunction
+export pure fn cell<T>(initial: T): { read: () => T; write: (next: T) => void } instantiates
+export pure fn callable<A extends unknown[]>(run: handler (args: A) => void, clear: handler () => void): ((...args: A) => void) & { clear: () => void } instantiates
+export pure fn invalidation(schedule: (callback: VoidFunction) => VoidFunction, retain: (count: number) => boolean): ref boolean instantiates
+export pure fn deferred<T>(input: tracked () => T, trigger: import("./scheduled.js").Scheduled<[(value: T) => void, T]>, options: object, decide: (open: boolean, same: boolean) => { reset: boolean; schedule: boolean; limit?: number; pending: boolean; publish: boolean }): ref T instantiates
+export fn invoke<A extends unknown[]>(callback: (...args: A) => void, args: A): void
+export pure fn closingTimer(schedule: Function, finish: handler (args: any) => void, wait: number | undefined, trailing: boolean): any instantiates

@@ -1,0 +1,7 @@
+{
+  "watch": {
+    "change": "update",
+    "cleanup": null,
+    "initial": false
+  }
+}

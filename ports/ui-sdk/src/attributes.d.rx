@@ -1,0 +1,4 @@
+export type Owner = import("./host.js").Owner
+export type User = import("./host.js").User
+export pure fn themed(owner: Owner, name: string, ref user: User): User | null instantiates
+export component Attributes(props: { primitive: object; attributes: any; children?: View })

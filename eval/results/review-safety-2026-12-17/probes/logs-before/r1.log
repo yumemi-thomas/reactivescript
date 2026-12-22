@@ -1,0 +1,28 @@
+[deve] control start(): {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] && start(): {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] cond ? :: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] if/else: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] forEach expr arrow: {"mount":[2,2,0],"rerun":[4,4,0],"close":[4,4,0]}  
+[deve] each expr arrow: {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] each(start): {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] map expr arrow kept+released: {"mount":[2,2,0],"rerun":[2,4,2],"close":[0,4,4]}  
+[deve] map dropped: {"mount":[2,2,0],"rerun":[4,4,0],"close":[4,4,0]}  
+[deve] local closure expr: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] local closure return: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+✗ refused module fn => start() [["IO_IN_FN",2,"start(…) is io; a fn is pure by definition"]]
+[deve] action helper: {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] maybe(): {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] rec(): {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] tup(): {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] startP(): {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] props call: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] for: {"mount":[3,3,0],"rerun":[3,6,3],"close":[0,6,6]}  
+[deve] keep := start(): {"mount":[0,1,1],"rerun":[0,2,2],"close":[0,2,2]}  
+[deve] later expr: {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] onFlush expr: {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] hand forEach expr: {"mount":[0,0,0],"hand":[2,2,0],"rerun":[2,2,0],"close":[2,2,0],"log":["",""]}  
+[deve] hand &&: {"mount":[0,0,0],"hand":[1,1,0],"rerun":[1,1,0],"close":[1,1,0],"log":["",""]}  
+[deve] hand cond: {"mount":[0,0,0],"hand":[1,1,0],"rerun":[1,1,0],"close":[1,1,0],"log":["",""]}  
+[deve] hand rec: {"mount":[0,0,0],"hand":[1,1,0],"rerun":[1,1,0],"close":[1,1,0],"log":["",""]}  
+[deve] hand maybe: {"mount":[0,0,0],"hand":[1,1,0],"rerun":[1,1,0],"close":[1,1,0],"log":["",""]}  
+[deve] hand let s = await startP(): {"mount":[0,0,0],"hand":[1,1,0],"rerun":[1,1,0],"close":[1,1,0],"log":["",""]}  

@@ -1,0 +1,10 @@
+import makeModule from "@rx-ports/solid-primitives/interaction";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const makeInteractOutside = (...args) => api.makeInteractOutside(...args)();
+export const interactOutside = (...args) => api.interactOutside(...args)();
+export const ariaHideOutside = (...args) => api.ariaHideOutside(...args)();
+export const makeInertOthers = (...args) => api.makeInertOthers(...args)();
+export const createInteractOutside = (...args) => void api.createInteractOutside(...args);
+export const createHideOutside = (...args) => void api.createHideOutside(...args);
+export const createInertOthers = (...args) => void api.createInertOthers(...args);

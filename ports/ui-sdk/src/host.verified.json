@@ -1,0 +1,118 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module host.js": "d0762b47586c570f",
+    "probe": "none",
+    "source": "47b8442ba7879459",
+    "fixture": "f64e1f35499164c2",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency attributes.js": "abb624b9b0dd2aa5",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @ui-sdk/core from .": "0.1.0-beta.25"
+  },
+  "rows": {
+    "bc4eff8dc2e8b2ff": {
+      "line": 19,
+      "status": "ok",
+      "what": "listen: subscription delivery and cleanup"
+    },
+    "909f7dabc0e39234": {
+      "line": 16,
+      "status": "unverified",
+      "what": "uniqueId: instantiates not shown: the call looked for window (as the module loaded), which Node does not have, so its browser path did not run; a browser probe (rx-verify-browser) can run it"
+    },
+    "d0f3ad7f9343b8ba": {
+      "line": 10,
+      "status": "unverified",
+      "what": "create: the export not checked by running"
+    },
+    "a4fc3a7491535646": {
+      "line": 11,
+      "status": "unverified",
+      "what": "optionsOf: the export not checked by running; optionsOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "af7d72bc31e9ed13": {
+      "line": 12,
+      "status": "unverified",
+      "what": "partOptions: the export not checked by running; partOptions: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "872e40b4e78c2b8a": {
+      "line": 13,
+      "status": "unverified",
+      "what": "deliver: the export not checked by running"
+    },
+    "f9db058d1af73bed": {
+      "line": 14,
+      "status": "unverified",
+      "what": "apiOf: the export not checked by running; apiOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "71a362433f4bb747": {
+      "line": 15,
+      "status": "unverified",
+      "what": "withFeature: the export not checked by running"
+    },
+    "6b49cf6b224f9dd4": {
+      "line": 17,
+      "status": "unverified",
+      "what": "partOf: the export not checked by running; partOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "84b2a008fd70bd73": {
+      "line": 18,
+      "status": "unverified",
+      "what": "selectionOf: the export not checked by running; selectionOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "ad900b422f3e9a7b": {
+      "line": 20,
+      "status": "unverified",
+      "what": "presentOf: the export not checked by running; presentOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "266d1c235fba0745": {
+      "line": 21,
+      "status": "unverified",
+      "what": "attrsOf: the export not checked by running; attrsOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a3b2954234336f8a": {
+      "line": 22,
+      "status": "unverified",
+      "what": "stateOf: the export not checked by running"
+    },
+    "df848b4410b7db33": {
+      "line": 23,
+      "status": "unverified",
+      "what": "elementProps: the export not checked by running"
+    },
+    "8079f0bd6a977980": {
+      "line": 24,
+      "status": "unverified",
+      "what": "buttonAction: the export not checked by running"
+    },
+    "60965a658932edd9": {
+      "line": 26,
+      "status": "unverified",
+      "what": "childrenView: the export not checked by running; childrenView: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "1a476b673161c0ec": {
+      "line": 27,
+      "status": "unverified",
+      "what": "toolbarScope: the export not checked by running; toolbarScope: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "5449dab4d4b24d5b": {
+      "line": 29,
+      "status": "unverified",
+      "what": "formattedProps: the export not checked by running; formattedProps: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "32e8c679ceeb5187": {
+      "line": 31,
+      "status": "unverified",
+      "what": "fallbackProps: the export not checked by running; fallbackProps: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "aad84cc539403866": {
+      "line": 32,
+      "status": "unverified",
+      "what": "stableAttributes: the export not checked by running; stableAttributes: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

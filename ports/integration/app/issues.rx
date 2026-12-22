@@ -1,0 +1,43 @@
+// Issue state, the route, and the actions that change them.
+import pure { fetchIssues, fetchIssue, countIssues } from "./api.js"
+import { saveTitle, createIssue } from "./api.js"
+import type { Issue } from "./api.js"
+
+// the route: which view shows ("list", "issue", "new")
+export source route: string := "list"
+export source filter: string := "open"
+export source issues: Issue[] key id = await fetchIssues(filter)
+export count = await countIssues(filter)
+export source selected: number := 1
+export detail = await fetchIssue(selected)
+export source saveError: string := ""
+export source saved: number := 0
+
+export action go(to: string) { route := to }
+export action setFilter(f: string) { filter := f }
+export action open(id: number) {
+  selected := id
+  route := "issue"
+}
+export action rename(id: number, title: string) {
+  onFlush(() => { saveError := "" })
+  try {
+    await saveTitle(id, title)
+    saved := saved + 1
+    refresh issues
+    refresh detail
+  } catch (e) {
+    onFlush(() => { saveError := e.message })
+  }
+}
+export action add(title: string) {
+  onFlush(() => { saveError := "" })
+  try {
+    let issue = await createIssue(title)
+    refresh issues
+    selected := issue.id
+    route := "issue"
+  } catch (e) {
+    onFlush(() => { saveError := e.message })
+  }
+}

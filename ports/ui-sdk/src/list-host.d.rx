@@ -1,0 +1,28 @@
+export type Owner = import("./host.js").Owner
+export type Slot = import("./host.js").Slot
+export pure fn keyOf(owner: Owner, value: unknown): string
+export pure fn serialized(owner: Owner, value: unknown): string[]
+export pure fn listContent(slot: Slot, body: object): Slot instantiates
+export pure fn isString(entry: unknown): boolean
+export pure fn hasType(...): boolean
+export type User = import("./host.js").User
+export pure fn pageList(props: User): User instantiates
+export pure fn starIndices(max?: number): number[]
+export pure fn monthOffsets(count?: number): number[]
+export component NoHydration(props: { children: View })
+export pure fn itemFile(file: File | undefined): File
+export pure fn groupListener(callback: handler (value: boolean) => void): (value: boolean) => void instantiates
+export pure fn itemPart(owner: import("./host.js").Owner, item: { value: string }): { value: string }
+export component TokenPortal(props: { mount: HTMLElement; children: View })
+export pure fn prepareEditor(owner: Owner, custom: boolean): Owner instantiates
+export pure fn editorHTML(owner: Owner): unknown
+export fn tokenHosts(owner: Owner, changed: handler () => void): VoidFunction
+export pure fn panelLocation(owner: Owner, value: string, revision: number): Element | "inline" | "popup"
+export pure fn presetId(value: unknown): string
+export type ChildCount = import("./list-host.js").ChildCount
+export pure fn childCount(): ChildCount instantiates
+export pure fn markChild(count: ChildCount | null): void instantiates
+export pure fn selectAllKey(group?: string): string
+export fn prepareSelection(owner: Owner): void
+export pure fn placeholderOf(owner: Owner): string | undefined
+export pure fn hasChildren(props: object): boolean

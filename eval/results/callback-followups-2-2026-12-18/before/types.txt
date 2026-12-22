@@ -1,0 +1,27 @@
+BAD  local unsafe given, a function alias                         rust [] 5ms ref [] 18ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import unsafe given, a function alias                        rust [] 4ms ref [] 3ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local unsafe given, an alias of a function alias             rust [] 4ms ref [] 2ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import unsafe given, an alias of a function alias            rust [] 3ms ref [] 2ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local unsafe given, a record alias with a function           rust [] 4ms ref [] 2ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import unsafe given, a record alias with a function          rust [] 4ms ref [] 2ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local unsafe given, an interface with a method               rust [] 3ms ref [] 2ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import unsafe given, an interface with a method              rust [] 4ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+ok   local accepted, as before: given, a type from elsewhere      rust [] 3ms ref [] 1ms
+ok   import accepted, as before: given, a type from elsewhere     rust [] 4ms ref [] 2ms
+ok   local safe given, a data alias                               rust [] 4ms ref [] 1ms
+ok   import safe given, a data alias                              rust [] 4ms ref [] 0ms
+ok   local safe given, an alias of a data alias                   rust [] 3ms ref [] 1ms
+ok   import safe given, an alias of a data alias                  rust [] 4ms ref [] 1ms
+ok   local safe given, literals                                   rust [] 3ms ref [] 1ms
+ok   import safe given, literals                                  rust [] 4ms ref [] 1ms
+BAD  local unsafe source, a record alias with a function          rust [] 4ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import unsafe source, a record alias with a function         rust [] 4ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local unsafe source, an interface with a method              rust [] 4ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import unsafe source, an interface with a method             rust [] 4ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local unsafe source, a function type                         rust [] 4ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import unsafe source, a function type                        rust [] 4ms ref [] 0ms want ["EFFECT_WRITES_OWN_SOURCE"]
+ok   local safe source, a function type                           rust [] 4ms ref [] 1ms
+ok   import safe source, a function type                          rust [] 3ms ref [] 2ms
+ok   local safe source, a record alias, another field             rust [] 3ms ref [] 1ms
+ok   import safe source, a record alias, another field            rust [] 4ms ref [] 1ms
+14 bad of 26

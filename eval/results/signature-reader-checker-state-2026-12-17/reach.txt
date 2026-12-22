@@ -1,0 +1,73 @@
+28 fields {'SymKind': 2, 'Fails': 1, 'Sym': 1, 'Ctx': 2, 'Checker': 214, 'Names': 97, 'Calls': 20, 'Regions': 7, 'Closures': 22, 'Confined': 8, 'Contracts': 1, 'Frames': 5, 'Peeks': 2, 'Report': 7, 'Runs': 9, 'Drops': 17, 'Walk': 20, 'Kept': 5, 'Views': 16, 'Tree': 8}
+methods on Checker by how many of its parts they reach: [(0, 5), (1, 4), (2, 35), (3, 27), (4, 17), (5, 7), (6, 9), (7, 31), (8, 18), (9, 25), (10, 18), (11, 1), (12, 4), (13, 1), (15, 1), (16, 1), (18, 1), (19, 1), (20, 4), (24, 3), (28, 1)]
+check::new   lines 34 calls 0
+stands::field_of   lines 8 calls 0
+stmts::simple_read   lines 12 calls 0
+types::adapted_method   lines 15 calls 0
+types::array_value   lines 23 calls 0
+check::lookup  syms lines 3 calls 201
+check::reg  syms lines 4 calls 43
+editor::capture_sites mut sites lines 4 calls 0
+editor::said mut report lines 4 calls 0
+answers::called  syms,walk lines 8 calls 3
+answers::collect  drops,line lines 5 calls 2
+blocks::outlet_components mut syms,views lines 28 calls 1
+callbacks::read_leaves  regions,syms lines 56 calls 7
+calls::context_caller  calls,regions lines 9 calls 4
+calls::context_input  calls,regions lines 11 calls 2
+calls::record_effect mut calls,line lines 9 calls 2
+check::bind mut model,syms lines 8 calls 15
+check::err mut line,report lines 3 calls 130
+check::err_at mut line,report lines 5 calls 11
+check::err_site mut line,report lines 3 calls 35
+check::import_names_once mut line,report lines 24 calls 1
+check::read mut model,syms lines 4 calls 3
+check::region mut model,regions lines 6 calls 22
+confine::borrow_arguments mut closures,syms lines 28 calls 1
+confine::renders_escape_msg mut line,report lines 7 calls 1
+confine::sink mut confined,line lines 3 calls 6
+confine::updater_positions mut closures,syms lines 21 calls 2
+editor::note_site mut sites,syms lines 12 calls 6
+peeks::keep mut line,peeks lines 8 calls 10
+runs::is_kept  runs,syms lines 12 calls 2
+runs::names_key  regions,syms lines 8 calls 1
+runs::record_via  runs,syms lines 8 calls 4
+runs::sort_of  runs,syms lines 75 calls 5
+stands::record_of  syms,walk lines 21 calls 7
+stmts::check_guess_work mut report,syms lines 19 calls 1
+stores::exported_keeps  kept,syms lines 11 calls 2
+stores::exported_relays  kept,syms lines 13 calls 2
+stores::kept_at  kept,syms lines 23 calls 3
+stores::relay_facts  kept,syms lines 16 calls 2
+template::carried_names  syms,views lines 88 calls 5
+template::factory_tree mut syms,views lines 53 calls 4
+template::factory_values mut syms,views lines 49 calls 2
+template::prop_field  regions,syms lines 11 calls 7
+template::report_content mut line,report lines 4 calls 4
+answers::entering  drops,syms,walk lines 5 calls 2
+blocks::cycles mut line,report,syms lines 21 calls 1
+blocks::err_class mut line,report,syms lines 8 calls 4
+blocks::visit_cycle mut line,report,syms lines 38 calls 2
+check::build_model  model,regions,syms lines 15 calls 0
+check::computed_key mut line,report,syms lines 21 calls 1
+confine::borrow_failure  confined,regions,syms lines 26 calls 1
+confine::borrows  confined,regions,syms lines 43 calls 4
+confine::gives mut closures,confined,syms lines 16 calls 2
+confine::tainted mut closures,confined,syms lines 16 calls 4
+confine::tainted_of mut closures,confined,syms lines 34 calls 1
+effects::osw_direct mut line,report,syms lines 30 calls 2
+effects::own_source_writes mut line,report,syms lines 9 calls 1
+expr::resolve mut line,report,syms lines 18 calls 4
+expr::sided mut line,report,syms lines 40 calls 1
+imports::ctx_of mut line,report,syms lines 18 calls 3
+peeks::escape_comp mut peeks,regions,syms lines 6 calls 3
+snapshots::inst_read mut closures,confined,syms lines 95 calls 7
+snapshots::instance_read mut closures,confined,syms lines 3 calls 3
+snapshots::may_be_instance mut closures,confined,syms lines 15 calls 4
+stands::keeps_list  drops,syms,walk lines 12 calls 2
+stores::instance_mark mut kept,line,syms lines 11 calls 2
+stores::lend mut kept,regions,syms lines 21 calls 2
+template::carried_values mut line,syms,views lines 49 calls 1
+template::forwarded_props mut contracts,syms,views lines 47 calls 1
+waits::region_reads  regions,syms,walk lines 5 calls 2
+waits::region_reads_in  regions,syms,walk lines 16 calls 2

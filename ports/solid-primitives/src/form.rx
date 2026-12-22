@@ -1,0 +1,121 @@
+import { asArray, INTERNAL_OPTIONS, createServerSafeSignal } from "./utils"
+import { pairs } from "./utils-platform.js"
+import { fromPairs } from "./spring-platform.js"
+import { handler } from "./handler.js"
+import { cell } from "./scheduled-platform.js"
+import { fieldsOf, validation, formRules, inputs, submitRef, formData, has, resetListener } from "./form-platform.js"
+export { FormControlContext, createFormControl, createFormControlInput, useFormControl } from "./a11y"
+export type { CreateFormControlProps, CreateFormControlInputProps, FormControlContextValue, FormControlDataSet } from "./a11y"
+export type ValidatorFn<V = string> = import("./contracts/form/index.js").ValidatorFn<V>
+export type FieldConfig<V = string> = import("./contracts/form/index.js").FieldConfig<V>
+export type FieldsConfig = import("./contracts/form/index.js").FieldsConfig
+export type FormField<V = string> = import("./contracts/form/index.js").FormField<V>
+export type FormReturn<C extends FieldsConfig> = import("./contracts/form/index.js").FormReturn<C>
+export type FormConfig<C extends FieldsConfig> = import("./contracts/form/index.js").FormConfig<C>
+
+type ErrorValue = string | null
+type Timing = "change" | "blur" | "submit"
+type Field = { api: FormField<any>; raw: () => ErrorValue; dirty: () => boolean; restore: (value: unknown) => void }
+type Entry = [string, Field]
+type Values<C extends FieldsConfig> = ReturnType<FormReturn<C>["values"]>
+fn shouldAppend(v: unknown): boolean => v !== null && v !== undefined && v !== false
+export fn toFormData(values: Record<string, unknown>): FormData =>
+  formData(pairs(values).filter(pair => shouldAppend(pair[1])))
+fn showError(when: Timing, dirty: () => boolean, touched: () => boolean, submitted: () => boolean): boolean =>
+  when === "change" ? dirty() : when === "blur" ? touched() : submitted()
+fn firstError(validators: any[], value: any): ErrorValue =>
+  validators.reduce((error: ErrorValue, check) => error === null ? check(value) : error, null)
+type Run = { syncError: ErrorValue; epoch: object }
+type Result = { run: Run; message: ErrorValue }
+// Keep the last async message visible during a recheck in the same epoch.
+fn status(run: Run, result: Result | null) =>
+  { error: run.syncError ?? (result && result.run.epoch === run.epoch ? result.message : null),
+    pending: run.syncError === null && result?.run !== run }
+fn field(config: FieldConfig<any>, when: Timing, submitted: () => boolean) {
+  initial = cell(config.initial)
+  baseline = createServerSafeSignal({ value: config.initial }, INTERNAL_OPTIONS)
+  value = createServerSafeSignal(config.initial, INTERNAL_OPTIONS)
+  touched = createServerSafeSignal(false, INTERNAL_OPTIONS)
+  external = createServerSafeSignal<ErrorValue>(null, INTERNAL_OPTIONS)
+  checks = validation(asArray(config.validate), config.initial, peek(value[0]), firstError, status)
+  dirty = value[0]() !== baseline[0]().value
+  raw = checks.error() ?? external[0]()
+  error = showError(config.validateOn ?? when, () => dirty, touched[0], submitted) ? raw : external[0]()
+  setValue = handler((next: any) => {
+    value[1](next)
+    external[1](null)
+  })
+  reset = handler(() => {
+    setValue(initial.read())
+    touched[1](false)
+  })
+  restore = handler((next: any) => {
+    initial.write(next)
+    baseline[1]({ value: next })
+    reset()
+  })
+  api: FormField<any> = { value: value[0], touched: touched[0], error: () => error, pending: checks.pending,
+    setValue, setError: external[1], setTouched: touched[1], reset }
+  { api, raw: () => raw, dirty: () => dirty, restore }
+}
+
+fn fields(entries: Entry[]): any => fromPairs(entries.map(pair => [pair[0], pair[1].api]))
+fn collect(entries: Entry[]): any => fromPairs(entries.map(pair => [pair[0], pair[1].api.value()]))
+fn failures(entries: Entry[]): any =>
+  fromPairs(entries.map(pair => [pair[0], pair[1].raw()]).filter(pair => pair[1] !== null))
+
+export fn createForm<C extends FieldsConfig>(config: FormConfig<C>) {
+  submitted = createServerSafeSignal(false, INTERNAL_OPTIONS)
+  submitting = createServerSafeSignal(false, INTERNAL_OPTIONS)
+  busy = cell(false)
+  byName = fieldsOf(config.fields, config.validateOn ?? "change", peek(submitted[0]), field)
+  entries = pairs(byName)
+  controls: FormReturn<C>["fields"] = fields(entries)
+  values: Values<C> = collect(entries)
+  errors = failures(entries)
+  dirty = entries.some(pair => pair[1].dirty())
+  pending = entries.some(pair => pair[1].api.pending())
+  rules = formRules<Values<C>>(() => values)
+  valid = () => entries.every(pair => pair[1].raw() === null) && !pending && rules.valid()
+
+  setValues = handler((updates: Partial<Values<C>>) => {
+    for (const pair of pairs(updates)) { byName[str(pair[0])]?.api.setValue(pair[1]) }
+  })
+  setError = handler((name: string, error: ErrorValue) => { byName[name]?.api.setError(error) })
+  reset = handler((updates?: Partial<Values<C>>) => {
+    for (const pair of entries) {
+      if (updates && has(updates, pair[0])) pair[1].restore(updates[pair[0]])
+      else pair[1].api.reset()
+    }
+    busy.write(false)
+    submitting[1](false)
+    submitted[1](false)
+  })
+  submit = handler(() => {
+    if (busy.read()) return
+    for (const pair of entries) { pair[1].api.setTouched(true) }
+    submitted[1](true)
+    if (!peek(valid())) return
+    busy.write(true)
+    submitting[1](true)
+    try {
+      await config.onSubmit?.(peek(values))
+    } finally {
+      busy.write(false)
+      submitting[1](false)
+    }
+  })
+  bind = inputs(peek(controls))
+  attach = submitRef(submit)
+  api: FormReturn<C> = { fields: controls, values: () => values, errors: () => errors, dirty: () => dirty,
+    valid, pending: () => pending, submitted: submitted[0], submitting: submitting[0],
+    validate: rules.add, formData: () => toFormData(values), bind, ref: attach, setValues, setError, reset, submit }
+  api
+}
+
+export fn createFormResetListener(element: () => HTMLElement | null | undefined, callback: VoidFunction) {
+  effect (element()) {
+    if ($0) return resetListener($0, callback)
+  }
+  undefined
+}

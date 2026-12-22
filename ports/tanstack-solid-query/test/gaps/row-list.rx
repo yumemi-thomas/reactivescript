@@ -1,0 +1,15 @@
+// G8 fixed (RG-2d): a row list instantiates per element, each row a region
+// kept while its element stays. Rows of RX instances compile.
+export default component App() {
+  fn counter(ref base) {
+    source extra := 0
+    total = base + extra
+    { total }
+  }
+  source ids := [1, 2]
+  rows = for id in ids {
+    c = counter(id)
+    c
+  }
+  <p>{rows.map((r) => r.total).join(",")}</p>
+}

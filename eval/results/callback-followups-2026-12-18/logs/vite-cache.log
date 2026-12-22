@@ -1,0 +1,15 @@
+✓ a first compile
+✓ ...and its dependency
+✓ the entry edited in place, same length and times
+✓ a dependency edited in place, same length and times
+✓ a module with a declaration
+✓ the declaration edited in place, same length and times (its export renamed)
+✓ an import of a file that is not there
+✓ ...once the file appears
+✓ a module imported through a link
+✓ the link retargeted to another file of the same length and times
+✓ identical package entry at first
+✓ identical package entry at second
+✓ an edit after the racy window has passed is still seen (its ctime moved)
+
+13 passed, 0 failed

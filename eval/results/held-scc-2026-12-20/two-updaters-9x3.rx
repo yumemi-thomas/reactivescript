@@ -1,0 +1,27 @@
+export default component App() {
+ source count := 0
+ source other := 0
+ action bump() { count := count + 1 }
+ action quiet() { other := other + 1 }
+ source v0: any := 0
+ source v1: any := 0
+ source v2: any := 0
+ source v3: any := 0
+ source v4: any := 0
+ source v5: any := 0
+ source v6: any := 0
+ source v7: any := 0
+ source v8: any := 0
+ action set0() { v0 := [v1, v2, v3] }
+ action set1() { v1 := [v2, v3, v4] }
+ action set2() { v2 := [v3, v4, v5] }
+ action set3() { v3 := [v4, v5, v6] }
+ action set4() { v4 := [v5, v6, v7] }
+ action set5() { v5 := [v6, v7, v8] }
+ action set6() { v6 := [v7, v8, v0] }
+ action set7() { v7 := [v8, v0, v1] }
+ action set8() { v8 := [v0, v1, v2] }
+ action install() { v1 := prev => [prev, bump]; v1 := prev => [quiet, prev] }
+ effect (count, v0) { if ($0 < 4) { $1[0][0]() } }
+ <button onClick={install}>{count}</button>
+}

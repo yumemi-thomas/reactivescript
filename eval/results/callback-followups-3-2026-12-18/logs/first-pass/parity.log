@@ -1,0 +1,16 @@
+typecheck exit=0 2s
+crate exit=1 42s
+crate-spa exit=1 6s
+crate-whole exit=1 5s
+crate-lower exit=0 5s
+crate-project exit=0 4s
+crate-editor exit=0 4s
+crate-nodes exit=0 76s
+signatures exit=0 2s
+equiv exit=0 2s
+props exit=0 1s
+props-extended exit=0 1s
+handlers exit=0 79s
+bounds exit=0 2s
+soundness exit=0 16s
+focused exit=0 8s

@@ -1,0 +1,5 @@
+export pure fn parseFloat(text: string): number
+export pure fn parseInt(text: string, radix?: number): number
+export pure fn round(input: number): number
+export pure fn ceil(input: number): number
+export pure fn floor(input: number): number

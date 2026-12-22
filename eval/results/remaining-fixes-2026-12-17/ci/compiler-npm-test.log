@@ -1,0 +1,17 @@
+
+> @reactivescript/compiler@0.3.1 test
+> node test/node.mjs
+
+✓ todo.rx (dom): 1 modules
+✓ todo.rx (ssr): 1 modules
+✓ shop/main.rx (universal): 4 modules
+✓ shop/main.rx (dom, client-only): 4 modules
+✓ a missing entry is an error
+✓ a relative JS import stays an ES import
+✓ only cart runtime modules emitted (index.rx, model.rx, shop.rx)
+✓ a draft updater's key is computed once (1 call of next)
+✓ ...run: one call, items [11,20,30]
+✓ dom arrow parameters, typeof and control escapes
+✓ ssr arrow parameters, typeof and control escapes
+✓ repeated helper retains the first callback's effect
+✓ repeated helper retains the second callback's effect

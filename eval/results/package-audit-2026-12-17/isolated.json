@@ -1,0 +1,26 @@
+{
+  "local": {
+    "rust": [
+      "EFFECT_WRITES_OWN_SOURCE"
+    ],
+    "reference": [
+      "EFFECT_WRITES_OWN_SOURCE"
+    ]
+  },
+  "./build/rx-leaf/src/index.rx": {
+    "rust": [],
+    "reference": []
+  },
+  "rx-leaf": {
+    "rust": [],
+    "reference": []
+  },
+  "rx-one": {
+    "rust": [],
+    "reference": []
+  },
+  "rx-two": {
+    "rust": [],
+    "reference": []
+  }
+}

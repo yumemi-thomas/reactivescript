@@ -1,0 +1,26 @@
+ports/solid-primitives
+@rx-ports/solid-primitives built 110 modules (1253 files)
+ports/kobalte
+@rx-ports/kobalte built 62 modules (422 files)
+ports/formisch
+@rx-ports/formisch built 1 modules (19 files)
+ports/ui-sdk
+@rx-ports/ui-sdk built 127 modules (866 files)
+ports/tanstack-solid-query
+@rx-ports/tanstack-solid-query built 6 modules (67 files)
+ports/tanstack-solid-router
+@rx-ports/tanstack-solid-router built 6 modules (164 files)
+packages/edits
+@reactivescript/edits built 1 modules (11 files)
+ports/tracker/packages/domain
+@tracker/domain built 1 modules (12 files)
+ports/tracker/packages/ui
+@tracker/ui built 1 modules (8 files)
+ports/tracker/packages/features
+@tracker/features built 6 modules (41 files)
+examples/packages/forms
+@acme/forms built 2 modules (15 files)
+examples/packages/ui
+@acme/ui built 1 modules (8 files)
+examples/packages/query
+@acme/query built 1 modules (8 files)

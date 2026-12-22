@@ -1,0 +1,20 @@
+// (2026-12-15) The same through an alias of the closure, a closure that calls it, and a record literal's field.
+import { fetchProfile, makeBox } from "./api.js"
+component Editor(props: { name: string }) {
+  a = () => props.name
+  b = a
+  c = () => b()
+  o = { get: () => props.name }
+  box = makeBox(peek(c()))
+  other = makeBox(peek(o.get()))
+  <p class="seed">{box.value}{other.value}</p>
+}
+component Page() {
+  profile = await fetchProfile(1)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

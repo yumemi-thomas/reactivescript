@@ -1,0 +1,138 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "types": "b3e77bff74de",
+    "module list-host.js": "4860f88af28d2476",
+    "probe": "none",
+    "source": "f90499477d80684e",
+    "fixture": "d8bd1f088a607731",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @ui-sdk/core from .": "0.1.0-beta.25"
+  },
+  "rows": {
+    "c20f6af66251ddd1": {
+      "line": 19,
+      "status": "ok",
+      "what": "tokenHosts: subscription delivery and cleanup"
+    },
+    "3b3b5dd5fec810c7": {
+      "line": 23,
+      "status": "unverified",
+      "what": "childCount: instantiates not shown: the call looked for window (as the module loaded), which Node does not have, so its browser path did not run; a browser probe (rx-verify-browser) can run it"
+    },
+    "2c4f24f1881a0f48": {
+      "line": 3,
+      "status": "unverified",
+      "what": "keyOf: the export not checked by running; keyOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "79e64932986117c6": {
+      "line": 4,
+      "status": "unverified",
+      "what": "serialized: the export not checked by running; serialized: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "56ea66e477ccf120": {
+      "line": 5,
+      "status": "unverified",
+      "what": "listContent: the export not checked by running"
+    },
+    "0022cad31ffcf839": {
+      "line": 6,
+      "status": "unverified",
+      "what": "isString: the export not checked by running; isString: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "720d61140fac0a0e": {
+      "line": 7,
+      "status": "unverified",
+      "what": "hasType: the export not checked by running; hasType: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "3afed3b5d9675ae3": {
+      "line": 9,
+      "status": "unverified",
+      "what": "pageList: the export not checked by running"
+    },
+    "acdabab55ce4a0ca": {
+      "line": 10,
+      "status": "unverified",
+      "what": "starIndices: the export not checked by running; starIndices: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "dd78bb2300682cc3": {
+      "line": 11,
+      "status": "unverified",
+      "what": "monthOffsets: the export not checked by running; monthOffsets: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "1a3dcb52916ba7e1": {
+      "line": 12,
+      "status": "unverified",
+      "what": "NoHydration: the export not checked by running"
+    },
+    "c55011ec6c1662fe": {
+      "line": 13,
+      "status": "unverified",
+      "what": "itemFile: the export not checked by running; itemFile: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "93ef017b7bd827e8": {
+      "line": 14,
+      "status": "unverified",
+      "what": "groupListener: the export not checked by running; groupListener: callback callback (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "339d7d0b7314bfe6": {
+      "line": 15,
+      "status": "unverified",
+      "what": "itemPart: the export not checked by running; itemPart: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "82134181237dc080": {
+      "line": 16,
+      "status": "unverified",
+      "what": "TokenPortal: the export not checked by running"
+    },
+    "2721541f85fb4813": {
+      "line": 17,
+      "status": "unverified",
+      "what": "prepareEditor: the export not checked by running"
+    },
+    "254651d10f242a83": {
+      "line": 18,
+      "status": "unverified",
+      "what": "editorHTML: the export not checked by running; editorHTML: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "4b4a850b676f305a": {
+      "line": 20,
+      "status": "unverified",
+      "what": "panelLocation: the export not checked by running; panelLocation: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "ec5732027be42aba": {
+      "line": 21,
+      "status": "unverified",
+      "what": "presetId: the export not checked by running; presetId: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "c1c473eca1450a1d": {
+      "line": 24,
+      "status": "unverified",
+      "what": "markChild: the export not checked by running"
+    },
+    "e46b792bd42e71dc": {
+      "line": 25,
+      "status": "unverified",
+      "what": "selectAllKey: the export not checked by running; selectAllKey: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "fcaa64966057bc92": {
+      "line": 26,
+      "status": "unverified",
+      "what": "prepareSelection: the export not checked by running"
+    },
+    "1161a4a8052f54fa": {
+      "line": 27,
+      "status": "unverified",
+      "what": "placeholderOf: the export not checked by running; placeholderOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "dc359974c9d53f13": {
+      "line": 28,
+      "status": "unverified",
+      "what": "hasChildren: the export not checked by running; hasChildren: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

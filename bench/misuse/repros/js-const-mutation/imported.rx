@@ -1,0 +1,5 @@
+// the same on a value imported from another RX module
+import { shared } from "./shared.rx"
+export default component App() {
+  <p>{shared.reverse().join(", ")}</p>
+}

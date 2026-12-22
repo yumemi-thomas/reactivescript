@@ -1,0 +1,2 @@
+500 schedules from seed 5001 (production build), 2.5 s: {"steps":20772,"held":9420,"hungSaves":535,"hungReads":235,"hungLists":372,"lateLists":230,"broughtBack":360,"afterFailing":36,"refused":1926,"accepted":2130,"failedReads":487,"aheadOfServer":573,"refusedShown":0,"failureHidden":0,"restWrong":0}
+  ✓ 0 of them wrong

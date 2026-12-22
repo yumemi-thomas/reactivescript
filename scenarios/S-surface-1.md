@@ -81,3 +81,30 @@ export default component App() {
 ```
 
 E-4 / DV-6: a snapshot must be written as one — `source email := peek(form.email)`.
+
+```rx
+-- accept
+fn three() => 3
+fn plus(n: number) => n + three()
+export default component App() {
+  start = plus(1)
+  source count := start
+  <p>{count}</p>
+}
+```
+
+E-4: a `fn` with no declarations of its own answers what its arguments and the names in its result give it. Here they
+are fixed, so `start` is a constant and the seed reads nothing that changes.
+
+```rx
+-- reject: SNAPSHOT_INITIALIZER
+source total := 1
+fn plus(n: number) => n + total
+export default component App() {
+  start = plus(1)
+  source count := start
+  <p>{count}</p>
+}
+```
+
+The same `fn` naming a source: `count` would keep its first value of `total`.

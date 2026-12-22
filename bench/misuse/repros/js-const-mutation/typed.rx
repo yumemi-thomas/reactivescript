@@ -1,0 +1,5 @@
+// the same with the constant declared `string[]`
+import { typed } from "./list.js"
+export default component App() {
+  <p>{typed.reverse().join(", ")}</p>
+}

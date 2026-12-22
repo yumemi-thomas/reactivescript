@@ -144,3 +144,22 @@ pub fn misnested_inside(anc: &[String], s: &Shape) -> Option<String> {
     }
     None
 }
+
+/// SV-7d's words (MO-9b; a JS component's, MO-11a).
+pub fn content_shape_of(s: Option<&str>) -> Result<Shape, String> {
+    let mut sh = Shape::default();
+    let Some(s) = s else { return Ok(sh) };
+    for p in s.split(';').map(crate::text::js_trim).filter(|x| !x.is_empty()) {
+        let ws: Vec<String> = p.split(char::is_whitespace).filter(|x| !x.is_empty()).map(String::from).collect();
+        let (w, rest) = (ws[0].as_str(), ws[1..].to_vec());
+        match w {
+            "roots" => sh.roots = rest,
+            "closes-p" if rest.is_empty() => sh.closes_p = true,
+            "a" if rest.is_empty() => sh.a = true,
+            "form" if rest.is_empty() => sh.form = true,
+            "children-at" => sh.children_at.push(rest),
+            _ => return Err(format!("shape: {}", p)),
+        }
+    }
+    Ok(sh)
+}

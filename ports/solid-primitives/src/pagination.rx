@@ -1,0 +1,108 @@
+import type { Controls, Page } from "./pagination-platform.js"
+import { access, buttons, defaultCount, half, numeric, range, scrolling, show } from "./pagination-platform.js"
+
+type Maybe<T> = T | (() => T)
+type Visible = boolean | ((page: number, pages: number) => boolean)
+type Content = import("@solidjs/web").JSX.Element
+type Token = number | string
+export type PaginationOptions = {
+  pages: number
+  maxPages?: number
+  initialPage?: number
+  jumpPages?: number
+  showPrev?: Visible
+  showNext?: Visible
+  prevContent?: Content
+  nextContent?: Content
+  prevAriaLabel?: string
+  nextAriaLabel?: string
+  showFirst?: Visible
+  showLast?: Visible
+  firstContent?: Content
+  lastContent?: Content
+  firstAriaLabel?: string
+  lastAriaLabel?: string
+  showEllipsis?: Visible
+  ellipsisContent?: () => Content
+}
+export type PaginationProps = ReturnType<Controls["button"]>[]
+export PAGINATION_DEFAULTS = {
+  pages: 1, maxPages: 10, showDisabled: true, showFirst: true, showPrev: true, showNext: true, showLast: true,
+  firstContent: "|<", prevContent: "<", nextContent: ">", lastContent: ">|", firstAriaLabel: "First page",
+  prevAriaLabel: "Previous page", nextAriaLabel: "Next page", lastAriaLabel: "Last page", ellipsisContent: "..."
+}
+
+fn min(a: number, b: number): number => a < b ? a : b
+fn max(a: number, b: number): number => a > b ? a : b
+fn clamp(page: number, pages: number): number => max(1, min(page, pages))
+fn segment<T>(items: T[], page: number, limit: number): T[] =>
+  items.slice((page - 1) * limit, min(items.length, page * limit))
+fn retain<T>(previous: T[], next: T[]): T[] =>
+  previous.length === next.length && range(previous.length).every(i => previous[i] === next[i]) ? previous : next
+
+export fn createSegment<T>(items: Maybe<T[]>, limit: Maybe<number>, page: () => number) {
+  rows: T[] = retain(pre rows -> [], segment(access(items), page(), access(limit)))
+  rows
+}
+
+type Resolved = Omit<PaginationOptions, "ellipsisContent"> & { ellipsisContent: Content | (() => Content) }
+type ButtonInfo = { content: Content; page?: number; disabled?: boolean; label?: string }
+fn fixed(page: number, content: Content, label: string | undefined, disabled: boolean): ButtonInfo =>
+  { page, content, label, disabled }
+fn jump(page: number, delta: number, pages: number): ButtonInfo =>
+  { page: clamp(page + delta, pages), content: (delta > 0 ? "+" : "") + str(delta),
+    disabled: page + delta < 0 || page + delta > pages }
+fn describe(token: Token, p: number, o: Resolved): ButtonInfo =>
+  numeric(token) ? { page: token, content: str(token) } :
+  token === "first" ? fixed(1, o.firstContent, o.firstAriaLabel, p <= 1) :
+  token === "prev" ? fixed(max(p - 1, 1), o.prevContent, o.prevAriaLabel, p <= 1) :
+  token === "next" ? fixed(min(p + 1, o.pages), o.nextContent, o.nextAriaLabel, p >= o.pages) :
+  token === "last" ? fixed(o.pages, o.lastContent, o.lastAriaLabel, p >= o.pages) :
+  token === "ellipsis" ? { content: access(o.ellipsisContent) } :
+  jump(p, (o.jumpPages ?? 0) * (token === "jumpPrev" ? -1 : 1), o.pages)
+fn command(key: string, page: number, target: number, pages: number): number | undefined =>
+  key === "ArrowLeft" ? page - 1 : key === "ArrowRight" ? page + 1 :
+  key === "Home" ? 1 : key === "End" ? pages :
+  key === "Space" || key === "Return" ? target : undefined
+
+fn part(yes: boolean, token: Token): Token[] => yes ? [token] : []
+fn enabled(flag: Visible | undefined, page: number, count: number): boolean => show(flag, page, count) !== false
+fn windowed(start: number, end: number, first: boolean, last: boolean, count: number): Token[] =>
+  [...(first ? [1, "ellipsis"] : []),
+    ...range(max(0, end - start - (first ? 2 : 0) - (last ? 2 : 0))).map(i => start + i + (first ? 3 : 1)),
+    ...(last ? ["ellipsis", count] : [])]
+fn layout(o: Resolved, p: number, start: number, end: number, ellipsis: boolean): Token[] =>
+  [...part(!ellipsis && enabled(o.showFirst, p, o.pages), "first"),
+    ...part(!!o.jumpPages, "jumpPrev"), ...part(enabled(o.showPrev, p, o.pages), "prev"),
+    ...windowed(start, end, ellipsis && start > 0,
+      ellipsis && end < o.pages && (end < o.pages - 1 || p < end - 1), o.pages),
+    ...part(enabled(o.showNext, p, o.pages), "next"), ...part(!!o.jumpPages, "jumpNext"),
+    ...part(!ellipsis && enabled(o.showLast, p, o.pages), "last")]
+
+type Pager = [() => PaginationProps, () => number, import("solid-js").Setter<number>]
+fn packed(props: () => PaginationProps, model: Controls): Pager => [props, model.current, model.setPage]
+
+export fn createPagination(options?: Maybe<PaginationOptions>) {
+  opts = { ...PAGINATION_DEFAULTS, ...access(options) }
+  model = buttons(peek(opts.initialPage) || 1, () => opts, clamp, describe, command)
+  page = model.current()
+  limit = min(opts.pages, opts.maxPages ?? 10)
+  start = min(opts.pages - limit, max(1, page - half(limit)) - 1)
+  tokens = layout(opts, page, start, start + limit, !!show(opts.showEllipsis, page, opts.pages))
+  props = tokens.map(model.button)
+  result = packed(() => props, model)
+  result
+}
+
+export type InfiniteScrollPage<T> = Page<T>
+fn pageKeys(count: number, generation: number): string[] =>
+  range(count).map(index => str(generation) + ":" + str(index))
+fn settled(index: number, length: number, count: number): string =>
+  length === 0 ? "end" : index === count - 1 ? "observe" : "keep"
+fn advance(intersects: boolean, end: boolean, page: Page<unknown> | undefined): boolean =>
+  intersects && !end && !!page && !page.fetching() && !page.error()
+
+export fn createInfiniteScroll<T>(fetcher: (page: number) => Promise<T[]>, options?: { initialPageCount?: number }) {
+  result = scrolling(fetcher, options?.initialPageCount ?? defaultCount, pageKeys, settled, advance)
+  result
+}

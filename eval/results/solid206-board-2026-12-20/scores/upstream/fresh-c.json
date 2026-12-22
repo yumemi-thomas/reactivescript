@@ -1,0 +1,14 @@
+{
+  "stack": "upstream",
+  "id": "fresh-c",
+  "check": {
+    "ok": false,
+    "out": "$DESKS/eval/work/upstream/fresh-c/src/main.rx:327:12: error PARSE [CSS-1] CSS-1: a <style> takes no attributes: `<style>…</style>` near 'type=\"text/css\">{`'\n",
+    "ms": 22
+  },
+  "build": {
+    "ok": false,
+    "stage": "compile",
+    "output": "$DESKS/eval/work/upstream/fresh-c/src/main.rx:327:12: error PARSE [CSS-1] CSS-1: a <style> takes no attributes: `<style>…</style>` near 'type=\"text/css\">{`'\n"
+  }
+}

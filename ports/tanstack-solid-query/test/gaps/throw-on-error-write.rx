@@ -1,0 +1,14 @@
+// The host calls a function `throwOnError` inside a render effect's computation
+// (src/mutation-host.d.rx narrows the position to that field, with no
+// `handler`): a closure that writes there is refused.
+import { QueryClientProvider, useMutation } from "@rx-ports/tanstack-solid-query"
+import { fetchIt } from "./api.js"
+component M() {
+  source seen := 0
+  m = useMutation({ mutationFn: (v: number) => fetchIt(v), throwOnError: (e: any) => { seen := seen + 1
+    return false } })
+  <button onClick={() => { m.mutate(1) }}>{seen}</button>
+}
+export default component App(props: { client: any }) {
+  <QueryClientProvider client={props.client}><M /></QueryClientProvider>
+}

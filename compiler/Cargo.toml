@@ -21,13 +21,15 @@ path = "src/main.rs"
 node = ["dep:napi", "dep:napi-derive"]
 
 [dependencies]
+rustc-hash = "2"
 indexmap = "2"
 regex = "1"
+sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 # CP-1b: Solid's compiler, at the commit ref/ runs on (ref/SOLID_NEXT), and the Oxc release it is built against (CP-1c:
 # the program crosses the seam, so the versions must match)
-solidjs-compiler = { git = "https://github.com/solidjs/solid", rev = "7f86b2dee029a82be946918fcaa248ce52d1a96d", default-features = false }
+solidjs-compiler = { git = "https://github.com/solidjs/solid", rev = "f61fcd272b46533530c76d9db920ddfad2047a42", default-features = false }
 oxc_allocator = "0.144"
 oxc_ast = "0.144"
 oxc_span = "0.144"
@@ -38,6 +40,9 @@ napi-derive = { version = "=3.6.3", optional = true }
 
 [build-dependencies]
 napi-build = "=2.4.1"   # held with napi and napi-derive: the WASI build's emnapi setup (build.rs) is written for this set
+
+[dev-dependencies]
+proc-macro2 = "1"   # tests/layers.rs reads the sources as Rust tokens
 
 [profile.release]
 debug = false

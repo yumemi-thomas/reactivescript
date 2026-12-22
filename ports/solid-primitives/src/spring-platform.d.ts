@@ -1,0 +1,11 @@
+import type { Spring, UnownedSpring, WidenSpringTarget, SpringOptions } from "./spring.js";
+export function absolute(value: number): number;
+export function array(value: unknown): boolean;
+export function date(time: number): Date;
+export function isDate(value: unknown): boolean;
+export function fail(type: string): never;
+export function numeric(value: unknown): number;
+export function fromPairs(pairs: unknown[][]): Record<string, unknown>;
+export function machine<T>(initial: T, options: () => SpringOptions | undefined, rules: object): UnownedSpring<WidenSpringTarget<T>>;
+export function owned<T>(spring: UnownedSpring<WidenSpringTarget<T>>): Spring<WidenSpringTarget<T>>;
+export function watch<T>(read: () => T, spring: Spring<WidenSpringTarget<T>>): void;

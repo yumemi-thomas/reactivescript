@@ -1,0 +1,315 @@
+{
+  "compiler": "92bb672572066582fe05157eb24773bf9e18c268b63fe6818ab907eb9189b15e",
+  "sources": {
+    "before": {
+      "generate.js": "c888e9efd0b6d6f76554258135e5983b432ed2e581f2076d09fd3c9fb2ce7678",
+      "rxc.js": "5324756e9e63e5ea9aef9c83018afef12458ccab7eccd309d3033dd37123a053",
+      "declare.js": "7c517bb418c8b45afc62b9d6b2bf1318c6385f33da6d2a0a1b2ba752b3ab4aab"
+    },
+    "current": {
+      "generate.js": "3510684293bfda28c3b5946bc540cdaf435d6b27e271825d6c83955ee5e6ac21",
+      "rxc.js": "b221b174d6c973db993653335feb957a6ad31868f4f85c011e7357df5bac8c6e",
+      "declare.js": "f5562a13a023d4cb41162f3a78dbce382f671d3a0acb7e9c43796c83281bf824"
+    }
+  },
+  "equality": {
+    "cold": {
+      "states": {
+        "written": 59
+      },
+      "bytes": "0a203bdb800533b795355608d342ccaf5bc09b8ede66a7bb0e54af6ec36d4491"
+    },
+    "warm": {
+      "states": {
+        "current": 59
+      },
+      "bytes": "0a203bdb800533b795355608d342ccaf5bc09b8ede66a7bb0e54af6ec36d4491"
+    },
+    "watch": {
+      "states": {
+        "current": 59
+      },
+      "bytes": "0a203bdb800533b795355608d342ccaf5bc09b8ede66a7bb0e54af6ec36d4491",
+      "watched": 1054,
+      "paths": "c2c51eff768a48e004e470e4844c2a12844c2b22f489df58f1fea567de621356"
+    },
+    "check": {
+      "check": "fe3954485a9c5e9aa00d8d8301012c2030419f5ac5e6bd1a54582143f2c56827"
+    },
+    "prepared": {
+      "check": "fe3954485a9c5e9aa00d8d8301012c2030419f5ac5e6bd1a54582143f2c56827"
+    }
+  },
+  "medians": {
+    "before": {
+      "cold": {
+        "wallMs": 3312.03,
+        "cpuMs": 6460.01
+      },
+      "warm": {
+        "wallMs": 1211.0,
+        "cpuMs": 2402.31
+      },
+      "watch": {
+        "wallMs": 1920.35,
+        "cpuMs": 3505.04
+      },
+      "check": {
+        "wallMs": 1460.44,
+        "cpuMs": 2656.65
+      },
+      "prepared": {
+        "wallMs": 249.96,
+        "cpuMs": 247.91
+      }
+    },
+    "current": {
+      "cold": {
+        "wallMs": 2172.69,
+        "cpuMs": 5229.53
+      },
+      "warm": {
+        "wallMs": 674.6,
+        "cpuMs": 1682.44
+      },
+      "watch": {
+        "wallMs": 1368.97,
+        "cpuMs": 2775.19
+      },
+      "check": {
+        "wallMs": 926.49,
+        "cpuMs": 1946.57
+      },
+      "prepared": {
+        "wallMs": 249.76,
+        "cpuMs": 247.69
+      }
+    }
+  },
+  "samples": {
+    "before": {
+      "cold": [
+        {
+          "wallMs": 3312.03,
+          "cpuMs": 6448.77
+        },
+        {
+          "wallMs": 3308.46,
+          "cpuMs": 6460.01
+        },
+        {
+          "wallMs": 3309.86,
+          "cpuMs": 6447.94
+        },
+        {
+          "wallMs": 3333.55,
+          "cpuMs": 6469.52
+        },
+        {
+          "wallMs": 3314.19,
+          "cpuMs": 6494.9
+        }
+      ],
+      "warm": [
+        {
+          "wallMs": 1210.53,
+          "cpuMs": 2408.26
+        },
+        {
+          "wallMs": 1208.45,
+          "cpuMs": 2391.9
+        },
+        {
+          "wallMs": 1215.15,
+          "cpuMs": 2402.31
+        },
+        {
+          "wallMs": 1211.0,
+          "cpuMs": 2398.17
+        },
+        {
+          "wallMs": 1213.11,
+          "cpuMs": 2408.36
+        }
+      ],
+      "watch": [
+        {
+          "wallMs": 1921.14,
+          "cpuMs": 3508.09
+        },
+        {
+          "wallMs": 1930.03,
+          "cpuMs": 3491.95
+        },
+        {
+          "wallMs": 1847.64,
+          "cpuMs": 3384.49
+        },
+        {
+          "wallMs": 1920.16,
+          "cpuMs": 3506.62
+        },
+        {
+          "wallMs": 1920.35,
+          "cpuMs": 3505.04
+        }
+      ],
+      "check": [
+        {
+          "wallMs": 1455.25,
+          "cpuMs": 2642.53
+        },
+        {
+          "wallMs": 1460.44,
+          "cpuMs": 2656.65
+        },
+        {
+          "wallMs": 1477.28,
+          "cpuMs": 2672.35
+        },
+        {
+          "wallMs": 1474.56,
+          "cpuMs": 2672.19
+        },
+        {
+          "wallMs": 1458.39,
+          "cpuMs": 2656.07
+        }
+      ],
+      "prepared": [
+        {
+          "wallMs": 249.96,
+          "cpuMs": 247.91
+        },
+        {
+          "wallMs": 250.74,
+          "cpuMs": 248.74
+        },
+        {
+          "wallMs": 250.13,
+          "cpuMs": 247.99
+        },
+        {
+          "wallMs": 248.08,
+          "cpuMs": 245.92
+        },
+        {
+          "wallMs": 248.92,
+          "cpuMs": 246.81
+        }
+      ]
+    },
+    "current": {
+      "cold": [
+        {
+          "wallMs": 2172.69,
+          "cpuMs": 5211.91
+        },
+        {
+          "wallMs": 2181.59,
+          "cpuMs": 5230.26
+        },
+        {
+          "wallMs": 2166.36,
+          "cpuMs": 5223.88
+        },
+        {
+          "wallMs": 2182.56,
+          "cpuMs": 5265.91
+        },
+        {
+          "wallMs": 2158.86,
+          "cpuMs": 5229.53
+        }
+      ],
+      "warm": [
+        {
+          "wallMs": 686.36,
+          "cpuMs": 1703.74
+        },
+        {
+          "wallMs": 674.6,
+          "cpuMs": 1682.44
+        },
+        {
+          "wallMs": 672.75,
+          "cpuMs": 1676.21
+        },
+        {
+          "wallMs": 674.33,
+          "cpuMs": 1681.86
+        },
+        {
+          "wallMs": 676.58,
+          "cpuMs": 1700.53
+        }
+      ],
+      "watch": [
+        {
+          "wallMs": 1362.42,
+          "cpuMs": 2764.14
+        },
+        {
+          "wallMs": 1371.63,
+          "cpuMs": 2773.39
+        },
+        {
+          "wallMs": 1374.92,
+          "cpuMs": 2775.39
+        },
+        {
+          "wallMs": 1368.97,
+          "cpuMs": 2775.19
+        },
+        {
+          "wallMs": 1367.86,
+          "cpuMs": 2787.99
+        }
+      ],
+      "check": [
+        {
+          "wallMs": 937.98,
+          "cpuMs": 1951.69
+        },
+        {
+          "wallMs": 930.7,
+          "cpuMs": 1956.17
+        },
+        {
+          "wallMs": 924.25,
+          "cpuMs": 1933.9
+        },
+        {
+          "wallMs": 922.37,
+          "cpuMs": 682.48
+        },
+        {
+          "wallMs": 926.49,
+          "cpuMs": 1946.57
+        }
+      ],
+      "prepared": [
+        {
+          "wallMs": 248.2,
+          "cpuMs": 246.08
+        },
+        {
+          "wallMs": 249.76,
+          "cpuMs": 247.69
+        },
+        {
+          "wallMs": 248.65,
+          "cpuMs": 246.49
+        },
+        {
+          "wallMs": 252.31,
+          "cpuMs": 250.17
+        },
+        {
+          "wallMs": 255.26,
+          "cpuMs": 253.14
+        }
+      ]
+    }
+  }
+}

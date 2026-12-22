@@ -1,0 +1,130 @@
+[
+  {
+    "id": "desk-1e4b2a",
+    "block": 1,
+    "arm": "react",
+    "task": "grants",
+    "phase": "author",
+    "prompt": "Independent application authoring exercise. Your entire project is DIR/desk-1e4b2a . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and implement the application in idiomatic React 19 TSX in main.tsx with local helpers as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-ec3a2e",
+    "block": 1,
+    "arm": "frozen",
+    "task": "archive",
+    "phase": "author",
+    "prompt": "Independent application authoring exercise. Your entire project is DIR/desk-ec3a2e . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and implement the application in idiomatic ReactiveScript in main.rx with local helpers or rx-types declarations as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-071a7d",
+    "block": 2,
+    "arm": "solid",
+    "task": "grants",
+    "phase": "maintain",
+    "prompt": "Independent application maintenance exercise. Your entire project is DIR/desk-071a7d . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and modify the supplied application in idiomatic Solid 2 TSX in main.tsx with local helpers as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-0e6e36",
+    "block": 2,
+    "arm": "ready",
+    "task": "archive",
+    "phase": "maintain",
+    "prompt": "Independent application maintenance exercise. Your entire project is DIR/desk-0e6e36 . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and modify the supplied application in idiomatic ReactiveScript in main.rx with local helpers or rx-types declarations as appropriate. The installed public types and local guide/ are available. Start with guide/app.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-8331ec",
+    "block": 3,
+    "arm": "ready",
+    "task": "grants",
+    "phase": "author",
+    "prompt": "Independent application authoring exercise. Your entire project is DIR/desk-8331ec . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and implement the application in idiomatic ReactiveScript in main.rx with local helpers or rx-types declarations as appropriate. The installed public types and local guide/ are available. Start with guide/app.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-10e8e0",
+    "block": 3,
+    "arm": "react",
+    "task": "archive",
+    "phase": "author",
+    "prompt": "Independent application authoring exercise. Your entire project is DIR/desk-10e8e0 . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and implement the application in idiomatic React 19 TSX in main.tsx with local helpers as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-6bcc37",
+    "block": 4,
+    "arm": "frozen",
+    "task": "grants",
+    "phase": "maintain",
+    "prompt": "Independent application maintenance exercise. Your entire project is DIR/desk-6bcc37 . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and modify the supplied application in idiomatic ReactiveScript in main.rx with local helpers or rx-types declarations as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-1fb6ea",
+    "block": 4,
+    "arm": "solid",
+    "task": "archive",
+    "phase": "maintain",
+    "prompt": "Independent application maintenance exercise. Your entire project is DIR/desk-1fb6ea . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and modify the supplied application in idiomatic Solid 2 TSX in main.tsx with local helpers as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-5630a1",
+    "block": 5,
+    "arm": "frozen",
+    "task": "grants",
+    "phase": "author",
+    "prompt": "Independent application authoring exercise. Your entire project is DIR/desk-5630a1 . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and implement the application in idiomatic ReactiveScript in main.rx with local helpers or rx-types declarations as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-a8edac",
+    "block": 5,
+    "arm": "solid",
+    "task": "archive",
+    "phase": "author",
+    "prompt": "Independent application authoring exercise. Your entire project is DIR/desk-a8edac . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and implement the application in idiomatic Solid 2 TSX in main.tsx with local helpers as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-a5e5eb",
+    "block": 6,
+    "arm": "ready",
+    "task": "grants",
+    "phase": "maintain",
+    "prompt": "Independent application maintenance exercise. Your entire project is DIR/desk-a5e5eb . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and modify the supplied application in idiomatic ReactiveScript in main.rx with local helpers or rx-types declarations as appropriate. The installed public types and local guide/ are available. Start with guide/app.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-baa675",
+    "block": 6,
+    "arm": "react",
+    "task": "archive",
+    "phase": "maintain",
+    "prompt": "Independent application maintenance exercise. Your entire project is DIR/desk-baa675 . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and modify the supplied application in idiomatic React 19 TSX in main.tsx with local helpers as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-93c738",
+    "block": 7,
+    "arm": "solid",
+    "task": "grants",
+    "phase": "author",
+    "prompt": "Independent application authoring exercise. Your entire project is DIR/desk-93c738 . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and implement the application in idiomatic Solid 2 TSX in main.tsx with local helpers as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-17aa53",
+    "block": 7,
+    "arm": "ready",
+    "task": "archive",
+    "phase": "author",
+    "prompt": "Independent application authoring exercise. Your entire project is DIR/desk-17aa53 . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and implement the application in idiomatic ReactiveScript in main.rx with local helpers or rx-types declarations as appropriate. The installed public types and local guide/ are available. Start with guide/app.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-9ea31f",
+    "block": 8,
+    "arm": "react",
+    "task": "grants",
+    "phase": "maintain",
+    "prompt": "Independent application maintenance exercise. Your entire project is DIR/desk-9ea31f . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and modify the supplied application in idiomatic React 19 TSX in main.tsx with local helpers as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  },
+  {
+    "id": "desk-375750",
+    "block": 8,
+    "arm": "frozen",
+    "task": "archive",
+    "phase": "maintain",
+    "prompt": "Independent application maintenance exercise. Your entire project is DIR/desk-375750 . Work only in this scratch project, never the checkout. First command cd there and run node check.mjs begin before reading the brief, guides or code. Then read BRIEF.md and modify the supplied application in idiomatic ReactiveScript in main.rx with local helpers or rx-types declarations as appropriate. The installed public types and local guide/ are available. Start with guide/language.md and consult other local guide files as useful. No other contexts, internet, delegation, past solutions, generated output, hidden checks or harness inspection. Edit only app source or local declarations. No config, dependency or test changes, suppressions or bypasses. Use only node check.mjs to check your work. It runs strict ES2022 types, production build and one public smoke. Iterate as necessary. Aim to seal within 300 seconds and 10 checks from begin. Finish by running node check.mjs seal even if stuck. Then provide a short note on the biggest obstacle, any limits and guide files used. Do not edit anything after seal."
+  }
+]

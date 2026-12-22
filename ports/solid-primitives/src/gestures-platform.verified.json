@@ -1,0 +1,39 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module gestures-platform.js": "97194f037e952cde",
+    "probe": "none",
+    "fixture": "2c051369868e19a2",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "31b105a72c7a6110": {
+      "line": 2,
+      "status": "ok",
+      "what": "listen: delivery outside tracking, cancellation and disposal"
+    },
+    "b8f20c6be8c64944": {
+      "line": 1,
+      "status": "unverified",
+      "what": "attach: the export not checked by running; attach: callback down (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; attach: callback move (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; attach: callback up (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "e281aba26e23e17f": {
+      "line": 3,
+      "status": "unverified",
+      "what": "now: the export not checked by running"
+    },
+    "dfe9f324c50f4786": {
+      "line": 4,
+      "status": "unverified",
+      "what": "hypot: the export not checked by running; hypot: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "6e9a7be54e246fed": {
+      "line": 5,
+      "status": "unverified",
+      "what": "degrees: the export not checked by running; degrees: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

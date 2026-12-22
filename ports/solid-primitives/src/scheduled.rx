@@ -1,0 +1,103 @@
+import { invoke, closingTimer, arm, callable, cell, deferred, invalidation, server } from "./scheduled-platform.js"
+
+export type Scheduled<A extends unknown[]> = ((...args: A) => void) & { clear: VoidFunction }
+type Callback<A extends unknown[]> = (...args: A) => void
+export type ScheduleCallback = <A extends unknown[]>(callback: Callback<A>, wait?: number) => Scheduled<A>
+export type ScheduleEdgeOptions = { leading?: false; trailing?: true } | { leading: true; trailing?: boolean }
+export type MaxWaitOptions = { maxWait?: number }
+
+// Debounce replaces the timer. Throttle and idle replace only the arguments.
+fn timer<A extends unknown[]>(callback: Callback<A>, wait: number | undefined, restart: boolean, idle: boolean) {
+  cancel = cell<VoidFunction | undefined>(undefined)
+  saved = cell<A | undefined>(undefined)
+  trigger = callable<A>((args: A) => {
+    if (server) return
+    saved.write(args)
+    if (cancel.read() && !restart) return
+    cancel.read()?.()
+    cancel.write(arm(() => {
+      let list = saved.read()
+      cancel.write(undefined)
+      saved.write(undefined)
+      if (list) invoke(callback, list)
+    }, wait, idle))
+  }, () => {
+    cancel.read()?.()
+    cancel.write(undefined)
+    saved.write(undefined)
+  })
+  trigger
+}
+export fn debounce<A extends unknown[]>(callback: handler Callback<A>, wait?: number) {
+  trigger = timer(callback, wait, true, false)
+  trigger
+}
+export fn throttle<A extends unknown[]>(callback: handler Callback<A>, wait?: number) {
+  trigger = timer(callback, wait, false, false)
+  trigger
+}
+export fn scheduleIdle<A extends unknown[]>(callback: handler Callback<A>, maxWait?: number) {
+  trigger = timer(callback, maxWait, false, true)
+  trigger
+}
+
+fn edges<A extends unknown[]>(schedule: ScheduleCallback, callback: Callback<A>, wait: number | undefined, trailing: boolean) {
+  count = cell(0)
+  end = closingTimer(schedule, (args: A) => {
+    let repeat = trailing && count.read() > 1
+    count.write(0)
+    if (repeat) invoke(callback, args)
+  }, wait, trailing)
+  trigger = callable<A>((args: A) => {
+    if (server) {
+      if (count.read()) return
+      count.write(1)
+      invoke(callback, args)
+      return
+    }
+    if (!count.read()) invoke(callback, args)
+    count.write(count.read() + 1)
+    if (trailing) end?.(args)
+    else end?.()
+  }, () => {
+    if (server) return
+    count.write(0)
+    end?.clear()
+  })
+  trigger
+}
+export fn leading<A extends unknown[]>(schedule: ScheduleCallback, callback: Callback<A>, wait?: number) {
+  trigger = edges(schedule, callback, wait, false)
+  trigger
+}
+export fn leadingAndTrailing<A extends unknown[]>(schedule: ScheduleCallback, callback: Callback<A>, wait?: number) {
+  trigger = edges(schedule, callback, wait, true)
+  trigger
+}
+
+export fn createScheduled(schedule: (callback: VoidFunction) => VoidFunction) {
+  read = invalidation(schedule, (listeners: number) => listeners > 0)
+  read
+}
+
+type Options = { leading: boolean; trailing: boolean; maxWait?: number }
+fn step(options: Options, open: boolean, same: boolean) => {
+  reset: same,
+  schedule: open || !same,
+  limit: !same && options.trailing ? options.maxWait : undefined,
+  publish: same || (!open && options.leading),
+  pending: !same && options.trailing && (open || !options.leading)
+}
+fn derived<T>(input: () => T, wait: number, restart: boolean, options: Options) {
+  trigger = timer<[(value: T) => void, T]>((emit, value) => emit(value), wait, restart, false)
+  read = deferred<T>(input, peek(trigger), options, (open: boolean, same: boolean) => step(options, open, same))
+  read
+}
+export fn createDebounced<T>(input: () => T, wait: number, options?: ScheduleEdgeOptions & MaxWaitOptions) {
+  read = derived(input, wait, true, { leading: options?.leading ?? false, trailing: options?.trailing ?? true, maxWait: options?.maxWait })
+  read
+}
+export fn createThrottled<T>(input: () => T, wait: number, options?: ScheduleEdgeOptions) {
+  read = derived(input, wait, false, { leading: options?.leading ?? false, trailing: options?.trailing ?? true })
+  read
+}

@@ -1,0 +1,10 @@
+import makeModule from "@rx-ports/solid-primitives/analytics";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const AnalyticsProvider = api.AnalyticsProvider();
+export const createAnalytics = (...args) => api.createAnalytics(...args)();
+export const createAnalyticsGuard = (...args) => api.createAnalyticsGuard(...args)();
+export const createServerPlugin = api.createServerPlugin;
+export const makeAnalytics = (...args) => api.makeAnalytics(...args)();
+export const makeAnalyticsGuard = (...args) => api.makeAnalyticsGuard(...args)();
+export const useAnalytics = (...args) => api.useAnalytics(...args)();

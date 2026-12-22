@@ -1,0 +1,6 @@
+
+> soundness
+> node --experimental-strip-types soundness.ts
+
+
+852/852 soundness controls: no refusal missed, the crate and ref/ alike (634 unsafe programs refused, 118 of them by a restriction alone; valid programs refused as known-refusals.json lists: 64 for how they are written, 40 wrongly; 9 not ReactiveScript)

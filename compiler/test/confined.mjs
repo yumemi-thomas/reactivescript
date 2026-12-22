@@ -98,9 +98,12 @@ const draft = async (name, body, after) => {
   check(`…and what left the callback is read after the library took its draft back: ${JSON.stringify(got)}`, !threw && got !== false, threw?.message ?? got);
   await h.close();
 };
-await draft("rows a forEach callback kept", 'let kept = []; setTodos((d) => { d.items.forEach((row) => { kept.push(row) }) }); sink("row", kept[0])', s => s.row.n === 0 && s.row);
+// a list filled from a callback is refused by form (W-1b: whether the library runs its updater at once is not known); the same rows, given to the JS module that keeps them
+refused("rows a forEach callback pushes to a list outside it", "LIST_NOT_OWN", store('let kept = []; setTodos((d) => { d.items.forEach((row) => { kept.push(row) }) }); sink("row", kept[0])'));
+await draft("rows a forEach callback hands to a JS module that keeps them", 'setTodos((d) => { d.items.forEach((row) => { sink("row", row) }) })', s => s.row.n === 0 && s.row);
 await draft("the draft's iterator", 'setTodos((d) => { sink("iter", d.items.values()) })', s => { const xs = [...s.iter]; return xs.length === 1 && xs[0].n === 0 && xs; });
-await draft("an iterator held in a local, stepped later", 'let its = []; setTodos((d) => { let it = d.items.values(); its.push(it) }); sink("first", its[0].next().value)', s => s.first.n === 0 && s.first);
+refused("an iterator pushed to a list outside the callback", "LIST_NOT_OWN", store('let its = []; setTodos((d) => { let it = d.items.values(); its.push(it) })'));
+await draft("an iterator held in a local, stepped later", 'setTodos((d) => { let it = d.items.values(); sink("it", it) })', s => { const first = s.it.next().value; return first.n === 0 && first; });
 await draft("what map and find answer", 'setTodos((d) => { sink("mapped", d.items.map((row) => row)); sink("found", d.items.find((row) => row.n == 0)) })', s => s.mapped[0].n === 0 && s.found.n === 0 && [s.mapped, s.found]);
 await draft("a loop that adds to the list it loops over visits what was there when it started", 'setTodos((d) => { for (const row of d.items) { if (len(d.items) < 3) { d.items.push({ n: 7 }) }; row.n := 1 } }); sink("items", todos.items)', s => JSON.stringify(s.items) === '[{"n":1},{"n":7}]' && s.items);
 await draft("a loop over the draft writes it (the safe form)", 'setTodos((d) => { for (const row of d.items) { row.n := 5 } }); sink("items", todos.items)', s => s.items[0].n === 5 && s.items);

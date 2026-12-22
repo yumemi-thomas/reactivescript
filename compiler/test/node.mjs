@@ -36,6 +36,37 @@ const code = Object.values(rel.modules ?? {}).map(m => m.code).join("\n");
 const relOk = !rel.error && !rel.diagnostics && /from "\.\/util\.js"/.test(code) && !/from "\.\/api"/.test(code);
 if (!relOk) fail++;
 console.log(`${relOk ? "✓" : "✗"} a relative JS import stays an ES import${relOk ? "" : `: ${JSON.stringify(rel).slice(0, 300)}`}`);
+// MO-8: a JS import named like a built-in (`fetch`, `map`, `log`) binds the module's export, not the prelude's (#74);
+// only `./prelude` is the language's
+writeFileSync(path.join(dir, "lib.js"), "export const fetch = k => `lib.js got ${k}`; export const map = 1;\n");
+writeFileSync(path.join(dir, "named.rx"), [
+  'import { fetch, map as m } from "./lib.js"',
+  'import pure { len } from "./prelude"',
+  'export default component App() {',
+  '  source out := "-"',
+  '  <p onClick={() => { out := fetch("x") }}>{out}{len(out)}{m}</p>',
+  '}',
+].join("\n"));
+const named = JSON.parse(app(path.join(dir, "named.rx"), "dom", null, true));
+const namedCode = Object.values(named.modules ?? {}).map(m => m.code).join("\n");
+const namedOk = !named.error && !named.diagnostics && /import \{ fetch as w\$fetch, map as w\$m \} from "\.\/lib\.js"/.test(namedCode) && /v\$fetch = w\$fetch/.test(namedCode) && /v\$len = __B\.len/.test(namedCode) && !/__B\.fetch/.test(namedCode);
+if (!namedOk) fail++;
+console.log(`${namedOk ? "✓" : "✗"} a JS import named like a built-in binds the import${namedOk ? "" : `: ${namedCode.slice(0, 600)}`}`);
+// MO-8d: a name the .d.rx declares `export type` binds no value and is not imported (#78)
+writeFileSync(path.join(dir, "kinds.d.rx"), 'export type Outcome = { kind: "idle" } | { kind: "sent" }\nexport fn post(body: object)\n');
+writeFileSync(path.join(dir, "kinds.js"), "export function post(_b) {}\n");
+writeFileSync(path.join(dir, "typed.rx"), [
+  'import { Outcome, post } from "./kinds"',
+  'export default component App() {',
+  '  source o: Outcome := { kind: "idle" }',
+  '  <p onClick={() => { post({}) }}>{o.kind}</p>',
+  '}',
+].join("\n"));
+const typed = JSON.parse(app(path.join(dir, "typed.rx"), "dom", null, true));
+const typedCode = Object.values(typed.modules ?? {}).map(m => m.code).join("\n");
+const typedOk = !typed.error && !typed.diagnostics && /import \{ post as w\$post \} from "\.\/kinds"/.test(typedCode) && !/Outcome/.test(typedCode);
+if (!typedOk) fail++;
+console.log(`${typedOk ? "✓" : "✗"} a declared type import binds nothing${typedOk ? "" : `: ${JSON.stringify(typed).slice(0, 600)}`}`);
 // MO-5: the bundler receives the barrel and its value dependencies, even when its types form a cycle.
 mkdirSync(path.join(dir, "cart"));
 writeFileSync(path.join(dir, "cart/index.rx"), 'export type { Item } from "./types"\nexport { count } from "./model"');
@@ -75,4 +106,62 @@ console.log(`${dOk ? "✓" : "✗"} a draft updater's key is computed once (${ca
   if (!ran) fail++;
   console.log(`${ran ? "✓" : "✗"} ...run: one call, items ${JSON.stringify(d.items)}${ran ? "" : ` (${body ?? "no block"})`}`);
 }
+// Exercise emitted arrow bindings and control characters on both targets.
+writeFileSync(path.join(dir, "formatter.rx"), String.raw`export fn formatter() =>
+  (first: unknown, suffix?: string, ...items: number[]) =>
+    typeof first === "string" ? first + "\n" + items.join("\t") + (suffix ?? "") : ""
+export default component App() { <div>{formatter()("hello", "!", 1, 2)}</div> }`);
+for (const target of ["dom", "ssr"]) {
+  const out = JSON.parse(app(path.join(dir, "formatter.rx"), target));
+  const code = Object.values(out.modules ?? {}).map(m => m.code).join("\n");
+  const fn = code.match(/function v\$formatter\(\) \{[^}]+\}/)?.[0];
+  const format = fn && new Function("__rt", "return (" + fn + ")()")({ eq: Object.is });
+  const ok = format && format(42) === "" && format("a") === "a\n" && format("a", "!", 1, 2) === "a\n1\t2!";
+  if (!ok) fail++;
+  console.log(`${ok ? "✓" : "✗"} ${target} arrow parameters, typeof and control escapes`);
+}
+// Reusing a helper summary must still substitute each call's own arguments.
+const selection = path.join(dir, "selection.rx");
+for (const key of ["first", "second"]) {
+  writeFileSync(selection, `fn pick(value: any) => value.nested.run
+fn pair(a: any, b: any) => ({ first: pick(a), second: pick(b) })
+fn pureRead() => 1
+source count := 0
+action change() { count := count + 1 }
+export default component App() {
+  handlers = pair({ nested: { run: pureRead } }, { nested: { run: change } })
+  <div>{handlers.${key}()}</div>
+}
+`);
+  const result = JSON.parse(app(selection));
+  const ok = key === "first" ? !!result.modules :
+    result.diagnostics?.length === 1 && result.diagnostics[0].code === "ACTION_CALLED_IN_OWNED_SCOPE";
+  if (!ok) fail++;
+  console.log(`${ok ? "✓" : "✗"} repeated helper retains the ${key} callback's effect`);
+}
+// CP-4c: only a hoisted await uses reg in an app. The runtime consumes it without retaining the binding
+// for `refresh`; an element's ref is read once, untracked (07 §4, #79)
+writeFileSync(path.join(dir, "attach.js"), "export const attach = el => { el.textContent = 'x' };\n");
+writeFileSync(path.join(dir, "built.rx"), [
+  'import pure { attach } from "./attach.js"',
+  'component Row({ label }: { label: string }) {',
+  '  upper = label + "!"',
+  '  <li ref={attach}>{upper}</li>',
+  '}',
+  'export default component App() {',
+  '  source items := ["a", "b"]',
+  '  q = str(await fetch(items[0])) + "?"',
+  '  o = { f: attach }',
+  '  <ul>{for item in items { <Row label={item} /> }}</ul>',
+  '  errored fallback(e) { <p>x</p> } {',
+  '    {loading fallback { <p>l</p> } { <p ref={o.f}>{q}</p> }}',
+  '  }',
+  '  <button onClick={() => { refresh q }}>r</button>',
+  '}',
+].join("\n"));
+const built = JSON.parse(app(path.join(dir, "built.rx"), "dom", null, true));
+const builtCode = Object.values(built.modules ?? {}).map(m => m.code).join("\n");
+const builtOk = !built.error && !built.diagnostics && (builtCode.match(/__rt\.reg\(/g) ?? []).length === 1 && /__rt\.reg\("q",/.test(builtCode) && /__rt\.hoisted\("q", a\$q\$0\)/.test(builtCode) && /__rt\.untrack\(\(\) => __rt\.snapshot\(v\$o\)\?\.f\)/.test(builtCode);
+if (!builtOk) fail++;
+console.log(`${builtOk ? "✓" : "✗"} an app only links the hoisted flight and reads the ref once${builtOk ? "" : `: ${(builtCode || JSON.stringify(built)).slice(0, 900)}`}`);
 process.exit(fail ? 1 : 0);

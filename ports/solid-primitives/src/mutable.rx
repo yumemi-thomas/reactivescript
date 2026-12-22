@@ -1,0 +1,16 @@
+import { instantiate } from "./instantiate.js"
+import { connect } from "./mutable-platform.js"
+
+export type MutableOptions = import("./contracts/mutable/index.js").MutableOptions
+export type MutableNode = import("./contracts/mutable/index.js").MutableNode
+
+fn canWrap(proto: any, base: any, array: boolean): boolean => proto === null || proto === base || array
+fn unchanged(deleting: boolean, previous: any, value: any): boolean => !deleting && previous === value
+bindings = connect(peek({ canWrap, unchanged }))
+export modifyMutable = bindings.modifyMutable
+
+type CreateMutableFn<T extends MutableNode> = typeof import("./contracts/mutable/index.js").createMutable<T>
+export fn createMutable<T extends MutableNode>(...args: Parameters<CreateMutableFn<T>>) {
+  result = instantiate<CreateMutableFn<T>>(peek(bindings.createMutable), args)
+  result
+}

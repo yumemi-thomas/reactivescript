@@ -1,0 +1,145 @@
+// Adapted from packages/solid/src/command.tsx and list-text.tsx.
+import { command, makeCommandController } from "./core.js"
+import { Owner, childrenView, uniqueId } from "./host.js"
+import { childCount, markChild, ChildCount, isString, hasType } from "./list-host.js"
+import { register } from "./popup-host.js"
+import { usePrimitive, usePart, Block, Inline, TextInput } from "./part.rx"
+import type { Native, Renderable } from "./part.rx"
+import type { CommandProps, CommandItemView, CommandInputView, CommandListView, CommandShortcutView,
+  CommandItemIconView, CommandItemTextView, CommandStatusView, CommandEmptyView, MenuBlockView } from "./parts.js"
+
+context root: Owner
+context ownList: ChildCount | null = null
+context pageName: string | null | undefined = undefined
+context data: boolean = false
+context hasData: boolean
+context current: { value: string; label?: string }
+context shortcutOf: string | undefined = undefined
+context groupId: string
+context nearestGroup: string | undefined = undefined
+
+export fn createCommandController() {
+  controller = makeCommandController()
+  controller
+}
+export component Command(props: Native<CommandProps>) {
+  { value, defaultValue, onValueChange, query, defaultQuery, onQueryChange, pages, defaultPages,
+    onPagesChange, onAction, pendingAnnouncement, items, emptyItems, filter, autoHighlight, loop,
+    status, onLoadMore, announcement, controller, debug, children, ...rest } = props
+  owner = usePrimitive(command, { value, defaultValue, onValueChange, query, defaultQuery, onQueryChange,
+    pages, defaultPages, onPagesChange, onAction, pendingAnnouncement, items, emptyItems, filter,
+    autoHighlight, loop, status, onLoadMore, announcement, controller, debug })
+  effect (controller, owner) { return register($0, $1) }
+  count = childCount()
+  part = usePart(owner, "root", {}, rest)
+  provide root = owner
+  provide hasData = !!items
+  provide ownList = count
+  <Block slot={part}>
+    {childrenView(children, part.state)}
+    {if items && !(typeof children == "function" && children.length > 0) && !count.present() {
+      provide ownList = null
+      <CommandList />
+    }}
+  </Block>
+}
+export component CommandInput(props: Renderable<CommandInputView>) {
+  part = usePart(use root, "input", {}, props)
+  <TextInput slot={part} />
+}
+export component CommandList(props: Native<CommandListView>) {
+  own = markChild(use ownList)
+  content = props.children
+  part = usePart(use root, "list", {}, props)
+  <Block slot={part}>
+    {if content != undefined { {childrenView(content, part.state)} } else {
+      {if use hasData { <CommandItems items={part.state.items} /> }}
+    }}
+  </Block>
+}
+export component CommandItem(props: Native<CommandItemView>) {
+  { value, label, keywords, disabled, shortcut, page, index, onSelect, ...rest } = props
+  generated = uniqueId()
+  keyValue = value ?? generated
+  part = usePart(use root, "item", { value: keyValue, label, keywords, disabled, shortcut, page, index,
+    onSelect, group: use nearestGroup, inPage: use pageName, data: use data }, rest)
+  provide current = { value: keyValue, label }
+  provide shortcutOf = shortcut
+  <Block slot={part} children={childrenView(props.children, part.state)} />
+}
+export component CommandItemText(props: Native<CommandItemTextView>) {
+  item = use current
+  text = isString(props.children) ? props.children : (item.label ?? item.value)
+  part = usePart(use root, "item-text", { id: item.value, text }, props)
+  <Inline slot={part}>
+    {if typeof props.children == "function" { {childrenView(props.children, part.state)} } else {
+      {for segment in part.state.segments {
+        {if segment.match { <mark>{segment.text}</mark> } else { {segment.text} }}
+      }}
+    }}
+  </Inline>
+}
+export component CommandShortcut(props: Native<CommandShortcutView>) {
+  { shortcut, ...rest } = props
+  item = usePart(use root, "shortcut", { shortcut: shortcut ?? (use shortcutOf) }, rest)
+  <Inline slot={item} children={childrenView(props.children, item.state) ?? item.state.text} />
+}
+export component CommandPage(props: import("@ui-sdk/core/command").CommandPageProps & { children?: View }) {
+  item = usePart(use root, "page", { value: props.value }, {})
+  {if item.present {
+    provide pageName = props.value ?? null
+    {props.children}
+  }}
+}
+export component CommandStatus(props: Native<CommandStatusView>) {
+  item = usePart(use root, "status", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component CommandItemIcon(props: Native<CommandItemIconView>) {
+  { mirror, ...rest } = props
+  id = uniqueId()
+  part = usePart(use root, "item-icon", { id, item: (use current).value, mirror }, rest)
+  <Inline slot={part} children={childrenView(props.children, part.state)} />
+}
+export component CommandGroup(props: Native<MenuBlockView>) {
+  generated = uniqueId()
+  id = props.id || generated
+  item = usePart(use root, "group", { id }, props)
+  provide groupId = id
+  provide nearestGroup = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component CommandGroupLabel(props: Native<MenuBlockView>) {
+  group = use groupId
+  item = usePart(use root, "group-label", { group, id: props.id ?? group }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component CommandSeparator(props: Native<MenuBlockView>) {
+  item = usePart(use root, "separator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component CommandEmpty(props: Native<CommandEmptyView>) {
+  item = usePart(use root, "empty", {}, props)
+  <Block slot={item}>
+    {if item.state.empty || typeof props.children == "function" { {childrenView(props.children, item.state)} }}
+  </Block>
+}
+
+export component CommandItems(props: { items: import("@ui-sdk/core/command").CommandData }) {
+  provide data = true
+  {for entry in props.items {
+    {if isString(entry) { <CommandItem value={entry}>{entry}</CommandItem> } else {
+      {if hasType(entry) {
+        {if entry.type == "separator" { <CommandSeparator /> } else {
+          <CommandGroup>
+            {if entry.label { <CommandGroupLabel>{entry.label}</CommandGroupLabel> }}
+            <CommandItems items={entry.items} />
+          </CommandGroup>
+        }}
+      } else {
+        <CommandItem value={entry.value} label={entry.label} keywords={entry.keywords}
+          disabled={entry.disabled} shortcut={entry.shortcut}>{entry.label}</CommandItem>
+      }}
+    }}
+  }}
+}

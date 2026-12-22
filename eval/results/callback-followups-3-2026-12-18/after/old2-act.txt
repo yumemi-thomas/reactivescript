@@ -1,0 +1,53 @@
+ok   local unsafe pick({ k: bump, o: () => 0 })()                 rust ["EFFECT_WRITES_OWN_SOURCE"] 21ms ref ["EFFECT_WRITES_OWN_SOURCE"] 368ms
+ok   import unsafe pick({ k: bump, o: () => 0 })()                rust ["EFFECT_WRITES_OWN_SOURCE"] 297ms ref ["EFFECT_WRITES_OWN_SOURCE"] 66ms
+ok   local safe pick({ k: () => 0, o: bump })()                   rust [] 17ms ref [] 9ms
+ok   import safe pick({ k: () => 0, o: bump })()                  rust [] 64ms ref [] 11ms
+ok   local unsafe pickW({ k: bump }).cb()                         rust ["EFFECT_WRITES_OWN_SOURCE"] 123ms ref ["EFFECT_WRITES_OWN_SOURCE"] 109ms
+ok   import unsafe pickW({ k: bump }).cb()                        rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 129ms
+ok   local safe pickW({ k: () => 0, o: bump }).cb()               rust [] 29ms ref [] 33ms
+ok   import safe pickW({ k: () => 0, o: bump }).cb()              rust [] 48ms ref [] 59ms
+ok   local unsafe alias({ k: bump })()                            rust ["EFFECT_WRITES_OWN_SOURCE"] 37ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   import unsafe alias({ k: bump })()                           rust ["EFFECT_WRITES_OWN_SOURCE"] 70ms ref ["EFFECT_WRITES_OWN_SOURCE"] 37ms
+ok   local safe alias({ k: () => 0, o: bump })()                  rust [] 92ms ref [] 32ms
+ok   import safe alias({ k: () => 0, o: bump })()                 rust [] 12ms ref [] 8ms
+ok   local unsafe let c = pick({ k: bump }); c()                  rust ["EFFECT_WRITES_OWN_SOURCE"] 67ms ref ["EFFECT_WRITES_OWN_SOURCE"] 29ms
+ok   import unsafe let c = pick({ k: bump }); c()                 rust ["EFFECT_WRITES_OWN_SOURCE"] 56ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local safe let c = pick({ k: () => 0, o: bump }); c()        rust [] 61ms ref [] 8ms
+ok   import safe let c = pick({ k: () => 0, o: bump }); c()       rust [] 35ms ref [] 9ms
+ok   local unsafe let c = pick({ k: bump }); let d = c; d()       rust ["EFFECT_WRITES_OWN_SOURCE"] 94ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import unsafe let c = pick({ k: bump }); let d = c; d()      rust ["EFFECT_WRITES_OWN_SOURCE"] 147ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   local safe let c = pick({ k: () => 0, o: bump }); let d = c; d() rust [] 20ms ref [] 8ms
+ok   import safe let c = pick({ k: () => 0, o: bump }); let d = c; d() rust [] 79ms ref [] 9ms
+ok   local unsafe wrapA(bump)()                                   rust ["EFFECT_WRITES_OWN_SOURCE"] 49ms ref ["EFFECT_WRITES_OWN_SOURCE"] 36ms
+ok   import unsafe wrapA(bump)()                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 20ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local safe wrapA(() => 0)()                                  rust [] 65ms ref [] 12ms
+ok   import safe wrapA(() => 0)()                                 rust [] 71ms ref [] 7ms
+ok   local unsafe viaFn({ k: bump })()                            rust ["EFFECT_WRITES_OWN_SOURCE"] 78ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import unsafe viaFn({ k: bump })()                           rust ["EFFECT_WRITES_OWN_SOURCE"] 34ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   local safe viaFn({ k: () => 0, o: bump })()                  rust [] 73ms ref [] 12ms
+ok   import safe viaFn({ k: () => 0, o: bump })()                 rust [] 44ms ref [] 10ms
+ok   local unsafe twice({ k: bump })()                            rust ["EFFECT_WRITES_OWN_SOURCE"] 47ms ref ["EFFECT_WRITES_OWN_SOURCE"] 37ms
+ok   import unsafe twice({ k: bump })()                           rust ["EFFECT_WRITES_OWN_SOURCE"] 62ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local safe twice({ k: () => 0, o: bump })()                  rust [] 38ms ref [] 8ms
+ok   import safe twice({ k: () => 0, o: bump })()                 rust [] 81ms ref [] 9ms
+ok   local unsafe either({ a: bump, b: () => 0 }, true)()         rust ["EFFECT_WRITES_OWN_SOURCE"] 31ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   import unsafe either({ a: bump, b: () => 0 }, true)()        rust ["EFFECT_WRITES_OWN_SOURCE"] 59ms ref ["EFFECT_WRITES_OWN_SOURCE"] 89ms
+ok   local safe either({ a: () => 0, b: () => 0, c: bump }, true)() rust [] 15ms ref [] 8ms
+ok   import safe either({ a: () => 0, b: () => 0, c: bump }, true)() rust [] 56ms ref [] 6ms
+ok   local unsafe invoke(pick({ k: bump }))                       rust ["EFFECT_WRITES_OWN_SOURCE"] 52ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import unsafe invoke(pick({ k: bump }))                      rust ["EFFECT_WRITES_OWN_SOURCE"] 84ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local safe invoke(pick({ k: () => 0, o: bump }))             rust [] 62ms ref [] 6ms
+ok   import safe invoke(pick({ k: () => 0, o: bump }))            rust [] 56ms ref [] 9ms
+ok   local unsafe runP({ k: bump })                               rust ["EFFECT_WRITES_OWN_SOURCE"] 81ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import unsafe runP({ k: bump })                              rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local safe runP({ k: () => 0, o: bump })                     rust [] 66ms ref [] 7ms
+ok   import safe runP({ k: () => 0, o: bump })                    rust [] 117ms ref [] 8ms
+ok   local safe pick({ k: bump }) not called                      rust [] 17ms ref [] 5ms
+ok   import safe pick({ k: bump }) not called                     rust [] 14ms ref [] 8ms
+ok   local unsafe keeper({ reg: register })(() => n)              rust ["REGION_ESCAPE"] 38ms ref ["REGION_ESCAPE"] 24ms
+ok   import unsafe keeper({ reg: register })(() => n)             rust ["REGION_ESCAPE"] 69ms ref ["REGION_ESCAPE"] 9ms
+ok   local safe keeper({ reg: invoke })(() => n)                  rust [] 95ms ref [] 29ms
+ok   import safe keeper({ reg: invoke })(() => n)                 rust [] 23ms ref [] 11ms
+ok   local unsafe let r = keeper({ reg: register }); r(() => n)   rust ["REGION_ESCAPE"] 105ms ref ["REGION_ESCAPE"] 8ms
+ok   import unsafe let r = keeper({ reg: register }); r(() => n)  rust ["REGION_ESCAPE"] 76ms ref ["REGION_ESCAPE"] 33ms
+0 bad of 52

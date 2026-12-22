@@ -1,0 +1,5 @@
+{"name":"runs","permutations":6,"distinct":1,"bytes":818}
+{"name":"runs2","permutations":24,"distinct":1,"bytes":610}
+{"name":"spread","permutations":24,"distinct":1,"bytes":963}
+{"name":"upd","permutations":24,"distinct":1,"bytes":1859}
+{"name":"deep","permutations":120,"distinct":1,"bytes":942}

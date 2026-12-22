@@ -1,0 +1,16 @@
+// G6 (fixed): the query reads `id`, so the write is held until user id+1
+// arrives. A second click reads the committed `id` and writes the same value
+// again: two clicks fetch one user. LOST_UPDATE (AC-1h, pending readers).
+import { QueryClientProvider, useQuery } from "@rx-ports/tanstack-solid-query"
+import { fetchIt } from "./api.js"
+component U(props: { id: number }) {
+  q = useQuery({ queryKey: ["u", props.id], queryFn: () => fetchIt(props.id) })
+  <p>{q.data}</p>
+}
+export default component App(props: { client: any }) {
+  source id := 1
+  <QueryClientProvider client={props.client}>
+    <button onClick={() => { id := id + 1 }}>next</button>
+    {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <U id={id} /> }} }}
+  </QueryClientProvider>
+}

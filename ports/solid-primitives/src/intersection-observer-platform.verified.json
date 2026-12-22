@@ -1,0 +1,66 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module intersection-observer-platform.js": "efedd02f0322f0d8",
+    "probe": "none",
+    "fixture": "251a0ff58195d05f",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency @reactivescript/runtime from .": "0.3.1",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "a0ade7d885064242": {
+      "line": 2,
+      "status": "ok",
+      "what": "instance: observer delivery and cleanup"
+    },
+    "d291c73e8eceae05": {
+      "line": 10,
+      "status": "ok",
+      "what": "replaceObserver: observer delivery and cleanup"
+    },
+    "8daad07ef1c2e558": {
+      "line": 7,
+      "status": "ok",
+      "what": "entryStore: instantiates holds for the call: two calls under an owner add nothing to the global object and start no timer or listener that outlives the owner (its answer's methods are not run)"
+    },
+    "acd765b2a38d9085": {
+      "line": 1,
+      "status": "unverified",
+      "what": "NotReadyError: the export not checked by running"
+    },
+    "cf80825ce7e4574f": {
+      "line": 3,
+      "status": "unverified",
+      "what": "observe: the export not checked by running"
+    },
+    "a51a8af1ac17ba73": {
+      "line": 4,
+      "status": "unverified",
+      "what": "attach: the export not checked by running"
+    },
+    "950f9f1c27cec1d0": {
+      "line": 5,
+      "status": "unverified",
+      "what": "detach: the export not checked by running"
+    },
+    "4a6da3cfd686879b": {
+      "line": 6,
+      "status": "unverified",
+      "what": "disconnect: the export not checked by running"
+    },
+    "a0f3fae43d5b652f": {
+      "line": 8,
+      "status": "unverified",
+      "what": "viewport: the export not checked by running; viewport: callback make (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; viewport: callback access (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "7131f115ece62cf7": {
+      "line": 9,
+      "status": "unverified",
+      "what": "decorate: the export not checked by running; decorate: pure not checked by running: give it in a probe, or mark the row `trusted`; decorate: callback access (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; decorate: callback extract (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; decorate: callback compute (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

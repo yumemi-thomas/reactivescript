@@ -1,0 +1,14 @@
+This port adapts @tanstack/solid-query 6.0.0-rc.6, licensed under the MIT License
+(Copyright (c) 2021-present Tanner Linsley). See LICENSE for the original terms.
+Original source: https://github.com/TanStack/query/tree/8bd66983054f1e1b441f25780d84ebfdba580327/packages/solid-query
+
+The ReactiveScript modules (src/*.rx) and JavaScript hosts (src/*.js, with their
+.d.rx and .d.ts declarations) in src/ adapt the package's sources: useBaseQuery.ts,
+useQuery.ts, useInfiniteQuery.ts, useQueries.ts, useMutation.ts, useIsFetching.ts,
+useIsMutating.ts, useMutationState.ts, cacheAggregate.ts, QueryClientProvider.tsx,
+isRestoring.ts, QueryClient.ts, dehydrateSettled.ts, the option helpers and the type
+declarations in types.ts. These changes were made in the ReactiveScript project.
+
+The port uses the published @tanstack/query-core 5.107.1 without modification.
+The upstream tests are not copied into this directory: upstream.mjs downloads the
+pinned archive, checks its SHA-256 and runs the tests from it.

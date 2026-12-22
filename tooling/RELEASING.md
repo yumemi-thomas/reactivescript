@@ -13,6 +13,11 @@ and tags it:
 
 Nothing is published until the repository variable `RELEASES` is `on`.
 
+The extension release contains eight VSIX files for x64 and arm64 on
+macOS, Windows, glibc Linux and Alpine Linux. CI runs the bundled LSP
+suite on Linux x64, then packages the other native targets from the
+same lockfile. Publish all targets under the same version.
+
 ## Once
 
 **npm.** Create the `reactivescript` org on npmjs.com. npm configures trusted

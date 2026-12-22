@@ -1,0 +1,5 @@
+load { 18.24 33.64 26.96 }
+examples/todos.rx | crate CPU ms before 30 after 30 | reference ms before 263 after 324
+eval/results/callback-followups-3-2026-12-18/untyped/todos-untyped-sources.rx | crate CPU ms before 200 after 70 | reference ms before 185 after 91
+eval/results/callback-followups-3-2026-12-18/untyped/todos-untyped.rx | crate CPU ms before 200 after 130 | reference ms before 221 after 159
+load { 18.87 33.29 26.91 }

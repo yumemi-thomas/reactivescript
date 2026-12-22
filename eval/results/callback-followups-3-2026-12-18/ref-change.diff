@@ -1,0 +1,1320 @@
+diff -ru ref/src/check.ts ref/src/check.ts
+--- ref/src/check.ts	2026-12-18 17:36:10
++++ ref/src/check.ts	2026-12-18 22:31:35
+@@ -23,6 +23,9 @@
+   "toFixed", "toPrecision", "toString", "toLocaleString", "valueOf", "hasOwnProperty",
+ ]);
+ const DRAFT_CALLBACKS = new Set(["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap", "reduce", "reduceRight", "sort", "toSorted"]);
++/** (2026-12-18, follow-ups 3) of those, the ones whose callback is given an item first, its index, then the list (MO-10k reads a
++ *  list written here item by item for them; `reduce`'s and `sort`'s are given otherwise). The crate's `ITEM_FIRST`. */
++const ITEM_FIRST = new Set(["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap"]);
+ const BUILTINS = new Set(["len", "str", "map", "filter", "sum", "fail", "fetch", "every", "indexOf"]);   // the scenario prelude; all pure
+ const isHandler = (attr: string) => /^on[A-Z:]/.test(attr) || attr === "ref";                // SC-4; `ref`: called once with the element (07 §4)
+ /** G7: a dropped prop (`drops`) names `field`: itself, `*` any prop (a key the checker cannot read), `on*` any handler (props spread on an element) */
+@@ -140,7 +143,7 @@
+ /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
+  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
+ type RenderProp = { render: true; optional: boolean; plain: boolean };
+-export type TypeViews = { render: boolean; plain: boolean; slots: [string, Omit<RenderProp, "render">][] };
++export type TypeViews = { render: boolean; plain: boolean; slots: [string, Omit<RenderProp, "render">][]; data?: true };   // data: C-3, O-4b (2026-12-18, follow-ups 3), a value of it holds no function (\`TypeScope.data\`)
+ export type CompSig = { borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
+ const noFails = (): Fails => ({ cls: new Set(), props: [] });
+ /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
+@@ -218,6 +221,9 @@
+   sigAnswers?: [number, string[]][];   // … and those of them whose answer is its own
+   actDecl?: Extract<Decl, { k: "action" }>;   // R-f-6a: an action's declaration, whose parameters its body uses
+   sigWrites?: string[];
++  sigData?: number[];    // C-3, O-4b (2026-12-18, follow-ups 3): an imported fn's or action's parameter positions declared as data (\`data(…)\`); set (even empty) on every import
++  sigHands?: V.Hand[];                      // C-3 (2026-12-18, follow-ups 3): an import's `hands(…)` (the functions it hands to a parameter it calls)
++  sigPasses?: [number, number, number][];   // C-3 (2026-12-18, follow-ups 3): \`[i, p, a]\`, its parameter \`a\` called only as it is handed to its parameter \`i\` at position \`p\` (\`passes(…)\`, \`calledPositions\`)
+   sigInvokes?: V.At[];   // C-3 (2026-12-17): an action's parameter positions it calls before its call ends (its body's, computed by \`invokedParams\`, or an import's signature, \`invokes(…)\`)
+   sigRelays?: V.Relay[];   // O-4b: an imported fn or action: [r, p, a], it calls its parameter r with its parameter a at position p
+   mapsRecords?: boolean;               // an unkeyed equation that maps into fresh records (ST-4b)
+@@ -273,6 +279,7 @@
+   writes?: { e: Expr; env: Env; path?: (string | null)[]; init?: true }[];     // G7: a source's writes (`h := { click: save }`, `h := o => …`, `h.click := …`; `path`: the field written, null a key the checker cannot read): what it may hold after its first value
+   srcs?: { e: Expr; env: Env }[];       // MO-10k: what else a name's value may come from — a closure's parameter: the call's other arguments and its receiver; a loop's variable: what it loops over; an effect's `$n`: its input
+   paramOf?: Sym;                        // MO-10k: a parameter of an `.rx` fn or an action of this module: that name, whose calls' arguments it may be
++  itemOf?: { e: Expr; env: Env };       // (2026-12-18, follow-ups 3) the first parameter of a list method's callback: the list it is called on (MO-10k)
+   ofFn?: Expr;                          // MO-10k: a closure literal's parameter: that closure (the name it is bound to, if any, is fnOwner's)
+   callArgs?: { e: Expr; env: Env; ix: number }[];   // MO-10k: on such a name, every argument its calls in this module pass
+   retFlows?: { names: Set<string>; env: Env };   // MO-10k: what an `.rx` fn or an action of this module may give back: the names its result mentions, in its scope
+@@ -792,8 +799,8 @@
+ export type ExportSig =
+   | { kind: "source"; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
+   | { kind: "eq"; value?: V.Value; rows: string[]; fails: string[]; io: boolean; fixed?: boolean }   // fixed: E-5a, its value never changes
+-  | { kind: "fn"; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: number[]; relays?: V.Relay[]; invokes?: V.At[]; mutates?: number[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }
+-  | { kind: "action"; params?: string[]; value?: V.Value; writes?: string[]; keeps?: number[]; relays?: V.Relay[]; invokes?: V.At[]; awaits?: boolean; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
++  | { kind: "fn"; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: number[]; relays?: V.Relay[]; invokes?: V.At[]; passes?: [number, number, number][]; hands?: V.Hand[]; data?: number[]; mutates?: number[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }
++  | { kind: "action"; params?: string[]; value?: V.Value; writes?: string[]; keeps?: number[]; relays?: V.Relay[]; invokes?: V.At[]; passes?: [number, number, number][]; hands?: V.Hand[]; data?: number[]; awaits?: boolean; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
+   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
+   | { kind: "errclass"; params: string[] }
+   | { kind: "comp"; sig: CompSig }
+@@ -973,6 +980,10 @@
+   /** RG-1c, SC-2e: each `{if x { … }}` that narrows a name: the branch's scope, the name and what it names outside. */
+   private narrowings: { env: Env; name: string; s: Sym }[] = [];
+   private eqSyms: Sym[] = [];   // G6: every equation declared here, for pendingSources
++  private handsOf = new Map<Keeper, V.Hand[]>();   // C-3 (2026-12-18, follow-ups 3): each callable's `hands` (`V.Hand`), their functions (the fourth indexes `handSrcs`)
++  private handSrcs: [Expr, Env][] = [];
++  private handKeys = new Map<number, string[]>();
++  private arrowPasses = new Map<Expr, [number, number, number][]>();                        // C-3 (2026-12-18, follow-ups 3): a closure's \`passes\`, as \`arrowInvokes\`
+   private arrowInvokes = new Map<Expr, V.At[]>();                                         // C-3 (2026-12-17): a statement-bodied arrow's parameter positions it calls before its call ends
+   private awaitingArrows = new Set<Expr>();                                                   // AC-1h: statement-bodied arrows whose call holds the caller's writes
+   private syncResults = new Map<Region, Set<string>>();
+@@ -1071,6 +1082,8 @@
+     const root = new Env(null, this.region(null, "program")); this.rootEnv = root;
+     if (p.legacyView) { this.line = p.view[0]?.line ?? 1; this.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`"); }
+     this.cutImports(p);
++    // C-3, O-4b (2026-12-18, follow-ups 3): the names its declared types may use, read from the start
++    this.typeScope = TypeScope.module(p.decls, this.opts);
+     this.block(p.decls, p.view, root, { scope: "reactive" });
+     if (!this.tooDeep) this.afterWalk(p, root);   // CP-9b: a reading cut at the limit claims nothing: the passes after it are not run
+     this.refuseDeep();
+@@ -1644,12 +1657,12 @@
+       switch (x.kind) {
+         case "source": sym = { kind: "source", name: alias, region: env.region, line: d.line, question: x.question, value: x.value, imported: d.from, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
+         case "eq": sym = { kind: "eq", name: alias, region: env.region, line: d.line, io: x.io, value: x.value, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails), ...(x.fixed ? { exportFixed: true } : {}) }; break;
+-        case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.mutates?.length ? { sigMutates: x.mutates } : {}), ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), value: x.value, needs: x.needs, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) };
++        case "fn": sym = { kind: "fn", name: alias, region: env.region, line: d.line, ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.mutates?.length ? { sigMutates: x.mutates } : {}), ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), ...(x.passes?.length ? { sigPasses: x.passes } : {}), ...(x.hands?.length ? { sigHands: x.hands } : {}), sigData: x.data ?? [], value: x.value, needs: x.needs, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, rows: rowsOf(x.rows), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) };
+           // G3/G4: a native signature's words, as its module wrote them; `handler` only where the signature's own summary runs
+           // no such callback in a computation (else the module refused it, or the row was edited)
+           { const types = x.params.map(p => p.type), keys = marked(types, "key"), keyed = marked(types, "keyed"), cbs = provenHandlers(marked(types, "handler"), x.value ?? {})[0]; if (keys) sym.keys = keys; if (keyed) sym.keyed = keyed; if (cbs) sym.cbs = cbs; }
+           break;
+-        case "action": sym = { kind: "action", ...(x.value && { value: x.value }), sigWrites: x.writes, name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), ...(x.awaits ? { awaits: true } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
++        case "action": sym = { kind: "action", ...(x.value && { value: x.value }), sigWrites: x.writes, name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), ...(x.passes?.length ? { sigPasses: x.passes } : {}), ...(x.hands?.length ? { sigHands: x.hands } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
+           arity: x.params && [x.params.filter(n => !n.endsWith("?")).length, x.params.length] }; break;
+         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
+         case "errclass": sym = { kind: "errclass", errorKey: sig.origins?.has(name) ? key : name, name: alias, region: env.region, line: d.line }; break;
+@@ -2167,9 +2180,9 @@
+           const value = V.join(s.value ?? {}, s.fnTail && s.fnEnv ? this.summary(s.fnTail, s.fnEnv, new Inference([s]), [], s.fnDecl) : {});
+           // An enclosing stateful factory still needs an owner.
+           if (s.instantiating && !s.value?.disposer) delete value.disposer;
+-          exports.set(d.name, { kind: "fn", tparams: s.fnDecl?.tparams, needs: s.needs, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: [...arr(s.rows?.()), ...(this.seededResult(s) ? ["seeded"] : [])], fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.shared(value), ...(this.exportedKeeps(s).length ? { keeps: this.exportedKeeps(s) } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(this.exportedMutates(s).length ? { mutates: this.exportedMutates(s) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "fn" }>) }); break;
++          exports.set(d.name, { kind: "fn", tparams: s.fnDecl?.tparams, needs: s.needs, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: [...arr(s.rows?.()), ...(this.seededResult(s) ? ["seeded"] : [])], fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.shared(value), ...(this.exportedKeeps(s).length ? { keeps: this.exportedKeeps(s) } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.sigPasses?.length ? { passes: s.sigPasses } : {}), ...(this.exportedHands(s).length ? { hands: this.exportedHands(s) } : {}), ...(this.exportedMutates(s).length ? { mutates: this.exportedMutates(s) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "fn" }>), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break;
+         }
+-        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...(!V.empty(value) && { value }), ...(s.sigWrites?.length && { writes: s.sigWrites }), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}) }); break; }
++        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...(!V.empty(value) && { value }), ...(s.sigWrites?.length && { writes: s.sigWrites }), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.sigPasses?.length ? { passes: s.sigPasses } : {}), ...(this.exportedHands(s).length ? { hands: this.exportedHands(s) } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
+         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
+         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
+         case "comp": {
+@@ -3353,6 +3366,8 @@
+     // called where it is written, its arguments
+     const recv = f.k === "member" || f.k === "index" ? [f.o] : [];
+     args.forEach((a, i) => { if (a.k === "fn") this.fnSrcs.set(a, [...recv, ...args.filter((_, j) => j !== i)].map(x => ({ e: x, env }))); });
++    // (2026-12-18, follow-ups 3) a list method's callback is given an item first (\`heldParam\`)
++    { const m = methodCallee(f); if (m && ITEM_FIRST.has(m.p) && args[0]?.k === "fn") this.fnLists.set(args[0], { e: m.o, env }); }
+     if (f.k === "fn") this.fnSrcs.set(f, args.map(x => ({ e: x, env })));
+     // Forward a direct prop or parameter to a named .rx helper. Its
+     // operations may only be known after the rest of the module is checked.
+@@ -3377,6 +3392,7 @@
+   private draftCbs: number[] = [];                                       // MO-10i: the draft callbacks being walked, innermost last (their fnStack ids)
+   private wholeOk = new Set<Expr>();                                     // MO-10f, MO-10i: expressions written where a result with held fields, or one with draft parts, may stand whole
+   private calleeIds = new Set<Expr>();                                   // MO-10i: expressions written as what a call calls
++  private fnLists = new Map<Expr, { e: Expr; env: Env }>();             // (2026-12-18, follow-ups 3) a closure literal given first to a list method (\`ITEM_FIRST\`): the list it is called on
+   private fnSrcs = new Map<Expr, { e: Expr; env: Env }[]>();             // MO-10k: a closure literal's other arguments in the call it is given to
+   private fnOwner = new Map<Expr, Sym>();                                // MO-10k: the name a closure literal is bound to
+   private chFns = new Set<Expr>();                                       // E-5a: the closures chOf is reading through a call of them
+@@ -4092,7 +4108,13 @@
+       return V.join(v, V.field(spread ? "*" : String(i), child));
+     }, {});
+   }
+-  private invocation(e: Extract<Expr, { k: "call" }>, env: Env, mode: V.Mode, go = (x: Expr) => this.value(x, env), depth = 0) {
++  private invocation(e: Extract<Expr, { k: "call" }>, env: Env, mode: V.Mode, go = (x: Expr) => this.value(x, env), depth = 0): { answer: V.Value; effects: V.Value } {
++    const r = this.invocationOf(e, env, mode, go, depth);
++    // (2026-12-18, follow-ups 3) a type argument written at the call that is not data (\`holder<any>()\`): what its type
++    // parameters type is not checked as their declared types say (\`Value.checked\`)
++    return e.targs !== undefined && !this.dataType(e.targs) ? { answer: V.unchecked(r.answer), effects: V.unchecked(r.effects) } : r;
++  }
++  private invocationOf(e: Extract<Expr, { k: "call" }>, env: Env, mode: V.Mode, go = (x: Expr) => this.value(x, env), depth = 0): { answer: V.Value; effects: V.Value } {
+     const f = e.f;
+     // (2026-12-15, soundness round) an array's built-in applied to another receiver, `xs.m.call(r, …)` or
+     // `xs.m.apply(r, […])`: the method called on r, when xs is a list where it stands
+@@ -4212,41 +4234,17 @@
+     return s.fromModule === undefined && s.imported === undefined && (s.kind === "action" || s.kind === "fn" || (s.kind === "eq" || s.kind === "value") && s.val?.e.k === "fn");
+   }
+   /** Once the walk has bound every name: each named callable's calls, and the closures bound to names. */
+-  /** Whether a declared type is data, so that a value of it holds no function: each name in it is a key (\`id:\`), a word of
+-   *  plain data (\`DATA_WORDS\`) or a type this module declares that is data, and nothing in it is or may be a function
+-   *  (\`=>\`, a method \`k()\`, \`Function\`, \`{}\`, \`any\`, \`unknown\`, \`object\`). None written is not data. A name this
+-   *  module does not declare (a type parameter, a type from elsewhere) is not data when \`strict\` (what skips reading a value)
+-   *  and is data otherwise, as names were before (what a parameter given from elsewhere may be). The crate's \`data_type\`. */
+-  private dataType(t: string | undefined, strict: boolean, depth = 0): boolean {
+-    const u = t?.trim();
+-    if (!u) return false;
+-    if (depth > 8) return !strict;
+-    let text = "", quote: string | undefined;
+-    for (const c of u) {   // a literal says nothing (\`"a" | "b"\`)
+-      if (quote) { if (c === quote) quote = undefined; }
+-      else if (c === '"' || c === "'" || c === "`") { quote = c; text += "0"; }
+-      else text += c;
+-    }
+-    if (text.includes("=>") || text.includes("(") || text.includes("Function") || text.split(/\s+/).join("").includes("{}")) return false;
+-    const word = (c: string) => /[A-Za-z0-9_$]/.test(c), space = (c: string | undefined) => c !== undefined && /[\t\n\v\f\r ]/.test(c);
+-    for (let i = 0; i < text.length;) {
+-      if (/[0-9]/.test(text[i])) { while (i < text.length && (word(text[i]) || text[i] === ".")) i++; }
+-      else if (word(text[i])) {
+-        const start = i;
+-        while (i < text.length && word(text[i])) i++;
+-        const w = text.slice(start, i);
+-        let j = i;
+-        while (space(text[j])) j++;
+-        if (text[j] === "?") { j++; while (space(text[j])) j++; }
+-        if (text[j] === ":") continue;
+-        if (DATA_WORDS.has(w)) continue;
+-        if (w === "any" || w === "unknown" || w === "object" || w === "Object") return false;
+-        const a = this.typeAliases.get(w);
+-        if (a === undefined ? strict : !this.dataType(a, strict, depth + 1)) return false;
+-      } else i++;
+-    }
+-    return true;
++  /** The names this module's declared types may use (\`TypeScope\`): set as the walk starts. */
++  private typeScope?: TypeScope;
++  /** Whether a declared type is data, so that a value of it holds no function (\`TypeScope.data\`): the module's own types,
++   *  its imports (through their signatures, re-exports and declarations) and its type parameters are read. None written, or
++   *  a name it cannot read, is not data — for what skips reading a value and for what a parameter given from elsewhere may
++   *  be alike (2026-12-18, follow-ups 3). The crate's \`data_type\`. */
++  private dataType(t: string | undefined): boolean {
++    return !!this.typeScope?.data(t);
+   }
++  /** (2026-12-18, follow-ups 3) a bare type parameter of this module (\`TypeScope.typeParam\`) */
++  private typeParam(t: string | undefined): boolean { return !!this.typeScope?.typeParam(t); }
+   private collectHeld(p: Program, root: Env) {
+     const named = new Map<Sym, [number, number]>();
+     const entry = (s: Sym) => { let c = this.heldCalls.get(s); if (!c) this.heldCalls.set(s, c = { sites: [], elsewhere: false }); return c; };
+@@ -4268,13 +4266,50 @@
+     for (const [f, s] of this.fnOwner) if (this.heldCallable(s) && s.val?.e === f) this.closureNames.set(f, s);
+     // a source declared as data holds no function: what it holds is not read (todos.rx read its four sources 3,191 times
+     // through each other's writes and their callers, 0.28 s where it was 0.01 s)
++    // — unless a value written to it is a function where it stands (2026-12-18, follow-ups 3: \`d := () => bump\` against
++    // \`source d: string\`, which TypeScript refuses, was not followed: it is read as written)
+     for (const d of p.decls) {
+       if (d.k !== "source" || !d.type) continue;
+       const s = root.vars.get(d.name);
+-      if (s && this.dataType(d.type, true)) this.dataSources.add(s);
++      if (!s || !this.dataType(d.type)) continue;
++      if ((this.heldParts(s) ?? []).some(part => this.storesCallable(part.e, part.env, !part.init))) continue;
++      this.dataSources.add(s);
+     }
+     this.heldReady = true;
+   }
++  /** Whether what a write stores is a function where it stands, as written: a closure or a named callable, or one in a field
++   *  or an item written there, through a choice; for a function written whole (an updater, W-6), what it answers. The
++   *  crate's \`stores_callable\`. */
++  private storesCallable(e: Expr, env: Env, written: boolean): boolean {
++    const stack: [Expr, Env, boolean][] = [[e, env, written]];
++    let seen = 0;
++    while (stack.length) {
++      const [x, xenv, updater] = stack.pop()!;
++      if (++seen > 256) return false;
++      switch (x.k) {
++        case "fn": {
++          if (!updater) return true;
++          const benv = this.ownEnv(x.body, xenv);
++          if (x.stmts) { for (const r of returnedExprs(x.stmts)) stack.push([r, this.nodes.get(r)?.env ?? benv, false]); }
++          else stack.push([x.body, benv, false]);
++          break;
++        }
++        case "id": {
++          const sy = xenv.lookup(x.name);
++          if (!sy) break;
++          // an action is stored as it is, a named fn applied (W-6): either way a function is or may be there
++          if (sy.kind === "action" || sy.kind === "fn" || sy.kind === "server") return true;
++          if ((sy.kind === "eq" || sy.kind === "value") && sy.val?.e.k === "fn") stack.push([sy.val.e, sy.val.env, updater]);
++          break;
++        }
++        case "if": stack.push([x.t, xenv, updater], [x.f, xenv, updater]); break;
++        case "bin": if (x.op === "??" || x.op === "||" || x.op === "&&") stack.push([x.l, xenv, updater], [x.r, xenv, updater]); break;
++        case "arr": for (const i of x.items) stack.push([i.k === "spread" ? i.e : i, xenv, false]); break;
++        case "rec": for (const f of x.fields) stack.push(["spread" in f ? f.spread : f.v, xenv, false]); break;
++      }
++    }
++    return false;
++  }
+   /** \`$n\`: its input, when the name is one */
+   private effectInput(s: Sym): { e: Expr; env: Env } | undefined {
+     return s.kind === "value" && s.srcs?.length === 1 && /^\$\d+$/.test(s.name) && !s.iterOf ? s.srcs[0] : undefined;
+@@ -4329,7 +4364,7 @@
+       held = V.callablePart(V.bounded(held));
+       settled = sameValue(held, before);
+     }
+-    if (!settled) held = { ...held, opaque: true };
++    if (!settled) held = V.absorbOpaque(held, true, false);
+     return V.callablePart(held);
+   }
+   /** One part's value: its expression's, as a function of the parameters of the callable it is written in (when it names
+@@ -4352,14 +4387,15 @@
+     given.held = true; given.heldMemo = busy.heldMemo;
+     for (const { args, env } of sites) {
+       for (const [i, a] of args.entries()) {
+-        if (a.k === "spread") { for (let j = i; j < actual.length; j++) actual[j] = { ...actual[j], opaque: true }; break; }
++        if (a.k === "spread") { for (let j = i; j < actual.length; j++) actual[j] = V.absorbOpaque(actual[j], true, false); break; }
+         // a parameter declared as data gives no function, whatever is passed there (\`dataType\`, as below): its arguments
+         // are not read (todos.rx's \`add(f.id, f.title)\` read every source through \`live\`)
+-        if (i < actual.length && !this.dataType(types[i], true)) actual[i] = V.join(actual[i], this.value(a, env, given, []));
++        if (i < actual.length && !this.dataType(types[i])) actual[i] = V.join(actual[i], this.value(a, env, given, []));
+       }
+     }
+     busy.cycles += given.cycles;
+-    if (elsewhere) types.forEach((t, i) => { if (!this.dataType(t, false)) actual[i] = { ...actual[i], opaque: true }; });
++    // (follow-ups 3) one typed by a bare type parameter is checked by TypeScript where it is given on (\`checked\`)
++    if (elsewhere) types.forEach((t, i) => { if (!this.dataType(t)) actual[i] = V.absorbOpaque(actual[i], true, this.typeParam(t)); });
+     return opaqueArgs(V.invoke({ result: raw }, actual, "return").answer, 0);
+   }
+   /** What a parameter may be given, read as part of what a source holds: one of a closure bound to no name, what the call it
+@@ -4367,6 +4403,10 @@
+    *  part is written in), anything, as far as calling it goes, unless its declared type is data. */
+   private heldParam(p: Sym, busy: Inference): V.Value {
+     if (p.ofFn && !this.closureNames.has(p.ofFn)) {
++      // (2026-12-18, follow-ups 3) a list method's callback's item, from a list written here (through \`let\`s and choices): each
++      // item, as it is (\`r.k\` is each item's \`k\`, not every function the list holds)
++      const items = p.itemOf && this.listItems(p.itemOf.e, p.itemOf.env);
++      if (items) return items.reduce<V.Value>((out, [x, xenv]) => V.join(out, V.callablePart(this.value(x, xenv, busy, []))), {});
+       let flat: V.Value = {};
+       for (const x of p.srcs ?? []) {
+         const v = this.value(x.e, x.env, busy, []);
+@@ -4378,7 +4418,7 @@
+     const owner = p.paramOf ?? (p.ofFn ? this.closureNames.get(p.ofFn) : undefined);
+     const i = owner && this.paramIndex(owner, p);
+     const ty = owner && i !== undefined ? this.paramTypes(owner)[i] : undefined;
+-    return this.dataType(ty, false) ? {} : { opaque: true };
++    return this.dataType(ty) ? {} : { opaque: true, ...(this.typeParam(ty) && { checked: true }) };
+   }
+   /** The named callables (actions, fns, closures bound to a name) whose parameters \`e\` names, through the names of \`let\`s and
+    *  equations it reads. */
+@@ -4397,6 +4437,15 @@
+     }
+   }
+   /** The declared type of each parameter of a named callable (undefined: not declared). */
++  /** C-3, O-4b (2026-12-18, follow-ups 3): the positions of a named callable's parameters declared as data (not a rest
++   *  parameter), as its value carries them (\`data\`); an import's, as its signature says. The crate's \`data_positions\`. */
++  private dataPositions(s: Sym): number[] {
++    // an imported one: its signature's `data` row (its parameters' types are its module's names, not this one's)
++    if (s.sigData !== undefined) return s.sigData;
++    if (s.fromModule !== undefined || s.imported !== undefined) return [];
++    const rest = s.params?.findIndex(p => p.rest) ?? -1;
++    return this.paramTypes(s).flatMap((t, i) => i !== rest && this.dataType(t) ? [i] : []);
++  }
+   private paramTypes(s: Sym): (string | undefined)[] {
+     if (s.actDecl) { const d = s.actDecl; return d.params.map((_, i) => d.ptypes?.[i] ?? undefined); }
+     if (s.params) return s.params.map(p => p.type);
+@@ -4410,15 +4459,7 @@
+     if (!this.heldReady || a.fromModule !== undefined || a.imported !== undefined || !a.actDecl) return undefined;
+     const known = busy.answers.get(a); if (known) return known;
+     if (busy.has(a)) { busy.cycles++; return undefined; }
+-    const returned: Expr[] = [];
+-    const go = (ss: Stmt[]): void => { for (const s of ss) {
+-      if (s.k === "return" && s.e) returned.push(s.e);
+-      else if (s.k === "sif") { go(s.t); go(s.f); }
+-      else if (s.k === "for") go(s.body);
+-      else if (s.k === "try") { go(s.body); go(s.handler ?? []); go(s.fin ?? []); }
+-      else if (s.k === "action") go(s.body);
+-    } };
+-    go(a.actDecl.body);
++    const returned = returnedExprs(a.actDecl.body);
+     if (!returned.length) return undefined;
+     const own = new Inference(busy);
+     own.add(a); own.held = true; own.params = a; own.heldMemo = busy.heldMemo;
+@@ -4475,7 +4516,9 @@
+           // C-3, O-4b (2026-12-18, follow-ups 2): what calling it answers, as far as calling that goes
+           const answer = this.actionAnswer(s, busy);
+           const result = answer && !V.empty(answer) ? V.join(s.value ?? {}, answer) : s.value;
+-          return { effect: "action", ...(result && { result }), ...(s.sigWrites?.length && { writes: s.sigWrites }), local: [this.localKey(s)], ...(s.awaits && { awaits: true as const }), ...(!!s.rejects?.size && { rejects: [...s.rejects] }), ...(this.exportedRelays(s).length && { relays: this.exportedRelays(s) }), ...(s.sigInvokes?.length && { invokes: s.sigInvokes }), ...this.keptValue(s, s.region.depth, s.sigKeeps ?? []), ...(s.region.depth > 0 && { owned: true }) };
++          // (2026-12-18, follow-ups 3) the parameters it declares as data bind its answer's places as data
++          const data = result && !V.empty(result) ? this.dataPositions(s) : [];
++          return { effect: "action", ...(result && { result }), ...(data.length && { data }), ...(s.sigWrites?.length && { writes: s.sigWrites }), local: [this.localKey(s)], ...(s.awaits && { awaits: true as const }), ...(!!s.rejects?.size && { rejects: [...s.rejects] }), ...(this.exportedRelays(s).length && { relays: this.exportedRelays(s) }), ...(s.sigInvokes?.length && { invokes: s.sigInvokes }), ...(this.symHands(s).length && { hands: this.symHands(s) }), ...this.keptValue(s, s.region.depth, s.sigKeeps ?? []), ...(s.region.depth > 0 && { owned: true }) };
+         }
+         if (s.kind === "props") { const o = this.nameOrigin(s, e, env); return { inputs: [[s.region, [""]]], ...(o && { origins: [o] }) }; }
+         if (s.ofFn?.k === "fn") {
+@@ -4541,10 +4584,14 @@
+             ...(this.exportedKeeps(s).length && { escapes: this.exportedKeeps(s) }),
+             ...(this.exportedRelays(s).length && { relays: this.exportedRelays(s) }),
+             ...(s.sigInvokes?.length && { invokes: s.sigInvokes }),
++            ...(this.symHands(s).length && { hands: this.symHands(s) }),
+             ...(mutates.length && { mutates }),
+             ...(s.instantiating && { instantiates: true }),
+             ...(!V.empty(result) && { result }),
+           };
++          // (2026-12-18, follow-ups 3) the parameters it declares as data bind its result's places as data
++          // (an imported one: as its signature's `data` row says)
++          if ((s.kind === "fn" || s.fromModule !== undefined || s.imported !== undefined) && !V.empty(result)) { const data = this.dataPositions(s); if (data.length) v.data = data; }
+         } else if ((s.io || s.callIo && !s.noncallable) && !v.effect) v = V.join(v, { effect: "io" });
+         // R-f-6 (2026-12-15): a JS row that declares `rejects(…)`, as the summary carries it through any shape
+         if (s.kind === "import" && s.rejectsDeclared) v = { ...v, rejecting: true };
+@@ -4583,7 +4630,9 @@
+         }
+         const target = this.nativeBodies.get(e.body);
+         const mutates = this.frameMutates(e);
+-        return { ...((e.stmts || this.relays.has(e)) && { local: [this.localKey(e)] }), ...(transient.size && { transient: [...transient] }), ...(mutates.length && { mutates }), ...(target && { setup: "native" as const, ...(target.needs?.length && { needs: target.needs }) }), ...(e.stmts && { effect: "action" }), ...(this.awaitingArrows.has(e) && { awaits: true as const }), ...(this.valueRelays(e).length && { relays: this.valueRelays(e) }), ...(this.arrowInvokes.get(e)?.length && { invokes: this.arrowInvokes.get(e) }), ...this.keptValue(e, env.region.depth, []), ...(owned && { owned: true }), ...(!V.empty(result) && { result }) };
++        return { ...((e.stmts || this.relays.has(e)) && { local: [this.localKey(e)] }), ...(transient.size && { transient: [...transient] }), ...(mutates.length && { mutates }), ...(target && { setup: "native" as const, ...(target.needs?.length && { needs: target.needs }) }), ...(e.stmts && { effect: "action" }), ...(this.awaitingArrows.has(e) && { awaits: true as const }), ...(this.valueRelays(e).length && { relays: this.valueRelays(e) }), ...(this.arrowInvokes.get(e)?.length && { invokes: this.arrowInvokes.get(e) }), ...(this.handsOf.get(e)?.length && { hands: this.handsOf.get(e) }), ...this.keptValue(e, env.region.depth, []), ...(owned && { owned: true }), ...(!V.empty(result) && { result }),
++          // (2026-12-18, follow-ups 3) its parameters typed as data bind its result's places as data
++          ...(!e.stmts && !V.empty(result) && (() => { const data = e.params.flatMap((_, i) => !(e.rest && i + 1 === e.params.length) && this.dataType(e.ptypes?.[i]) ? [i] : []); return data.length ? { data } : {}; })()) };
+       }
+       case "member": return V.select(go(e.o), e.p);
+       case "index": return V.select(go(e.o), litKey(e.i) ?? "*");
+@@ -4802,7 +4851,7 @@
+       case "fn": {
+         const later = ctx.later || !this.runsNow.has(e), at = ctx.apply ? { apply: true, later } : {};
+         const inner = new Env(env, env.region); this.arrowEnvs.set(e, inner); const drafts = this.draftFns.get(e); const srcs = this.fnSrcs.get(e) ?? [];
+-        e.params.forEach((p, j) => inner.vars.set(p, { kind: "value", name: p, region: env.region, line: this.line, srcs: [...srcs], ofFn: e, paramIx: j, borrowed: this.borrowedArgs.get(e)?.[j], ...(drafts?.includes(j) ? { jsDraft: true, draftFn: this.fnStack[this.fnStack.length - 1] } : {}) }));   // MO-10k: what the parameter may be given; MO-10i
++        e.params.forEach((p, j) => inner.vars.set(p, { kind: "value", name: p, region: env.region, line: this.line, srcs: [...srcs], ...(j === 0 && this.fnLists.has(e) && { itemOf: this.fnLists.get(e) }), ofFn: e, paramIx: j, borrowed: this.borrowedArgs.get(e)?.[j], ...(drafts?.includes(j) ? { jsDraft: true, draftFn: this.fnStack[this.fnStack.length - 1] } : {}) }));   // MO-10k: what the parameter may be given; MO-10i
+         if (e.stmts) {
+           if (ctx.scope === "reactive" && !this.callbackFns.has(e)) {
+             const dc = this.draftClosures.get(e);   // MO-8l: refused by default, the draft that leaves it undecided named
+@@ -5133,31 +5182,72 @@
+     // recursion that stopped 8 closures deep, missing what the ninth wrote).
+     type Work = [Expr, Env, string[] | false][];   // an expression closure's body (false), or an argument a returned function calls, at a field path (2026-12-18)
+     const followOne = (f: Expr, args: Expr[], at: Env, keys: Set<string>, calls: Run[], work: Work): void => {
+-      const invoked = this.invokedPositions(f, at), method = methodCallee(f);
+-      launchOne(f, at, keys, calls, work);
+-      for (const ix of invoked) { const x = args[V.atIx(ix)]; if (x) launchParts(x, this.ownEnv(x, at), V.atPath(ix), keys, calls, work); }
+-      if (method && DRAFT_CALLBACKS.has(method.p) && args.length && this.invokesOf(args[0], this.ownEnv(args[0], at)).length) launchParts(method.o, this.ownEnv(method.o, at), [], keys, calls, work);
++      const invoked = this.calledPositions(f, args, at), method = methodCallee(f);
++      for (const h of launchOne(f, at, keys, calls, work)) launchHand(h, keys, work);
++      // a list method's callback: what it hands its item runs where an item may call it (below)
++      const draft = !!method && DRAFT_CALLBACKS.has(method.p);
++      for (const ix of invoked) { const x = args[V.atIx(ix)]; if (x) launchParts(x, this.ownEnv(x, at), V.atPath(ix), !(draft && V.atIx(ix) === 0), keys, calls, work); }
++      // (2026-12-18, follow-ups 3) the functions it hands to a parameter it calls, where what it is given there may call them
++      for (const h of this.value(f, at).hands ?? []) if (this.mayCall(args, h[0], h[1], at)) launchHand(h, keys, work);
++      if (method && DRAFT_CALLBACKS.has(method.p) && args.length) {
++        const called = this.invokesOf(args[0], this.ownEnv(args[0], at)), oenv = this.ownEnv(method.o, at);
++        // (2026-12-18, follow-ups 3) of a list written here, given item first: the item at the path called, or the list (its
++        // third argument); the index is a number. Any other list is launched whole.
++        const items = ITEM_FIRST.has(method.p) ? this.listItems(method.o, oenv) : undefined;
++        if (items && called.length) {
++          for (const j of called) {
++            if (V.atIx(j) === 0) for (const [x, xenv] of items) launchParts(x, xenv, V.atPath(j), true, keys, calls, work);
++            else if (V.atIx(j) === 2) launchParts(method.o, oenv, V.atPath(j), true, keys, calls, work);
++          }
++        } else if (called.length) launchParts(method.o, oenv, [], true, keys, calls, work);
++        // a callback that hands a function to its item (\`[invoke].forEach(f => f(bump))\`): run where an item may call it
++        const cb = args[0], cenv = this.ownEnv(cb, at);
++        for (const h of this.value(cb, cenv).hands ?? []) {
++          let fires = V.atIx(h[0]) !== 0 || V.atPath(h[0]).length > 0;
++          if (!fires) this.parts(method.o, oenv, (item, ienv) => { if (!fires) fires = this.mayCall([item], 0, h[1], ienv); });
++          if (fires) launchHand(h, keys, work);
++        }
++      }
+     };
++    // (2026-12-18, follow-ups 3) a hand's function, run: within its module, followed where it is (its run's writes come with
++    // it); from a signature, what it writes. The crate's \`launch_hand\`.
++    const launchHand = (h: V.Hand, keys: Set<string>, work: Work): void => {
++      const src = h[3] !== undefined ? this.handSrcs[h[3]] : undefined;
++      if (src) work.push([src[0], src[1], []]); else for (const w of h[2]) keys.add(w);
++    };
+     // What is called when what \`x\` holds may be: each function a record or list written here holds, and the functions held in
+     // the fields and items of anything else, at any depth (2026-12-18: \`V.held\`; it was four levels). 2026-12-18: at a field
+     // path (\`At\`, \`o.k()\` in the callee), only what \`x\` holds there (\`partsAt\`); past what is written here, the value
+     // selected at the rest of the path, and what that holds.
+-    const launchParts = (x: Expr, at: Env, path: string[], keys: Set<string>, calls: Run[], work: Work): void => {
++    // 2026-12-18 (follow-ups 3): \`everyHand\`, it is called with what is not seen here (by a JS function, a parameter, a
++    // returned function): each function it hands to a parameter it calls runs (\`hands\`), and so for what it runs in turn.
++    const launchParts = (x: Expr, at: Env, path: string[], everyHand: boolean, keys: Set<string>, calls: Run[], work: Work): void => {
++      const hands: V.Hand[] = [];
+       const note = (part: V.Value) => {
+         for (const key of part.writes ?? []) keys.add(key);
+         for (const id of part.local ?? []) { const called = byId.get(id); if (called) calls.push(called); }
+       };
+       this.partsAt(x, at, path, (y, yenv, rest) => {
+-        if (!rest.length) { launchOne(y, yenv, keys, calls, work); const h = V.held(this.value(y, yenv)); if (h.opaque) keys.add(ANY_WRITE); note(h); return; }
++        if (!rest.length) {
++          hands.push(...launchOne(y, yenv, keys, calls, work));
++          const v = this.value(y, yenv), h = V.held(v);
++          if (everyHand) hands.push(...v.hands ?? [], ...h.hands ?? []);
++          if (h.opaque) keys.add(ANY_WRITE);
++          note(h);
++          return;
++        }
+         const v = V.selectPath(this.value(y, yenv), rest);
++        if (everyHand) hands.push(...v.hands ?? []);
+         for (const part of [v, V.held(v)]) { if (part.opaque) keys.add(ANY_WRITE); note(part); }
+-        V.ran(v, t => { if (t.opaque) keys.add(ANY_WRITE); note(t); });
++        V.ran(v, t => { if (t.opaque) keys.add(ANY_WRITE); hands.push(...t.hands ?? []); note(t); });
+         // a function a call answers, with a part of it called: the arguments it calls, whole
+         for (const [a, aenv, path] of this.returnedArgs(y, yenv)) work.push([a, aenv, path]);
+       });
++      for (const h of hands) launchHand(h, keys, work);
+     };
+     // A closure of one expression has no run of its own: what that expression calls runs.
+-    const launchOne = (x: Expr, at: Env, keys: Set<string>, calls: Run[], work: Work): void => {
++    // 2026-12-18 (follow-ups 3): it answers the hands of what it runs in turn (\`V.ran\`), whose arguments are not seen here.
++    const launchOne = (x: Expr, at: Env, keys: Set<string>, calls: Run[], work: Work): V.Hand[] => {
+       const v = this.value(x, at);
+       // C-3 (2026-12-18, follow-ups 2): a function the checker cannot follow (what a source holds that is given from
+       // elsewhere, or a value past a bound) may write any source
+@@ -5166,13 +5256,19 @@
+       for (const id of v.local ?? []) { const called = byId.get(id); if (called) calls.push(called); }
+       // C-3 (2026-12-18): what calling it runs, as its value says: a returned function (\`defer(bump)\`, the closure that calls
+       // \`bump\`), wherever it is held (\`({ k: defer(bump) }).k()\`), and the arguments of the calls it answers
++      const hands: V.Hand[] = [];
+       V.ran(v, t => {
+         if (t.opaque) keys.add(ANY_WRITE);
+         for (const key of t.writes ?? []) keys.add(key);
++        hands.push(...t.hands ?? []);
+         for (const id of t.local ?? []) { const called = byId.get(id); if (called) calls.push(called); }
+       });
+       for (const [a, aenv, path] of this.returnedArgs(x, at)) work.push([a, aenv, path]);
+-      if (x.k === "fn" && !x.stmts) work.push([x.body, at, false]);
++      // (2026-12-18, follow-ups 3) the closure it names too (\`let g = () => bump(); g()\`, an alias of one): only a closure
++      // written at the call was entered, so a write through a named one-expression closure was missed
++      const c = this.closureOf(x, at);
++      if (c && !c.e.stmts) work.push([c.e.body, c.e === x ? at : c.env, false]);
++      return hands;
+     };
+     // The bodies of the expression closures called: each call there is followed in turn. Each closure is entered once.
+     // 2026-12-18: and the arguments a returned function calls (\`returnedArgs\`), each launched once.
+@@ -5184,7 +5280,7 @@
+         if (parts) {
+           const key = JSON.stringify(parts);
+           let m = launched.get(body); if (!m) launched.set(body, m = new Set());
+-          if (!m.has(key)) { m.add(key); launchParts(body, at, parts, keys, calls, work); }
++          if (!m.has(key)) { m.add(key); launchParts(body, at, parts, true, keys, calls, work); }
+           continue;
+         }
+         if (entered.has(body)) continue;
+@@ -5194,7 +5290,7 @@
+       }
+     };
+     const follow = (f: Expr, args: Expr[], at: Env, keys: Set<string>, calls: Run[]): void => { const work: Work = []; followOne(f, args, at, keys, calls, work); drain(work, keys, calls); };
+-    const launch = (x: Expr, at: Env, keys: Set<string>, calls: Run[]): void => { const work: Work = []; launchOne(x, at, keys, calls, work); drain(work, keys, calls); };
++    const launch = (x: Expr, at: Env, keys: Set<string>, calls: Run[]): void => { const work: Work = []; for (const h of launchOne(x, at, keys, calls, work)) launchHand(h, keys, work); drain(work, keys, calls); };
+     // 2026-12-18: launching changes nothing an inference reads (the invokes above are settled, the writes below come
+     // after): the launches share their inferences, so a call nested n deep is inferred once, not once per launch
+     this.freezing(true);
+@@ -5207,8 +5303,27 @@
+         if (key) keys.add(key);
+       }
+       for (const fn of r.facts.called) launch(fn, r.env, keys, calls);
++      // (2026-12-18, follow-ups 3) a local closure's call, inlined into this run, with what it gives there: the closure's body
++      // sees only its parameters, so \`let h = (f) => { f() }; h(bump)\` missed \`bump\`
++      for (const x of r.facts.calledAt) if (x.k === "call") follow(x.f, x.args, this.ownEnv(x.f, r.env), keys, calls);
+       for (const call of r.facts.calls) follow(call.f, call.args, this.ownEnv(call.f, r.env), keys, calls);
+     }
++    // (2026-12-18, follow-ups 3) what each function a callable hands to a parameter it calls writes, through the runs it
++    // reaches: a signature's \`hands(…)\`
++    this.handKeys = new Map();
++    for (const [k, [x, xenv]] of this.handSrcs.entries()) {
++      const keys = new Set<string>(), called: Run[] = [], work: Work = [];
++      launchParts(x, xenv, [], true, keys, called, work);
++      drain(work, keys, called);
++      for (const seen = new Set<Run>(); called.length;) {
++        const j = called.pop()!;
++        if (seen.has(j)) continue;
++        seen.add(j);
++        for (const key of effects.get(j)!) keys.add(key);
++        called.push(...edges.get(j)!);
++      }
++      this.handKeys.set(k, [...keys].sort());
++    }
+     this.freezing(false);
+     for (const [s, run] of actionRun) {
+       const stack = [run], seen = new Set<Run>(), keys = new Set<string>();
+@@ -6305,6 +6420,10 @@
+     };
+     for (let changed = true; changed;) {
+       changed = false;
++      // (2026-12-18, follow-ups 3) a round's inferences share their results (\`frozen\`): a fact the round adds may leave one
++      // stale until the next round, and a round that adds one is followed by another, afresh; the last round adds none, so
++      // what it read was the final state (every fact here only grows, and its errors with it). The crate's \`retained\`.
++      this.freezing(true);
+       for (const a of this.apps) for (const x of a.passed) {
+         const ts = targets(a.comp, x.field); if (!ts.length) continue;
+         const cap = this.stored(x.e, x.env);
+@@ -6320,6 +6439,7 @@
+       }
+       if (this.keptCalls()) changed = true;
+       if (this.lentProps()) changed = true;
++      this.freezing(false);
+     }
+   }
+   /** O-4a: who is called — what keeps its parameters, or the positions an import's signature says it keeps, or a prop. */
+@@ -6659,7 +6779,10 @@
+    *  an alias, handed to a callee at a position it calls (or inside a closure handed there), or as the items of a list whose
+    *  method's callback calls its item. A closure the run only makes or hands on is not entered. 2026-12-18: the closures
+    *  handed on are a work list, each entered once (it was a recursion 8 deep). */
+-  private invokedIn(owner: Keeper, roots: [(Expr | Stmt)[], Env][], out: V.At[]): void {
++  /** (2026-12-18, follow-ups 3) \`passes\`: given, a parameter handed whole to a whole parameter as the callee (\`o(f)\`) is put
++   *  there as \`[i, p, a]\` instead of in \`out\` (\`invokedParams\`' last round); and \`hands\`, each function handed to a
++   *  parameter it calls, with that parameter and position. */
++  private invokedIn(owner: Keeper, roots: [(Expr | Stmt)[], Env][], out: V.At[], fwd?: { passes: [number, number, number][]; hands: [V.At, number | null, Expr, Env][] }): void {
+     // 2026-12-18: at the field path called (\`At\`): the parameter's own, then the rest of what it is narrowed by
+     const mine = (x: Expr, env: Env, rest: string[]) => { for (const [k, a] of this.parameterParts(x, env)) if (k === owner) atAdd(out, V.atBounded(V.atIx(a), [...V.atPath(a), ...rest])); };
+     const work = [...roots], entered = new Set<Expr>();
+@@ -6670,15 +6793,31 @@
+         if (n.k === "call") {
+           const env = this.ownEnv(n.f, at);
+           const parts = this.parameterParts(n.f, env);
++          const called: [Expr, Env, string[]][] = [];
+           // (2026-12-18) a function the callee is not known to be (a parameter, a part of one, what calling one answers, this
+           // callable's or an enclosing one's) may call what it is given: each parameter handed to it is taken as called
+-          if (parts.length) for (const a of n.args) this.parts(a.k === "spread" ? a.e : a, env, (x, xenv) => mine(x, xenv, []));
++          if (parts.length) {
++            // the callee is one of this callable's parameters, whole (\`o(f)\`): which one
++            const callee = n.f.k === "id" && parts.length === 1 && parts[0][0] === owner && !V.atPath(parts[0][1]).length ? V.atIx(parts[0][1]) : undefined;
++            const mineParts = parts.filter(([k]) => k === owner).map(([, a]) => a);
++            n.args.forEach((a, p) => {
++              if (callee !== undefined && fwd && a.k === "id") {
++                const ps = this.parameterParts(a, env);
++                if (ps.length === 1 && ps[0][0] === owner && !V.atPath(ps[0][1]).length) { const t: [number, number, number] = [callee, p, V.atIx(ps[0][1])]; if (!fwd.passes.some(x => x[0] === t[0] && x[1] === t[1] && x[2] === t[2])) fwd.passes.push(t); return; }
++              }
++              const x = a.k === "spread" ? a.e : a, at = a.k === "spread" ? null : p;
++              // a function of its own handed there runs where what this callable is given there calls it
++              if (fwd) for (const m of mineParts) fwd.hands.push([m, at, x, env]);
++              // (2026-12-18, follow-ups 3) what it is given is called: a parameter, and what a closure given there calls
++              // (\`o(() => r())\` calls \`r\`; it was not entered)
++              this.parts(x, env, (y, yenv) => { called.push([y, yenv, []]); });
++            });
++          }
+           for (const [k, a] of parts) if (k === owner) atAdd(out, a);
+           // what is called: the arguments at the positions the callee calls, and (2026-12-18) those that the function the
+           // callee is the answer of calls (\`defer(f)()\`); each such argument that is itself an answer, in turn
+-          const called: [Expr, Env, string[]][] = [];
+           for (const [a, aenv, path] of this.returnedArgs(n.f, env)) this.partsAt(a, aenv, path, (x, xenv, rest) => { called.push([x, xenv, rest]); });
+-          for (const j of this.invokedPositions(n.f, env)) {
++          for (const j of this.calledPositions(n.f, n.args, env)) {
+             const a0 = n.args[V.atIx(j)]; if (!a0) continue;
+             this.partsAt(a0.k === "spread" ? a0.e : a0, env, V.atPath(j), (x, xenv, rest) => { called.push([x, xenv, rest]); });
+           }
+@@ -6769,6 +6908,8 @@
+     let settled = false;
+     for (let round = 0; round <= bound; round++) {
+       let changed = false;
++      // (2026-12-18, follow-ups 3) a round's inferences share their results, as in \`retained\`: the last round changes nothing
++      this.freezing(true);
+       for (const i of order) {
+         const { owner, roots } = nodes[i], out: V.At[] = [];
+         this.invokedIn(owner, roots, out);
+@@ -6777,10 +6918,105 @@
+         for (const j of out) more = V.atJoin(next, j) || more;
+         if (more) { set(owner, next); changed = true; }
+       }
++      this.freezing(false);
+       if (!changed) { settled = true; break; }
+     }
+     if (!settled) for (const { owner } of nodes) set(owner, Array.from({ length: arity.get(owner) ?? 0 }, (_, i) => i));
++    // (2026-12-18, follow-ups 3) once settled: the parameters each callable calls only by handing them to another of its
++    // parameters (\`o(f)\`, \`passes\`). \`invokes\` keeps them (what reads only that stays as it was); a call reads \`passes\`
++    // where it can tell what it gives there (\`calledPositions\`). And, settled or not, the functions of its own it hands to a
++    // parameter it calls (\`hands\`): a call runs them where what it gives there may call them.
++    for (const { owner, roots } of nodes) {
++      const out: V.At[] = [], fwd = { passes: [] as [number, number, number][], hands: [] as [V.At, number | null, Expr, Env][] };
++      this.invokedIn(owner, roots, out, fwd);
++      const only = fwd.passes.filter(([, , a]) => !out.some(x => V.atIx(x) === a)).sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
++      if (settled && only.length) { if ("kind" in owner) owner.sigPasses = only; else this.arrowPasses.set(owner, only); }
++      const mine: V.Hand[] = fwd.hands.map(([at, p, x, xenv]) => { this.handSrcs.push([x, xenv]); return [at, p, [], this.handSrcs.length - 1]; });
++      if (mine.length) this.handsOf.set(owner, mine);
++    }
+   }
++  /** C-3 (2026-12-18, follow-ups 3): \`invokedPositions\` at a call with these arguments. A parameter the callee calls only by
++   *  handing it to another (\`passes\`, \`[i, p, a]\`) is called where what is given at \`i\` may call its position \`p\`: it is not
++   *  a closure, action or fn of .rx known here, it calls \`p\`, or it passes on in turn. Nothing given at \`i\` calls nothing.
++   *  The crate's \`called_positions\`. */
++  private calledPositions(f: Expr, args: Expr[], at: Env): V.At[] {
++    const invoked = this.invokedPositions(f, at), passes = this.passesOf(f, at);
++    if (!passes.length || args.some(a => a.k === "spread")) return invoked;
++    const only = new Set(passes.map(t => t[2]).filter(a => invoked.some(x => x === a) && !invoked.some(x => typeof x !== "number" && V.atIx(x) === a)));
++    const out = invoked.filter(x => {
++      if (typeof x !== "number" || !only.has(x)) return true;
++      return passes.filter(t => t[2] === x).some(([i, p]) => this.mayCall(args, i, p, at));
++    });
++    return out;
++  }
++  /** (2026-12-18, follow-ups 3) whether what a call gives at \`i\` may call its argument at \`p\` (\`null\`: any): unless it is a
++   *  closure, action or fn of .rx known there (\`knownCallable\`) that calls no such position and passes nothing on, it may. An
++   *  argument after a spread or one not given (a default may stand there) may. A part of an argument (\`o.k\`) is what a record
++   *  written there holds at that path (\`partsAt\`), each part in turn; past what is written there, it may. The crate's
++   *  \`may_call\`. */
++  private mayCall(args: Expr[], i: V.At, p: number | null, at: Env): boolean {
++    if (args.slice(0, V.atIx(i) + 1).some(a => a.k === "spread")) return true;
++    const x = args[V.atIx(i)]; if (!x) return true;
++    const xenv = this.ownEnv(x, at);
++    let any = false;
++    if (!V.atPath(i).length) { this.calleeParts(x, xenv, (y, yenv) => { if (!any) any = this.mayCallOne(y, yenv, p); }); return any; }
++    this.partsAt(x, xenv, V.atPath(i), (y, yenv, rest) => { if (!any) any = rest.length > 0 || this.mayCallOne(y, yenv, p); });
++    return any;
++  }
++  /** (2026-12-18, follow-ups 3) the items of a list written here (through \`let\`s and choices, \`calleeParts\`), each with its
++   *  scope; none where a part is anything else or an item is a spread (a list's representation is not known there). The
++   *  crate's \`list_items\`. */
++  private listItems(o: Expr, env: Env): [Expr, Env][] | undefined {
++    const out: [Expr, Env][] = []; let lists = true;
++    this.calleeParts(o, env, (y, yenv) => { if (y.k === "arr" && !y.items.some(x => x.k === "spread")) out.push(...y.items.map((x): [Expr, Env] => [x, yenv])); else lists = false; });
++    return lists ? out : undefined;
++  }
++  /** (2026-12-18, follow-ups 3) what a function given whole may be: each side of a choice (\`c ? a : b\`, \`a ?? b\`, \`a || b\`,
++   *  \`a && b\`), and the expression a name of a \`let\` or equation stands for (a \`let\` is never written again, W-1), each name
++   *  once; anything else is itself. The crate's \`callee_parts\`. */
++  private calleeParts(e: Expr, env: Env, f: (x: Expr, env: Env) => void, seen = new Set<Sym>()): void {
++    if (e.k === "if") { this.calleeParts(e.t, env, f, seen); this.calleeParts(e.f, env, f, seen); return; }
++    if (e.k === "bin" && (e.op === "??" || e.op === "||" || e.op === "&&")) { this.calleeParts(e.l, env, f, seen); this.calleeParts(e.r, env, f, seen); return; }
++    if (e.k === "id") {
++      const s = env.lookup(e.name);
++      const next = s && (s.kind === "eq" || s.kind === "value") && s.paramIx === undefined ? s.val ?? (s.expr && s.env ? { e: s.expr, env: s.env } : undefined) : undefined;
++      if (s && next && !seen.has(s)) { seen.add(s); this.calleeParts(next.e, next.env, f, seen); return; }
++    }
++    f(e, env);
++  }
++  private mayCallOne(x: Expr, xenv: Env, p: number | null): boolean {
++    if (!this.knownCallable(x, xenv) || this.passesOf(x, xenv).length) return true;
++    const invoked = this.invokedPositions(x, xenv);
++    return p === null ? invoked.length > 0 : invoked.some(j => V.atIx(j) === p);
++  }
++  /** (2026-12-18, follow-ups 3) a callee's \`hands\`, as its value carries them: an action's or fn's (its own, or its signature's). */
++  private symHands(s: Sym): V.Hand[] { return this.handsOf.get(s) ?? s.sigHands ?? []; }
++  /** (2026-12-18, follow-ups 3) a callable's \`hands(…)\` row: what each function it hands writes, through the runs it reaches
++   *  (\`lostUpdates\`); one not settled there, anything. The crate's \`exported_hands\`. */
++  private exportedHands(s: Sym): V.Hand[] {
++    const out: V.Hand[] = [];
++    for (const h of this.symHands(s)) {
++      const writes = h[3] !== undefined ? this.handKeys.get(h[3]) ?? [ANY_WRITE] : h[2], n: V.Hand = [h[0], h[1], writes];
++      if (writes.length && !out.some(y => JSON.stringify(y) === JSON.stringify(n))) out.push(n);
++    }
++    return out;
++  }
++  /** (2026-12-18, follow-ups 3) a callee's \`passes\`: a named action or fn (its own, or its signature's), or a closure. */
++  private passesOf(f: Expr, at: Env): [number, number, number][] {
++    const c = this.closureOf(f, at);
++    if (c) return this.arrowPasses.get(c.e) ?? [];
++    return f.k === "id" ? at.lookup(f.name)?.sigPasses ?? [] : [];
++  }
++  /** (2026-12-18, follow-ups 3) a function whose \`invokes\` is all it calls of what it is given now: a closure written here, or a
++   *  name of an action or fn of .rx (this module's, or an import's signature). A parameter, a JS function, an opaque value or
++   *  anything else may call any of it. The crate's \`known_callable\`. */
++  private knownCallable(x: Expr, at: Env): boolean {
++    if (this.parameterParts(x, at).length) return false;
++    if (this.closureOf(x, at)) return true;
++    if (x.k !== "id") return false;
++    const s = at.lookup(x.name);
++    return !!s && (s.kind === "action" || s.kind === "fn") && !this.value(x, at).opaque;
++  }
+   /** O-4b: what a callee relays: a fn, action or closure of this module (what its body hands its parameters), or an import's
+    *  signature (`relays(...)`). */
+   private relayFacts(f: Expr, env: Env): [V.At, number, Src][] {
+@@ -8606,6 +8842,9 @@
+   private resolveTree() {
+     type Item = { cls: string; line: number; what: string };
+     type Req = { name: string; line: number; what: string };
++    // (2026-12-18, follow-ups 3) what each reader, argument and action fails with and needs changes nothing an inference
++    // reads: these share their inferences (the crate's \`resolve_tree\`)
++    this.freezing(true);
+     const readerF = this.readers.map(r => ({ ...r, f: this.failsOf(r.e, r.env, false, new Map()) }));
+     const firstMemo = new Map<Sym, boolean>();
+     const need = (e: Expr, env: Env) => this.rowsThunk(e, env)().has("client") ? HOLD
+@@ -8624,6 +8863,7 @@
+       // G7: `return save()` hands save's promise to the action's own, past any `try` in the body
+       for (const x of this.rejectingReturns(a.body, a.env)) for (const c of this.rejects(x, a.env, new Set())) f.cls.add(c);
+       if (a.rejects) for (const c of [...f.cls]) if (caught(a.rejects, c)) f.cls.delete(c); return { ...a, f }; });
++    this.freezing(false);
+     const ck = (c?: Catch) => c === undefined ? "-" : c === "all" ? "*" : [...c].sort().join("|");
+     const key = (c: Step[]) => c.map(x => `${ck(x.f)}~${ck(x.p)}`).join("/");
+     const dedupe = <T extends PFEntry | Step[]>(xs: T[]): T[] => { const seen = new Set<string>(); return xs.filter(x => { const k = Array.isArray(x) ? key(x) : key(x.chain) + JSON.stringify(x.term); if (seen.has(k)) return false; seen.add(k); return true; }); };
+@@ -8811,7 +9051,7 @@
+     queue.delete(file);
+     const ds = set.programs.get(file)!.decls;
+     const record = (name: string, v: TypeViews) => {
+-      if (!v.render && !v.plain && !v.slots.length) return;
++      if (!v.render && !v.plain && !v.slots.length && !v.data) return;
+       if (!sigs.has(file)) sigs.set(file, { file, exports: new Map() });
+       const sig = sigs.get(file)!;
+       const known = importedViews(sig, name);
+@@ -8829,8 +9069,9 @@
+   return sigs;
+ }
+ function mergeViews(out: TypeViews, incoming: TypeViews): boolean {
+-  let changed = (!out.render && incoming.render) || (!out.plain && incoming.plain);
++  let changed = (!out.render && incoming.render) || (!out.plain && incoming.plain) || (!out.data && !!incoming.data);
+   out.render ||= incoming.render; out.plain ||= incoming.plain;
++  if (incoming.data) out.data = true;
+   for (const [name, slot] of incoming.slots) {
+     const old = out.slots.find(p => p[0] === name)?.[1];
+     if (!old) { out.slots.push([name, { ...slot }]); changed = true; }
+@@ -8846,6 +9087,12 @@
+   return js ? typeViews(name, [], opts, js) : importedViews(d.resolved ? opts.sigs?.get(d.resolved) : undefined, name);
+ }
+ function typeViews(ty: string, decls: Decl[], opts: Opts, source?: JsDecl[]): TypeViews {
++  const views = typeViewsOf(ty, decls, opts, source);
++  // C-3, O-4b (2026-12-18, follow-ups 3): whether it is data, for an importer
++  const data = source ? TypeScope.js(source, opts.sigs, opts.declarations).data(ty) : TypeScope.module(decls, opts).data(ty);
++  return data ? { ...views, data: true } : views;
++}
++function typeViewsOf(ty: string, decls: Decl[], opts: Opts, source?: JsDecl[]): TypeViews {
+   const active = new Set<string>();
+   const visit = (text: string, js?: JsDecl[], field = false): TypeViews => {
+     const out = emptyViews();
+@@ -8892,6 +9139,171 @@
+   return visit(ty, source);
+ }
+ 
++/** The expressions a block's \`return\`s give, through \`if\`, \`for\`, \`try\` and nested blocks (not a closure's). The crate's
++ *  \`returned_exprs\`. */
++function returnedExprs(ss: Stmt[], out: Expr[] = []): Expr[] {
++  for (const s of ss) {
++    if (s.k === "return" && s.e) out.push(s.e);
++    else if (s.k === "sif") { returnedExprs(s.t, out); returnedExprs(s.f, out); }
++    else if (s.k === "for") returnedExprs(s.body, out);
++    else if (s.k === "try") { returnedExprs(s.body, out); returnedExprs(s.handler ?? [], out); returnedExprs(s.fin ?? [], out); }
++    else if (s.k === "action") returnedExprs(s.body, out);
++  }
++  return out;
++}
++/** C-3, O-4b (2026-12-18, follow-ups 3): words of a declared type that name plain data, or a platform object whose methods are
++ *  the host's (\`TypeScope.data\`). The crate's \`DATA_WORDS\` in check/type_views.rs. */
++const TYPE_DATA_WORDS = new Set(["string", "number", "boolean", "null", "undefined", "true", "false", "bigint", "symbol", "never", "void",
++  "readonly", "keyof", "extends", "Array", "ReadonlyArray", "Record", "Date", "Map", "Set", "ReadonlyMap", "ReadonlySet", "Promise",
++  "PromiseLike", "Partial", "Required", "Readonly", "Pick", "Omit", "NonNullable", "Exclude", "Extract", "RegExp", "URL",
++  "URLSearchParams", "Node", "Document"]);
++/** A platform object's type, as TypeScript's DOM library names them: its methods are the host's. The crate's \`platform_object\`. */
++const platformObject = (w: string) => /^[A-Z]/.test(w) && ["Element", "Event", "Error", "Array", "EventTarget", "Window", "Blob", "File", "FormData", "Headers", "AbortSignal", "Buffer", "DOMRect", "DataView"].some(x => w.endsWith(x));
++/** A type parameter list's names and constraints (\`<K, const T extends string = "a">\`). The crate's \`type_param_list\`. */
++export function typeParamList(t: string): [string, string | undefined][] {
++  const u = t.trim();
++  const inner = u.startsWith("<") && u.endsWith(">") ? u.slice(1, -1) : u;
++  const out: [string, string | undefined][] = [];
++  for (let p of splitTop(inner, ",")) {
++    p = p.trim();
++    for (const m of ["const ", "in ", "out "]) if (p.startsWith(m)) p = p.slice(m.length).trimStart();
++    const n = /^[A-Za-z0-9_$]*/.exec(p)![0].length;
++    if (!n) continue;
++    const rest = p.slice(n).trimStart();
++    // a default (\`= X\`) does not constrain what is given
++    const c = rest.startsWith("extends") ? (splitTop(rest.slice("extends".length).trimStart(), "=")[0] ?? "").trim() : "";
++    out.push([p.slice(0, n), c || undefined]);
++  }
++  return out;
++}
++/** A type declaration's parameters and what follows them. The crate's \`type_def\`. */
++function typeDef(text: string, name: string): [string[], string] | undefined {
++  let t = text.trimStart();
++  if (t.startsWith("export")) t = t.slice(6).trimStart();
++  if (t.startsWith("declare")) t = t.slice(7).trimStart();
++  const iface = !t.startsWith("type");
++  if (iface && !t.startsWith("interface")) return undefined;
++  let body = t.slice(iface ? 9 : 4).trimStart();
++  if (!body.startsWith(name)) return undefined;
++  body = body.slice(name.length).trimStart();
++  let params: string[] = [];
++  if (body.startsWith("<")) {
++    const end = closesAt(body, 0); if (end === undefined) return undefined;
++    params = typeParamList(body.slice(0, end + 1)).map(([n]) => n);
++    body = body.slice(end + 1).trimStart();
++  }
++  if (iface) { if (body.startsWith("extends")) body = body.slice(7); }
++  else { if (!body.startsWith("=")) return undefined; body = body.slice(1); }
++  return [params, body.trim()];
++}
++/** C-3, O-4b (2026-12-18, follow-ups 3): the names a type's text may use — this module's type declarations (at any depth), its
++ *  imports and the type parameters of its fns and components; or a JS module's declarations. The crate's \`TypeScope\`. */
++export class TypeScope {
++  private types = new Map<string, [string[], string][]>();
++  private imports = new Map<string, [string, string | undefined, string | undefined]>();
++  private tparams = new Map<string, (string | undefined)[]>();
++  private memo = new Map<string, boolean>();
++  private sigs: Map<string, ModSig> | undefined;
++  private declarations: Map<string, JsDecl[]> | undefined;
++  private constructor(sigs: Map<string, ModSig> | undefined, declarations: Map<string, JsDecl[]> | undefined) { this.sigs = sigs; this.declarations = declarations; }
++  static module(decls: Decl[], opts: { sigs?: Map<string, ModSig>; declarations?: Map<string, JsDecl[]> }): TypeScope {
++    const s = new TypeScope(opts.sigs, opts.declarations);
++    const walk = (ds: Decl[]) => {
++      for (const d of ds) {
++        if (d.k === "typedecl") { const def = typeDef(d.text ?? "", d.name); if (def) { const l = s.types.get(d.name) ?? []; l.push(def); s.types.set(d.name, l); } }
++        else if (d.k === "import" && !d.reexport) for (const n of d.names) s.imports.set(n.alias, [n.name, d.resolved, d.declared]);
++        else if (d.k === "fn" || d.k === "component") {
++          for (const [n, c] of d.tparams ? typeParamList(d.tparams) : []) { const l = s.tparams.get(n) ?? []; l.push(c); s.tparams.set(n, l); }
++          walk(d.decls);
++        }
++      }
++    };
++    walk(decls);
++    return s;
++  }
++  static js(decls: JsDecl[], sigs: Map<string, ModSig> | undefined, declarations: Map<string, JsDecl[]> | undefined): TypeScope {
++    const s = new TypeScope(sigs, declarations);
++    for (const d of decls) if (d.kind === "type") { const def = typeDef(d.text ?? "", d.name); if (def) { const l = s.types.get(d.name) ?? []; l.push(def); s.types.set(d.name, l); } }
++    return s;
++  }
++  /** Whether a value of the declared type \`t\` holds no function. The crate's \`TypeScope::data\`. */
++  /** (2026-12-18, follow-ups 3) a bare type parameter (\`T\`), no type or import of this module's of that name: a value of it
++   *  is checked by TypeScript against each type it is given to (\`Value.checked\`). The crate's \`TypeScope::type_param\`. */
++  typeParam(t: string | undefined): boolean {
++    if (t === undefined) return false;
++    const n = t.trim();
++    return this.tparams.has(n) && !this.types.has(n) && !this.imports.has(n);
++  }
++  data(t: string | undefined): boolean {
++    const u = t?.trim();
++    if (!u) return false;
++    const known = this.memo.get(u); if (known !== undefined) return known;
++    const v = this.dataAt(u, [], [], 0);
++    this.memo.set(u, v);
++    return v;
++  }
++  dataAt(t: string, bound: string[], active: string[], depth: number): boolean {
++    if (depth > 16) return false;
++    let text = "", quote: string | undefined;
++    for (const c of t) {   // a literal says nothing (\`"a" | "b"\`)
++      if (quote) { if (c === quote) quote = undefined; }
++      else if (c === '"' || c === "'" || c === "`") { quote = c; text += "0"; }
++      else text += c;
++    }
++    if (text.includes("=>") || text.includes("(") || text.includes("Function") || text.split(/\s+/).join("").includes("{}")) return false;
++    const word = (c: string | undefined) => c !== undefined && /[A-Za-z0-9_$]/.test(c), space = (c: string | undefined) => c !== undefined && /[\t\n\v\f\r ]/.test(c);
++    for (let i = 0; i < text.length;) {
++      if (/[0-9]/.test(text[i])) { while (i < text.length && (word(text[i]) || text[i] === ".")) i++; }
++      else if (word(text[i])) {
++        const start = i;
++        while (i < text.length && word(text[i])) i++;
++        const w = text.slice(start, i);
++        let j = i;
++        while (space(text[j])) j++;
++        if (text[j] === "?") { j++; while (space(text[j])) j++; }
++        if (text[j] === ":") continue;   // a key, not a type
++        if ((start > 0 && text[start - 1] === ".") || text[i] === ".") return false;   // a qualified name
++        if (bound.includes(w)) continue;
++        if (!this.nameData(w, active, depth)) return false;
++      } else i++;
++    }
++    return true;
++  }
++  private nameData(w: string, active: string[], depth: number): boolean {
++    if (w === "any" || w === "unknown" || w === "object" || w === "Object") return false;
++    let known = false;
++    const defs = this.types.get(w);
++    if (defs) {
++      known = true;
++      if (active.includes(w)) return true;   // a type that reaches itself holds what its other parts hold
++      active.push(w);
++      const ok = defs.every(([params, body]) => this.dataAt(body, params, active, depth + 1));
++      active.pop();
++      if (!ok) return false;
++    }
++    const imp = this.imports.get(w);
++    if (imp) {
++      known = true;
++      const [name, resolved, declared] = imp;
++      const ds = declared ? this.declarations?.get(declared) : undefined;
++      const ok = resolved !== undefined ? !!(this.sigs?.get(resolved) && importedViews(this.sigs.get(resolved), name).data)
++        : ds ? TypeScope.js(ds, this.sigs, this.declarations).dataAt(name, [], [], depth + 1) : false;
++      if (!ok) return false;
++    }
++    const cs = this.tparams.get(w);
++    if (cs) {
++      known = true;
++      if (!active.includes(w)) {
++        active.push(w);
++        const ok = cs.every(c => c !== undefined && this.dataAt(c, [], active, depth + 1));
++        active.pop();
++        if (!ok) return false;
++      }
++    }
++    return known || TYPE_DATA_WORDS.has(w) || platformObject(w);
++  }
++}
++
+ // Resolve only locally defined type constructors. Type arguments are inserted
+ // simultaneously so the caller's names cannot capture another formal.
+ type Alias = { params: [string, string?][]; body: string };
+@@ -9339,7 +9751,7 @@
+   const out: V.Value = { ...v };
+   if (v.args) {
+     const kept = v.args.filter(a => a[0] < depth);
+-    if (kept.length < v.args.length) out.opaque = true;
++    if (kept.length < v.args.length) { out.opaque = true; delete out.checked; }
+     if (kept.length) out.args = kept; else delete out.args;
+   }
+   if (v.runs) out.runs = v.runs.map(([t, a, m]) => [opaqueArgs(t, depth), a.map(x => opaqueArgs(x, depth)), m]);
+diff -ru ref/src/infer.ts ref/src/infer.ts
+--- ref/src/infer.ts	2026-12-17 13:11:27
++++ ref/src/infer.ts	2026-12-18 22:05:48
+@@ -71,9 +71,9 @@
+  *  change: the two arms of an `if`, what follows a `return`, and a `try` body beside its `catch` are not together.
+  *  `waited`: those of them a later `await` of the same path holds (`pairOf`); `guessed`: the sources the run guesses (AC-3),
+  *  which show at once. */
+-export type RunFacts = { awaits: boolean; epochs: number; inline: boolean; calls: RunCall[]; called: Expr[]; writes: RunWrite[]; held: RunWrite[]; rmw: RunWrite[]; kept: { s: Stmt; from: Uses }[]; passes: RunPass[]; events: RunEvent[]; together: [number, number][]; waited: Set<number>; guessed: Set<string> };
++export type RunFacts = { awaits: boolean; epochs: number; inline: boolean; calls: RunCall[]; called: Expr[]; calledAt: Expr[]; writes: RunWrite[]; held: RunWrite[]; rmw: RunWrite[]; kept: { s: Stmt; from: Uses }[]; passes: RunPass[]; events: RunEvent[]; together: [number, number][]; waited: Set<number>; guessed: Set<string> };
+ const addW = (ws: RunWrite[], w: RunWrite) => { if (!ws.some(x => x.s === w.s)) ws.push(w); };
+-export const runFacts = (): RunFacts => ({ awaits: false, epochs: 0, inline: false, calls: [], called: [], writes: [], held: [], rmw: [], kept: [], passes: [], events: [], together: [], waited: new Set(), guessed: new Set() });
++export const runFacts = (): RunFacts => ({ awaits: false, epochs: 0, inline: false, calls: [], called: [], calledAt: [], writes: [], held: [], rmw: [], kept: [], passes: [], events: [], together: [], waited: new Set(), guessed: new Set() });
+ export type RunOpts = { ptypes?: (string | undefined)[]; answered?: (name: string) => boolean; stateful?: (name: string) => boolean; facts?: RunFacts };
+ /** AC-1: whether a body's own statements suspend (not closures in it, which are their own runs). */
+ export const ownAwait = (ss: Stmt[]): boolean => firstAwait(ss) !== undefined;
+@@ -238,7 +238,7 @@
+         case "call": {
+           const c = calledClosure(x, local);
+           x.args.forEach(read);
+-          if (c) { facts?.called.push(c); if (!depth.has(c)) { const inner = new Set(sh); c.params.forEach(p => inner.add(p)); const after = walk(c.stmts!, { ...clone(st), dead: false }, inner, local, new Set([...depth, c])); st.written = after.written; st.held = after.held; st.epoch = after.epoch; st.pend = after.pend; st.seen = after.seen; } return; }
++          if (c) { facts?.called.push(c); facts?.calledAt.push(x); if (!depth.has(c)) { const inner = new Set(sh); c.params.forEach(p => inner.add(p)); const after = walk(c.stmts!, { ...clone(st), dead: false }, inner, local, new Set([...depth, c])); st.written = after.written; st.held = after.held; st.epoch = after.epoch; st.pend = after.pend; st.seen = after.seen; } return; }
+           if (facts && cur) facts.calls.push({ f: x.f, args: x.args, reads: x.args.map(a => deps(a).filter(d => d.epoch === st.epoch && !d.k.startsWith("param ")).map(d => ({ k: d.k, path: d.path }))), params: x.args.map(a => { const ns = new Set<string>(); freeNames(a, new Set(), ns); return bound.flatMap((b, i) => ns.has(b) ? [i] : []); }), epoch: st.epoch, line: cur.line, s: cur, from: x.args.map(a => { const d: Uses = []; usesIn(a, st, sh, d); return uniqueDeps(d); }), awaited: awaiting });
+           if (facts && cur) meet(x, { c: facts.calls[facts.calls.length - 1] }, st);
+           read(x.f); return;
+diff -ru ref/src/signature.ts ref/src/signature.ts
+--- ref/src/signature.ts	2026-12-18 15:43:37
++++ ref/src/signature.ts	2026-12-18 22:38:52
+@@ -72,7 +72,7 @@
+     case "server": return `export server ${x.io ? "" : "pure "}fn ${name}(${x.params.join(", ")})${x.rejects.length ? ` rejects(${[...x.rejects].sort().join(" | ")})` : ""}`;
+     case "action": return `export action ${name}` + (x.params ? `(${x.params.join(", ")})` : "") + (x.rejects?.length ? ` rejects(${[...x.rejects].sort().join(" | ")})` : "");   // G7
+     case "errclass": return `export error ${name}(${x.params.join(", ")})`;
+-    case "type": return `export type ${name}` + (x.views.render || x.views.plain || x.views.slots.length ? ` views(${JSON.stringify(x.views)})` : "");
++    case "type": return `export type ${name}` + (x.views.render || x.views.plain || x.views.slots.length || x.views.data ? ` views(${JSON.stringify(x.views)})` : "");
+     case "context": { const t = [x.source ? "source" : "", rows(x.rows, x.fails), x.type ?? ""].filter(Boolean).join(" "); return `export context ${name}${t ? `: ${t}` : ""}${x.dflt ? " = …" : ""}`; }
+     case "comp": {
+       const s = x.sig;
+@@ -109,6 +109,7 @@
+     if (v.needs) v.needs = v.needs.map(k => mapNeed(k, key));   // MO-12e: the key, not its `unless`
+     if (v.writes) v.writes = v.writes.map(key);
+     if (v.rejects) v.rejects = v.rejects.map(key);                // G7: an alias's or a result's rejection classes move too
++    if (v.hands) v.hands = v.hands.map(h => [h[0], h[1], h[2].map(key), ...h.slice(3)] as V.Hand);   // C-3: a handed function's writes
+     for (const [, arg] of v.args ?? []) if (typeof arg === "object" && "context" in arg && !mapped.has(arg)) {
+       mapped.add(arg);
+       arg.context = key(arg.context);
+@@ -122,6 +123,8 @@
+   };
+   if ("value" in x && x.value) contexts(x.value);
+   if (x.kind === "action" && x.writes) x.writes = x.writes.map(key);
++  // C-3 (2026-12-18, follow-ups 3): what a handed function writes, like `writes`
++  if ((x.kind === "fn" || x.kind === "action") && x.hands) x.hands = x.hands.map(h => [h[0], h[1], h[2].map(key), ...h.slice(3)] as V.Hand);
+   if ("fails" in x) x.fails = x.fails.map(key);
+   if ("rejects" in x && x.rejects) x.rejects = x.rejects.map(key);
+   if (x.kind === "comp") {
+@@ -141,8 +144,10 @@
+  *  (\`invokes([[0,["k"]]])\`, a relay's \`[r,p,a,["send"]]\`); a version 6 signature, which calls the whole parameter there, is
+  *  rebuilt (STALE_PACKAGE) like any other version; 8 (2026-12-18, follow-ups 2) what an action answers, as far as calling it
+  *  goes (\`value({"result":…})\`, \`return o.k\`), and what an exported source may hold there (its writes' callables, opaque where
+- *  given from elsewhere): a version 7 signature is silent on both. */
+-export const VERSION = "8";
++ *  given from elsewhere): a version 7 signature is silent on both; 9 (2026-12-18, follow-ups 3) whether an exported type is
++ *  data (\`views({"data":true})\`) and the parameters a fn or action declares as data (\`data([1])\`): a version 8 signature is
++ *  silent on both, and would read every imported type as possibly a function. */
++export const VERSION = "9";
+ 
+ export function printSignature(sig: ModSig): string {
+   const out = [`// ${sig.file.split("/").pop()} — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=${VERSION}`];
+@@ -157,10 +162,15 @@
+     // O-4a
+     const kept = (x.kind === "fn" || x.kind === "action") && x.keeps?.length ? ` keeps(${JSON.stringify(x.keeps)})`
+       : x.kind === "comp" && x.sig.lends && Object.keys(x.sig.lends).length ? ` lends(${JSON.stringify(Object.fromEntries(Object.entries(x.sig.lends).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)))})` : "";
++    // C-3, O-4b (2026-12-18, follow-ups 3): the parameters declared as data
++    const data = (x.kind === "fn" || x.kind === "action") && x.data?.length ? ` data(${JSON.stringify(x.data)})` : "";
+     // O-4b
+     const relayed = (x.kind === "fn" || x.kind === "action") && x.relays?.length ? ` relays(${JSON.stringify(x.relays)})` : "";
+     // C-3 (2026-12-17)
+     const invoked = (x.kind === "fn" || x.kind === "action") && x.invokes?.length ? ` invokes(${JSON.stringify(x.invokes)})` : "";
++    // C-3 (2026-12-18, follow-ups 3)
++    const passed = (x.kind === "fn" || x.kind === "action") && x.passes?.length ? ` passes(${JSON.stringify(x.passes)})` : "";
++    const handed = (printed.kind === "fn" || printed.kind === "action") && printed.hands?.length ? ` hands(${JSON.stringify(printed.hands.map(h => h.slice(0, 3)))})` : "";
+     // AC-1h
+     const writes = printed.kind === "action" && printed.writes?.length ? " writes(" + JSON.stringify(printed.writes) + ")" : "";
+     const waits = x.kind === "action" ? (x.awaits ? " awaits" : "") + (x.nowait?.length ? ` nowait(${JSON.stringify(x.nowait)})` : "") : "";
+@@ -169,7 +179,7 @@
+     // R-f-6a
+     const paths = (word: string, xs: [number, string[]][] | undefined) => xs?.length ? ` ${word}(${JSON.stringify(xs.map(([i, p]) => [i, ...p].join(".")))})` : "";
+     const accepted = x.kind === "fn" || x.kind === "action" ? paths("accepts", x.accepts) + paths("answers", x.answers) : "";
+-    const text = line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${JSON.stringify(V.canonical(v))})` : "") + borrow + kept + relayed + invoked + writes + waits + changed + accepted;
++    const text = line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${JSON.stringify(V.canonical(v))})` : "") + borrow + kept + data + relayed + invoked + passed + handed + writes + waits + changed + accepted;
+     // One physical row per export. Preserve significant newlines in TS types.
+     out.push(/[\r\n]|\s\/\//.test(text) ? "export " + JSON.stringify(text.slice(7)).replaceAll("/", "\\/") : text);
+     const origin = sig.origins?.get(n);
+@@ -322,7 +332,7 @@
+ /** The rows that may stand after a declaration and who may have them, ` word(<json>)` (and an action's bare ` awaits`, true).
+  *  `actions`, an older printer's for `value`, is read still (MO-9b). */
+ const ROWS: Record<string, Kind[]> = {
+-  writes: ["action"], invokes: ["pure", "action"], answers: ["pure", "action"], accepts: ["pure", "action"], relays: ["pure", "action"], keeps: ["pure", "action"], mutates: ["pure"], nowait: ["action", "component"], awaits: ["action", "component"],
++  writes: ["action"], invokes: ["pure", "action"], data: ["pure", "action"], passes: ["pure", "action"], hands: ["pure", "action"], answers: ["pure", "action"], accepts: ["pure", "action"], relays: ["pure", "action"], keeps: ["pure", "action"], mutates: ["pure"], nowait: ["action", "component"], awaits: ["action", "component"],
+   borrows: ["pure", "component"], value: ["source", "eq", "pure", "action", "context"], actions: ["eq", "context"], lends: ["component"], drops: ["component"], pends: ["component"], forwards: ["component"], calls: ["component"],
+ };
+ /** Takes them out of what follows the name: a row stands outside every bracket, so one that a type spells stays in it. */
+@@ -458,6 +468,10 @@
+       ?.map(t => t.length === 4 && !t[3].length ? [t[0], t[1], t[2]] as V.Relay : t), keeps = list<number>("keeps", "kept arguments", position, true);
+     const invokes = list<V.At>("invokes", "called arguments", t => position(t) || Array.isArray(t) && t.length === 2 && position(t[0]) && fieldPath(t[1]))
+       ?.map(t => typeof t !== "number" && !t[1].length ? t[0] : t);
++    const data = list<number>("data", "data arguments", position);
++    const passes = list<[number, number, number]>("passes", "passed arguments", t => Array.isArray(t) && t.length === 3 && t.every(position));
++    const hands = list<V.Hand>("hands", "handed functions", t => Array.isArray(t) && t.length === 3 && (position(t[0]) || Array.isArray(t[0]) && t[0].length === 2 && position(t[0][0]) && fieldPath(t[0][1])) && (t[1] === null || position(t[1])) && fieldPath(t[2]))
++      ?.map(t => [typeof t[0] !== "number" && !t[0][1].length ? t[0][0] : t[0], t[1], t[2]] as V.Hand);
+     const lends = rows.get("lends") as Record<string, number[]> | undefined;
+     if (rows.has("lends") && (!lends || typeof lends !== "object" || !Object.values(lends).every(xs => Array.isArray(xs) && xs.every(position)))) fail("lent arguments");
+     const borrows = rows.has("borrows") ? checkedPaths(rows.get("borrows"), fail) : undefined;
+@@ -471,7 +485,9 @@
+       if (written) {
+         views = parseJSON(text(written.ts), fail, "type views") as TypeViews;
+         if (!views || typeof views.render !== "boolean" || typeof views.plain !== "boolean" || !Array.isArray(views.slots) ||
+-          !views.slots.every(p => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1]?.optional === "boolean" && typeof p[1]?.plain === "boolean")) fail("type views");
++          !views.slots.every(p => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1]?.optional === "boolean" && typeof p[1]?.plain === "boolean")
++          || !(views.data === undefined || typeof views.data === "boolean")) fail("type views");
++        if (views.data === false as unknown) delete views.data;
+       } else if (["=", "=>", "<"].includes(r.next)) r.i = r.ts.length;   // a type written out is TypeScript's
+       if (types.has(name)) fail("duplicate type export");
+       types.set(name, views);
+@@ -483,7 +499,7 @@
+       if (params?.some((p, i) => i > 0 && params[i - 1].endsWith("?") && !p.endsWith("?"))) wrong("");
+       const rejects = classesOf(text(r.row("rejects")?.ts ?? []));   // G7
+       const writes = list<string>("writes", "written sources", x => typeof x === "string" && x.includes("#"));
+-      x = { kind: "action", ...(writes?.length && { writes }), params, ...(!V.empty(value) && { value }), ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(awaits ? { awaits: true } : {}), ...(nowait ? { nowait } : {}), ...(rejects.length ? { rejects } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
++      x = { kind: "action", ...(writes?.length && { writes }), params, ...(!V.empty(value) && { value }), ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(passes?.length ? { passes } : {}), ...(hands?.length ? { hands } : {}), ...(data?.length ? { data } : {}), ...(awaits ? { awaits: true } : {}), ...(nowait ? { nowait } : {}), ...(rejects.length ? { rejects } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
+     } else if (kind === "error") x = { kind: "errclass", params: r.group("(")?.names(() => fail("an error's parameters")) ?? [] };
+     else if (kind === "source") {
+       const { rows, fails } = r.eat(":") ? r.rows() : { rows: [], fails: [] };
+@@ -529,7 +545,7 @@
+         if (params.length && !borrows?.length && V.empty(value) && !relays?.length) fail("legacy signature lacks mutation information, rebuild the package with rxc build --lib");
+         mutates = [...changed].sort((a, b) => a - b);
+       }
+-      x = { kind: "fn", tparams: generics, needs, borrows: borrows ?? [], params, instantiating, rows, fails, rejects: rejects ?? [], value, ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(mutates?.length ? { mutates } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
++      x = { kind: "fn", tparams: generics, needs, borrows: borrows ?? [], params, instantiating, rows, fails, rejects: rejects ?? [], value, ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(passes?.length ? { passes } : {}), ...(hands?.length ? { hands } : {}), ...(data?.length ? { data } : {}), ...(mutates?.length ? { mutates } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
+     } else if (kind === "context") {
+       let last = r.ts.length; while (last > r.i && blank(r.ts[last - 1])) last--;   // `= …` stands last: no type ends so
+       let given = false;
+diff -ru ref/src/value.ts ref/src/value.ts
+--- ref/src/value.ts	2026-12-18 15:16:03
++++ ref/src/value.ts	2026-12-18 22:16:49
+@@ -12,6 +12,9 @@
+ export type Value = {
+   effect?: "action" | "io";
+   opaque?: true;
++  // (2026-12-18, follow-ups 3) with \`opaque\`: every opaque part is a value typed by a bare type parameter, which TypeScript
++  // checks against each type it is given to: data at a parameter declared as data (\`dataPart\`). The crate's \`checked\`.
++  checked?: true;
+   awaits?: true;     // AC-1h: an action whose launch holds the caller's writes until its work ends
+   pending?: true;
+   fails?: string[];
+@@ -23,6 +26,7 @@
+   delayed?: number[];
+   relays?: Relay[];
+   invokes?: At[]; // C-3 (2026-12-17): argument positions it calls before the call ends (not a handler it hands on); 2026-12-18 at a field path
++  hands?: Hand[]; // C-3 (2026-12-18, follow-ups 3): the functions it hands to a parameter it calls (`Hand`). The crate's `hands`.
+   keeps?: number[];   // O-4a: argument positions kept beyond the call, for as long as what made the function lives
+   escapes?: number[]; // O-4a: argument positions kept beyond what made the function (a module source, a provision)
+   // R-f-6 / EF-7b (2026-12-14): where calling this function hands the host a callback whose answer it discards (argument
+@@ -67,6 +71,10 @@
+   // it is; the importer reads them back as origins of its import (`localized`). The crate's `shares` and `copies`.
+   shares?: boolean[];
+   copies?: [boolean, string[]][];
++  // C-3, O-4b (2026-12-18, follow-ups 3): the argument positions this function declares as data: what is given there reaches
++  // its `result` as data only (`dataPart`). Set only with a `result`; a join keeps a position only where every member with a
++  // result declares it. The crate's `data`.
++  data?: number[];
+ };
+ const union = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
+ export const empty = (v: Value) => !Object.keys(v).length;
+@@ -88,12 +96,14 @@
+ export function join(a: Value, b: Value): Value {
+   if (empty(a)) return b;
+   if (empty(b)) return a;
++  // (2026-12-18, follow-ups 3) the positions declared as data bind a result's places: a member without one adds none
++  const data = a.result && b.result ? (a.data ?? []).filter(i => b.data?.includes(i)) : a.result ? a.data : b.result ? b.data : a.data;
+   const fields = new Map(a.fields);
+   for (const [k, v] of b.fields ?? []) fields.set(k, join(fields.get(k) ?? {}, v));
+   const effect = a.effect === "action" ? a.effect : b.effect ?? a.effect;
+   return {
+     ...(effect && { effect }),
+-    ...(a.opaque || b.opaque ? { opaque: true } : {}),
++    ...(a.opaque || b.opaque ? { opaque: true, ...((!a.opaque || a.checked) && (!b.opaque || b.checked) && { checked: true }) } : {}),
+     ...(a.awaits || b.awaits ? { awaits: true } : {}),
+     ...(a.rejecting || b.rejecting ? { rejecting: true } : {}),
+     ...(a.rejected || b.rejected ? { rejected: true } : {}),
+@@ -108,6 +118,7 @@
+     ...(a.relays || b.relays ? { relays: [...new Map([...(a.relays ?? []), ...(b.relays ?? [])].map(r => [JSON.stringify(r), r])).values()] } : {}),
+     ...(a.keeps || b.keeps ? { keeps: [...new Set([...(a.keeps ?? []), ...(b.keeps ?? [])])] } : {}),
+     ...(a.invokes || b.invokes ? { invokes: (b.invokes ?? []).reduce((set, x) => { atJoin(set, x); return set; }, [...(a.invokes ?? [])]) } : {}),
++    ...(a.hands || b.hands ? { hands: [...new Map([...(a.hands ?? []), ...(b.hands ?? [])].map(h => [JSON.stringify(h), h])).values()] } : {}),
+     ...(a.escapes || b.escapes ? { escapes: [...new Set([...(a.escapes ?? []), ...(b.escapes ?? [])])] } : {}),
+     ...(a.voids || b.voids ? { voids: positions(a.voids, b.voids) } : {}),
+     ...(a.answered || b.answered ? { answered: positions(a.answered, b.answered) } : {}),
+@@ -128,6 +139,7 @@
+     ...(a.cycles || b.cycles ? { cycles: [...new Map([...(a.cycles ?? []), ...(b.cycles ?? [])].map(p => [JSON.stringify(p), p])).values()] } : {}),
+     ...(fields.size ? { fields: [...fields] } : {}),
+     ...(a.result || b.result ? { result: join(a.result ?? {}, b.result ?? {}) } : {}),
++    ...(data?.length ? { data } : {}),
+     ...(a.inputs || b.inputs ? { inputs: [...(a.inputs ?? []), ...(b.inputs ?? [])] } : {}),
+     ...(a.origins || b.origins ? { origins: tuples(a.origins, b.origins) } : {}),
+     ...(a.restOrigins || b.restOrigins ? { restOrigins: rests(a.restOrigins, b.restOrigins) } : {}),
+@@ -182,6 +194,11 @@
+  *  \`o()\` is \`0\` (all of it, and every function it holds), \`o[key]()\` is \`[0, ["*"]]\`, \`o.get()()\` \`[0, ["get", "()"]]\` (what
+  *  calling it answers). Written as it prints: the position alone for the whole parameter. The crate's \`At\`. */
+ export type At = number | [number, string[]];
++/** C-3 (2026-12-18, follow-ups 3): a function a callable hands to one of its parameters it calls (`o(bump)`): the parameter
++ *  `at`, the position (`null`: in a spread, any), and what calling that function writes (`*`: anything). Within its module the
++ *  function itself is the fourth (an index of the checker's, never printed), followed where the call is. A signature prints
++ *  `[at, p, writes]`. The crate's `Hand`. */
++export type Hand = [At, number | null, string[], number?];
+ /** O-4b: a relay, \`[r, p, a]\`: it calls its parameter \`r\` (2026-12-18: at a field path, \`[r, p, a, ["send"]]\`) with its
+  *  parameter \`a\` at position \`p\`. The crate's \`Relay\`. */
+ export type Relay = [number, number, number] | [number, number, number, string[]];
+@@ -224,41 +241,62 @@
+ }
+ /** \`select\`, field by field; \`"()"\` is what calling it answers (\`result\`). The crate's \`select_path\`. */
+ export function selectPath(v: Value, path: string[]): Value {
+-  for (const k of path) v = k === ANSWER ? { ...(v.result ?? {}), ...(v.opaque && { opaque: true }) } : select(v, k);
++  for (const k of path) v = k === ANSWER ? absorbOpaque(v.result ?? {}, v.opaque, v.checked) : select(v, k);
+   return v;
+ }
+ export function held(v: Value): Value {
+-  const acc = below(v);
+-  return v.opaque ? join(acc, { opaque: true }) : acc;
++  return absorbOpaque(below(v), v.opaque, v.checked);
+ }
++/** (2026-12-18, follow-ups 3) a value with no opacity \`checked\`, at any depth: what a call answers where a type argument
++ *  written there is not data (\`holder<any>()\`). The crate's \`Value::unchecked\`. */
++export function unchecked(v: Value): Value {
++  const { checked: _c, ...out } = v;
++  if (out.fields) out.fields = out.fields.map(([k, f]) => [k, unchecked(f)]);
++  if (out.result) out.result = unchecked(out.result);
++  if (out.runs) out.runs = out.runs.map(([t, a, m]) => [unchecked(t), a.map(unchecked), m]);
++  if (out.answers) out.answers = out.answers.map(([t, a, p, w]) => [unchecked(t), a.map(unchecked), p, w]);
++  if (out.adapters) out.adapters = out.adapters.map(([t, a, k]) => [unchecked(t), a.map(unchecked), k]);
++  return out;
++}
++/** Another value's opacity, joined into \`v\`: opaque where either is, \`checked\` only where every opaque part is. The crate's
++ *  \`Value::absorb_opaque\`. */
++export function absorbOpaque(v: Value, opaque: boolean | undefined, checked: boolean | undefined): Value {
++  if (!opaque) return v;
++  const both = v.opaque ? !!v.checked && !!checked : !!checked;
++  const { checked: _c, ...rest } = v;
++  return { ...rest, opaque: true, ...(both && { checked: true }) };
++}
+ /** \`held\`, one part at a time: each node below this one, its own facts without its fields, \`opaque\` where it or a node
+  *  above it is. A keeper's lifetime is then its own, never the shortest of unrelated parts beside it. The crate's
+  *  \`Value::each_held\`. */
+ export function eachHeld(v: Value, f: (part: Value) => void): void {
+-  const stack: [Value, boolean][] = [...(v.fields ?? [])].reverse().map(([, c]) => [c, !!v.opaque]);
++  const stack: [Value, boolean, boolean][] = [...(v.fields ?? [])].reverse().map(([, c]) => [c, !!v.opaque, !!v.checked]);
+   while (stack.length) {
+-    const [node, above] = stack.pop()!;
+-    const { fields, opaque: mine, ...own } = node;
+-    const opaque = above || !!mine;
+-    const part: Value = opaque ? { ...own, opaque: true } : own;
++    const [node, above, checked] = stack.pop()!;
++    const { fields, ...own } = node;
++    const part = absorbOpaque(own, above, checked);
+     if (!empty(part)) f(part);
+-    stack.push(...[...(fields ?? [])].reverse().map(([, c]): [Value, boolean] => [c, opaque]));
++    stack.push(...[...(fields ?? [])].reverse().map(([, c]): [Value, boolean, boolean] => [c, !!part.opaque, !!part.checked]));
+   }
+ }
+ /** C-3 (2026-12-18): what calling this function runs before the call ends, as its value says (\`result.runs\`, a host's
+  *  \`opaque\` positions left out), and what each of those runs in turn: \`defer(bump)\`'s value, the closure \`() => f()\` with
+  *  \`f\` given \`bump\`, runs \`bump\`. Each target is a part of the tree below it, so the walk ends. The crate's \`Value::ran\`. */
+ export function ran(v: Value, f: (target: Value) => void): void {
+-  const stack: Value[] = [v];
++  const stack: Value[] = [v], given: Value[] = [];
+   while (stack.length) {
+     const r = stack.pop()!.result;
+     if (!r) continue;
+-    for (const [t, , mode] of r.runs ?? []) {
++    for (const [t, args, mode] of r.runs ?? []) {
+       if (mode === "opaque") continue;
+       f(t);
+       stack.push(t);
++      // (2026-12-18, follow-ups 3) and what that target calls of what it is given there (\`invokes\`): the closure
++      // \`() => o(bump)\` with \`o\` given \`invoke\` runs \`bump\`
++      for (const j of t.invokes ?? []) { const a = args[atIx(j)]; if (a) given.push(atPath(j).length ? selectPath(a, atPath(j)) : a); }
+     }
+   }
++  for (const a of given) { f(a); ran(a, f); }
+ }
+ const ANY: string[] = ["*"];
+ function cut(v: Value, k: number): Value {
+@@ -329,7 +367,7 @@
+   return join(overwrite(v, key), field(key, x));
+ }
+ export function select(v: Value, key: string): Value {
+-  let out: Value = v.opaque ? { opaque: true } : {};
++  let out: Value = v.opaque ? { opaque: true, ...(v.checked && { checked: true }) } : {};
+   if (key === "call" || key === "apply" || key === "bind") {
+     // Symbolic paths are also selected below, once their receiver is known. Kept for an inert function too
+     // (`calm.bind`): run through call it acts on another (`calm.bind.call(log)`, `rethis`).
+@@ -412,11 +450,12 @@
+  *  of its other facts (a source read is not a pending read where it is called). The crate's `Value::callable_part`. */
+ export function callablePart(v: Value): Value {
+   const out: Value = {};
+-  if (v.opaque) out.opaque = true;
++  if (v.opaque) { out.opaque = true; if (v.checked) out.checked = true; }
+   if (v.writes) out.writes = [...v.writes];
+   if (v.local) out.local = [...v.local];
+   if (v.relays) out.relays = v.relays;
+   if (v.invokes) out.invokes = v.invokes;
++  if (v.hands) out.hands = v.hands;
+   if (v.keeps) out.keeps = [...v.keeps];
+   if (v.escapes) out.escapes = [...v.escapes];
+   if (v.args) out.args = v.args;
+@@ -430,9 +469,28 @@
+   if (!out.fields && !out.result && !out.adapters?.length && !out.runs?.length && !out.answers?.length) delete out.cycles;
+   return out;
+ }
++/** C-3, O-4b (2026-12-18, follow-ups 3): a value given at a parameter declared as data: opacity of a value typed by a bare
++ *  type parameter (\`checked\`) is none there, as TypeScript checks it against the declared type; everything else stays (a
++ *  function written there is a TypeScript error, and a value of \`any\` is not checked). The crate's \`Value::data_part\`. */
++export function dataPart(v: Value): Value {
++  const { fields, ...rest } = v;
++  let out: Value = rest;
++  if (out.opaque && out.checked) { const { opaque: _o, checked: _c, ...r } = out; out = r; }
++  const fs = (fields ?? []).map(([k, f]): [string, Value] => [k, dataPart(f)]).filter(([, f]) => !empty(f));
++  return fs.length ? { ...out, fields: fs } : out;
++}
+ export function publicValue(v: Value): Value {
+   const { inputs, fields, result, runs, answers, local: _local, origins: _origins, restOrigins: _rest, shares, copies, ...base } = v;
+   let out: Value = base;
++  // (2026-12-18, follow-ups 3) a hand known only by its function here: anything (`ANY_WRITE`), past this module
++  if (out.hands) {
++    const hands: Hand[] = [];
++    for (const h of out.hands) {
++      const n: Hand = [h[0], h[1], h[3] !== undefined && !h[2].length ? ["*"] : h[2]];
++      if (n[2].length && !hands.some(x => JSON.stringify(x) === JSON.stringify(n))) hands.push(n);
++    }
++    if (hands.length) out.hands = hands; else delete out.hands;
++  }
+   if (v.adapters) out.adapters = v.adapters.map(([f, a, m]) => [publicValue(f), a.map(publicValue), m]);
+   if (runs) out.runs = runs.map(([f, a, m]) => [publicValue(f), a.map(publicValue), m]);
+   if (answers) out.answers = answers.map(([f, a, p, wait]) => [publicValue(f), a.map(publicValue), p, wait]);
+@@ -555,9 +613,11 @@
+ export function invoke(f: Value, args: Value[], mode: Mode, context: Context = () => ({}), tail?: Value, fuel = 32, budget = { left: 1024 }): { answer: Value; effects: Value } {
+   // Bound both depth and total work for recursive self-application.
+   if (!fuel || budget.left-- <= 0) return { answer: { effect: "io", opaque: true }, effects: { effect: "io", opaque: true } };
++  // (2026-12-18, follow-ups 3) an argument at a position declared as data gives its data only
++  if (f.data?.length) args = args.map((a, i) => f.data!.includes(i) ? dataPart(a) : a);
+   // what calling it hands the host (voids, handlers) is the call's, not what it answers
+   const { runs, voids: _voids, answered: _answered, loose: _loose, handlers: _handlers, ...result } = f.result ? apply(f.result, args, 0, fuel, budget, context, tail) : {};
+-  let answer: Value = f.opaque ? { ...result, opaque: true } : result;
++  let answer: Value = absorbOpaque(result, f.opaque, f.checked);
+   let effects: Value = {};
+   if (f.effect) effects.effect = f.effect;
+   if (f.awaits) effects.awaits = true;
+@@ -730,11 +790,12 @@
+   for (const [key, x] of Object.entries(raw)) {
+     if (key === "setup" && (x === "native" || x === "host" || x === "mixed")) continue;
+     if (key === "effect" && (x === "action" || x === "io")) continue;
+-    if (["awaits", "opaque", "owned", "renders", "pending", "instantiates", "rejecting", "rejected", "disposer", "cleanup"].includes(key) && x === true) continue;
++    if (["awaits", "opaque", "checked", "owned", "renders", "pending", "instantiates", "rejecting", "rejected", "disposer", "cleanup"].includes(key) && x === true) continue;
+     if (["fails", "rejects", "writes", "promise", "needs"].includes(key) && strings(x)) continue;
+     if (key === "cycles" && Array.isArray(x) && x.every(p => strings(p) && p.length)) continue;
+     if (key === "relays" && Array.isArray(x) && x.every(r => Array.isArray(r) && (r.length === 3 && r.every(index) || r.length === 4 && r.slice(0, 3).every(index) && strings(r[3]) && r[3].length > 0))) continue;
+     if (key === "invokes" && Array.isArray(x) && x.every(a => index(a) || Array.isArray(a) && a.length === 2 && index(a[0]) && strings(a[1]) && a[1].length > 0)) continue;
++    if (key === "hands" && Array.isArray(x) && x.every(h => Array.isArray(h) && h.length === 3 && (index(h[0]) || Array.isArray(h[0]) && h[0].length === 2 && index(h[0][0]) && strings(h[0][1]) && h[0][1].length > 0) && (h[1] === null || index(h[1])) && strings(h[2]))) continue;
+     if ((key === "transient" || key === "delayed" || key === "mutates" || key === "keeps" || key === "escapes") && Array.isArray(x) && x.every(index)) continue;
+     if ((key === "voids" || key === "answered" || key === "loose" || key === "handlers") && Array.isArray(x) && x.every(p => Array.isArray(p) && p.length === 2 && index(p[0]) && strings(p[1]))) continue;
+     if (key === "args" && Array.isArray(x) && x.every(a => Array.isArray(a) && a.length === 3 && index(a[0]) && argument(a[1]) && strings(a[2]))) continue;
+@@ -763,6 +824,7 @@
+     if (key === "result") { decode(x, fail, depth + 1); continue; }
+     if (key === "shares" && Array.isArray(x) && x.length && x.every(m => typeof m === "boolean")) continue;
+     if (key === "copies" && Array.isArray(x) && x.length && x.every(c => Array.isArray(c) && c.length === 2 && typeof c[0] === "boolean" && strings(c[1]))) continue;
++    if (key === "data" && Array.isArray(x) && x.length && x.every(index)) continue;
+     fail("value signature");
+   }
+   return raw as Value;
+@@ -771,9 +833,9 @@
+ /** The order a printed value lists its keys in: the crate's `Value` fields, as serde writes them. A value is printed in this
+  *  order however it was built (a join, a decoded signature whose keys come in another order), so a signature is the same
+  *  text in ref/ and the crate (2026-12-15: `rejecting` and `rejects` came out swapped after a re-export). */
+-const PRINTED = ["effect", "awaits", "opaque", "pending", "fails", "rejects", "writes", "mutates", "keeps", "relays", "invokes", "transient", "delayed", "escapes", "voids", "answered", "loose", "handlers",
++const PRINTED = ["effect", "awaits", "opaque", "checked", "pending", "fails", "rejects", "writes", "mutates", "keeps", "relays", "invokes", "hands", "transient", "delayed", "escapes", "voids", "answered", "loose", "handlers",
+   "rejecting", "rejected", "disposer", "cleanup", "owned", "renders", "instantiates", "setup", "needs", "args", "promise", "adapters", "runs", "answers", "cycles", "fields",
+-  "result", "shares", "copies"];
++  "result", "shares", "copies", "data"];
+ export function canonical(v: Value): Value {
+   const raw = v as Record<string, unknown>, out: Record<string, unknown> = {};
+   const calls = (xs: unknown[]) => xs.map(c => { const [f, a, ...rest] = c as [Value, Value[], ...unknown[]]; return [canonical(f), a.map(canonical), ...rest]; });
+@@ -781,7 +843,7 @@
+     if (!(k in raw) || raw[k] === undefined) continue;
+     const x = raw[k];
+     out[k] = k === "fields" ? (x as [string, Value][]).map(([n, f]) => [n, canonical(f)]) : k === "result" ? canonical(x as Value)
+-      : k === "adapters" || k === "runs" || k === "answers" ? calls(x as unknown[]) : x;
++      : k === "adapters" || k === "runs" || k === "answers" ? calls(x as unknown[]) : k === "hands" ? (x as Hand[]).map(h => h.slice(0, 3)) : x;
+   }
+   return out as Value;
+ }

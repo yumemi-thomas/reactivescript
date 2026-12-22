@@ -1,0 +1,168 @@
+{
+  "oracle": {
+    "inputs": 144,
+    "preservedCatches": 58,
+    "controls": 72
+  },
+  "retention": {
+    "inputs": 24,
+    "preservedCatches": 12,
+    "controls": 12
+  },
+  "resultFrontier": 40,
+  "permutations": [
+    {
+      "name": "runs",
+      "permutations": 6,
+      "distinct": 1,
+      "bytes": 818
+    },
+    {
+      "name": "runs2",
+      "permutations": 24,
+      "distinct": 1,
+      "bytes": 610
+    },
+    {
+      "name": "spread",
+      "permutations": 24,
+      "distinct": 1,
+      "bytes": 963
+    },
+    {
+      "name": "upd",
+      "permutations": 24,
+      "distinct": 1,
+      "bytes": 1859
+    },
+    {
+      "name": "deep",
+      "permutations": 120,
+      "distinct": 1,
+      "bytes": 942
+    }
+  ],
+  "cycles": {
+    "inputs": 372,
+    "preservedRemovals": 16,
+    "newCleanups": 8,
+    "previouslyChanged": 96,
+    "originalToV11ToV12": [
+      59102,
+      780808,
+      108232
+    ],
+    "largestV12": 1598
+  },
+  "focused": {
+    "inputs": 508,
+    "preservedRemovals": 0,
+    "newCleanups": 0,
+    "previouslyChanged": 160,
+    "originalToV11ToV12": [
+      156688,
+      1378710,
+      207984
+    ],
+    "largestV12": 3040
+  },
+  "targeted": {
+    "inputs": 600,
+    "preservedRemovals": 48,
+    "newCleanups": 0,
+    "previouslyChanged": 44,
+    "originalToV11ToV12": [
+      23966,
+      239916,
+      38536
+    ],
+    "largestV12": 2039
+  },
+  "signatures": [
+    239756,
+    2399434,
+    354752
+  ],
+  "scale": {
+    "inputs": 20,
+    "priorRefusals": 15
+  },
+  "depth": {
+    "final": {
+      "wall": 8.83,
+      "rss": 135.73,
+      "instructions": 126366438632
+    },
+    "refFinal": {
+      "wall": 11.49,
+      "rss": 361.66,
+      "instructions": 120281860528
+    }
+  },
+  "review": {
+    "final": {
+      "wall": 0.11,
+      "rss": 18.33,
+      "instructions": 1924915826
+    },
+    "refFinal": {
+      "wall": 1.69,
+      "rss": 243.28,
+      "instructions": 37284912823
+    }
+  },
+  "limits": {
+    "inputs": 1640,
+    "matches": 1640,
+    "diags": 1485,
+    "sigs": 1216
+  },
+  "orders": {
+    "inputs": 2592,
+    "matches": 2592,
+    "diags": 1296,
+    "sigs": 6048
+  },
+  "equivalence": {
+    "inputs": 5725,
+    "matches": 5719,
+    "diags": 1992,
+    "sigs": 13403
+  },
+  "rings": {
+    "inputs": 248,
+    "matches": 248,
+    "diags": 124,
+    "sigs": 248
+  },
+  "preexistingTextDifferences": [
+    "ports/solid-primitives/src/i18n.rx",
+    "ports/solid-primitives/src/sortable.rx"
+  ],
+  "projects": {
+    "inputs": 520,
+    "accepted": 460,
+    "instructions": {
+      "before": 77987717683,
+      "after": 78202832577
+    },
+    "files": [
+      2907,
+      2907
+    ],
+    "changed": {
+      "rx-build.json": 13,
+      "d.rx": 325,
+      "rx.json": 226,
+      "js": 452
+    },
+    "editor": 3960
+  },
+  "rebuilt": {
+    "packages": 13,
+    "files": 2907,
+    "versions": {
+      "12": 325
+    }
+  }
+}

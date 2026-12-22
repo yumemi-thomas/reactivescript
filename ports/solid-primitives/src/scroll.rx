@@ -1,0 +1,81 @@
+import { access, contains, isServer } from "./utils"
+import type { MaybeAccessor } from "./utils"
+import { absolute, getStyle, hostOf, listenPosition, lock, root, scrollState, windowTarget } from "./scroll-platform.js"
+
+export type Position = { x: number; y: number }
+export type ScrollPositionOptions = { throttle?: "raf" | false }
+export type CreatePreventScrollProps = {
+  element?: MaybeAccessor<HTMLElement | undefined>
+  enabled?: MaybeAccessor<boolean>
+  hideScrollbar?: MaybeAccessor<boolean>
+  preventScrollbarShift?: MaybeAccessor<boolean>
+  preventScrollbarShiftMode?: MaybeAccessor<"padding" | "margin">
+  restoreScrollPosition?: MaybeAccessor<boolean>
+  allowPinchZoom?: MaybeAccessor<boolean>
+}
+type Target = Element | Window
+fn overflow(css: CSSStyleDeclaration): boolean =>
+  [css.overflow, css.overflowX, css.overflowY].some(value => value.includes("auto") || value.includes("scroll"))
+export fn isScrollable(node: Element): boolean => !isServer && overflow(getStyle(node))
+export fn getScrollParent(node: Element | undefined): Element =>
+  isServer || !node ? root() : isScrollable(node) ? node : getScrollParent(node.parentElement ?? undefined)
+export fn getScrollPosition(target: Target | undefined): Position =>
+  isServer || !target ? { x: 0, y: 0 } :
+    windowTarget(target) ? { x: target.scrollX, y: target.scrollY } : { x: target.scrollLeft, y: target.scrollTop }
+export fn makeScrollPositionListener(target: Target, callback: (position: Position) => void, options?: ScrollPositionOptions) {
+  clear = listenPosition(target, () => callback(getScrollPosition(target)), options?.throttle === "raf")
+  clear
+}
+export fn createScrollPosition(target?: MaybeAccessor<Target | undefined>, options?: ScrollPositionOptions) {
+  pos = scrollState(target, options?.throttle === "raf", false, getScrollPosition)
+  pos
+}
+export fn useWindowScrollPosition() {
+  pos = scrollState(undefined, false, true, getScrollPosition)
+  pos
+}
+export fn useWindowScrollPositionRaf() {
+  pos = scrollState(undefined, true, true, getScrollPosition)
+  pos
+}
+
+type Axis = { horizontal: boolean; amount: number }
+type Capacity = { before: number; after: number }
+fn direction(dx: number, dy: number): Axis =>
+  absolute(dx) > absolute(dy) ? { horizontal: true, amount: dx } : { horizontal: false, amount: dy }
+fn canMove(overflow: string, html: boolean): boolean =>
+  overflow === "auto" || overflow === "scroll" || (html && overflow === "visible")
+fn add(remaining: Capacity, client: number, offset: number, size: number, factor: number): Capacity =>
+  { before: remaining.before + offset, after: remaining.after + size - client - factor * offset }
+fn capacity(node: HTMLElement, x: boolean, factor: number, remaining: Capacity): Capacity =>
+  !canMove(x ? getStyle(node).overflowX : getStyle(node).overflowY, node.tagName === "HTML") ? remaining :
+    x ? add(remaining, node.clientWidth, node.scrollLeft, node.scrollWidth, factor) :
+      add(remaining, node.clientHeight, node.scrollTop, node.scrollHeight, factor)
+fn available(node: HTMLElement | null, wrapper: HTMLElement, x: boolean, factor: number): Capacity =>
+  !node ? { before: 0, after: 0 } :
+    capacity(node, x, factor, available(node === wrapper ? null : hostOf(node), wrapper, x, factor))
+fn exhausted(room: Capacity, amount: number): boolean =>
+  amount > 0 ? absolute(room.after) <= 1 : amount < 0 && absolute(room.before) < 1
+fn blocked(target: HTMLElement, wrapper: HTMLElement | undefined, axis: Axis): boolean =>
+  !wrapper || !contains(wrapper, target) ||
+    exhausted(available(target, wrapper, axis.horizontal, axis.horizontal && getStyle(target).direction === "rtl" ? -1 : 1), axis.amount)
+fn layout(props?: CreatePreventScrollProps) => {
+  hidden: access(props?.hideScrollbar) ?? true,
+  shift: access(props?.preventScrollbarShift) ?? true,
+  mode: access(props?.preventScrollbarShiftMode) ?? "padding",
+  restore: access(props?.restoreScrollPosition) ?? true
+}
+export fn createPreventScroll(props?: CreatePreventScrollProps) {
+  registration = lock(direction, blocked)
+  enabled = !isServer && (access(props?.enabled) ?? true)
+  effect (enabled) {
+    if ($0) return registration.push()
+  }
+  effect (enabled, isServer ? undefined : layout(props)) {
+    if ($0 && $1?.hidden) return registration.hide($1)
+  }
+  effect (enabled && registration.active(), isServer ? undefined : access(props?.element), !isServer && !!access(props?.allowPinchZoom)) {
+    if ($0) return registration.prevent($1, $2)
+  }
+  undefined
+}

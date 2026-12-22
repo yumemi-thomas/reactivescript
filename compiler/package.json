@@ -23,6 +23,7 @@
   "bin": { "rx-build": "./build-lib.mjs" },
   "files": [
     "build-lib.mjs",
+    "src/drafts.cjs",
     "index.js",
     "index.d.ts",
     "vite.mjs",
@@ -38,7 +39,8 @@
     "version": "napi version && node scripts/sync-optional-deps.mjs",
     "prepack": "node scripts/guide.mjs",
     "test": "node test/node.mjs",
-    "test:packages": "node test/packages.mjs",
+    "test:safety": "node test/safety.mjs",
+    "test:packages": "node test/packages.mjs && node test/contracts.mjs && node test/safety.mjs && node test/shared-pending.mjs && node test/reconcile.mjs && node test/roundtrip.mjs",
     "bench": "node ../bench/run.mjs --check --strict"
   },
   "napi": {
@@ -74,6 +76,6 @@
     "@napi-rs/cli": "^3.10.6",
     "@napi-rs/wasm-runtime": "^1.1.6",
     "emnapi": "^1.11.3",
-    "playwright": "1.63.0"
+    "playwright": "1.66.0"
   }
 }

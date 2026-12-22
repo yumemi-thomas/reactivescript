@@ -1,0 +1,8 @@
+import { createForm, useField, useFieldArray, Form, Field, insert, reset, getInput } from "@rx-ports/formisch"
+import { object, string, array } from "valibot"
+// A kept peek of a form flag freezes it.
+export default component App() {
+  form = createForm({ schema: object({ email: string(), tags: array(string()) }), initialInput: { email: "", tags: [] } })
+  valid = peek(form.isValid)
+  <p>{valid}</p>
+}

@@ -1,0 +1,17 @@
+//@ for @formisch/solid ^1.3.0
+// Formisch's Solid 2 build (reviewed). The form is a store made once where it is written (`pure … instantiates`); the
+// submit handler runs later (`handler`); the methods that change the form are io; the readers are pure reads of the
+// form's store. Field and FieldArray read the form they are given (no context). The types are the package's own.
+export component Field(props: { of: any; path: any; children: (store: any) => View })
+export component FieldArray(props: { of: any; path: any; children: (store: any) => View })
+export component Form(props: { of: any; children: View; onSubmit: handler (output: any, event: any) => any; class?: string })
+export pure fn createForm(config: any): any instantiates
+export fn insert(...): void
+export fn move(...): void
+export fn remove(...): void
+export fn reset(...): void
+export fn setInput(...): void
+export fn setErrors(...): void
+export fn validate(...): Promise<unknown>
+export pure fn getInput(...): unknown
+export pure fn isDirty(...): boolean

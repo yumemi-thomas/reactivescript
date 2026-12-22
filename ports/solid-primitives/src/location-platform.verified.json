@@ -1,0 +1,65 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module location-platform.js": "204c0e751fcc0878",
+    "probe": "none",
+    "fixture": "cbfc587bb7a1f3b5",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "06cdc600831c5849": {
+      "line": 10,
+      "status": "ok",
+      "what": "state: instantiates holds for the call: two calls under an owner add nothing to the global object and start no timer or listener that outlives the owner (its answer's methods are not run)"
+    },
+    "171f275f51479d93": {
+      "line": 1,
+      "status": "unverified",
+      "what": "infinite: the export not checked by running"
+    },
+    "b2dbfa805158a96e": {
+      "line": 2,
+      "status": "unverified",
+      "what": "radians: the export not checked by running"
+    },
+    "2f255b1c6685c10d": {
+      "line": 3,
+      "status": "unverified",
+      "what": "sin: the export not checked by running; sin: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "423a27fcce903b11": {
+      "line": 4,
+      "status": "unverified",
+      "what": "cos: the export not checked by running; cos: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "0b21bc379574169a": {
+      "line": 5,
+      "status": "unverified",
+      "what": "arc: the export not checked by running; arc: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "8de5ec6b66979eab": {
+      "line": 6,
+      "status": "unverified",
+      "what": "once: the export not checked by running"
+    },
+    "a4b7e96581117253": {
+      "line": 7,
+      "status": "unverified",
+      "what": "query: the export not checked by running; query: callback options (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "d6809f9761f48ec6": {
+      "line": 8,
+      "status": "unverified",
+      "what": "manual: the export not checked by running"
+    },
+    "36e1aeb53507fa72": {
+      "line": 9,
+      "status": "unverified",
+      "what": "start: the export not checked by running; start: callback write (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

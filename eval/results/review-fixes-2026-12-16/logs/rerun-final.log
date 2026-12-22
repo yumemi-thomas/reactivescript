@@ -1,0 +1,28 @@
+ok  cargo test  5s  
+ok  ref typecheck  3s  
+ok  ref test  18s  PASS unit only_values_read_later_are_kept
+ok  ref oracle  5s  273 pass, 0 fail, 0 skip; 5 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+ok  ref compiled  9s  273 pass, 0 fail, 0 skip; 5 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+ok  ref types  7s  407 pass, 0 fail (TypeScript 6.0.3, 591 projected modules, 4787 ms)
+ok  ref ssr  325s  273 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)
+ok  crate   7s  1655/1655 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+ok  crate --spa  4s  1655/1655 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+ok  crate --whole-program  5s  1655/1655 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+ok  crate --lower  5s  430/430 programs lowered alike (372 compiled, 512 modules × universal, dom, ssr; 1536 source maps onto .rx checked)
+ok  crate --project  2s  642/642 accepted programs: the crate's projection is types/project.ts's (1161 files, 29791 mappings onto .rx, all holding)
+ok  crate --editor  3s  1655/1655 programs: incremental editor results agree with fresh editor and compiler runs
+ok  runtime test  6s  ✓ a production build says nothing: {"steps":[["insert","3,1,2",0],["reorder","2,3,1",0],["delete","2,1",0],["duplicate by a write","1,2,1",0],["duplicate by a value","5,5",0]],"warned":0,"first":""}
+ok  abi  14s  34 passed, 0 failed
+ok  build-lib  11s  32 passed, 0 failed
+ok  runtime-abi  3s  38 passed, 0 failed
+ok  edits  11s  109 passed, 0 failed
+ok  ssr-held  0s  17 passed, 0 failed
+ok  ssr-host-state  0s  4 passed, 0 failed
+ok  ssr-text  3s  13 passed, 0 failed
+ok  ssr-module-host  19s  31 passed, 0 failed
+ok  ssr-setup-wait  38s  178 passed, 0 failed
+ok  followup  7s  0 faults shown, 23 valid programs run as meant, 55 refused and not run, 0 failed
+ok  confined  6s  55 passed, 0 failed
+ok  vite  45s  28 pass, 0 fail (vite 8.1.5, @solidjs/vite-plugin 3.0.1)
+ok  edits-vite  6s  21 passed, 0 failed
+done

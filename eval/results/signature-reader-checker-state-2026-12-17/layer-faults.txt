@@ -1,0 +1,12 @@
+One fault at a time planted in compiler/src; what each version of compiler/tests/layers.rs says (tools/layer-faults.py)
+fault                     | now                                                 | before
+grouped import            | a_module_uses_only_those_above_it                   | nothing
+import through super      | a_module_uses_only_those_above_it                   | nothing
+path inside a macro       | a_module_uses_only_those_above_it                   | a_module_uses_only_those_above_it
+v["k"] == …               | no_rule_reads_the_tree_as_json                      | no_rule_reads_the_tree_as_json
+m.get("k") in a closure   | no_rule_reads_the_tree_as_json                      | nothing
+v.pointer("/k")           | no_rule_reads_the_tree_as_json                      | nothing
+e.to_json()               | no_rule_reads_the_tree_as_json                      | nothing
+serde_json::to_value(e)   | no_rule_reads_the_tree_as_json                      | nothing
+a part lends a field      | the_checkers_parts_keep_their_state                 | nothing (no such test)
+walk.rs names Checker     | the_parts_below_the_rules_do_not_know_the_checker   | nothing (no such test)

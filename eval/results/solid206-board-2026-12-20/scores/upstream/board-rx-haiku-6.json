@@ -1,0 +1,92 @@
+{
+  "stack": "upstream",
+  "id": "board-rx-haiku-6",
+  "check": {
+    "ok": true,
+    "out": "src/main.rx: ok\n",
+    "ms": 24
+  },
+  "visible": [],
+  "hidden": [
+    {
+      "name": "the move error is cleared when the next move starts",
+      "error": "expected [move-error] not to show \"nope\", it shows \"move error: nope\""
+    },
+    {
+      "name": "the add error is cleared when the next add starts",
+      "error": "expected the page not to show \"add error: too many cards\", it shows \"Board ArchiveSprint boardTo do (3)#1 Write spec · 0/2downright#2 Fix login · 1/3updownrightRetro (adding…)Doing (2)#3 Review PR · 2/2leftdownright#4 Deploy · 0/1leftuprightDone (1)#5 Kickoff · 3/3leftaddadd error: too many cardsselect a card\""
+    },
+    {
+      "name": "the rename error is cleared when the next rename starts",
+      "error": "expected [detail] not to show \"rename error: taken\", it shows \"#2 Fix authin To dorenamearchiverename error: takenloading checklist\""
+    },
+    {
+      "name": "the item error is cleared when the next item action starts",
+      "error": "expected [detail] not to show \"item error: read only\", it shows \"#2 Fix loginin To dorenamearchive[x] reprotoggle[ ] patchtoggle[ ] testtoggle[ ] ship (adding…)1/4 doneadd itemitem error: read only\""
+    }
+  ],
+  "hidden-overlap": [],
+  "hidden-limit": [],
+  "holds": [],
+  "kept": [
+    "the move error is cleared when the next move starts",
+    "the add error is cleared when the next add starts",
+    "the rename error is cleared when the next rename starts",
+    "the item error is cleared when the next item action starts"
+  ],
+  "fuzz": [],
+  "limit": [
+    {
+      "seed": 17,
+      "step": 42,
+      "kind": "detail column",
+      "detail": "#1 shows in To do, the detail says \"this card can't be shown right nowrenamearchive[x] outlinetoggle[ ] drafttoggle[\"",
+      "trail": [
+        "land fetchCards:doing",
+        "other: #5 into Doing",
+        "up #4",
+        "land fetchCards:todo",
+        "right #4",
+        "right #3",
+        "select #1",
+        "land moveCard:4,done,0",
+        "land moveCard:4,doing,0",
+        "right #1",
+        "land fetchChecklist:1",
+        "fail moveCard:1,doing,0",
+        "land fetchCards:done",
+        "select #2",
+        "rename Alpha",
+        "left #1",
+        "land fetchCards:doing",
+        "add Delta 1",
+        "select #1",
+        "select #1",
+        "land fetchChecklist:2",
+        "land renameCard:2,Alpha",
+        "down #1",
+        "land fetchChecklist:1",
+        "toggle 0",
+        "rename Alpha",
+        "add-item docs 2",
+        "land fetchCards:done",
+        "land moveCard:1,todo,1",
+        "land fetchCards:doing",
+        "fail moveCard:1,todo,2",
+        "land moveCard:3,done,1",
+        "fail addItem:1,docs 2",
+        "fail fetchCards:done",
+        "fail addCard:todo,Delta 1",
+        "land renameCard:1,Alpha",
+        "land fetchChecklist:1",
+        "land fetchCards:todo",
+        "fail fetchCards:done",
+        "land fetchCards:doing",
+        "fail toggleItem:1,11,true",
+        "land fetchCards:done"
+      ]
+    }
+  ],
+  "defects": 5,
+  "gradeMs": 325201
+}

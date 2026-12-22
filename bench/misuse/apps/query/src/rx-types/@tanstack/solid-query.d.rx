@@ -1,0 +1,13 @@
+//@ for @tanstack/solid-query ^6.0.0-rc.6
+// @tanstack/solid-query 6 (Solid 2.0), reviewed. The client's context and its provider; a query whose `data` waits and
+// throws where it is read (MO-10f), whose key must hold what its function reads, and whose function runs while the
+// query computes (tracked); a mutation whose callbacks run later (handlers), whose commands are io. Each hook reads the
+// client from the provider and throws without one. `mutate` answers a promise that rejects with the mutation's error
+// (upstream also attaches a no-op catch, so dropping it is harmless). `mutate`, `refetch` and `setQueryData` answer
+// a value and change something: `io` (S-module-69). The types are the package's own.
+export context queryClient
+export component QueryClientProvider(props: { client: any; children?: View }) provides(queryClient)
+export pure fn useQueryClient(...): { invalidateQueries: (...args: any[]) => Promise<void>; setQueryData: io (...args: any[]) => unknown; cancelQueries: (...args: any[]) => Promise<void>; refetchQueries: (...args: any[]) => Promise<void>; removeQueries: (...args: any[]) => void } uses(queryClient)
+export pure fn useQuery(ref options: { queryKey: key unknown[]; queryFn: keyed tracked (...args: any[]) => Promise<any>; select?: tracked (...args: any[]) => any }, ...): { data: pending fails(Error) unknown; isFetching: boolean; isPending: boolean; status: string; refetch: io () => Promise<unknown> } uses(queryClient)
+export pure fn useMutation(ref options: { mutationFn: handler (...args: any[]) => Promise<any>; onMutate?: handler (...args: any[]) => any; onSuccess?: handler (...args: any[]) => any; onError?: handler (...args: any[]) => any; onSettled?: handler (...args: any[]) => any }, ...): { mutate: io (...args: any[]) => Promise<unknown>; isPending: boolean; reset: () => void } uses(queryClient)
+export pure fn useIsFetching(...): ref number uses(queryClient)

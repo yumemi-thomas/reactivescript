@@ -1,0 +1,10 @@
+import makeModule from "@rx-ports/solid-primitives/memo";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const createPureReaction = (...args) => api.createPureReaction(...args)();
+export const createLatest = api.createLatest;
+export const createLatestMany = api.createLatestMany;
+export const createLazyMemo = api.createLazyMemo;
+export const createWritableMemo = (...args) => api.createWritableMemo(...args)();
+export const createMemoCache = (...args) => api.createMemoCache(...args)();
+export const createReducer = (...args) => api.createReducer(...args)();

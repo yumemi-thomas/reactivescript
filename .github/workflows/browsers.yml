@@ -1,0 +1,50 @@
+# The runtime's browser behaviour in three engines: bench/misuse/apps/primitives/composition.mjs (actions closed while
+# they run, optimistic writes, cleanup autosaves, releases, dispatch-time event reads, feedback loops and keyed remounts
+# that must stop, finite bursts of MessageChannel, worker and WebSocket messages and cached awaits that must finish while
+# an unrelated click is answered and an ordinary timer is not starved), in development and production, with and without
+# `scheduler.postTask` where the engine has it. Playwright's Chromium, Firefox and WebKit builds on Linux: WebKit here is
+# Playwright's WebKit build, not Safari, and no Safari, iOS or Android browser is run.
+name: browsers
+
+on:
+  push:
+    branches: [main]
+    paths: ["compiler/**", "ref/compile/**", "runtime/**", "bench/misuse/**", ".github/workflows/browsers.yml"]
+  pull_request:
+    paths: ["compiler/**", "ref/compile/**", "runtime/**", "bench/misuse/**", ".github/workflows/browsers.yml"]
+  workflow_dispatch:
+
+# A newer run of this workflow on the same PR supersedes the previous SHA.
+# Pushes and manual runs each keep their own group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  composition:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: compiler
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: rxc
+        working-directory: compiler
+        run: cargo build --release --bin rxc
+      - name: The runtime
+        run: npm --prefix runtime ci && npm --prefix runtime run build
+      - name: The misuse workspace, and ${{ matrix.browser }}
+        run: |
+          node -e 'import("./bench/misuse/lib/harness.mjs").then(h => h.workspace())'
+          (cd bench/misuse/.out/ws && npx playwright install --with-deps ${{ matrix.browser }})
+      - name: composition.mjs in ${{ matrix.browser }}
+        run: RX_BROWSER=${{ matrix.browser }} node bench/misuse/apps/primitives/composition.mjs

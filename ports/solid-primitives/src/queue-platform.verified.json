@@ -1,0 +1,44 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "types": "6c62cfa9a8ec",
+    "module queue-platform.js": "2ac99af967eabc09",
+    "probe": "none",
+    "fixture": "b57bde7c33cc8274",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6"
+  },
+  "rows": {
+    "9fee95e75a674251": {
+      "line": 6,
+      "status": "ok",
+      "what": "job: async job"
+    },
+    "f58d6c482942c215": {
+      "line": 1,
+      "status": "unverified",
+      "what": "plain: the export not checked by running; plain: callback first (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; plain: callback last (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; plain: callback size (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; plain: callback empty (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; plain: callback add (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; plain: callback push (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; plain: callback remove (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; plain: callback clear (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a96e1166179abca8": {
+      "line": 2,
+      "status": "unverified",
+      "what": "sorted: the export not checked by running; sorted: pure not checked by running: give it in a probe, or mark the row `trusted`; sorted: callback compare (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "fff4afa6cf06c048": {
+      "line": 3,
+      "status": "unverified",
+      "what": "take: the export not checked by running; take: callback update (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "440a2a8a9dfcc6e1": {
+      "line": 4,
+      "status": "unverified",
+      "what": "makePriorityQueue: the export not checked by running"
+    },
+    "a3e00692b665974c": {
+      "line": 5,
+      "status": "unverified",
+      "what": "invalidLimit: the export not checked by running; invalidLimit: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

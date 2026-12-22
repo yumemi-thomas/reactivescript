@@ -1,0 +1,5 @@
+
+> @rx-ports/ui-sdk@0.1.0 build
+> node ../../compiler/build-lib.mjs
+
+@rx-ports/ui-sdk built 127 modules (866 files)

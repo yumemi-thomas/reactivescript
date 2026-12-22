@@ -9,9 +9,10 @@ const other = async h => {
   h.check("the other todo is shown", (await title(page)) === "eggs", await title(page));
 };
 export default {
-  declare: { "@tanstack/solid-query": ["--overlay"], "./api.js": ["--overlay"] },
+  declare: { "@tanstack/solid-query": ["--overlay", "--run"], "./api.js": ["--overlay"] },   // how its .d.rx was drafted: the client's context is found by running the hooks
   title: "TanStack Query: a mutation that invalidates its query, and the cache sent from the server",
   types: [
+    { name: "a mutation callback must return a promise", edit: ["    mutationFn: renameTodo,", "    mutationFn: (v) => { saved := saved + 1 },"], expect: /TS2322|TS2769/ },
     { name: "the query's data is the fetcher's Todo", edit: ["<h1>{todo.data.title}</h1>", "<h1>{todo.data.titel}</h1>"], expect: /TS2339|TS2551/ },
     { name: "the mutation's variables are its function's parameter", edit: ["rename.mutate({ id: props.id, title: `${todo.data.title}!` })", "rename.mutate({ id: props.id, name: `${todo.data.title}!` })"], expect: /TS2353|TS2345|TS2322/ },
     { name: "a query key is an array", edit: ['queryKey: ["todo", props.id], queryFn', 'queryKey: "todo", queryFn'], expect: /TS2322|TS2769|TS2345/ },
@@ -23,7 +24,7 @@ export default {
     { name: "the mutation made in a handler, on every click", edit: ["onClick={() => { rename.mutate({ id: props.id, title: `${todo.data.title}!` }) }}", "onClick={() => { useMutation({ mutationFn: renameTodo }).mutate({ id: props.id, title: \"x\" }) }}"], expect: "INSTANTIATION_NOT_BOUND" },
     { name: "the query read with no errored boundary", edit: ["    {errored fallback(e) { <p class=\"err\">failed: {e.message}</p> } {\n      {loading fallback { <p class=\"wait\">loading…</p> } { <Todo id={id} /> }}\n    }}", "    {loading fallback { <p class=\"wait\">loading…</p> } { <Todo id={id} /> }}"], expect: "UNHANDLED_FAILURE" },
     { name: "a query hook used outside the client's provider", edit: ["  client = makeClient()\n", "  client = makeClient()\n  stray = useQueryClient()\n"], expect: "CONTEXT_NOT_FOUND" },
-    { name: "the mutation's callback written as a plain function that writes state, where the library might call it in a computation", edit: ["    mutationFn: renameTodo,", "    mutationFn: (v) => { saved := saved + 1 },"], expect: "REACTIVE_WRITE_IN_OWNED_SCOPE" },
+    { name: "a tracked query callback writes state while computing", edit: ["queryFn: () => fetchTodo(props.id)", "queryFn: () => { saved := saved + 1 }"], expect: "REACTIVE_WRITE_IN_OWNED_SCOPE" },
   ],
   async run(h) {
     // on the server: the query answers, and the page carries the cache

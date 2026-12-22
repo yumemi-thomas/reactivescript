@@ -1,0 +1,31 @@
+import { instantiate } from "./instantiate.js"
+import { connect } from "./context-platform.js"
+
+export type ContextProviderProps = import("./contracts/context/index.js").ContextProviderProps
+export type ContextProvider<T extends ContextProviderProps> = import("./contracts/context/index.js").ContextProvider<T>
+export type CreatedContextProvider<T extends ContextProviderProps> = import("./contracts/context/index.js").CreatedContextProvider<T>
+export type ContextProviderOptions = import("./contracts/context/index.js").ContextProviderOptions
+
+fn orEmpty(value: any, empty: any): any => value === undefined ? empty : value
+fn provided(value: any, empty: any): any => value === empty ? undefined : value
+bindings = connect(peek({ orEmpty, provided }))
+export ContextConsumer = bindings.ContextConsumer
+export MultiProvider = bindings.MultiProvider
+
+type CreateContextProviderFn<T, P extends ContextProviderProps> = typeof import("./contracts/context/index.js").createContextProvider<T, P>
+export fn createContextProvider<T, P extends ContextProviderProps>(...args: Parameters<CreateContextProviderFn<T, P>>) {
+  result = instantiate<CreateContextProviderFn<T, P>>(peek(bindings.createContextProvider), args)
+  result
+}
+
+type CreateOptionalContextProviderFn<T, P extends ContextProviderProps> = typeof import("./contracts/context/index.js").createOptionalContextProvider<T, P>
+export fn createOptionalContextProvider<T, P extends ContextProviderProps>(...args: Parameters<CreateOptionalContextProviderFn<T, P>>) {
+  result = instantiate<CreateOptionalContextProviderFn<T, P>>(peek(bindings.createOptionalContextProvider), args)
+  result
+}
+
+type CreateLayeredContextFn<T, P extends ContextProviderProps> = typeof import("./contracts/context/index.js").createLayeredContext<T, P>
+export fn createLayeredContext<T, P extends ContextProviderProps>(...args: Parameters<CreateLayeredContextFn<T, P>>) {
+  result = instantiate<CreateLayeredContextFn<T, P>>(peek(bindings.createLayeredContext), args)
+  result
+}

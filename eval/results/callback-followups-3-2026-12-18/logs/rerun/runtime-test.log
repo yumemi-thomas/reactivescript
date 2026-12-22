@@ -1,0 +1,93 @@
+
+> @reactivescript/runtime@0.3.1 test
+> node --test stream.test.mjs && node test.mjs
+
+✔ an already cancelled request closes without evaluating the view (14.555917ms)
+✔ cancelling one suspended stream releases its owner and leaves the other request live (9.997ms)
+✔ render IDs cannot escape a hydration attribute (0.312667ms)
+✔ abort between view creation and the first flush closes without writing (0.87025ms)
+✔ a failed write releases the owner and detaches the request listener (0.561042ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 119.341333
+✓ web build (browser): ERR,Flight,PENDING_MARK,components,createApp,flush,fmt,functions,hole,onEffectCleanup,sendErrors
+✓ web keeps a void callback's identity after a host returns it
+✓ server build (node): ERR,Flight,PENDING_MARK,components,createApp,fmt,functions,generateHydrationScript,onEffectCleanup,sendErrors
+✓ server keeps a void callback's identity after a host returns it
+✓ setup refs stay live and ownerless factories install no effects
+✓ an action launched at mount holds no other write (development): 1 1
+✓ an action launched at mount holds no other write (production): 1 1
+✓ what a setup call's arguments own outlives a peeked change, and a factory called with no owner is made once (browser)
+✓ what a setup call's arguments own outlives a peeked change, and a factory called with no owner is made once (server)
+✓ native factories omit harness registration
+✓ the application keeps no scenario references to disposed factory instances: []
+✓ development scoped registrations drain once and actions and handlers finish after disposal
+✓ production scoped registrations drain once and actions and handlers finish after disposal
+✓ development: an apply's acquisitions are its own, an action's are the action's, and two failures are both reported
+✓ production: an apply's acquisitions are its own, an action's are the action's, and two failures are both reported
+✓ effect comparison and cleanup read nested getters untracked: {"calls":["add",42],"diagnostics":[]}
+✓ change effects retain pre-flush writes and release only changed registrations: [1,-1,2,-2]
+✓ disposal during setup releases late cleanup and disposal during cleanup prevents replacement: ["start","released",1,"stop"]
+✓ store identity survives wrapping and self-comparison after a path write: [true,true,1,true]
+✓ effect teardown can call actions during owned disposal: {"calls":["a","b"],"diagnostics":[]}
+✓ AC-1m: an action's await of a commit-settled promise commits its writes (reads): done render none,render link@0,render link@1,went 1,caught no,render none
+✓ AC-1m: an action's await of a commit-settled promise commits its writes (text): done render none,render text,went 1,caught no,render none
+✓ AC-1m: waiting actions also commit (direct): done render none,render link@1,went 1,caught no,render none
+✓ AC-1m: waiting actions also commit (late): done render none,render link@1,went 1,caught no,render none
+✓ AC-1m: waiting actions also commit (chain): done render none,render link@1,went 1,caught no,render none
+✓ AC-1m: waiting actions also commit (settle): done render none,render link@1,went 1,caught no,render none
+✓ AC-1m: waiting actions also commit (reject): done render none,render link@1,rejected after commit,went undefined,caught no,render none
+✓ AC-1m: waiting actions also commit (return-mark): done render none,render link@1,went 1,caught no,render none
+✓ AC-1m: waiting actions also commit (return-action): done render none,render link@1,went 1,caught no,render none
+✓ AC-1m: waiting actions also commit (return-reject): done render none,render link@1,rejected after commit,went undefined,caught no,render none
+✓ AC-1m: awaiting an ordinary action keeps the outer writes held: done render none,went 1,caught no,render none
+✓ AC-1m control: the same await of an unmarked promise stalls (the deadlock the mark breaks): stalled render none
+✓ AC-1m control: an unmarked await whose writes mount no reader completes, its writes held to the end: done render none,went 1,caught no,render none
+✓ AC-1m: late caller ignores an earlier commit (direct): init,done
+✓ AC-1m: late caller observes the next commit (direct): init,busy,done
+✓ AC-1m: late caller ignores an earlier commit (return): init,done
+✓ AC-1m: late caller observes the next commit (return): init,busy,done
+✓ AC-1m: late caller ignores an earlier commit (await): init,done
+✓ AC-1m: late caller observes the next commit (await): init,busy,done
+✓ a pending provider retries in place and disposes once: {"waiting":true,"value":["ok",1],"events":["attempt","attempt","ready","cleanup"],"diagnostics":[]}
+✓ forwarded JSX children keep mixed text and omit missing children: Trigger one
+✓ todo.rx rendered on the server build: <main _hk=4><form><input value="" placeholder="What needs doing?"><button disabled>Add</button></form><ul></ul><footer><
+✓ one copy of Solid: the stream is keyed and nothing is warned: keyed
+keyed
+
+✓ a second @solidjs/web over the same solid-js still keys: no warning: keyed
+keyed
+
+✓ a second copy of Solid: no keys, and the warning once for the process: unkeyed
+unkeyed
+[reactivescript] the server's first chunk has markup but no hydration keys, so the client may not be able to hydrate it (markup a page renders on purpose without keys, or keys in a later chunk, would show this too). If hydration fails, check for two copies of Solid: the compiled modu
+✓ a ?rx-lib component rendered on the server outside a request throws (CP-4d): an .rx component imported with ?rx-lib was rendered on the server outside a request: its module state would be shared by every render in the process. Render it inside the framework's request (Solid's request event), or pass the app: components(pages, createApp({ request })) (CP-4d)
+✓ the same with the app passed renders: true
+✓ a host's call into .rx functions, and a CP-4d component it renders, run under the stream's app; a call outside one throws (CP-4e): {"threw":true,"made":["stream"],"html":true}
+✓ on the client, a call and a CP-4d component run under the app of the component above, else the page's (CP-4e): {"made":["a","b","page"]}
+✓ a props rest spread into a JS component is props' omit view: its body's one read is not a strict-read warning (RG-4b): {"out":"host:a","strict":0}
+✓ an instantiating fn's function result is a constant accessor: a host body reads it once, no strict read, and the closure stays live (RG-6): {"one":11,"five":15,"strict":0}
+✓ a declared class the JS module does not export is no class: registering it throws nothing, on the server or the client (SV-5a): {"threw":"","sent":"k.d.rx#Base"} {"threw":"","sent":"web"}
+✓ a subclass is sent as its own declared class, its base registered first (SV-5a): {"sent":true,"cls":"k.d.rx#Child","all":["k.d.rx#Child","k.d.rx#Base"],"isChild":true,"untouched":true}
+✓ what is sent is a copy, of the instance's class; the library's instance is left as it was: {"sent":true,"cls":"k.d.rx#Child","all":["k.d.rx#Child","k.d.rx#Base"],"isChild":true,"untouched":true}
+✓ ...and registered second: {"sent":true,"cls":"k.d.rx#Child","all":["k.d.rx#Child","k.d.rx#Base"],"isChild":true,"untouched":true}
+✓ a subclass with only its base declared is stamped with the base: {"sent":true,"cls":"k.d.rx#Base","isChild":true,"untouched":true}
+✓ an undeclared subclass of a declared class is stamped with the nearest declared one: {"sent":true,"cls":"k.d.rx#Child","all":["k.d.rx#Child","k.d.rx#Base"],"isChild":true,"untouched":true}
+✓ an undeclared class is not sent: {"sent":false,"isChild":false,"untouched":true}
+✓ the stamps survive Solid's serializer: {"cls":"k.d.rx#Child","all":["k.d.rx#Child","k.d.rx#Base"],"message":"not found","status":404,"leaked":false}
+✓ only the message and the declared fields cross: no cause, headers or stack: {"cls":"k.d.rx#Child","all":["k.d.rx#Child","k.d.rx#Base"],"message":"not found","status":404,"leaked":false}
+✓ a required declared field an instance lacks is said once, naming its declaration; the failure is still sent as its class (SV-5a): {"warned":["[reactivescript] k.d.rx#Base declares the field status, but an instance thrown has none: it is sent without it, and the client reads undefined. Set it where the error is made, or declare it optional, `status?` (SV-5a)"],"sent":"k.d.rx#Base","status":false,"code":false,"full":[500,"E"]}
+✓ an optional one (`code?`) may be absent in silence, and is sent when it is there: {"warned":["[reactivescript] k.d.rx#Base declares the field status, but an instance thrown has none: it is sent without it, and the client reads undefined. Set it where the error is made, or declare it optional, `status?` (SV-5a)"],"sent":"k.d.rx#Base","status":false,"code":false,"full":[500,"E"]}
+✓ a declared field that is a getter on the class is copied as its value, own data, and crosses (SV-5a): {"status":404,"own":404,"cls":"k.d.rx#NotFound","wire":404}
+✓ a declared class is named alike from a nested library entry and the root entry, and across checkouts (SV-5a): {"idA":{"lib":["shop/err.d.rx#Gone"],"main":["shop/err.d.rx#Gone"]},"idB":{"lib":["shop/err.d.rx#Gone"],"main":["shop/err.d.rx#Gone"]}}
+✓ a client boundary typed with the subclass gives the sent error its class: {"child":"Child","base":"Child","baseOnly":"Base"}
+✓ a client boundary typed with the base catches it, as its own class where the client declares it: {"child":"Child","base":"Child","baseOnly":"Base"}
+✓ a client that declares only the base gives it the base: {"child":"Child","base":"Child","baseOnly":"Base"}
+✓ distinct keys through insertion, reordering and deletion warn nothing: [["insert","3,1,2",0],["reorder","2,3,1",0],["delete","2,1",0],["duplicate by a write","1,2,1",1],["duplicate by a value","5,5",2]]
+✓ a development build warns DUPLICATE_KEY for a write, a value and a keyed equation that compute one key twice: {"steps":[["insert","3,1,2",0],["reorder","2,3,1",0],["delete","2,1",0],["duplicate by a write","1,2,1",1],["duplicate by a value","5,5",2]],"warned":3,"first":"DUPLICATE_KEY (06 ST-4d): rows holds two rows with id 1 — a keyed list keeps one row (its region and its state) for both, or drops one: give each row its own key"}
+✓ a production build says nothing: {"steps":[["insert","3,1,2",0],["reorder","2,3,1",0],["delete","2,1",0],["duplicate by a write","1,2,1",0],["duplicate by a value","5,5",0]],"warned":0,"first":""}

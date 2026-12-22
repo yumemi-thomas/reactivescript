@@ -1,0 +1,16 @@
+import makeModule from "@rx-ports/solid-primitives/drag-drop";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const arrayMove = api.arrayMove;
+export const closestCenter = api.closestCenter;
+export const closestCorners = api.closestCorners;
+export const createDragContext = (...args) => api.createDragContext(...args)();
+export const createDraggable = (...args) => api.createDraggable(...args)();
+export const createDroppable = (...args) => api.createDroppable(...args)();
+export const createNativeDroppable = options => api.createNativeDroppable(options)();
+export const createSortable = (...args) => api.createSortable(...args)();
+export const makeDraggable = (...args) => api.makeDraggable(...args)();
+export const makeDroppable = (...args) => api.makeDroppable(...args)();
+export const makeNativeDroppable = (...args) => api.makeNativeDroppable(...args)();
+export const pointerWithin = api.pointerWithin;
+export const rectIntersection = api.rectIntersection;

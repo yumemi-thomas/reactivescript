@@ -1,0 +1,81 @@
+{
+ "files": 4234,
+ "kept": 3996,
+ "versionOrError": 238,
+ "differing": [],
+ "cpuMs": {
+  "before": 97080,
+  "after": 96790
+ },
+ "wallMs": {
+  "before": 129576,
+  "after": 129679
+ },
+ "mostSlowedFiles": [
+  {
+   "file": "bench/misuse/.out/completion-1-probes/build-CXBOQU/solid-primitives/src/utils/colors.rx",
+   "beforeCpu": 90,
+   "afterCpu": 100,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/completion-1/build-GOda88/solid-primitives/src/spring.rx",
+   "beforeCpu": 210,
+   "afterCpu": 220,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/completion-2-probes/build-31nLch/solid-primitives/src/props.rx",
+   "beforeCpu": 770,
+   "afterCpu": 780,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/completion-2/build-j1hhYf/solid-primitives/src/gestures.rx",
+   "beforeCpu": 0,
+   "afterCpu": 10,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/completion-2/build-j1hhYf/solid-primitives/src/presence.rx",
+   "beforeCpu": 0,
+   "afterCpu": 10,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/completion-2/build-j1hhYf/solid-primitives/src/spring.rx",
+   "beforeCpu": 210,
+   "afterCpu": 220,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/completion-2/build-j1hhYf/solid-primitives/src/upload.rx",
+   "beforeCpu": 60,
+   "afterCpu": 70,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/completion-final-probes/build-KHQyOt/solid-primitives/src/presence.rx",
+   "beforeCpu": 0,
+   "afterCpu": 10,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/completion-final-probes/build-rZIcS8/solid-primitives/src/presence.rx",
+   "beforeCpu": 0,
+   "afterCpu": 10,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/completion-final/build-xaPc6Q/solid-primitives/src/presence.rx",
+   "beforeCpu": 0,
+   "afterCpu": 10,
+   "delta": 10
+  }
+ ],
+ "totalWallMs": 264221,
+ "load": [
+  "{ 7.80 8.91 8.79 }",
+  "{ 1.68 4.64 6.87 }"
+ ]
+}

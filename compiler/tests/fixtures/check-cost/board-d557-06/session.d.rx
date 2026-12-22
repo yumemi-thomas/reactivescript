@@ -1,0 +1,5 @@
+// src/session.js, as .rx sees it
+export fn tick(): number
+export fn openVisit(): number
+export fn closeVisit(visit: number): void
+export fn isOpen(visit: number): boolean

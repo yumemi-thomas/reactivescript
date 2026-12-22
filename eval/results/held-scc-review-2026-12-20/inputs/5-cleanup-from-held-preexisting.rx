@@ -1,0 +1,10 @@
+export default component App() {
+ source count := 0
+ source other := 0
+ action bump() { count := count + 1 }
+ action quiet() { other := other + 1 }
+ source v0: any := 0
+ action a() { v0 := [() => () => bump] }
+ effect (count, v0) { if ($0 < 4) { $1[0]()() } }
+ <p>{count}</p>
+}

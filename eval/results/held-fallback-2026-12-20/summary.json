@@ -1,0 +1,112 @@
+{
+  "mixedAudit": {
+    "total": 56,
+    "skipped": 0,
+    "beforeTracking": 19905,
+    "tracking": 42334,
+    "withWildcard": 0
+  },
+  "scale": {
+    "programs": 84,
+    "baselineMatches": 63,
+    "changed": []
+  },
+  "additional": {
+    "programs": 36,
+    "baselineMatches": 18,
+    "changed": []
+  },
+  "boundary": {
+    "programs": 56,
+    "baselineMatches": 36,
+    "changed": [
+      [
+        "mixed",
+        12,
+        3
+      ],
+      [
+        "mixed-safe",
+        12,
+        3
+      ],
+      [
+        "parameter",
+        12,
+        3
+      ],
+      [
+        "parameter-safe",
+        12,
+        3
+      ]
+    ]
+  },
+  "checks": {
+    "equivalence": 5725,
+    "limits": 1640,
+    "orders": 2592,
+    "rings": 248,
+    "editor": 3960,
+    "focused": 372,
+    "controls": 1786,
+    "targeted": 600,
+    "installed": 12,
+    "cycleClients": 16,
+    "variants": 508,
+    "variantClients": 16
+  },
+  "originalAudit": {
+    "total": 134,
+    "beforeTracking": 5902,
+    "tracking": 12474,
+    "withWildcard": 101
+  },
+  "variants": {
+    "total": 124,
+    "skipped": 0,
+    "beforeTracking": 20926,
+    "tracking": 102325,
+    "withWildcard": 788
+  },
+  "cost": {
+    "entries": 520,
+    "accepted": 460,
+    "packages": 13,
+    "artifacts": 2907,
+    "instructions": {
+      "before": 79330690472,
+      "after": 79294876171
+    },
+    "changePct": -0.045,
+    "meanPeakMiB": {
+      "before": 22.535,
+      "after": 22.504
+    },
+    "repeat": {
+      "entries": 113,
+      "pairs": 11,
+      "instructionsPct": [
+        -1.961,
+        1.589
+      ],
+      "rssPct": [
+        -3.289,
+        2.323
+      ]
+    },
+    "samePath": {
+      "entries": 1,
+      "pairs": 41,
+      "instructionsPct": [
+        -1.033,
+        -1.033
+      ],
+      "rssPct": [
+        0.341,
+        0.341
+      ]
+    }
+  },
+  "verification": "78 commands in 407.28s"
+}

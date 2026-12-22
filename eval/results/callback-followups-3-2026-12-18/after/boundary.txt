@@ -1,0 +1,27 @@
+ok   local unsafe untyped parameter through a data parameter, written rust ["EFFECT_WRITES_OWN_SOURCE"] 71ms ref ["EFFECT_WRITES_OWN_SOURCE"] 388ms
+ok   import unsafe untyped parameter through a data parameter, written rust ["EFFECT_WRITES_OWN_SOURCE"] 78ms ref ["EFFECT_WRITES_OWN_SOURCE"] 42ms
+ok   local unsafe any parameter through a data parameter, written rust ["EFFECT_WRITES_OWN_SOURCE"] 32ms ref ["EFFECT_WRITES_OWN_SOURCE"] 95ms
+ok   import unsafe any parameter through a data parameter, written rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 61ms
+ok   local refused, a TypeScript error: a type parameter at a data parameter, written rust ["EFFECT_WRITES_OWN_SOURCE"] 28ms ref ["EFFECT_WRITES_OWN_SOURCE"] 36ms
+ok   import refused, a TypeScript error: a type parameter at a data parameter, written rust ["EFFECT_WRITES_OWN_SOURCE"] 97ms ref ["EFFECT_WRITES_OWN_SOURCE"] 31ms
+ok   local refused, a TypeScript error (TS2345): a known function at a data parameter (*) rust ["EFFECT_WRITES_OWN_SOURCE"] 74ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import refused, a TypeScript error (TS2345): a known function at a data parameter (*) rust ["EFFECT_WRITES_OWN_SOURCE"] 59ms ref ["EFFECT_WRITES_OWN_SOURCE"] 18ms
+ok   local safe a type parameter's value through a data parameter rust [] 64ms ref [] 90ms
+ok   import safe a type parameter's value through a data parameter rust [] 16ms ref [] 60ms
+ok   local safe the same, the type argument written as data       rust [] 28ms ref [] 17ms
+ok   import safe the same, the type argument written as data      rust [] 17ms ref [] 13ms
+ok   local unsafe the type argument written any (*)               rust ["REGION_ESCAPE"] 41ms ref ["REGION_ESCAPE"] 127ms
+ok   import unsafe the type argument written any (*)              rust ["REGION_ESCAPE"] 28ms ref ["REGION_ESCAPE"] 74ms
+ok   local unsafe the type argument written a function (*)        rust ["REGION_ESCAPE"] 15ms ref ["REGION_ESCAPE"] 47ms
+ok   import unsafe the type argument written a function (*)       rust ["REGION_ESCAPE"] 46ms ref ["REGION_ESCAPE"] 15ms
+ok   local unsafe an any item through a data parameter (*)        rust ["REGION_ESCAPE"] 90ms ref ["REGION_ESCAPE"] 72ms
+ok   import unsafe an any item through a data parameter (*)       rust ["REGION_ESCAPE"] 13ms ref ["REGION_ESCAPE"] 8ms
+ok   local unsafe a type parameter's value through an untyped fn, then a data parameter rust ["REGION_ESCAPE"] 121ms ref ["REGION_ESCAPE"] 10ms
+ok   import unsafe a type parameter's value through an untyped fn, then a data parameter rust ["REGION_ESCAPE"] 67ms ref ["REGION_ESCAPE"] 9ms
+ok   local unsafe a keeper through an untyped fn, then a data parameter rust ["REGION_ESCAPE"] 70ms ref ["REGION_ESCAPE"] 28ms
+ok   import unsafe a keeper through an untyped fn, then a data parameter rust ["REGION_ESCAPE"] 41ms ref ["REGION_ESCAPE"] 84ms
+ok   local refused, a TypeScript error (TS2345): a keeper straight at a data parameter (*) rust ["REGION_ESCAPE"] 20ms ref ["REGION_ESCAPE"] 7ms
+ok   import refused, a TypeScript error (TS2345): a keeper straight at a data parameter (*) rust ["REGION_ESCAPE"] 61ms ref ["REGION_ESCAPE"] 8ms
+ok   local safe a plain list through a data parameter             rust [] 55ms ref [] 9ms
+ok   import safe a plain list through a data parameter            rust [] 53ms ref [] 8ms
+0 bad of 26

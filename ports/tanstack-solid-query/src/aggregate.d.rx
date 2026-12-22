@@ -1,0 +1,6 @@
+//@ for @tanstack/query-core 5.107.1
+// Each call subscribes to a cache under the caller's owner and answers a reader.
+// A `select` runs while the aggregate computes.
+export pure fn fetchingCount(ref client: any, ref filters: any): ref number
+export pure fn mutatingCount(ref client: any, ref filters: any): ref number
+export pure fn mutationStates(ref client: any, ref options: { filters?: any; select?: (mutation: any) => any } | undefined): ref any[]

@@ -117,6 +117,12 @@ which showed `A 0` where Solid shows `A 1` — S-hold-3.)
   behind a fallback holds nothing; an effect's compute half, an unread
   equation, a snapshot, or a probe holds nothing. A held reader's pass is
   re-run every instant: it is the display, and serving happens in the pass.
+  An `await` in a view read (a `{…}`, an attribute, an `if` or `for` head)
+  is an equation the view makes (07 §3): its question computes on `σ′` and
+  is never served, so a superseded answer landing during that re-run
+  releases nothing, and the change waits for the current question
+  (S-infer-13 "Variant view read"). A pending attribute or a re-asked `if`
+  condition holds like any pending reader, though the frame shows neither.
 
 - **H-5 (Armed boundary catches).** [F-4] A `loading` region is **armed**
   until it has shown content, and again after `on`. While armed, pending
@@ -433,13 +439,13 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   (S-solid-27's second equation variant), and an equation that probed once
   publishes the plain write that re-ran it beside the held value (S-solid-50
   instant 2: `m 2 k 1`). The spec frames are Solid's ruled ones.
-- **DV-22 (`pending?` under a new question under a guess) — Solid's ruling,
-  not built** (#4695, S-44). An outside input change under a guess reads
-  `pending? x` `false` (S-solid-44 instant 3); the ruled verdict is `true`.
-  The screen is the ruled one. Still recorded on rc.22 (S-solid-44 instant 3).
+- **DV-22 (`pending?` under a new question under a guess), resolved for
+  S-solid-44 on Solid 2.0.6.** The outside probe at instant 3 now reads
+  `true` as ruled (#4695). The old `false` override was removed.
+  A separate, historical report concerns probes within held content.
   Inside a `loading on(sel)` region whose `on` reads the held input, the
-  same probe reads `false` even where one outside it reads `true`, so
-  `disabled={pending? x}` there does not disable (found by the eval board,
+  same probe read `false` even where one outside it read `true`, so
+  `disabled={pending? x}` there did not disable (found by the eval board,
   2026-11-14: `eval/results/r15prep/repro/pending-probe-inside-held-region.*`,
   plain Solid in its `.spec.tsx`).
 - **DV-23 (a born-held branch under a display-ahead condition) — Solid's
@@ -447,17 +453,53 @@ repro in `ref/oracle/repros/` still reproduces on that commit.
   probe opens whose content read the held write plainly attaches with its
   slot empty and removes the old arm (S-solid-46 instant 2: `0 d0`); ruled:
   it is born held and the old arm stays until the landing.
-- **DV-25 (a reader out of an error state does not hold the change) — a
-  Solid regression in 2.0.1, reproduced 2026-11-19; still in 2.0.3 (99db9bce4),
-  where S-fail-2's client runners show the ruled frame and its hydrated page does not**
-  (`ref/oracle/repros/dv25-errored-reask.mjs`, plain Solid: rc.21 holds,
-  2.0.1 and 2.0.2 do not). After a source's question fails into a `catch` value or
-  an `errored` fallback, a change that makes it ask again shows at once:
-  the new input beside the old fallback, with the question in flight
-  (S-module-1 instant 3: `#2 nobody Z`; S-fail-2 instant 6: `zzznone`, the
-  recovered readers beside `other`'s old value). H-4 and D-41 rule that
-  the change holds until the question answers, as rc.21 showed; the spec
-  frames stand.
+- **DV-34 (back to a key before the next has loaded), recorded
+  2026-12-16** (`ref/oracle/repros/dv34-keyed-back.mjs`, plain Solid 2.0.5). A
+  row of `<For>`, or a keyed `<Show>`, is on screen for key A; the key goes
+  to B, whose content waits, then back to A before it has. A never left the
+  screen, and by RG-2a its row is still the row of A: the interpreter keeps
+  it, with its state. Solid's change already has no A in it, so it makes a
+  second one, and the first goes with its state when that one is ready.
+  `<For>` also runs the first one's cleanup as soon as B is asked for, while
+  it is still shown (a subscription in it stops early). Not worked around: a
+  keyed helper of the runtime's own would have to hold rows past Solid's
+  disposal and match its owners on both sides of a hydration. `loading` on
+  the key, or inside the component, takes the old page off the screen at
+  once, and then there is nothing to lose (03 RG-2e, S-region-19).
+- **DV-35 (an action launched while effects run holds the next write),
+  recorded 2026-12-17, worked around** (`ref/oracle/repros/dv35-effect-action.mjs`,
+  plain Solid 2.0.5). An action called from an effect's apply, from an
+  `onSettled` callback or at mount opens its transaction while Solid's flush
+  is running, and that flush has already ended: nothing parks it. The next
+  write anywhere on the page then joins it and is held until the action
+  ends, though it touches nothing the action wrote — an autosave launched
+  from an effect froze an unrelated counter for the whole request. By AC-1 an
+  action's change is what it and its launching run wrote, nothing else
+  (S-action-11, S-action-12). The interpreter had the same fault (an action
+  with nothing to adopt took the next instant's change) and was fixed with
+  this record. Launched from `onFlush`, Solid gives it its own change. The
+  runtime does the equivalent without moving the launch: right after an
+  action starts while effects run (an apply block, its cleanup, an
+  `onSettled` callback), it writes a fresh signal nobody reads, so Solid
+  drains and parks the transaction at once (`ownChange`, `ref/compile/effect.ts`).
+  A handler's launch gets no such write: Solid already flushes it there, and
+  the write would be one more held write for Solid's development hold
+  diagnostics to name (`SILENT_HOLD` named it in `compiler/test/edits-vite.mjs`
+  until the write was limited to effects). An action an effect launches that
+  waits long may still have that write, `rx:DV-35`, named in a development
+  build's hold report. The
+  call stays synchronous; its arguments, its guesses, the writes beside it
+  in the same run and the release it returns are unchanged. Before: S-action-11
+  compiled showed `ab 0` for `other := 1`; after: `ab 1` in development and
+  production (runtime/test.mjs, "an action launched at mount").
+- **DV-25 (recovery from an error state)** was recorded against Solid
+  2.0.1 and 2.0.2 (`ref/oracle/repros/dv25-errored-reask.mjs`). Distinguish
+  two cases under H-4. In S-module-1 instant 3 the only pending reader
+  is behind a fallback, so `#2 nobody Z` is the expected frame. In
+  S-fail-2 instant 6 the visible reader of `other` still holds the change.
+  The mixed frame `zzznone` was observed during hydration and would violate
+  that hold. Both early and late hydration on the pinned Solid 2.0.3
+  (99db9bce4) now show the expected frames in both compiler suites.
 - **DV-4 (S-37 row 2 under a boundary) — a Solid bug, reproduced
   2026-10-23; fixed on `next` 2026-10-26 (solidjs/solid#4269, fix #4278)** (`ref/oracle/repros/dv4-signals.mjs`). Under a
   `<Loading>` that has shown content, a derived store's per-key verdicts

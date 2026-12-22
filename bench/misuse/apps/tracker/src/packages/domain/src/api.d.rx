@@ -1,0 +1,36 @@
+// The tracker API (api.js). Reads are `pure` questions; writes are commands. Each failure is a declared class.
+export error Unauthorized
+export error Forbidden
+export error NotFound
+export error Invalid
+export error ServerError
+// a save that names a version the issue has moved past
+export error Conflict
+
+export type Role = "admin" | "member" | "viewer"
+export type Status = "open" | "doing" | "done"
+export type Project = { id: string; name: string; role: Role }
+export type User = { name: string; roles: Record<string, Role>; projects: Project[] }
+export type Issue = { id: number; project: string; title: string; status: Status; version: number }
+export type IssuePage = { items: Issue[]; total: number; page: number; pages: number }
+// `version`: the version the change was made against (409 Conflict when the issue has moved past it)
+export type Change = { title?: string; status?: Status; version?: number }
+
+// the signed-in user, or null when nobody is
+export pure fn fetchMe(): Promise<User | null> rejects(ServerError)
+export pure fn fetchProjects(): Promise<Project[]> rejects(Unauthorized | ServerError)
+// a page (5 issues) of a project's issues, in their order, whose title contains `q` and whose status is `status`
+// (each ignored when empty)
+export pure fn fetchIssues(project: string, q: string, status: string, page: number): Promise<IssuePage> rejects(Unauthorized | Forbidden | ServerError)
+// an id that is not a positive safe integer is NotFound without asking
+export pure fn fetchIssue(id: number): Promise<Issue> rejects(Unauthorized | Forbidden | NotFound | ServerError)
+export fn login(name: string): Promise<User> rejects(Unauthorized | ServerError)
+export fn logout(): Promise<void> rejects(ServerError)
+// a new issue; `id` is the client's proposal (the server keeps it when it is free)
+export fn createIssue(project: string, id: number, title: string): Promise<Issue> rejects(Unauthorized | Forbidden | Invalid | ServerError)
+export fn patchIssue(id: number, change: Change): Promise<Issue> rejects(Unauthorized | Forbidden | NotFound | Invalid | Conflict | ServerError)
+// moves the issue before `before` (null: last)
+export fn moveIssue(id: number, before: number | null): Promise<Issue> rejects(Unauthorized | Forbidden | NotFound | Invalid | ServerError)
+export pure fn eventsUrl(project: string): string
+// a route parameter's issue id: a positive safe integer in decimal (NaN when it is none)
+export pure fn parseId(text: string): number

@@ -1,0 +1,34 @@
+crate lines 33966 -> 34604 KB 1688 -> 1730
+    compiler/src/check.rs 1256 -> 1255 lines, 45.917 -> 45.807 KB
+    compiler/src/check/blocks.rs 996 -> 999 lines, 58.952 -> 59.219 KB
+    compiler/src/check/called.rs 0 -> 399 lines, 0.0 -> 23.059 KB
+    compiler/src/check/calls.rs 605 -> 606 lines, 34.601 -> 34.724 KB
+    compiler/src/check/closures.rs 96 -> 97 lines, 3.646 -> 3.736 KB
+    compiler/src/check/effects.rs 250 -> 250 lines, 13.002 -> 13.013 KB
+    compiler/src/check/held.rs 347 -> 470 lines, 17.859 -> 25.827 KB
+    compiler/src/check/imports.rs 582 -> 578 lines, 33.184 -> 33.02 KB
+    compiler/src/check/runs.rs 1824 -> 1296 lines, 117.896 -> 88.868 KB
+    compiler/src/check/shapes.rs 0 -> 548 lines, 0.0 -> 29.683 KB
+    compiler/src/check/sharing.rs 45 -> 45 lines, 1.808 -> 1.811 KB
+    compiler/src/check/stores.rs 918 -> 883 lines, 44.735 -> 44.844 KB
+    compiler/src/check/type_views.rs 296 -> 147 lines, 15.41 -> 7.79 KB
+    compiler/src/check/types.rs 518 -> 536 lines, 28.636 -> 30.32 KB
+    compiler/src/contract.rs 392 -> 392 lines, 20.341 -> 20.37 KB
+    compiler/src/declare.rs 943 -> 944 lines, 42.226 -> 42.403 KB
+    compiler/src/editor.rs 342 -> 342 lines, 12.93 -> 12.967 KB
+    compiler/src/lib.rs 37 -> 38 lines, 0.687 -> 0.694 KB
+    compiler/src/modules.rs 398 -> 419 lines, 23.34 -> 24.454 KB
+    compiler/src/packages.rs 481 -> 481 lines, 27.586 -> 27.588 KB
+    compiler/src/project.rs 1358 -> 1359 lines, 66.53 -> 66.628 KB
+    compiler/src/serve.rs 234 -> 234 lines, 14.622 -> 14.644 KB
+    compiler/src/signature.rs 1109 -> 1098 lines, 60.498 -> 59.613 KB
+    compiler/src/ts.rs 0 -> 167 lines, 0.0 -> 10.201 KB
+    compiler/src/ty.rs 663 -> 663 lines, 29.191 -> 29.268 KB
+    compiler/src/value.rs 1122 -> 1204 lines, 50.647 -> 55.329 KB
+reference lines 14440 -> 15062 KB 1049 -> 1083
+    ref/src/check.ts 8361 -> 8295 lines, 604.016 -> 601.776 KB
+    ref/src/modules.ts 330 -> 350 lines, 24.164 -> 25.161 KB
+    ref/src/parse.ts 1560 -> 1561 lines, 109.644 -> 109.927 KB
+    ref/src/shapes.ts 0 -> 638 lines, 0.0 -> 34.253 KB
+    ref/src/signature.ts 517 -> 511 lines, 39.618 -> 38.449 KB
+    ref/src/value.ts 708 -> 743 lines, 39.79 -> 41.502 KB

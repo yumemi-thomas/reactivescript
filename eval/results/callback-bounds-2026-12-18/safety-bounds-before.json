@@ -1,0 +1,1358 @@
+[
+ {
+  "id": "bounds local nested closures 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import nested closures 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local fn nests 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import fn nests 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local action nests 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import action nests 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local nested closures 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import nested closures 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local fn nests 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import fn nests 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local action nests 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import action nests 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local nested closures 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import nested closures 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local fn nests 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import fn nests 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local action nests 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import action nests 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local nested closures 24",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import nested closures 24",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local fn nests 24",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import fn nests 24",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local action nests 24",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import action nests 24",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local nested closures, nothing written 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import nested closures, nothing written 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local nested closures, deferred 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import nested closures, deferred 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local nested closures, handled 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import nested closures, handled 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local fn nests, ignored 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import fn nests, ignored 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local nested closures, nothing written 24",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import nested closures, nothing written 24",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local nested closures, deferred 24",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import nested closures, deferred 24",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local nested closures, handled 24",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import nested closures, handled 24",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local fn nests, ignored 24",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import fn nests, ignored 24",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local closure chain 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import closure chain 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local closure chain 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import closure chain 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local closure chain 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import closure chain 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local closure chain, ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import closure chain, ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local field depth 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import field depth 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local item depth 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import item depth 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local receiver depth 4",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import receiver depth 4",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local receiver depth, capture-free 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import receiver depth, capture-free 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local field depth 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import field depth 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local item depth 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import item depth 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local receiver depth 5",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import receiver depth 5",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local receiver depth, capture-free 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import receiver depth, capture-free 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local field depth 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import field depth 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local item depth 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import item depth 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local receiver depth 12",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import receiver depth 12",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local receiver depth, capture-free 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import receiver depth, capture-free 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local field depth, ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import field depth, ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local field depth, nothing written 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import field depth, nothing written 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local unrelated deep data 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import unrelated deep data 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local receiver depth, same region 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import receiver depth, same region 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local wide record 300",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import wide record 300",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local wide record 300, nothing written",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import wide record 300, nothing written",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local member alias chain 16",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import member alias chain 16",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local member alias chain 17",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import member alias chain 17",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local member alias chain 30",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import member alias chain 30",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local closure alias chain 14",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import closure alias chain 14",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local closure alias chain 15",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import closure alias chain 15",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local closure alias chain 30",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import closure alias chain 30",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local prop alias chain 8",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import prop alias chain 8",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local prop alias chain 8, capture-free",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import prop alias chain 8, capture-free",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local prop alias chain 9",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import prop alias chain 9",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local prop alias chain 9, capture-free",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import prop alias chain 9, capture-free",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local prop alias chain 20",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import prop alias chain 20",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local prop alias chain 20, capture-free",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import prop alias chain 20, capture-free",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local action chain 64",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import action chain 64",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local action chain 65",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import action chain 65",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local action chain 130",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import action chain 130",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local action chain 130, never called",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import action chain 130, never called",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local recursive fn",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import recursive fn",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local recursive fn, ignored",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import recursive fn, ignored",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local mutual actions",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import mutual actions",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local exported closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import exported closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local exported closure, selected",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import exported closure, selected",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local exported closure, ignored",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import exported closure, ignored",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds local a made record's closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds import a made record's closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "rustOk": false,
+  "refOk": false
+ },
+ {
+  "id": "bounds local a made record's closure, ignored",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ },
+ {
+  "id": "bounds import a made record's closure, ignored",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "rustOk": true,
+  "refOk": true
+ }
+]

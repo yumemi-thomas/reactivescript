@@ -1,0 +1,2 @@
+export fn read(value: string): string
+fn read(value: string): string => value

@@ -1,0 +1,85 @@
+// Adapted from packages/solid/src/dialog.tsx and dialog-parts.tsx.
+import type { Native } from "./part.rx"
+import { dialog, makeDialogController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import { Popup, Hint, register, targetOf } from "./popup-host.js"
+import type {
+  DialogProps, DialogTriggerProps, DialogContentProps, DialogBackdropProps,
+  DialogViewportProps, DialogTitleProps, DialogDescriptionProps, DialogCloseProps, DialogShortcutProps
+} from "./parts.js"
+import { usePrimitive, usePart, Block } from "./part.rx"
+import {
+  inherited, PopupLocation, PopupButton, PopupBackdrop, PopupContent, PopupTitle,
+  PopupDescription, PopupClose, PopupShortcut
+} from "./popup.rx"
+
+context root: Popup
+context nearest: Owner | null = null
+context hint: Hint
+context viewport: Owner | null = null
+
+export fn createDialogController<Payload = unknown, Result = string>() {
+  controller = makeDialogController<Payload, Result>()
+  controller
+}
+
+export component Dialog(props: DialogProps) {
+  { open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, dismissible, onDismissAttempt, closeOnOutsidePress, persistentElements, pendingAnnouncement, modal, presentation, controller, debug } = props
+  options = { open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange,
+    dismissible, onDismissAttempt, closeOnOutsidePress, persistentElements,
+    pendingAnnouncement, modal, presentation, controller, debug }
+  owner = usePrimitive(dialog, options)
+  effect (controller, owner) { return register($0, $1) }
+  provide root = { owner, container: props.container }
+  provide nearest = owner
+  provide hint = { owner }
+  {props.children}
+}
+
+export component DialogTrigger(props: Native<DialogTriggerProps>) {
+  { controller, shortcut, ...rest } = props
+  parent = use nearest
+  target = targetOf(controller) ?? parent
+  provide hint = { owner: parent ?? target, shortcut }
+  <PopupButton target={target} user={rest} shortcut={shortcut} children={props.children} />
+}
+
+export component DialogViewport(props: Native<DialogViewportProps>) {
+  { keepMounted, ...rest } = props
+  popup = use root
+  container = popup.container ?? (use inherited)
+  item = usePart(popup.owner, "viewport", { placed: true, keepMounted }, rest)
+  provide viewport = popup.owner
+  {if item.present {
+    <PopupLocation container={container}>
+      <Block slot={item} children={childrenView(props.children, item.state)} />
+    </PopupLocation>
+  }}
+}
+
+export component DialogContent<Payload = unknown>(props: Native<DialogContentProps<Payload>>) {
+  popup = use root
+  placed = (use viewport) == popup.owner
+  <PopupContent popup={popup} user={props} placed={placed} sheet />
+}
+
+export component DialogBackdrop(props: Native<DialogBackdropProps>) {
+  <PopupBackdrop popup={use root} user={props} />
+}
+
+export component DialogTitle(props: Native<DialogTitleProps>) {
+  <PopupTitle owner={(use root).owner} user={props} />
+}
+
+export component DialogDescription(props: Native<DialogDescriptionProps>) {
+  <PopupDescription owner={(use root).owner} user={props} />
+}
+
+export component DialogClose(props: Native<DialogCloseProps>) {
+  <PopupClose owner={(use root).owner} user={props} />
+}
+
+export component DialogShortcut(props: Native<DialogShortcutProps>) {
+  <PopupShortcut hint={use hint} user={props} />
+}
+

@@ -1,0 +1,4 @@
+export pure fn connect(bindings: object): object instantiates
+export pure fn startMakeNotification<F extends (...args: any[]) => [unknown, (...args: any[]) => void]>(factory: F, args: Parameters<F>): [unknown, (...args: any[]) => void] instantiates
+export pure fn startCreateNotification<F extends (...args: any[]) => { close: (...args: any[]) => void }>(factory: F, args: Parameters<F>): { close: (...args: any[]) => void } instantiates
+export pure fn startCreateNotificationPermission<F extends (...args: any[]) => { requestPermission: (...args: any[]) => void }>(factory: F, args: Parameters<F>): { requestPermission: (...args: any[]) => void } instantiates

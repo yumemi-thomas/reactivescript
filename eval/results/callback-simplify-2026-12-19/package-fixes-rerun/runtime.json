@@ -1,0 +1,194 @@
+[
+  {
+    "id": "retain-3-false",
+    "ts": 1,
+    "diagnostics": "main.rx:8:1 - error REGION_ESCAPE: pair(…): pair calls … with a closure that captures n (declared in a region that ends sooner), and … keeps that argument (stores it, or passes it to what does) where it outlives it (O-4b)\n\nFound 1 ReactiveScript error.\nREGION_ESCAPE: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#region_escape\n",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pair({send:register,read:() => n}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "refused": [
+      "REGION_ESCAPE"
+    ],
+    "built": false
+  },
+  {
+    "id": "retain-5-false",
+    "ts": 1,
+    "diagnostics": "main.rx:8:1 - error REGION_ESCAPE: pack(…): pack calls … with a closure that captures n (declared in a region that ends sooner), and … keeps that argument (stores it, or passes it to what does) where it outlives it (O-4b)\n\nFound 1 ReactiveScript error.\nREGION_ESCAPE: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#region_escape\n",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pack({send:register},() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "refused": [
+      "REGION_ESCAPE"
+    ],
+    "built": false
+  },
+  {
+    "id": "retain-8-false",
+    "ts": 1,
+    "diagnostics": "main.rx:8:1 - error REGION_ESCAPE: ….forEach(…): ….forEach calls register with a closure that captures n (declared in a region that ends sooner), and register keeps that argument (stores it, or passes it to what does) where it outlives it (O-4b)\n\nFound 1 ReactiveScript error.\nREGION_ESCAPE: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#region_escape\n",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { [register].forEach(f => { f(() => n) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "refused": [
+      "REGION_ESCAPE"
+    ],
+    "built": false
+  },
+  {
+    "id": "feedback-invoke(bump)",
+    "ts": 1,
+    "diagnostics": "main.rx:1:1 - error EFFECT_WRITES_OWN_SOURCE: the apply block calls an action which writes count read by its compute half (C-3)\n\nFound 1 ReactiveScript error.\nEFFECT_WRITES_OWN_SOURCE: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#effect_writes_own_source\n",
+    "body": "effect (count) { if ($0 < 4) { invoke(bump) } }\n<p>{count}</p>",
+    "refused": [
+      "EFFECT_WRITES_OWN_SOURCE"
+    ],
+    "built": false
+  },
+  {
+    "id": "feedback-invoke(() => { bump() })",
+    "ts": 1,
+    "diagnostics": "main.rx:1:1 - error EFFECT_WRITES_OWN_SOURCE: the apply block calls an action which writes count read by its compute half (C-3)\n\nFound 1 ReactiveScript error.\nEFFECT_WRITES_OWN_SOURCE: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#effect_writes_own_source\n",
+    "body": "effect (count) { if ($0 < 4) { invoke(() => { bump() }) } }\n<p>{count}</p>",
+    "refused": [
+      "EFFECT_WRITES_OWN_SOURCE"
+    ],
+    "built": false
+  },
+  {
+    "id": "feedback-[bump].forEach(f => { f() })",
+    "ts": 1,
+    "diagnostics": "main.rx:1:1 - error EFFECT_WRITES_OWN_SOURCE: the apply block calls an action which writes count read by its compute half (C-3)\n\nFound 1 ReactiveScript error.\nEFFECT_WRITES_OWN_SOURCE: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#effect_writes_own_source\n",
+    "body": "effect (count) { if ($0 < 4) { [bump].forEach(f => { f() }) } }\n<p>{count}</p>",
+    "refused": [
+      "EFFECT_WRITES_OWN_SOURCE"
+    ],
+    "built": false
+  },
+  {
+    "id": "feedback-pass(invoke)(bump)",
+    "ts": 1,
+    "diagnostics": "main.rx:1:1 - error EFFECT_WRITES_OWN_SOURCE: the apply block calls an action which writes count read by its compute half (C-3)\n\nFound 1 ReactiveScript error.\nEFFECT_WRITES_OWN_SOURCE: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#effect_writes_own_source\n",
+    "body": "effect (count) { if ($0 < 4) { pass(invoke)(bump) } }\n<p>{count}</p>",
+    "refused": [
+      "EFFECT_WRITES_OWN_SOURCE"
+    ],
+    "built": false
+  },
+  {
+    "id": "retain-3-true",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pair({send:register,read:() => 9}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "production": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread9disposed"
+    ],
+    "development": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread9disposed"
+    ]
+  },
+  {
+    "id": "retain-5-true",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pack({send:register},() => 9) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "production": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread9disposed"
+    ],
+    "development": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread9disposed"
+    ]
+  },
+  {
+    "id": "retain-8-true",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { [register].forEach(f => { f(() => 9) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "production": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread9disposed"
+    ],
+    "development": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread9disposed"
+    ]
+  },
+  {
+    "id": "immediate pack({send:call},() => n)",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pack({send:call},() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "production": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed"
+    ],
+    "development": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed"
+    ]
+  },
+  {
+    "id": "immediate [call].forEach(f => { f(() => n) })",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { [call].forEach(f => { f(() => n) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "production": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed"
+    ],
+    "development": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed"
+    ]
+  },
+  {
+    "id": "no-feedback-ignore(bump)",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "effect (count) { if ($0 < 4) { ignore(bump) } }\n<p>{count}</p>",
+    "production": [
+      "0"
+    ],
+    "development": [
+      "0"
+    ]
+  },
+  {
+    "id": "no-feedback-stash(bump)",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "effect (count) { if ($0 < 4) { stash(bump) } }\n<p>{count}</p>",
+    "production": [
+      "0"
+    ],
+    "development": [
+      "0"
+    ]
+  },
+  {
+    "id": "no-feedback-invoke(() => {})",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "effect (count) { if ($0 < 4) { invoke(() => {}) } }\n<p>{count}</p>",
+    "production": [
+      "0"
+    ],
+    "development": [
+      "0"
+    ]
+  }
+]

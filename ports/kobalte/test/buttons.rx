@@ -1,0 +1,60 @@
+import { Button, Collapsible, CollapsibleTrigger, CollapsibleContent } from "@rx-ports/kobalte"
+import { Root as ToggleButton } from "@rx-ports/kobalte/toggle-button"
+import { Polymorphic } from "@rx-ports/kobalte/polymorphic"
+
+export component Buttons() {
+  source checked := false
+  source events: string[] := []
+  source off := false
+  source opened := false
+  source content := true
+  source change := "initial"
+  <section id="buttons">
+    <Button id="default">Button</Button>
+    <Button id="div" as="div">Div</Button>
+    <Button id="submit" as="input" type="submit" />
+    <Button id="text" as="input" type="text" />
+    <Button id="link" as="a" href="https://kobalte.dev">Link</Button>
+    <Button id="anchor" as="a">Anchor</Button>
+    <Button id="disabled" disabled>Disabled</Button>
+    <Button id="disabled-input" as="input" disabled />
+    <Button id="disabled-div" as="div" disabled>Disabled2</Button>
+    <Button id="custom" as="span" role="menuitem" tabindex={-1} class="menu">Menu</Button>
+  </section>
+  <Polymorphic as="a" href="#target" id="as-link">Anchor</Polymorphic>
+  <section id="toggles">
+    <ToggleButton id="toggle" defaultPressed onClick={() => { events := xs => [...xs, "click"] }}
+      onChange={next => { events := xs => [...xs, next ? "on" : "off"] }}>Toggle</ToggleButton>
+    <ToggleButton id="fixed" pressed onChange={next => { events := xs => [...xs, next ? "yes" : "no"] }}>Fixed</ToggleButton>
+    <ToggleButton id="controlled" pressed={checked} disabled={off} onChange={next => { checked := next }}>Parent</ToggleButton>
+    <ToggleButton id="off" as="div" disabled>Disabled</ToggleButton>
+    <ToggleButton id="dynamic-toggle">
+      {view (state) { <b>{state.pressed() ? "Pinned" : "Pin"}</b> }}
+    </ToggleButton>
+    <button id="flip" onClick={() => { checked := !checked }}>Flip</button>
+    <button id="disable" onClick={() => { off := !off }}>Disable</button>
+    <span id="events">{events.join(",")}</span>
+  </section>
+  <Collapsible id="panel" onOpenChange={next => { change := next ? "opened" : "closed" }}>
+    <CollapsibleTrigger>Show</CollapsibleTrigger>
+    <CollapsibleContent style={{ width: "80px", height: "50px" }}>Details</CollapsibleContent>
+  </Collapsible>
+  <Collapsible id="constant" open onOpenChange={next => { change := next ? "closed wrong" : "requested close" }}>
+    <CollapsibleTrigger>Always</CollapsibleTrigger>
+    <CollapsibleContent id="details">Fixed</CollapsibleContent>
+  </Collapsible>
+  <Collapsible id="locked" disabled>
+    <CollapsibleTrigger>Locked</CollapsibleTrigger>
+    <CollapsibleContent>Never open</CollapsibleContent>
+  </Collapsible>
+  <Collapsible id="mounted" forceMount>
+    <CollapsibleTrigger>Keep</CollapsibleTrigger>
+    <CollapsibleContent as="aside">Still here</CollapsibleContent>
+  </Collapsible>
+  <Collapsible id="managed" open={opened} onOpenChange={next => { opened := next }}>
+    <CollapsibleTrigger>Controlled</CollapsibleTrigger>
+    {if content { <CollapsibleContent id="managed-details">Controlled by parent</CollapsibleContent> }}
+  </Collapsible>
+  <button id="unregister" onClick={() => { content := !content }}>Toggle panel body</button>
+  <span id="change">{change}</span>
+}

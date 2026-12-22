@@ -3,6 +3,7 @@
 export function primsSolid(s: { createSignal: (v: any) => [() => any, (v: any) => void]; createMemo: (f: () => any) => () => any }): Record<string, (...a: any[]) => unknown> {
   return {
     createToggle: (initial: boolean) => { const [get, set] = s.createSignal(initial); return [get, (v: boolean) => { set(v); }]; },
+    createBox: (initial: unknown) => ({ value: initial }),   // a library's plain object, made once from a first value
     createShout: (src: () => string) => s.createMemo(() => `${src()}!`),
   };
 }

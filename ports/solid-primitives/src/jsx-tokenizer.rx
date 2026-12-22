@@ -1,0 +1,15 @@
+import { asArray } from "./utils"
+import { connect } from "./jsx-tokenizer-platform.js"
+
+export type JSXTokenizer<TData> = import("./contracts/jsx-tokenizer/index.js").JSXTokenizer<TData>
+export type JSXTokenizerData<TParser extends JSXTokenizer<any>> = import("./contracts/jsx-tokenizer/index.js").JSXTokenizerData<TParser>
+export type TokenElement<TData> = import("./contracts/jsx-tokenizer/index.js").TokenElement<TData>
+export type TokenComponent<TProps extends object, TData = TProps> = import("./contracts/jsx-tokenizer/index.js").TokenComponent<TProps, TData>
+
+fn acceptsToken(parsers: any, symbol: any, key: any, many: boolean): boolean => many ? parsers.some((p: any) => p[key] === symbol) : parsers[key] === symbol
+bindings = connect(peek({ asArray, acceptsToken }))
+export createObjectToken = bindings.createObjectToken
+export createToken = bindings.createToken
+export createTokenizer = bindings.createTokenizer
+export isToken = bindings.isToken
+export resolveTokens = bindings.resolveTokens

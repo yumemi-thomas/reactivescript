@@ -1,0 +1,84 @@
+import { createEdits } from "@reactivescript/edits"
+import { changed, describe, touches } from "./issues"
+import { fetchIssues, newId, sendChange } from "./api.js"
+import type { Change, Filter, Issue } from "./api.js"
+
+filters: Filter[] = ["all", "open", "closed"]
+
+// The page owns the edits: an editor that closes, or a filter that changes, loses nothing that is still out.
+export default component App() {
+  source filter: Filter := "all"
+  source selected: string | null := null
+  source title := ""
+  edits = createEdits({ key: filter, read: fetchIssues, save: sendChange, apply: changed })
+  issues key id = edits.value
+  failed key id = edits.failed
+  current = issues.find(i => i.id == selected) ?? null
+
+  action add() {
+    let t = title.trim()
+    if (t == "") return
+    onFlush(() => { title := "" })
+    edits.run({ kind: "add", issue: { id: newId(), title: t, open: true } })
+  }
+
+  <main>
+    <nav>
+      {for f in filters {
+        <button class={["filter", latest filter == f && "on"]} onClick={() => { filter := f }}>{f}</button>
+      }}
+    </nav>
+
+    <ul class="failed">
+      {for f in failed {
+        <li>
+          {describe(f.op)}{" did not work: "}{f.error}
+          <button class="retry" onClick={() => { edits.dismiss(f.id) edits.run(f.op) }}>try again</button>
+          <button class="dismiss" onClick={() => { edits.dismiss(f.id) }}>dismiss</button>
+        </li>
+      }}
+    </ul>
+
+    {errored fallback(e) { <p class="unread">The list could not be loaded: {e.message} <button class="reload" onClick={() => { edits.reload() }}>try again</button></p> } {
+      {loading fallback { <p class="loading">loading…</p> } {
+        <section>
+          {if edits.refreshError != "" {
+            <p class="behind">{"Saved, but the list may be out of date: "}{edits.refreshError}
+              <button class="reload" onClick={() => { edits.reload() }}>reload</button>
+            </p>
+          }}
+          <ul class="issues">
+            {for issue in issues {
+              <Row issue={issue} saving={edits.running.some(e => touches(e.op, issue.id))} run={edits.run} onOpen={() => { selected := issue.id }} />
+            }}
+          </ul>
+          {if current != null {
+            <Editor key={current.id} issue={current} run={edits.run} />
+          }}
+        </section>
+      }}
+    }}
+
+    <form onSubmit={e => { e.preventDefault() add() }}>
+      <input class="new" value={title} onInput={e => { title := e.currentTarget.value }} placeholder="New issue" />
+      <button>add</button>
+    </form>
+  </main>
+}
+
+component Row(props: { issue: Issue; saving: boolean; run: (change: Change) => Promise<boolean>; onOpen: () => void }) {
+  <li class={["issue", props.saving && "saving"]} data-id={props.issue.id}>
+    <input type="checkbox" checked={!props.issue.open} onChange={() => { props.run({ kind: "state", id: props.issue.id, open: !props.issue.open }) }} />
+    <button class="title" onClick={props.onOpen}>{props.issue.title}</button>
+    <button class="remove" onClick={() => { props.run({ kind: "remove", id: props.issue.id }) }}>delete</button>
+  </li>
+}
+
+// `key={issue.id}` above gives each issue its own editor, so a draft is never carried to another issue.
+component Editor(props: { issue: Issue; run: (change: Change) => Promise<boolean> }) {
+  source draft := peek(props.issue.title)
+  <form class="editor" onSubmit={e => { e.preventDefault() props.run({ kind: "rename", id: props.issue.id, title: draft }) }}>
+    <input class="draft" value={draft} onInput={e => { draft := e.currentTarget.value }} />
+    <button class="save">save</button>
+  </form>
+}

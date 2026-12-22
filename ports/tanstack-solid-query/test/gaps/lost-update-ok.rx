@@ -1,0 +1,14 @@
+// G6 positive control: the functional write composes with the held value.
+import { QueryClientProvider, useQuery } from "@rx-ports/tanstack-solid-query"
+import { fetchIt } from "./api.js"
+component U(props: { id: number }) {
+  q = useQuery({ queryKey: ["u", props.id], queryFn: () => fetchIt(props.id) })
+  <p>{q.data}</p>
+}
+export default component App(props: { client: any }) {
+  source id := 1
+  <QueryClientProvider client={props.client}>
+    <button onClick={() => { id := v => v + 1 }}>next</button>
+    {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <U id={id} /> }} }}
+  </QueryClientProvider>
+}

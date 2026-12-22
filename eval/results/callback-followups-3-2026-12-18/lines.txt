@@ -1,0 +1,15 @@
+ 0:08  up 1 day, 16:39, 4 users, load averages: 73.96 53.70 30.79
+same fn chain 129         crate ["ANALYSIS_TOO_DEEP@lib.rx:133","ANALYSIS_TOO_DEEP@main.rx:1"] ref ["ANALYSIS_TOO_DEEP@lib.rx:133","ANALYSIS_TOO_DEEP@main.rx:1"]
+same fn chain 130         crate ["ANALYSIS_TOO_DEEP@lib.rx:133","ANALYSIS_TOO_DEEP@main.rx:1"] ref ["ANALYSIS_TOO_DEEP@lib.rx:133","ANALYSIS_TOO_DEEP@main.rx:1"]
+same fn chain 200         crate ["ANALYSIS_TOO_DEEP@lib.rx:133","ANALYSIS_TOO_DEEP@main.rx:1"] ref ["ANALYSIS_TOO_DEEP@lib.rx:133","ANALYSIS_TOO_DEEP@main.rx:1"]
+same fn chain 400         crate ["ANALYSIS_TOO_DEEP@lib.rx:261","ANALYSIS_TOO_DEEP@main.rx:1"] ref ["ANALYSIS_TOO_DEEP@lib.rx:261","ANALYSIS_TOO_DEEP@main.rx:1"]
+same fn chain 1000        crate ["ANALYSIS_TOO_DEEP@lib.rx:261","ANALYSIS_TOO_DEEP@main.rx:1"] ref ["ANALYSIS_TOO_DEEP@lib.rx:261","ANALYSIS_TOO_DEEP@main.rx:1"]
+same fn chain 3000        crate ["ANALYSIS_TOO_DEEP@lib.rx:261","ANALYSIS_TOO_DEEP@main.rx:1"] ref ["ANALYSIS_TOO_DEEP@lib.rx:261","ANALYSIS_TOO_DEEP@main.rx:1"]
+same closure chain 85     crate ["ANALYSIS_TOO_DEEP@main.rx:3"] ref ["ANALYSIS_TOO_DEEP@main.rx:3"]
+same closure chain 86     crate ["ANALYSIS_TOO_DEEP@main.rx:3"] ref ["ANALYSIS_TOO_DEEP@main.rx:3"]
+same closure chain 200    crate ["ANALYSIS_TOO_DEEP@main.rx:3"] ref ["ANALYSIS_TOO_DEEP@main.rx:3"]
+same closure chain 1000   crate ["ANALYSIS_TOO_DEEP@main.rx:3"] ref ["ANALYSIS_TOO_DEEP@main.rx:3"]
+same records 128          crate ["ANALYSIS_TOO_DEEP@lib.rx:3","ANALYSIS_TOO_DEEP@main.rx:1"] ref ["ANALYSIS_TOO_DEEP@lib.rx:3","ANALYSIS_TOO_DEEP@main.rx:1"]
+same records 129          crate ["ANALYSIS_TOO_DEEP@lib.rx:4","ANALYSIS_TOO_DEEP@main.rx:1"] ref ["ANALYSIS_TOO_DEEP@lib.rx:4","ANALYSIS_TOO_DEEP@main.rx:1"]
+same records 200          crate ["ANALYSIS_TOO_DEEP@lib.rx:75","ANALYSIS_TOO_DEEP@main.rx:1"] ref ["ANALYSIS_TOO_DEEP@lib.rx:75","ANALYSIS_TOO_DEEP@main.rx:1"]
+ 0:08  up 1 day, 16:39, 4 users, load averages: 57.06 51.21 30.43

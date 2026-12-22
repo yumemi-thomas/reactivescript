@@ -1,0 +1,67 @@
+// The board as data: what the server last answered, and the user's edits on top of it.
+//
+// Each edit is an `Op`. It shows from the click, goes away alone if the server declines it, and once accepted it stays
+// until every answer on screen was asked after the server accepted it. So a late or older answer never undoes it, and no
+// edit waits for another. `stamp` (when an answer was asked) and `accepted` come from one clock, `tick` in session.js.
+import type { Card, Item } from "./api"
+
+export type Column = "todo" | "doing" | "done"
+export type Col = { rows: Card[] | null; error: string | null; stamp: number }
+export type Cols = { todo: Col; doing: Col; done: Col }
+/** the open checklist */
+export type List = { card: number; items: Item[] | null; error: string | null; stamp: number }
+/** a checklist as it was when the columns were asked: the card's count moves by what the edits change in it */
+export type Pair = { card: number; items: Item[] }
+export type Kind = "move" | "rename" | "archive" | "add" | "toggle" | "item"
+export type Op = {
+  key: string
+  kind: Kind
+  slot: string                // what it writes: a later edit of a slot stays on top of an earlier one
+  accepted: number            // when the server accepted it, 0 until then
+  card: number                // the card it changes, -1 for a new card
+  column: Column
+  index: number
+  text: string
+  done: boolean
+  item: number
+  row: Row | null             // a moved card, as shown at the click
+  known: number[] | null      // a new card or item: the ids already there
+  newId: number | null
+}
+export type Board = { todo: Col; doing: Col; done: Col; ops: Op[]; pairs: Pair[]; list: List | null }
+
+export type Row = { rid: string; id: number | null; title: string; done: number; total: number }
+export type View = { todo: Row[] | null; doing: Row[] | null; done: Row[] | null }
+export type ItemRow = { rid: string; id: number | null; text: string; done: boolean }
+export type Place = { row: Row; column: Column }
+
+export type ColumnAnswer = { column: Column; rows: Card[] }
+
+/** the most cards Doing holds */
+export LIMIT = 3
+
+fn unasked(): Col => ({ rows: null, error: null, stamp: 0 })
+export fn emptyBoard(): Board => ({ todo: unasked(), doing: unasked(), done: unasked(), ops: [], pairs: [], list: null })
+
+fn blank(key: string, kind: Kind, slot: string, card: number): Op => ({
+  key, kind, slot, accepted: 0, card, column: "todo", index: 0, text: "", done: false, item: -1, row: null, known: null, newId: null,
+})
+export fn moveOp(key: string, row: Row, id: number, column: Column, index: number): Op =>
+  ({ ...blank(key, "move", `place:${id}`, id), column, index, row: { ...row } })
+export fn archiveOp(key: string, id: number): Op => blank(key, "archive", `place:${id}`, id)
+export fn renameOp(key: string, id: number, title: string): Op => ({ ...blank(key, "rename", `title:${id}`, id), text: title })
+export fn addOp(key: string, title: string, shown: Row[] | null): Op =>
+  ({ ...blank(key, "add", key, -1), text: title, known: shown == null ? null : shown.flatMap(r => r.id == null ? [] : [r.id]) })
+export fn toggleOp(key: string, card: number, item: number, done: boolean): Op =>
+  ({ ...blank(key, "toggle", `item:${card}:${item}`, card), item, done })
+export fn itemOp(key: string, card: number, text: string, shown: ItemRow[]): Op =>
+  ({ ...blank(key, "item", key, card), text, known: shown.flatMap(r => r.id == null ? [] : [r.id]) })
+
+// Which edits still count
+
+export fn isItemOp(op: Op): boolean => op.kind === "toggle" || op.kind === "item"
+
+/** the edits an answer asked at `stamp` may lack, and the later edits of the same slots */
+export fn live(ops: Op[], stamp: number): Op[] =>
+  ops.reduce((kept: Op[], op: Op) =>
+    op.accepted === 0 || op.accepted > stamp || kept.some(k => k.slot === op.slot) ? [...kept, op] : kept, [])

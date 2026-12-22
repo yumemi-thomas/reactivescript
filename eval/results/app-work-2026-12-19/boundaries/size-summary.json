@@ -1,0 +1,343 @@
+{
+  "compiler": {
+    "before": "1760b47f538f725d3bf46f4397dc83281239ac9292e330eccb40388f96ab601d",
+    "intermediate": "3ba056aa59077524f6ba8e842dff5a50eece20be348e3476a05fe7b5e11a5a3d",
+    "current": "92bb672572066582fe05157eb24773bf9e18c268b63fe6818ab907eb9189b15e"
+  },
+  "entries": 527,
+  "common": 516,
+  "totals": {
+    "before": {
+      "bytes": 1160291,
+      "exports": 6712,
+      "diags": 226
+    },
+    "intermediate": {
+      "bytes": 1545627,
+      "exports": 6712,
+      "diags": 226
+    },
+    "current": {
+      "bytes": 1361163,
+      "exports": 6712,
+      "diags": 226
+    }
+  },
+  "excluded": [
+    {
+      "file": "ports/audit/cases/no-input.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "PARSE"
+      }
+    },
+    {
+      "file": "ports/audit/cases/ref-overload.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "PARSE"
+      }
+    },
+    {
+      "file": "ports/audit/cases/visibility.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "PARSE"
+      }
+    },
+    {
+      "file": "ports/audit/cases/wrong-name.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "PARSE"
+      }
+    },
+    {
+      "file": "ports/tanstack-solid-query/test/gaps/new-expression.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "PARSE"
+      }
+    },
+    {
+      "file": "ports/tracker/app/app.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "STALE_PACKAGE"
+      }
+    },
+    {
+      "file": "ports/tracker/packages/features/src/board.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "STALE_PACKAGE"
+      }
+    },
+    {
+      "file": "ports/tracker/packages/features/src/index.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "STALE_PACKAGE"
+      }
+    },
+    {
+      "file": "ports/tracker/packages/features/src/issue.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "STALE_PACKAGE"
+      }
+    },
+    {
+      "file": "ports/tracker/packages/features/src/shell.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "STALE_PACKAGE"
+      }
+    },
+    {
+      "file": "ports/tracker/packages/ui/src/index.rx",
+      "before": {
+        "error": "PARSE"
+      },
+      "intermediate": {
+        "error": "PARSE"
+      },
+      "current": {
+        "error": "STALE_PACKAGE"
+      }
+    }
+  ],
+  "changedCounts": [],
+  "largestIncreases": [
+    {
+      "file": "ports/solid-primitives/src/props.rx",
+      "before": {
+        "bytes": 65235,
+        "exports": 9,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 96017,
+        "exports": 9,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 105699,
+        "exports": 9,
+        "diags": 0
+      }
+    },
+    {
+      "file": "ports/solid-primitives/src/floating.rx",
+      "before": {
+        "bytes": 14719,
+        "exports": 38,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 258113,
+        "exports": 38,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 55134,
+        "exports": 38,
+        "diags": 0
+      }
+    },
+    {
+      "file": "ports/solid-primitives/src/signal-builders.rx",
+      "before": {
+        "bytes": 61346,
+        "exports": 40,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 88302,
+        "exports": 40,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 89941,
+        "exports": 40,
+        "diags": 0
+      }
+    },
+    {
+      "file": "ports/solid-primitives/src/utils.rx",
+      "before": {
+        "bytes": 18319,
+        "exports": 80,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 38038,
+        "exports": 80,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 31937,
+        "exports": 80,
+        "diags": 0
+      }
+    },
+    {
+      "file": "ports/solid-primitives/src/utils/immutable.rx",
+      "before": {
+        "bytes": 32085,
+        "exports": 44,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 43627,
+        "exports": 44,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 44999,
+        "exports": 44,
+        "diags": 0
+      }
+    },
+    {
+      "file": "ports/solid-primitives/src/filesystem.rx",
+      "before": {
+        "bytes": 11521,
+        "exports": 27,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 20756,
+        "exports": 27,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 21266,
+        "exports": 27,
+        "diags": 0
+      }
+    },
+    {
+      "file": "ports/solid-primitives/src/utils/colors.rx",
+      "before": {
+        "bytes": 10474,
+        "exports": 26,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 16530,
+        "exports": 26,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 14522,
+        "exports": 26,
+        "diags": 0
+      }
+    },
+    {
+      "file": "ports/solid-primitives/src/video.rx",
+      "before": {
+        "bytes": 3223,
+        "exports": 14,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 3607,
+        "exports": 14,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 6885,
+        "exports": 14,
+        "diags": 0
+      }
+    },
+    {
+      "file": "ports/solid-primitives/src/drag-drop.rx",
+      "before": {
+        "bytes": 6682,
+        "exports": 34,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 11486,
+        "exports": 34,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 10230,
+        "exports": 34,
+        "diags": 0
+      }
+    },
+    {
+      "file": "ports/kobalte/src/index.rx",
+      "before": {
+        "bytes": 68446,
+        "exports": 256,
+        "diags": 0
+      },
+      "intermediate": {
+        "bytes": 70720,
+        "exports": 256,
+        "diags": 0
+      },
+      "current": {
+        "bytes": 71927,
+        "exports": 256,
+        "diags": 0
+      }
+    }
+  ]
+}

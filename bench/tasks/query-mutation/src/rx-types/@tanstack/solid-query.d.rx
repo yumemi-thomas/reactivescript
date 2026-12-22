@@ -1,10 +1,12 @@
 //@ for @tanstack/solid-query ^6.0.0-rc.6
-// @tanstack/solid-query 6 (Solid 2.0) in rows, from rx-declare's draft: the client's context and its provider, a query
-// whose `data` waits and throws where it is read (MO-10f), a mutation whose callbacks are called later (MO-10g).
+// @tanstack/solid-query 6 (Solid 2.0) in rows, from rx-declare's draft (`--run` finds the client's context): the
+// client's context and its provider, a query whose `data` waits and throws where it is read (MO-10f), a mutation whose
+// callbacks are called later (MO-10g).
 export context queryClient
 export component QueryClientProvider(props: { client: any; children?: View }) provides(queryClient)
 // Treat invalidateQueries and mutate as commands. TypeScript checks their
 // arguments and preserves the promises returned by the real methods.
 export pure fn useQueryClient(...): { invalidateQueries: () => void } uses(queryClient)
-export pure fn useQuery(ref options: { queryFn: tracked (...args: any[]) => any }, ...): { data: pending fails(Error) unknown; status: string; isFetching: boolean } uses(queryClient)
-export pure fn useMutation(ref options: { mutationFn: (...args: any[]) => any; onSuccess?: handler () => void }, ...): { mutate: () => void } uses(queryClient)
+export pure fn useQuery(ref options: { queryKey: key unknown[]; queryFn: keyed tracked () => Promise<any> }, ...): { data: pending fails(Error) unknown } uses(queryClient)
+// Solid Query 6 starts mutationFn through the mutate action and query-core retryer.
+export pure fn useMutation(ref options: { mutationFn: handler (...args: any[]) => Promise<any>; onSuccess?: handler () => void }, ...): { mutate: () => void } uses(queryClient)

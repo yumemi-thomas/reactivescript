@@ -5,24 +5,21 @@
 
 use crate::ast::*;
 use crate::modules::ModuleSet;
-use crate::parse::JsDecl;
+use crate::declare::JsDecl;
 use crate::signature::{ExportSig, ModSig};
+use crate::ty::ROW_WORDS;
+use crate::visit::{Node, Sub};
 use indexmap::{IndexMap, IndexSet};
 use regex::Regex;
-use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 /// The helpers every projection imports (`__`), and the prelude's names (`len`, `map`, …): `ref/types/project.ts`'s PRELUDE.
 pub const PRELUDE: &str = include_str!("prelude.ts");
 
-static ROW_WORDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^((?:io|pending|lane|fails\([^)]*\))\s+)+").unwrap());
 static SOURCE_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^source\s+").unwrap());
-/// MO-10f: a field's row words in a component's props type, after the field's `:` (group 2).
-static PROP_ROWS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(:\s*)((?:pending\s+|fails\([^)]*\)\s*)+)").unwrap());
-const BUILTINS: [&str; 13] = ["len", "str", "map", "filter", "sum", "fail", "fetch", "every", "indexOf", "log", "until", "onSettled", "onFlush"];
 fn builtin(n: &str) -> bool {
-    BUILTINS.contains(&n)
+    crate::reads::builtin(n) || matches!(n, "log" | "until" | "onSettled" | "onFlush")
 }
 
 /// One mapping: `len` bytes at `gen` in the projection are the same text as `len` bytes at `src` in the `.rx`.
@@ -136,20 +133,52 @@ pub struct Projected {
     pub ranges: Vec<Range>,
 }
 
+impl Projected {
+    /// Declaration builds check the TSX as an in-memory file. Carry its CP-8
+    /// positions as a compact source map for the build's diagnostics only.
+    pub(crate) fn diagnostic_map(&self, source: &str) -> String {
+        fn positions(text: &str) -> impl Fn(u32) -> (u32, u32) {
+            let units = crate::text::utf16_index(text);
+            let starts: Vec<_> = std::iter::once(0).chain(text.match_indices('\n').map(|(i, _)| i + 1)).collect();
+            move |byte| {
+                let line = starts.partition_point(|&start| start <= byte as usize) - 1;
+                (line as u32, units[byte as usize] - units[starts[line]])
+            }
+        }
+        let generated = positions(&self.code);
+        let original = positions(source);
+        // A copied token takes precedence over its expression (inner
+        // ranges first), then the declaration for generated scaffolding.
+        let mut points = Vec::with_capacity(self.mappings.len() + self.ranges.len() + self.lines.len());
+        points.extend(self.mappings.iter().map(|m| (generated(m.gen), original(m.src))));
+        points.extend(self.ranges.iter().map(|r| (generated(r.gen), original(r.src))));
+        points.extend(self.lines.iter().enumerate().map(|(i, &l)| ((i as u32, 0), (l.saturating_sub(1) as u32, 0))));
+        points.sort_by_key(|p| p.0);
+        points.dedup_by_key(|p| p.0);
+        let mut map = oxc_sourcemap::SourceMapBuilder::default();
+        let id = map.add_source_and_content(&self.rx, "");
+        for ((line, col), (src_line, src_col)) in points {
+            map.add_token(line, col, src_line, src_col, Some(id), None);
+        }
+        map.into_sourcemap().to_json_string()
+    }
+}
+
 /// A written type, without its row words (`pending T` → `T`, 04 CN-4a) or a context's `source` (RG-7c).
 fn type_text(t: &Option<String>) -> Option<String> {
     let t = t.as_ref()?;
     let x = ROW_WORDS.replace(t, "");
     let x = SOURCE_WORD.replace(&x, "");
-    let x = crate::parse::js_trim(&x);
+    let x = crate::text::js_trim(&x);
     if x.is_empty() {
         None
     } else {
         Some(x.to_string())
     }
 }
-/// `JSON.stringify` of a literal.
+/// A literal as JavaScript writes it.
 fn j(l: &Lit) -> String {
+    if let Lit::Regex(s) = l { return s.clone(); }
     match crate::ast::lit_json(l) {
         None => "undefined".into(),
         Some(v) => serde_json::to_string(&v).unwrap(),
@@ -185,7 +214,8 @@ pub fn project_modules_with(set: &ModuleSet, prelude: Option<&str>) -> Vec<Proje
         out.push(Projected { path: format!("{rx}.d.ts"), code: signature_stub(sig), lines: vec![], rx: rx.strip_suffix(".rx").map(|s| format!("{s}.d.rx")).unwrap_or(rx.clone()), mappings: vec![], ranges: vec![] });
     }
     for (dts, decls) in &set.declarations {
-        if decls.iter().any(JsDecl::overlay) { continue; }
+        // (a TypeScript file whose types were read is TypeScript's own)
+        if !dts.ends_with(".d.rx") || decls.iter().any(JsDecl::overlay) { continue; }
         let path = types_path_of(dts).unwrap_or_else(|| dts.strip_suffix(".d.rx").map(|s| format!("{s}.d.ts")).unwrap_or(dts.clone()));
         out.push(Projected { path, code: declaration_file(decls), lines: vec![], rx: dts.clone(), mappings: vec![], ranges: vec![] });
     }
@@ -240,7 +270,7 @@ fn signature_stub(sig: &ModSig) -> String {
 pub(crate) fn declaration_file(decls: &[JsDecl]) -> String {
     let own: IndexSet<&str> = decls.iter().filter(|d| matches!(d, JsDecl::Type { .. })).map(|d| d.name()).collect();
     let mut head: Vec<String> = vec![];
-    if decls.iter().any(|d| matches!(d, JsDecl::Comp { .. } | JsDecl::Fn { shape: crate::parse::Shape::Comp, .. })) {
+    if decls.iter().any(|d| matches!(d, JsDecl::Comp { .. } | JsDecl::Fn { shape: crate::ty::Shape::Comp, .. })) {
         // MO-11a: a field's types
         if !own.contains("View") {
             head.push("type View = import(\"@solidjs/web/jsx-runtime\").JSX.Element;".into());
@@ -249,7 +279,7 @@ pub(crate) fn declaration_file(decls: &[JsDecl]) -> String {
             head.push("type Component<P = any> = (props: P) => View;".into());
         }
     }
-    let fn_of = |props: &[crate::parse::JsProp]| -> String {
+    let fn_of = |props: &[crate::declare::JsProp]| -> String {
         let fs: Vec<String> = props.iter().map(|p| format!("{}{}: {};", p.name, if p.optional { "?" } else { "" }, p.ty.as_deref().unwrap_or("any"))).collect();
         format!("(props: {{ {} }}) => View", fs.join(" "))
     };
@@ -281,7 +311,9 @@ pub(crate) fn declaration_file(decls: &[JsDecl]) -> String {
                 let fs: Vec<String> = props.iter().map(|p| format!("{}{}: {};", p.name, if p.optional { "?" } else { "" }, p.ty.as_deref().unwrap_or("any"))).collect();
                 format!("export declare function {name}(props: {{ {} }}): View;", fs.join(" "))
             }
-            JsDecl::Type { text, .. } => format!("export {text}"),
+            // R-g: a declared type keeps its words for the checker; TypeScript reads it without them
+            JsDecl::Type { text, .. } => format!("export {}", crate::ty::plain(text)),
+            JsDecl::From { .. } => String::new(),
             JsDecl::Error { name, .. } => format!("export declare class {name}$ extends Error {{}}\nexport declare const {name}: (message?: string) => {name}$;\nexport type {name} = {name}$;"),
             JsDecl::Fn { name, params, ptypes, ret, tparams, refs, shape, opts, sigs, .. } => {
                 // MO-10a: a `ref` parameter is an accessor in JS; MO-8e: an optional one is `?`; MO-10h: a `signal` one a pair
@@ -297,46 +329,24 @@ pub(crate) fn declaration_file(decls: &[JsDecl]) -> String {
                         (false, None) => n.clone(),
                     }
                 });
-                format!("export declare function {name}{}({}): {};", tparams.as_deref().unwrap_or(""), ps.collect::<Vec<_>>().join(", "), accessor_result(ret.as_ref(), shape))
+                format!("export declare function {name}{}({}): {};", tparams.as_deref().unwrap_or(""), ps.collect::<Vec<_>>().join(", "), accessor_result(ret.as_deref().map(crate::ty::plain).as_ref(), shape))
             }
             JsDecl::Context { .. } => unreachable!(), // MO-12a: filtered above
-            JsDecl::Value { name, ty, .. } => format!("export declare const {name}: {};", ty.as_deref().unwrap_or("any")), // MO-8g
+            JsDecl::Value { name, ty, .. } => format!("export declare const {name}: {};", ty.as_deref().map(crate::ty::plain).as_deref().unwrap_or("any")), // MO-8g
         }))
         .collect::<Vec<_>>()
         .join("\n")
         + "\n"
 }
 
-/// `JSON.stringify(stmts).includes('"k":"await"')`: an `await` anywhere in them, closures included.
-fn has_await(ss: &[Stmt]) -> bool {
-    stmts_json(ss).to_string().contains("\"k\":\"await\"")
-}
 /// The names an expression reads, in the order the reference's walk meets them; a `pre` reads the previous instant, so
 /// nothing under it orders.
 fn free_ids(e: &Expr) -> IndexSet<String> {
-    fn go(v: &Value, out: &mut IndexSet<String>) {
-        match v {
-            Value::Array(xs) => xs.iter().for_each(|x| go(x, out)),
-            Value::Object(o) => {
-                if o.get("k").and_then(|k| k.as_str()) == Some("id") {
-                    if let Some(n) = o.get("name").and_then(|n| n.as_str()) {
-                        out.insert(n.to_string());
-                    }
-                }
-                if o.get("k").and_then(|k| k.as_str()) == Some("pre") {
-                    return;
-                }
-                for (k, x) in o {
-                    if k != "k" {
-                        go(x, out);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
     let mut out = IndexSet::new();
-    go(&e.to_json(), &mut out);
+    Sub::E(e).visit(&mut |n| {
+        if let Node::E(Expr { k: ExprKind::Id(n), .. }) = n { out.insert(n.clone()); }
+        !matches!(n, Node::E(Expr { k: ExprKind::Pre { .. }, .. }))
+    });
     out
 }
 
@@ -393,17 +403,37 @@ impl Proj<'_> {
             None => Code::new(),
         }
     }
+    /// G2: `: T` for a native fn's parameter, its declaration words (`key`, `keyed`, `tracked`, `handler`) left out and each
+    /// piece between them mapped where it is written.
+    fn ann_words(&self, t: &Option<String>, within: Span, from: &mut usize) -> Code {
+        let Some(x) = type_text(t) else { return Code::new() };
+        let mut c = Code::of(": ");
+        let mut last = 0;
+        for (a, b) in crate::ty::ranges(&x, &crate::ty::MARKS) {
+            if a > last {
+                c = c.c(self.ty(&x[last..a], within, from));
+            }
+            last = b;
+        }
+        c.c(self.ty(&x[last..], within, from))
+    }
     /// `n` or `n: T` for a parameter list of names and their written types (no row words to drop).
     fn params(&self, params: &[String], ptypes: &[Option<String>], within: Span, from: &mut usize) -> Code {
-        self.params_with_options(params, ptypes, None, within, from)
+        self.params_with_options(params, ptypes, None, false, within, from)
     }
-    fn params_with_options(&self, params: &[String], ptypes: &[Option<String>], optional_from: Option<usize>, within: Span, from: &mut usize) -> Code {
+    fn params_with_options(&self, params: &[String], ptypes: &[Option<String>], optional_from: Option<usize>, rest: bool, within: Span, from: &mut usize) -> Code {
         let ps = params
             .iter()
             .enumerate()
             .map(|(i, n)| {
                 let c = self.name(n, within, from);
-                let c = if optional_from.is_some_and(|first| i >= first) { c.t("?") } else { c };
+                let c = if rest && i + 1 == params.len() {
+                    Code::of("...").c(c)
+                } else if optional_from.is_some_and(|first| i >= first) {
+                    c.t("?")
+                } else {
+                    c
+                };
                 match ptypes.get(i).and_then(|t| t.as_ref()) {
                     Some(t) => c.t(": ").c(self.ty(t, within, from)),
                     None => c,
@@ -431,7 +461,7 @@ impl Proj<'_> {
         let rel = self.prelude.map(|p| p.to_string()).unwrap_or_else(|| self.rel("__prelude.ts"));
         let mut head = format!("import * as __ from \"{rel}\"; import type {{ {} }} from \"{rel}\";", types.join(", "));
         if !prelude.is_empty() {
-            head += &format!(" import {{ {} }} from \"{rel}\";", prelude.join(", "));
+            head += &format!(" const {{ {} }} = __;", prelude.join(", "));
         }
         self.w.emit(Code::of(&head), 0);
         if !body.lines.is_empty() {
@@ -451,11 +481,23 @@ impl Proj<'_> {
     }
 
     // ---- declarations, in dependency order (functions are hoisted; values are not) ----
+    // TS2322 can land on the generated return keyword, before any copied
+    // token. It belongs to the expression that supplies the answer.
+    fn returned(&mut self, tail: &Expr, live: bool) -> Code {
+        let value = self.expr(tail, false, None);
+        let wrapped = if live { Code::of("__.instance(").c(value).t(")") } else { value };
+        Code::of("return ").c(wrapped).from(tail.span)
+    }
+
     fn decls(&mut self, ds: &[Decl], ind: &str, top: bool) {
         let ex = |d: &Decl| if top && d.exported() { "export " } else { "" };
-        for d in ds {
-            if let Some(n) = d.name() {
-                self.declared.insert(n.to_string());
+        // A type or a binding inside one component cannot shadow the module's
+        // prelude values. Bind them from __ above so a type import can coexist.
+        if top {
+            for d in ds {
+                if let Some(n) = d.name().filter(|n| !matches!(d, Decl::TypeDecl { .. }) || !builtin(n)) {
+                    self.declared.insert(n.to_owned());
+                }
             }
         }
         for d in ds {
@@ -464,7 +506,14 @@ impl Proj<'_> {
             match d {
                 Decl::Import { .. } => self.import_decl(d, ind),
                 Decl::TypeDecl { text, line, .. } => {
-                    let c = Code::of(ind).t(ex(d)).c(self.name(text, sp, &mut at));
+                    // R-g: its declaration words (MO-10m) are the checker's, each piece between them mapped where it is written
+                    let mut c = Code::of(ind).t(ex(d));
+                    let mut last = 0;
+                    for (a, b) in crate::ty::ranges(text, &crate::ty::MARKS) {
+                        if a > last { c = c.c(self.name(&text[last..a], sp, &mut at)); }
+                        last = b;
+                    }
+                    let c = c.c(self.name(&text[last..], sp, &mut at));
                     self.w.emit(c, *line);
                 }
                 Decl::Error { name, params, ptypes, msg, line, .. } => {
@@ -501,7 +550,20 @@ impl Proj<'_> {
             let sp = d.span();
             let mut at = sp.start as usize;
             match d {
-                Decl::Fn { name, tparams, params, decls, tail, line, ret, .. } => {
+                // RG-2d: projected inline, as the map of its row list
+                Decl::Fn { row: true, .. } => {}
+                Decl::Fn { name, tparams, params, overloads, decls, tail, line, ret, .. } => {
+                    for o in overloads {
+                        // OV-1: the signature as written, its `ref` words left out, each piece mapped where it is
+                        let mut text = Code::new();
+                        let mut last = 0;
+                        for &(a, b) in &o.refs {
+                            text = text.c(self.ty(&o.header[last..a], sp, &mut at));
+                            last = b;
+                        }
+                        text = text.c(self.ty(&o.header[last..], sp, &mut at));
+                        self.w.emit(Code::of(ind).t(ex(d)).t("function ").c(text).t(";"), o.line);
+                    }
                     let nm = self.name(name, sp, &mut at);
                     let generics = tparams.as_ref().map(|t| self.ty(t, sp, &mut at)).unwrap_or_else(Code::new);
                     let ps = Code::join(
@@ -510,24 +572,23 @@ impl Proj<'_> {
                             .map(|p| {
                                 let n = self.name(&p.name, sp, &mut at);
                                 let n = if p.rest { Code::of("...").c(n) } else { n };
-                                n.t(if p.optional { "?" } else { "" }).c(self.ann(&p.ty, sp, &mut at))
+                                n.t(if p.optional { "?" } else { "" }).c(self.ann_words(&p.ty, sp, &mut at))
                             })
                             .collect(),
                         ", ",
                     );
                     let r = self.ann(ret, sp, &mut at);
                     let head = Code::of(ind).t(ex(d)).t("function ").c(nm).c(generics).t("(").c(ps).t(")").c(r);
-                    let live = crate::check::instantiates(params, decls, tail) && tail.factory_fields().is_some();
-                    let result = |t: Code| if live { Code::of("__.instance(").c(t).t(")") } else { t };
+                    let live = crate::reads::instantiates(params, decls, tail) && tail.factory_fields().is_some();
                     if decls.is_empty() {
-                        let t = result(self.expr(tail, false, None));
-                        self.w.emit(head.t(" { return ").c(t).t("; }"), *line);
+                        let t = self.returned(tail, live);
+                        self.w.emit(head.t(" { ").c(t).t("; }"), *line);
                         continue;
                     }
                     self.w.emit(head.t(" {"), *line);
                     self.decls(decls, &format!("{ind}  "), false);
-                    let t = result(self.expr(tail, false, None));
-                    self.w.emit(Code::of(&format!("{ind}  return ")).c(t).t(&format!(";\n{ind}}}")), *line);
+                    let t = self.returned(tail, live);
+                    self.w.emit(Code::of(&format!("{ind}  ")).c(t).t(&format!(";\n{ind}}}")), *line);
                 }
                 Decl::Component { name, tparams, props, decls, view, line, props_type, .. } => {
                     let nm = self.name(name, sp, &mut at);
@@ -539,10 +600,9 @@ impl Proj<'_> {
                         Some(t) => {
                             let mut c = Code::of(": ");
                             let mut last = 0;
-                            for m in PROP_ROWS.captures_iter(t) {
-                                let words = m.get(2).unwrap();
-                                c = c.c(self.ty(&t[last..words.start()], sp, &mut at));
-                                last = words.end();
+                            for (a, b) in crate::ty::ranges(t, &["pending", "fails"]) {
+                                c = c.c(self.ty(&t[last..a], sp, &mut at));
+                                last = b;
                             }
                             c.c(self.ty(&t[last..], sp, &mut at))
                         }
@@ -557,7 +617,7 @@ impl Proj<'_> {
                 Decl::Action { name, params, ptypes, body, line, .. } | Decl::Server { name, params, ptypes, body, line, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let optional = if let Decl::Action { optional_from, .. } = d { *optional_from } else { None };
-                    let ps = self.params_with_options(params, ptypes, optional, sp, &mut at);
+                    let ps = self.params_with_options(params, ptypes, optional, false, sp, &mut at);
                     let r = match d {
                         Decl::Server { ret: Some(r), .. } => Code::of(": Promise<").c(self.ty(r, sp, &mut at)).t(">"),
                         _ => Code::new(),
@@ -588,6 +648,18 @@ impl Proj<'_> {
                     // still takes the complete slot type at the declaration.
                     self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(&format!("; type __rx$slot${name} = typeof {name};")).from(sp), *line);
                 }
+                Decl::Eq { name, line, ty, per_row: Some(pr), .. } => {
+                    // RG-2d: each row is the map's callback, its element typed by the list
+                    let Some(Decl::Fn { params, decls, tail, .. }) = row_fn(ds, d) else { continue };
+                    let nm = self.name(name, sp, &mut at);
+                    let a = self.ann(ty, sp, &mut at);
+                    let y = self.name(&params[0].name, sp, &mut at);
+                    let xs = self.expr(&pr.xs, false, None);
+                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = __.eq((").c(xs).t(").map((").c(y).t(") => {").from(sp), *line);
+                    self.decls(decls, &format!("{ind}  "), false);
+                    let t = self.returned(tail, tail.factory_fields().is_some());
+                    self.w.emit(Code::of(&format!("{ind}  ")).c(t).t(&format!(";\n{ind}}}), ok => ok === true);")), *line);
+                }
                 Decl::Eq { name, e, line, ty, .. } => {
                     let nm = self.name(name, sp, &mut at);
                     let a = self.ann(ty, sp, &mut at);
@@ -599,7 +671,7 @@ impl Proj<'_> {
                         },
                         _ => None,
                     };
-                    use crate::parse::{Part, Shape};
+                    use crate::ty::{Part, Shape};
                     // Unwrap at the binding, just as __rt.lazy does. The whole
                     // object now retains its type through aliases and exports.
                     let keys: Vec<_> = match &x {
@@ -607,14 +679,23 @@ impl Proj<'_> {
                         Some(Shape::Fields(parts)) => parts.iter().filter(|(_, p)| *p == Part::Ref).map(|(k, _)| js_str(k)).collect(),
                         _ => vec![],
                     };
-                    let mut value = self.expr(e, false, Some(name));
+                    // An annotation gives self-referential pre a non-circular type, even for an empty seed.
+                    let mut value = self.expr(e, false, if ty.is_some() { None } else { Some(name) });
                     if !keys.is_empty() {
                         value = Code::of("__.parts(").c(value).t(", ").t(&keys.join(", ")).t(")");
                     } else if matches!(x, Some(Shape::Part(Part::Ref))) {
                         value = value.t("()");
                     }
-                    let v = Code::of("__.eq(").c(value).t(", ok => ok === true)");
-                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp), *line);
+                    // TS follows a named test only when it sees the initializer. Keep the
+                    // sync check after such a test (even a logical operator may return a
+                    // promise). Other values retain contextual typing, including empty lists.
+                    let lhs = Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ");
+                    let checked = if ty.is_none() && matches!(e.k, ExprKind::Bin { .. } | ExprKind::Un { .. }) {
+                        lhs.c(value).t("; __.eq(").t(name).t(", ok => ok === true);")
+                    } else {
+                        lhs.t("__.eq(").c(value).t(", ok => ok === true);")
+                    };
+                    self.w.emit(checked.from(sp), *line);
                 }
                 Decl::Provide { name, e, line, .. } => {
                     let nm = self.name(name, sp, &mut at);
@@ -625,38 +706,32 @@ impl Proj<'_> {
             }
         }
         for d in ds {
-            if let Decl::Effect { inputs, body, line, .. } = d {
-                self.w.emit(Code::of(&format!("{ind}__.effect(() => {{")), *line);
+            if let Decl::Effect { inputs, body, line, span, .. } = d {
+                // TypeScript reports an invalid cleanup on the generated
+                // callback. Map both endpoints back to the written effect.
+                self.w.emit(Code::of(&format!("{ind}__.effect(() => {{")).from(*span), *line);
                 for (i, e) in inputs.iter().enumerate() {
                     let v = self.expr(e, false, None);
                     self.w.emit(Code::of(&format!("{ind}  const ${i} = ")).c(v).t(";"), *line);
                 }
                 self.stmts(body, &format!("{ind}  "));
-                self.w.emit(Code::of(&format!("{ind}}});")), *line);
+                self.w.emit(Code::of(&format!("{ind}}});")).from(*span), *line);
             }
         }
     }
 
     fn import_decl(&mut self, d: &Decl, ind: &str) {
         let Decl::Import { names, from, line, resolved, declared, reexport, type_only, .. } = d else { return };
-        if !*reexport { self.declared.extend(names.iter().map(|n| n.alias.clone())); }
-        let builtin = |name: &str| resolved.is_none() && !*type_only && builtin(name);
+        if !*reexport { self.declared.extend(names.iter().filter(|n| !*type_only || !builtin(&n.alias)).map(|n| n.alias.clone())); }
+        // Only the explicit prelude import binds a runtime helper.
+        // Keep the ordinary import mappings, including a renamed binding.
         let sp = d.span();
-        for n in names {
-            if builtin(&n.name) {
-                // the prelude's own (`import { log } from "./prelude"`)
-                self.declared.remove(&n.alias);
-            }
-        }
-        for n in names.iter().filter(|n| builtin(&n.name)) {
-            self.used.insert(n.name.clone());
-        }
-        let rest: Vec<&ImportName> = names.iter().filter(|n| !builtin(&n.name)).collect();
-        if rest.is_empty() {
+        let prelude = resolved.is_none() && from == "./prelude";
+        if names.is_empty() {
             return;
         }
         if let Some(dp) = declared {
-            for n in &rest {
+            for n in names {
                 let x = self.set.declarations.get(dp).and_then(|ds| ds.iter().find(|y| matches!(y, JsDecl::Fn { name, .. } if *name == n.name)));
                 if let Some(x @ JsDecl::Fn { refs, shape, nests, sigs, joins, .. }) = x {
                     if refs.iter().any(|r| *r) || sigs.iter().any(|g| *g) || shape.has_ref() {
@@ -669,17 +744,17 @@ impl Proj<'_> {
                 }
             }
         }
-        if resolved.is_none() && declared.is_none() {
+        if !prelude && resolved.is_none() && declared.is_none() {
             // a JS module with no declaration: `any`
             let key = self.mod_path(from) + ".ts";
             let s = self.js_stubs.entry(key).or_default();
-            for n in &rest {
+            for n in names {
                 s.insert(if *type_only { format!("type {}", n.name) } else { n.name.clone() });
             }
         }
         let mut at = sp.start as usize;
-        let def = rest.iter().find(|n| n.name == "default").map(|n| self.name(&n.alias, sp, &mut at));
-        let parts: Vec<Code> = rest
+        let def = names.iter().find(|n| n.name == "default").map(|n| self.name(&n.alias, sp, &mut at));
+        let parts: Vec<Code> = names
             .iter()
             .filter(|n| n.name != "default")
             .map(|n| {
@@ -700,7 +775,9 @@ impl Proj<'_> {
         if has_parts {
             c = c.t("{ ").c(Code::join(parts, ", ")).t(" }");
         }
-        let q = js_str(from);
+        let q = if prelude {
+            js_str(&self.prelude.map(str::to_owned).unwrap_or_else(|| self.rel("__prelude.ts")))
+        } else { js_str(from) };
         let fa = self.find(&q[1..q.len() - 1], sp, at).map(|a| a - 1).filter(|a| self.src[*a..].starts_with(&q));
         c = c.t(" from ").at(&q, fa).t(";");
         self.w.emit(c, *line);
@@ -730,20 +807,35 @@ impl Proj<'_> {
                 by_name.insert(d.name().unwrap(), i);
             }
         }
-        fn visit<'d>(i: usize, vals: &[&'d Decl], by_name: &IndexMap<&str, usize>, done: &mut Vec<bool>, busy: &mut Vec<bool>, out: &mut Vec<&'d Decl>) {
+        fn visit<'d>(i: usize, vals: &[&'d Decl], all: &'d [Decl], by_name: &IndexMap<&str, usize>, done: &mut Vec<bool>, busy: &mut Vec<bool>, out: &mut Vec<&'d Decl>) {
             if done[i] || busy[i] {
                 return;
             }
             busy[i] = true;
-            let e = match vals[i] {
-                Decl::Eq { e, .. } | Decl::Provide { e, .. } => e,
-                Decl::Source { init, .. } => init,
+            let es: Vec<&Expr> = match vals[i] {
+                // RG-2d: what a row list's rows read from its block (its row fn's tail; a row's own names are inside it)
+                d @ Decl::Eq { per_row: Some(pr), .. } => {
+                    let mut es = vec![&pr.xs];
+                    if let Some(Decl::Fn { decls, tail, .. }) = row_fn(all, d) {
+                        es.push(tail);
+                        es.extend(decls.iter().filter_map(|x| match x {
+                            Decl::Eq { e, .. } => Some(e),
+                            Decl::Source { init, .. } => Some(init),
+                            _ => None,
+                        }));
+                    }
+                    es
+                }
+                Decl::Eq { e, .. } | Decl::Provide { e, .. } => vec![e],
+                Decl::Source { init, .. } => vec![init],
                 _ => unreachable!(),
             };
-            for n in free_ids(e) {
-                if let Some(&t) = by_name.get(n.as_str()) {
-                    if t != i {
-                        visit(t, vals, by_name, done, busy, out);
+            for e in es {
+                for n in free_ids(e) {
+                    if let Some(&t) = by_name.get(n.as_str()) {
+                        if t != i {
+                            visit(t, vals, all, by_name, done, busy, out);
+                        }
                     }
                 }
             }
@@ -753,26 +845,32 @@ impl Proj<'_> {
         }
         let (mut done, mut busy, mut out) = (vec![false; vals.len()], vec![false; vals.len()], vec![]);
         for i in 0..vals.len() {
-            visit(i, &vals, &by_name, &mut done, &mut busy, &mut out);
+            visit(i, &vals, ds, &by_name, &mut done, &mut busy, &mut out);
         }
         out
     }
 
     // ---- imperative scope ----
     fn stmts(&mut self, ss: &[Stmt], ind: &str) {
-        for s in ss {
+        let mut skip = false;
+        for (i, s) in ss.iter().enumerate() {
+            if std::mem::take(&mut skip) { continue; }
             let sp = s.span;
             let mut at = sp.start as usize;
             match &s.k {
                 StmtKind::Let { name, e, ty } => {
                     let nm = self.name(name, sp, &mut at);
                     let a = self.ann(ty, sp, &mut at);
+                    // 07 §5a: a local that changes is declared with the value it starts with
+                    skip = crate::locals::waited(ss, i);
+                    let e = match &ss.get(i + 1).map(|n| &n.k) { Some(StmtKind::Expr(e)) if skip => e, _ => crate::locals::first(e) };
                     let v = self.expr(e, true, None);
                     self.w.emit(Code::of(&format!("{ind}let ")).c(nm).c(a).t(" = ").c(v).t(";").from(sp), 0);
                 }
                 StmtKind::Expr(e) => {
+                    let to = match &s.to { Some(x) => self.name(x, sp, &mut at).t(" = "), None => Code::new() };
                     let v = self.expr(e, true, None);
-                    self.w.emit(Code::of(ind).c(v).t(";").from(sp), 0);
+                    self.w.emit(Code::of(ind).c(to).c(v).t(";").from(sp), 0);
                 }
                 StmtKind::Return(e) => {
                     let v = match e {
@@ -855,12 +953,26 @@ impl Proj<'_> {
     }
 
     // ---- expressions: `imp` imperative scope (a real `await`); `me` the equation being defined (its own `pre`) ----
+    /// A type error on a record field starts at the generated opening quote.
+    /// Associate the entire quoted key with the source key, including in nested routes.
+    fn field_key(&self, key: &str, value: &Expr) -> Code {
+        let code = Code::of(&js_str(key));
+        let Some(before) = self.src.get(..value.span.start as usize) else { return code };
+        if let Some(prefix) = before.trim_end().strip_suffix(':') {
+            let end = prefix.trim_end();
+            if let Some(start) = end.strip_suffix(key) {
+                return code.from(Span::new(start.len(), end.len()));
+            }
+        }
+        code.from(value.span)
+    }
+
     /// MO-11i, types only: under a factory that nests and `joins(field)`, a record's literal `field` is written joined with its parents' (the
     /// projection is never run), so a child route's types see its parents' params. `prefix` None: a parent path the
     /// projection cannot read, so nothing below is rewritten.
     fn nest_arg(&mut self, e: &Expr, prefix: Option<Vec<String>>, n: &(String, String, String), imp: bool, me: Option<&str>) -> Code {
         let Some(prefix) = prefix else { return self.expr(e, imp, me) };
-        match &e.k {
+        let code = match &e.k {
             ExprKind::Arr(items) => {
                 let a = items.iter().map(|x| if matches!(x.k, ExprKind::Spread(_)) { self.expr(x, imp, me) } else { self.nest_arg(x, Some(prefix.clone()), n, imp, me) }).collect();
                 Code::of("[").c(Code::join(a, ", ")).t("]")
@@ -893,18 +1005,30 @@ impl Proj<'_> {
                     .enumerate()
                     .map(|(i, f)| match f {
                         Field::Spread(x) => Code::of("...").c(self.expr(x, imp, me)),
-                        Field::Kv { key, .. } if Some(i) == path && own.is_some() => Code::of(&js_str(key)).t(": ").t(&written(own.as_ref().unwrap())),
-                        Field::Kv { key, v } if *key == n.0 || path.is_none() => Code::of(&js_str(key)).t(": ").c(self.nest_arg(v, own.clone(), n, imp, me)),
-                        Field::Kv { key, v } => Code::of(&js_str(key)).t(": ").c(self.expr(v, imp, me)),
+                        Field::Kv { key, v, .. } if Some(i) == path && own.is_some() => self.field_key(key, v).t(": ").t(&written(own.as_ref().unwrap())),
+                        Field::Kv { v, computed: Some(c), .. } => Code::of("[").c(self.expr(c, imp, me)).t("]: ").c(self.expr(v, imp, me)),
+                        Field::Kv { key, v, .. } if *key == n.0 || path.is_none() => self.field_key(key, v).t(": ").c(self.nest_arg(v, own.clone(), n, imp, me)),
+                        Field::Kv { key, v, .. } => self.field_key(key, v).t(": ").c(self.expr(v, imp, me)),
                     })
                     .collect();
                 Code::of("({ ").c(Code::join(fs, ", ")).t(" })")
             }
-            _ => self.expr(e, imp, me),
-        }
+            _ => return self.expr(e, imp, me),
+        };
+        code.from(e.span)
     }
     fn expr(&mut self, e: &Expr, imp: bool, me: Option<&str>) -> Code {
         self.expr_text(e, imp, me).from(e.span)
+    }
+    // A literal status can be tested with ===. Const inference on the whole alternative
+    // would also turn ordinary fallbacks like [item] into readonly tuples.
+    fn alternative(&mut self, e: &Expr, imp: bool, me: Option<&str>) -> Code {
+        let code = self.expr(e, imp, me);
+        match &e.k {
+            ExprKind::Lit(Lit::Str(_) | Lit::Num(_) | Lit::Bool(_)) => code.t(" as const"),
+            ExprKind::Un { op, e } if op == "-" && matches!(e.k, ExprKind::Lit(Lit::Num(_))) => code.t(" as const"),
+            _ => code,
+        }
     }
     fn expr_text(&mut self, e: &Expr, imp: bool, me: Option<&str>) -> Code {
         let sp = e.span;
@@ -948,7 +1072,7 @@ impl Proj<'_> {
                 }
                 let v = Code::of(if *stream { "__.awaitS(" } else { "__.await_(" }).c(go!(x)).t(")");
                 match init {
-                    Some(i) => Code::of("__.first(").c(v).t(", ").c(go!(i)).t(")"),
+                    Some(i) => Code::of("__.first(").c(v).t(", ").c(self.alternative(i, imp, me)).t(")"),
                     None => v,
                 }
             }
@@ -956,7 +1080,7 @@ impl Proj<'_> {
             ExprKind::Throw(x) => Code::of("__.raise(").c(go!(x)).t(")"),
             ExprKind::Catch { e: x, name, classes, alt } => {
                 let v = go!(x);
-                let a = go!(alt);
+                let a = self.alternative(alt, imp, me);
                 Code::of("__.caught(").c(v).t(&format!(", ({}: {}) => ", name.as_deref().unwrap_or("__e"), classes.as_ref().map(|c| c.join(" | ")).unwrap_or("Error".into()))).c(a).t(")")
             }
             ExprKind::Tpl(parts) => {
@@ -1009,7 +1133,8 @@ impl Proj<'_> {
                     .iter()
                     .map(|f| match f {
                         Field::Spread(x) => Code::of("...").c(go!(x)),
-                        Field::Kv { key, v } => Code::of(&js_str(key)).t(": ").c(go!(v)),
+                        Field::Kv { v, computed: Some(c), .. } => Code::of("[").c(go!(c)).t("]: ").c(go!(v)),   // E-13: a computed key
+                        Field::Kv { key, v, .. } => self.field_key(key, v).t(": ").c(go!(v)),
                     })
                     .collect();
                 Code::of("({ ").c(Code::join(fs, ", ")).t(" })")
@@ -1019,14 +1144,15 @@ impl Proj<'_> {
                 let ks: String = keys.iter().map(|k| format!(", {}", js_str(k))).collect();
                 Code::of("__.omit(").c(go!(x)).t(&ks).t(")")
             }
-            ExprKind::Fn { params, body, stmts, ptypes } => {
+            ExprKind::Fn { params, body, stmts, ptypes, rest, optional_from, ret } => {
                 let mut from = sp.start as usize;
-                let ps = self.params(params, ptypes, sp, &mut from);   // 07 §3: a parameter's type
+                let ps = self.params_with_options(params, ptypes, *optional_from, *rest, sp, &mut from);   // 07 §3: a parameter's type
+                let r = match ret { Some(r) => Code::of(": ").c(self.ty(r, sp, &mut from)), None => Code::new() };
                 let Some(ss) = stmts else {
-                    return Code::of("((").c(ps).t(") => ").c(self.expr(body, imp, me)).t(")");
+                    return Code::of("((").c(ps).t(")").c(r).t(" => ").c(self.expr(body, imp, me)).t(")");
                 };
                 let inner = self.nested(|me| me.stmts(ss, "  "));
-                Code::of(if has_await(ss) { "(async (" } else { "((" }).c(ps).t(") => {\n").c(inner).t("\n})")
+                Code::of(if Sub::S(ss).awaits() { "(async (" } else { "((" }).c(ps).t(")").c(r).t(" => {\n").c(inner).t("\n})")
             }
             ExprKind::ServerFn { params, ptypes, ret, body } => {
                 let mut from = sp.start as usize;
@@ -1049,14 +1175,16 @@ impl Proj<'_> {
                 Code::of("__.use(").c(self.name(n, sp, &mut from)).t(")")
             }
             ExprKind::Bin { op, l, r } => {
+                let nothing = |x: &Expr| matches!(x.k, ExprKind::Lit(Lit::Null | Lit::Undefined));
                 let o = match op.as_str() {
+                    "==" | "!=" if nothing(l) || nothing(r) => op,   // E-6a
                     "==" => "===",
                     "!=" => "!==",
                     o => o,
                 };
                 Code::of("(").c(go!(l)).t(&format!(" {o} ")).c(go!(r)).t(")")
             }
-            ExprKind::Un { op, e: x } => Code::of("(").t(op).c(go!(x)).t(")"),
+            ExprKind::Un { op, e: x } => Code::of("(").t(if op == "typeof" { "typeof " } else { op }).c(go!(x)).t(")"),
         }
     }
     /// What `f` writes, as one piece of text (a closure's body).
@@ -1265,8 +1393,8 @@ fn class_map(css: &str) -> String {
 }
 
 /// MO-10b: a declared result's type as JS has it: a `ref` result, or a `ref` part of a tuple or record, is an accessor.
-pub(crate) fn accessor_result(ret: Option<&String>, shape: &crate::parse::Shape) -> String {
-    use crate::parse::{Part, Shape};
+pub(crate) fn accessor_result(ret: Option<&String>, shape: &crate::ty::Shape) -> String {
+    use crate::ty::{Part, Shape};
     let accessor = |t: &str| format!("(() => {})", t);
     let Some(r) = ret else { return "any".into() };
     match shape {
@@ -1276,26 +1404,16 @@ pub(crate) fn accessor_result(ret: Option<&String>, shape: &crate::parse::Shape)
             format!("readonly {}", accessor_result(Some(&r["readonly ".len()..].trim_start().to_string()), shape))
         }
         Shape::Items(items) if items.contains(&Part::Ref) && r.starts_with('[') && r.ends_with(']') => {
-            let xs = crate::parse::split_top(&r[1..r.len() - 1], ",");
+            let xs = crate::text::split_top(&r[1..r.len() - 1], ",");
             format!("[{}]", xs.iter().enumerate().map(|(i, x)| if items.get(i) == Some(&Part::Ref) { accessor(x.trim()) } else { x.trim().to_string() }).collect::<Vec<_>>().join(", "))
         }
-        Shape::Fields(fields) if fields.iter().any(|f| f.1 == Part::Ref) && r.starts_with('{') && r.ends_with('}') => {
-            let xs = crate::parse::split_top(&r[1..r.len() - 1], ",;");
-            format!(
-                "{{ {} }}",
-                xs.iter()
-                    .map(|x| match x.find(':') {
-                        Some(i) => {
-                            let k = x[..i].trim();
-                            let name = k.strip_prefix("readonly ").map(str::trim).unwrap_or(k).trim_end_matches('?');
-                            let ref_part = fields.iter().any(|f| f.0 == name && f.1 == Part::Ref);
-                            format!("{}: {};", k, if ref_part { accessor(x[i + 1..].trim()) } else { x[i + 1..].trim().to_string() })
-                        }
-                        None => format!("{};", x.trim()),
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            )
+        Shape::Fields(fields) if fields.iter().any(|f| f.1 == Part::Ref) => {
+            let Some(crate::ty::Kind::Rec(ms)) = crate::ty::parse(r).map(|t| t.k) else { return r.clone() };
+            let member = |m: &crate::ty::Slot| match &m.ty {
+                Some(t) if !m.method => format!("{}: {};", m.head, if fields.iter().any(|f| Some(f.0.as_str()) == m.name && f.1 == Part::Ref) { accessor(t.full) } else { t.full.into() }),
+                _ => format!("{};", m.text),
+            };
+            format!("{{ {} }}", ms.iter().map(member).collect::<Vec<_>>().join(" "))
         }
         _ => r.clone(),
     }
@@ -1320,7 +1438,7 @@ pub fn boundary_file(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, usi
                 out.push(format!("import type {{ {name} }} from {}; export type {{ {name} }};", serde_json::to_string(module).unwrap()));
                 checks.push((out.len(), *line, name.clone()));
             } else {
-                out.push(text.clone());
+                out.push(crate::ty::plain(text));
             }
         }
     }
@@ -1339,15 +1457,15 @@ pub fn boundary_file(decls: &[JsDecl], module: &str) -> (String, Vec<(usize, usi
                         format!("{}{}: {}", n, if opts.get(i).copied().unwrap_or(false) { "?" } else { "" }, t)
                     })
                     .collect();
-                (name, *line, format!("{}({}) => {}", tparams.as_deref().unwrap_or(""), ps.join(", "), result(ret.as_ref(), shape)))
+                (name, *line, format!("{}({}) => {}", tparams.as_deref().unwrap_or(""), ps.join(", "), result(ret.as_deref().map(crate::ty::plain).as_ref(), shape)))
             }
             JsDecl::Comp { name, line, props, .. } => {
                 let fs: Vec<String> = props.iter().map(|p| format!("{}{}: {};", p.name, if p.optional { "?" } else { "" }, p.ty.as_deref().unwrap_or("any"))).collect();
                 (name, *line, format!("(props: {{ {} }}) => any", fs.join(" ")))
             }
             JsDecl::Error { name, line, .. } => (name, *line, "abstract new (...args: any[]) => Error".into()),
-            JsDecl::Value { name, line, ty } => (name, *line, ty.clone().unwrap_or_else(|| "any".into())),
-            JsDecl::Type { .. } | JsDecl::Context { .. } => continue,
+            JsDecl::Value { name, line, ty } => (name, *line, ty.as_deref().map(crate::ty::plain).unwrap_or_else(|| "any".into())),
+            JsDecl::Type { .. } | JsDecl::Context { .. } | JsDecl::From { .. } => continue,
         };
         let key = name.replace('.', "$$"); // MO-11q: a member (`Dialog.Trigger`), read as a property of its object
         if d.overlay() {
@@ -1410,6 +1528,18 @@ mod tests {
     use std::collections::HashMap;
 
     #[test]
+    fn imported_hooks_keep_their_local_names() {
+        let files = HashMap::from([
+            ("app/main.rx", "import { onSettled as after, onFlush as flush } from \"./host.js\"\nexport hooks = { after, flush }"),
+            ("app/host.d.rx", "export const onSettled: Function\nexport const onFlush: Function"),
+        ]);
+        let set = load_modules("app/main.rx", &|p| files.get(p).map(|s| s.to_string())).expect("loads");
+        let main = project_entry(&set, None).unwrap();
+        assert!(main.code.contains("onSettled as after"), "{}", main.code);
+        assert!(main.code.contains("onFlush as flush"), "{}", main.code);
+    }
+
+    #[test]
     fn an_entry_default_is_the_apps_main_and_its_component_keeps_its_mappings() {
         let files: HashMap<&str, &str> = [
             ("app/main.rx", "import { Badge } from \"./badge.rx\"\nexport default component App() {\n  source n := 0\n  <Badge n={n} />\n}\n"),
@@ -1430,4 +1560,11 @@ mod tests {
         assert!(!dep.code.contains("export default"), "{}", dep.code);
         assert!(PRELUDE.contains("export type Main = (app: object) => () => View;"));
     }
+}
+
+/// RG-2d: a row list's row fn, declared beside it.
+fn row_fn<'d>(ds: &'d [Decl], eq: &Decl) -> Option<&'d Decl> {
+    let Decl::Eq { e: Expr { k: ExprKind::Call { f, .. }, .. }, .. } = eq else { return None };
+    let ExprKind::Id(g) = &f.k else { return None };
+    ds.iter().find(|x| matches!(x, Decl::Fn { name, row: true, .. } if name == g))
 }

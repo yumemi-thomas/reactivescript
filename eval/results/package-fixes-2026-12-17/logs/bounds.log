@@ -1,0 +1,14 @@
+
+> bounds
+> node --experimental-strip-types bounds.ts
+
+ok   copies 14 deep: accepted, largest signature 0.2 KB, crate 27 ms, ref 32 ms
+FAIL records 64 deep: accepted, largest signature 8.3 KB, crate 248 ms, ref 668 ms
+  crate 248 ms > 200 ms
+ok   two modules: a dropped command: REJECTION_DROPPED, largest signature 0.3 KB, crate 10 ms, ref 17 ms
+ok   two modules: a shared list changed: MUTATION_IN_PLACE, largest signature 0.3 KB, crate 7 ms, ref 5 ms
+ok   two modules: a copy: accepted, largest signature 0.3 KB, crate 7 ms, ref 3 ms
+ok   read in place, keys as printed: REJECTION_DROPPED, largest signature 0.3 KB, crate 7 ms, ref 6 ms
+ok   read in place, keys reordered: REJECTION_DROPPED, largest signature 0.3 KB, crate 7 ms, ref 3 ms
+ok   read in place, keys reordered: the list: MUTATION_IN_PLACE, largest signature 0.3 KB, crate 6 ms, ref 2 ms
+7/8 bounds cases

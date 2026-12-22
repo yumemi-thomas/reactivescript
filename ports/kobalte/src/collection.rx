@@ -1,0 +1,31 @@
+// Port of Kobalte's createCollection, buildNodes and ListCollection.
+// Portions based on React Spectrum. Apache-2.0, Copyright 2020 Adobe.
+import { attribute, unpack, materialize } from "./list-platform.js"
+
+export type CollectionNode<T> = import("./list-platform.js").Node<T>
+export type Collection<T> = import("./list-platform.js").Collection<T>
+type Source<T, G> = import("./list-platform.js").Source<T, G>
+type Row<T, G> = import("./list-platform.js").Row<T, G>
+export type OptionMap<T, G> = {
+  optionValue?: keyof T | ((option: T) => string)
+  optionTextValue?: keyof T | ((option: T) => string)
+  optionDisabled?: keyof T | ((option: T) => boolean)
+  optionGroupChildren?: keyof G | ((group: G) => T[])
+}
+
+fn expand<T, G>(data: Source<T, G>, props: OptionMap<T, G>, level: number): Row<T, G>[] =>
+  data.type === "section" ? [
+    { type: "section", rawValue: data.value, key: "", textValue: "", disabled: false, level },
+    ...flatten(data.children, props, level + 1)
+  ] : [{
+    type: "item", rawValue: data.value, level,
+    key: str(data.primitive ? data.value : attribute(data.value, props.optionValue, "key") ?? ""),
+    textValue: str(data.primitive ? data.value : attribute(data.value, props.optionTextValue, "textValue") ?? ""),
+    disabled: attribute(data.value, props.optionDisabled, "disabled") ?? false
+  }]
+
+fn flatten<T, G>(items: (T | G)[], props: OptionMap<T, G>, level: number): Row<T, G>[] =>
+  items.flatMap(raw => expand(unpack<T, G>(raw, props.optionGroupChildren), props, level))
+
+export fn buildCollection<T, G>(items: (T | G)[], props: OptionMap<T, G>) =>
+  materialize<T, G>(flatten(items, props, 0))

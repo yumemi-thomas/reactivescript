@@ -1,0 +1,32 @@
+ok   A1 unsafe an equation typed any
+ok   A2 unsafe a record holding one
+BAD  A3 safe a typed source  | want ok | local: rust SNAPSHOT_ARGUMENT ref SNAPSHOT_ARGUMENT | src: rust SNAPSHOT_ARGUMENT ref SNAPSHOT_ARGUMENT | barrel: rust SNAPSHOT_ARGUMENT ref SNAPSHOT_ARGUMENT
+ok   A4 safe an equation over a literal
+ok   B1 safe interface
+ok   B2 unsafe function type
+ok   B3 unsafe interface with a method, extended
+ok   B4 safe optional fields none a function has
+ok   B5 safe recursion through two files
+ok   B6 unsafe a class
+ok   B7 safe an enum
+ok   B8 safe renamed re-export
+ok   B9 safe star re-export
+ok   B10 unsafe star re-export
+ok   B11 unsafe a name the file does not declare
+ok   B12 safe .js specifier
+ok   B13 safe Partial of an imported record
+ok   B14 safe Record by imported literals
+ok   B15 unsafe Record by imported literals a function has
+ok   C1 unsafe Partial with a name a function has
+ok   C2 unsafe Pick<.., 'name'>
+ok   C3 safe Omit
+ok   C4 unsafe a type parameter's constraint
+ok   C5 safe branded string
+ok   C6 unsafe a list's method's type
+ok   C7 safe a list's item
+ok   C8 unsafe infer in an argument
+ok   C9 safe conditional over data
+ok   C10 unsafe an ambient-looking event
+ok   C11 safe mapped over keyof
+ok   C12 unsafe recursive with name only
+1 bad

@@ -1,0 +1,98 @@
+// Adapted from packages/solid/src/number-input.tsx.
+import type { Native, Renderable } from "./part.rx"
+import { numberInput, makeNumberInputController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import { startingText } from "./text-host.js"
+import { register, targetOf } from "./popup-host.js"
+import { FieldScope, controlId } from "./field-host.js"
+import type {
+  NumberInputProps, NumberInputGroupProps, NumberInputControlProps, NumberInputButtonProps,
+  NumberInputScrubAreaProps, NumberInputScrubAreaCursorProps
+} from "./parts.js"
+import { nearestField, ControlText } from "./field.rx"
+import { WithInput } from "./with-input.rx"
+import { PopupLocation } from "./popup.rx"
+import { usePrimitive, usePart, Block, Inline, ButtonElement, TextInput } from "./part.rx"
+
+context root: Owner
+context parent: FieldScope | null
+context nearest: Owner | null = null
+context scrub: Owner | null = null
+
+export fn createNumberInputController() {
+  controller = makeNumberInputController()
+  controller
+}
+
+export component NumberInput(props: Native<NumberInputProps>) {
+  {
+    value, defaultValue, onValueChange, onValueCommit, min, max, step, largeStep,
+    smallStep, format, locale, wheel, disabled, readOnly, required, name,
+    form, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  owner = usePrimitive(numberInput, {
+    value, defaultValue, onValueChange, onValueCommit, min, max, step, largeStep,
+    smallStep, format, locale, wheel, disabled: disabled || field?.disabled, readOnly,
+    required, name: name ?? field?.name, form, controller, debug, controlId: controlId(field)
+  })
+  effect (controller, owner) { return register($0, $1) }
+  item = usePart(owner, "root", {}, rest)
+  hidden = usePart(owner, "hidden-input", {}, {})
+  provide root = owner
+  provide nearest = owner
+  provide scrub = owner
+  provide parent = field
+  <WithInput slot={item} content={props.children}>
+    <TextInput slot={hidden} />
+  </WithInput>
+}
+
+export component NumberInputGroup(props: Native<NumberInputGroupProps>) {
+  item = usePart(use root, "group", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component NumberInputControl(props: Renderable<NumberInputControlProps>) {
+  input = usePart(use root, "control", {}, props)
+  initial = startingText(peek input, false)
+  <ControlText field={use parent} slot={initial} />
+}
+
+export component NumberInputIncrement(props: Native<NumberInputButtonProps>) {
+  { disabled, ...rest } = props
+  item = usePart(use root, "increment", { disabled }, rest)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component NumberInputDecrement(props: Native<NumberInputButtonProps>) {
+  { disabled, ...rest } = props
+  item = usePart(use root, "decrement", { disabled }, rest)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component NumberInputScrubArea(props: Native<NumberInputScrubAreaProps>) {
+  { orientation, pixelsPerStep, controller, ...rest } = props
+  target = targetOf(controller) ?? (use nearest)
+  provide scrub = target
+  {if target != null {
+    item = usePart(target, "scrub-area", { orientation, pixelsPerStep }, rest)
+    <Inline slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    state = { value: null, disabled: false, readOnly: false, required: false, scrubbing: false }
+    item = { part: null, attrs: {}, state, user: rest, present: true }
+    <Inline slot={item} children={childrenView(props.children, state)} />
+  }}
+}
+
+export component NumberInputScrubAreaCursor(props: Native<NumberInputScrubAreaCursorProps>) {
+  owner = use scrub
+  {if owner != null {
+    item = usePart(owner, "scrub-area-cursor", {}, props)
+    {if item.present {
+      <PopupLocation container={undefined}>
+        <Inline slot={item} children={childrenView(props.children, item.state)} />
+      </PopupLocation>
+    }}
+  }}
+}

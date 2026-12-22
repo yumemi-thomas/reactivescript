@@ -1,0 +1,10 @@
+export type Issue = { id: string; title: string; open: boolean }
+export type Filter = "all" | "open" | "closed"
+export type Add = { kind: "add"; issue: Issue }
+export type Rename = { kind: "rename"; id: string; title: string }
+export type State = { kind: "state"; id: string; open: boolean }
+export type Remove = { kind: "remove"; id: string }
+export type Change = Add | Rename | State | Remove
+export pure fn fetchIssues(filter: Filter): Promise<Issue[]>
+export fn sendChange(change: Change): Promise<void>
+export pure fn newId(): string

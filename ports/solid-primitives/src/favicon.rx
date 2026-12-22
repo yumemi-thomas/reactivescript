@@ -1,0 +1,109 @@
+import type { MaybeAccessor } from "./utils"
+import { access, INTERNAL_OPTIONS, createServerSafeSignal, isServer, tryOnCleanup } from "./utils"
+import { round } from "./date-platform.js"
+import { Link, bind, resolved, watch, animate, animation, schemeReader, listenScheme, schemeController, draw, paint } from "./favicon-platform.js"
+
+export type FaviconController = import("./contracts/favicon/index.js").FaviconController
+export type FaviconOptions = import("./contracts/favicon/index.js").FaviconOptions
+export type FaviconRel = import("./contracts/favicon/index.js").FaviconRel
+export type FaviconAnimationOptions = import("./contracts/favicon/index.js").FaviconAnimationOptions
+export type FaviconAnimationController = import("./contracts/favicon/index.js").FaviconAnimationController
+export type FaviconBadgeValue = import("./contracts/favicon/index.js").FaviconBadgeValue
+export type FaviconBadgePosition = import("./contracts/favicon/index.js").FaviconBadgePosition
+export type FaviconBadgeOptions = import("./contracts/favicon/index.js").FaviconBadgeOptions
+export type FaviconColorScheme = import("./contracts/favicon/index.js").FaviconColorScheme
+export type FaviconSchemeIcons = import("./contracts/favicon/index.js").FaviconSchemeIcons
+export type FaviconSchemeController = import("./contracts/favicon/index.js").FaviconSchemeController
+export type FaviconProgressOptions = import("./contracts/favicon/index.js").FaviconProgressOptions
+export type FaviconLinkProps = import("./contracts/favicon/index.js").FaviconLinkProps
+export FaviconLink = Link
+type Frames = readonly string[]
+type Href = MaybeAccessor<string>
+type Color = FaviconColorScheme
+type Icon = FaviconSchemeIcons
+
+export fn makeFavicon(href: string, options?: FaviconOptions) {
+  link = bind(options?.rel ?? "icon", href, true)
+  link
+}
+export fn createFavicon(href: Href, options?: FaviconOptions) {
+  link = makeFavicon(peek(access(href)), options)
+  sync = watch(() => access(href), peek(link.setHref))
+  cleanup = tryOnCleanup(peek(link.dispose))
+  cached = resolved(access(href))
+  () => isServer ? access(href) : typeof href === "function" ? cached : resolved(href)
+}
+
+fn nextFrameIndex(frame: number, length: number, loop: boolean): number | undefined =>
+  frame + 1 < length ? frame + 1 : loop ? 0 : undefined
+export fn makeFaviconAnimation(frames: Frames, options?: FaviconAnimationOptions) {
+  result = animation(options?.rel ?? "icon", frames, options ?? {}, nextFrameIndex)
+  result
+}
+export fn createFaviconAnimation(frames: MaybeAccessor<Frames>, options?: FaviconAnimationOptions) {
+  state = animate(options?.rel ?? "icon", () => access(frames), options ?? {}, nextFrameIndex)
+  { frame: state.frame, playing: state.playing, play: state.play, pause: state.pause }
+}
+
+fn color(dark: boolean): Color => dark ? "dark" : "light"
+export fn makeFaviconScheme(icons: Icon, options?: FaviconOptions) {
+  scheme = schemeReader()
+  link = makeFavicon(peek(icons[color(scheme.dark())]), options)
+  result = schemeController(scheme, peek(link), () => color(scheme.dark()), (dark: boolean) => { link.setHref(icons[color(dark)]) })
+  result
+}
+export fn createFaviconScheme(icons: MaybeAccessor<Icon>, options?: FaviconOptions) {
+  media = schemeReader()
+  scheme = createServerSafeSignal<Color>(peek(color(media.dark())), INTERNAL_OPTIONS)
+  stop = listenScheme(media, (dark: boolean) => { scheme[1](color(dark)) })
+  href = createFavicon(() => access(icons)[scheme[0]()], options)
+  { href, scheme: scheme[0] }
+}
+
+fn visible(v: FaviconBadgeValue): boolean =>
+  v === true || (typeof v === "number" && v !== 0) || (typeof v === "string" && v !== "")
+fn label(v: FaviconBadgeValue, max: number): string | undefined =>
+  typeof v === "number" ? (v > max ? `${max}+` : `${v}`) : typeof v === "string" ? v : undefined
+fn disc(size: number, radius: number, position: FaviconBadgePosition, text: string | undefined, options: FaviconBadgeOptions) =>
+  { kind: "badge", radius, x: position.endsWith("right") ? size - radius : radius,
+    y: position.startsWith("bottom") ? size - radius : radius,
+    color: options.color ?? "#e11d48", textColor: options.textColor ?? "#ffffff", text,
+    font: `${round(radius * (text && text.length > 1 ? 1.1 : 1.4))}px sans-serif` }
+fn badge(v: FaviconBadgeValue, options: FaviconBadgeOptions) =>
+  visible(v) ? (size: number) => disc(size, size * (options.scale ?? 0.6) / 2,
+    options.position ?? "bottom-right", label(v, options.max ?? 99), options) : undefined
+fn ring(progress: number | undefined, options: FaviconProgressOptions) =>
+  progress === undefined ? undefined : (size: number) =>
+    ({ kind: "progress", width: size * (options.thickness ?? 0.15), color: options.color ?? "#6366f1",
+      track: options.trackColor ?? "rgba(0, 0, 0, 0.15)", percent: progress < 0 ? 0 : progress > 100 ? 100 : progress })
+type Draw = ((size: number) => object) | undefined
+fn canvas(href: Href, shape: () => Draw, options?: FaviconOptions) {
+  link = makeFavicon(peek(access(href)), options)
+  current = createServerSafeSignal<string>(peek(link.href), INTERNAL_OPTIONS)
+  cleanup = tryOnCleanup(peek(link.dispose))
+  effect (access(href), shape()) {
+    return paint($0, $1, (data: string) => {
+      link.setHref(data)
+      current[1](link.href)
+    })
+  }
+  () => isServer ? access(href) : current[0]()
+}
+export fn makeFaviconBadge(href: string, value: FaviconBadgeValue, options?: FaviconBadgeOptions) {
+  link = makeFavicon(href, options)
+  result = draw(peek(link), href, badge(value, options ?? {}))
+  result
+}
+export fn createFaviconBadge(href: Href, value: MaybeAccessor<FaviconBadgeValue>, options?: FaviconBadgeOptions) {
+  result = canvas(href, () => badge(access(value), options ?? {}), options)
+  result
+}
+export fn makeFaviconProgress(href: string, progress: number | undefined, options?: FaviconProgressOptions) {
+  link = makeFavicon(href, options)
+  result = draw(peek(link), href, ring(progress, options ?? {}))
+  result
+}
+export fn createFaviconProgress(href: Href, progress: MaybeAccessor<number | undefined>, options?: FaviconProgressOptions) {
+  result = canvas(href, () => ring(access(progress), options ?? {}), options)
+  result
+}

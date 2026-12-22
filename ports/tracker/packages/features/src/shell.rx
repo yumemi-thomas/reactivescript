@@ -1,0 +1,66 @@
+// The layout every page renders in: who is signed in, their projects, and the page.
+import { Outlet, Link, useNavigate } from "@rx-ports/tanstack-solid-router"
+import { useQuery, useQueryClient } from "@rx-ports/tanstack-solid-query"
+import { logout } from "@tracker/domain/api"
+import { Notice } from "@tracker/ui"
+import { meQuery } from "./session.rx"
+
+export component Shell() {
+  me = useQuery(meQuery())
+  client = useQueryClient()
+  navigate = useNavigate()
+  source error := ""
+  action signOut() {
+    onFlush(() => { error := "" })
+    try {
+      await logout()
+      client.setQueryData(["me"], null)
+      await navigate({ to: "/login" })
+    } catch (e) {
+      error := e.message
+    }
+  }
+  <header id="shell">
+    <Link id="home" to="/">Tracker</Link>
+    {errored fallback(e) { <Notice kind="error">{e.message}</Notice> } {
+      {loading fallback { <span id="who">…</span> } {
+        {if me.data {
+          <nav id="projects">
+            {for p in me.data.projects {
+              <Link id={"project-" + p.id} to="/projects/$project" params={{ project: p.id }}>{p.name}</Link>
+            }}
+          </nav>
+          <span id="who">{me.data.name}</span>
+          <button id="logout" onClick={() => { signOut() }}>sign out</button>
+        } else {
+          <Link id="login-link" to="/login">sign in</Link>
+        }}
+      }}
+    }}
+  </header>
+  {if error != "" { <Notice kind="error">{error}</Notice> }}
+  <div id="page"><Outlet /></div>
+}
+
+// "/": the signed-in user's projects
+export component Home() {
+  me = useQuery(meQuery())
+  {errored fallback(e) { <Notice kind="error">{e.message}</Notice> } {
+    {loading fallback { <Notice kind="busy">loading</Notice> } {
+      {if me.data {
+        <h1 id="title">Projects</h1>
+        <ul id="home-projects">
+          {for p in me.data.projects {
+            <li><Link to="/projects/$project" params={{ project: p.id }}>{p.name}</Link> <span>{p.role}</span></li>
+          }}
+        </ul>
+      } else {
+        <p id="title">Sign in to see your projects. <Link to="/login">sign in</Link></p>
+      }}
+    }}
+  }}
+}
+
+export component Missing() {
+  <p id="missing">no such page</p>
+}

@@ -1,0 +1,222 @@
+// Kobalte Checkbox and Switch. Match the two control families with one
+// checked-state implementation, distinct contexts and native form inputs.
+// Portions derived from React Spectrum (Apache-2.0, Copyright 2020 Adobe). See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { FormControlContext, useFormControl } from "@rx-ports/solid-primitives/a11y"
+import { FormLabel, FormDescription, FormErrorMessage, createField, createFieldGroup, hiddenStyle } from "./form-control"
+import type { FieldProps, FormProps, ForceProps } from "./form-control"
+import type { BoxProps } from "./elements"
+import { createPresence } from "./presence"
+import { callHandler, focus, setRef, isRenderer } from "./dom.js"
+import { readCheck, syncInput, listenReset, signalCheck, isInternal } from "./form-dom.js"
+
+type CheckOptions = Omit<BoxProps, "onChange" | "children"> & FormProps & {
+  checked?: boolean
+  defaultChecked?: boolean
+  value?: string
+  onChange?: (checked: boolean) => void
+}
+export type SwitchProps = CheckOptions & {
+  children?: View | ((state: { checked: () => boolean }) => View)
+}
+export type CheckboxProps = CheckOptions & {
+  indeterminate?: boolean
+  children?: View | ((state: { checked: () => boolean; indeterminate: () => boolean }) => View)
+}
+export type CheckInputProps = Omit<import("@solidjs/web").JSX.InputHTMLAttributes<HTMLInputElement>,
+  keyof FieldProps | "style"> & FieldProps & {
+  style?: import("@solidjs/web").JSX.CSSProperties | string
+}
+export type CheckState = {
+  kind: "switch" | "checkbox"
+  id: string
+  checked: boolean
+  indeterminate: boolean
+  value: string
+  input: HTMLInputElement | undefined
+  setInput: (el: HTMLInputElement | undefined) => void
+  setFocused: (focused: boolean) => void
+  request: (checked: boolean) => void
+  toggle: () => void
+}
+export context checkbox: CheckState
+export context switchState: CheckState
+
+fn checkData(p: CheckState) => ({
+  "data-checked": p.checked ? "" : undefined,
+  "data-indeterminate": p.indeterminate ? "" : undefined
+})
+
+fn createCheck(ref props: CheckOptions & { indeterminate?: boolean }, kind: "switch" | "checkbox") {
+  uid = createUniqueId()
+  id = props.id ?? kind + "-" + uid
+  form = createFieldGroup(id, props)
+  value = props.value ?? "on"
+  indeterminate = props.indeterminate ?? false
+  source checked = props.checked ?? peek(props.defaultChecked) ?? false
+  source focused := false
+  source input: HTMLInputElement | undefined := undefined
+  source root: HTMLElement | undefined := undefined
+  action setFocused(next: boolean) { focused := next }
+  action setInput(el: HTMLInputElement | undefined) { input := el }
+  action attach(el: HTMLElement) { root := el; setRef(props.ref, el) }
+  action request(next: boolean) {
+    if (!props.disabled && !props.readOnly && next !== checked) {
+      if (props.checked === undefined) { checked := next }
+      if (props.onChange) { props.onChange(next) }
+    }
+  }
+  action toggle() { request(!checked) }
+  action reset() { request(props.defaultChecked ?? false) }
+  action restore() { syncInput(input, checked, indeterminate) }
+  effect (root) { if ($0) { return listenReset($0, reset, restore) } }
+  action down(e: PointerEvent) {
+    callHandler(e, props.onPointerDown)
+    if (focused) { e.preventDefault() }
+  }
+  { id, kind, value, indeterminate, checked, form, input, setFocused, setInput, request, toggle, attach, down }
+}
+
+export component Checkbox(props: CheckboxProps) {
+  { as: tag = "div", id, value, name, required, disabled, readOnly, validationState, ref: userRef,
+    checked, defaultChecked, indeterminate, onChange, onPointerDown, children, ...rest } = props
+  state = createCheck(props, "checkbox")
+  provide FormControlContext = state.form
+  provide checkbox = state
+  <Dynamic component={tag} role="group" id={state.id} ref={state.attach} onPointerDown={state.down}
+    {...state.form.dataset()} {...checkData(state)} {...rest}>
+    {isRenderer(children) ? children({ checked: () => state.checked, indeterminate: () => state.indeterminate }) : children}
+  </Dynamic>
+}
+
+export component Switch(props: SwitchProps) {
+  { as: tag = "div", id, value, name, required, disabled, readOnly, validationState, ref: userRef,
+    checked, defaultChecked, onChange, onPointerDown, children, ...rest } = props
+  state = createCheck(props, "switch")
+  provide FormControlContext = state.form
+  provide switchState = state
+  <Dynamic component={tag} role="group" id={state.id} ref={state.attach} onPointerDown={state.down}
+    {...state.form.dataset()} {...checkData(state)} {...rest}>
+    {isRenderer(children) ? children({ checked: () => state.checked }) : children}
+  </Dynamic>
+}
+
+component CheckControl(props: BoxProps & { state: CheckState }) {
+  form = useFormControl()
+  { as: tag = "div", id, onClick, onKeyDown, state, ...rest } = props
+  action activate() {
+    state.toggle()
+    focus(state.input)
+  }
+  <Dynamic component={tag} id={id ?? state.id + "-control"}
+    onClick={(e: MouseEvent) => { callHandler(e, onClick); activate() }}
+    onKeyDown={(e: KeyboardEvent) => { callHandler(e, onKeyDown); if (e.key === " ") { activate() } }}
+    {...form.dataset()} {...checkData(state)} {...rest} />
+}
+
+component CheckInput(props: CheckInputProps & { state: CheckState }) {
+  { as: tag = "input", id, ref: userRef, style, state, onFocus, onBlur, onChange, ...rest } = props
+  name = id ?? state.id + "-input"
+  field = createField(name, props)
+  css = hiddenStyle(style)
+  source element: HTMLInputElement | undefined := undefined
+  source mounted := false
+  action attach(el: HTMLInputElement) {
+    element := el
+    state.setInput(el)
+    setRef(userRef, el)
+  }
+  effect () { return () => { state.setInput(undefined) } }
+  action change(event: Event) {
+    callHandler(event, onChange)
+    event.stopPropagation()
+    if (!isInternal(event)) {
+      state.request(readCheck(event))
+      syncInput(element, state.checked, state.indeterminate)
+    }
+  }
+  // Browser checkbox clicks reset the indeterminate IDL property.
+  effect (element, state.checked, state.indeterminate) { syncInput($0, $1, $2) }
+  effect (state.checked, state.value) {
+    // EF-1b: the element, kind and first-run flag as they are when the checked state changes
+    let el = peek(element)
+    if (peek(mounted) && el && peek(state.kind) === "checkbox") { signalCheck(el) }
+    mounted := true
+  }
+  isSwitch = state.kind === "switch"
+  <Dynamic component={tag} type="checkbox" role={isSwitch ? "switch" : undefined}
+    ref={attach} {...field.attributes} value={state.value} checked={state.checked}
+    style={css} aria-checked={isSwitch ? state.checked ? "true" : "false" : undefined}
+    onChange={change}
+    onFocus={(e: FocusEvent) => { callHandler(e, onFocus); state.setFocused(true) }}
+    onBlur={(e: FocusEvent) => { callHandler(e, onBlur); state.setFocused(false) }}
+    {...checkData(state)} {...rest} {...field.associations} />
+}
+
+export component CheckboxInput(props: CheckInputProps) {
+  p = use checkbox
+  <CheckInput {...props} state={p} />
+}
+
+export component SwitchInput(props: CheckInputProps) {
+  p = use switchState
+  <CheckInput {...props} state={p} />
+}
+
+export component CheckboxControl(props: BoxProps) {
+  p = use checkbox
+  <CheckControl {...props} state={p} />
+}
+
+export component SwitchControl(props: BoxProps) {
+  p = use switchState
+  <CheckControl {...props} state={p} />
+}
+
+export component SwitchThumb(props: BoxProps) {
+  p = use switchState
+  form = useFormControl()
+  { as: tag = "div", id, ...rest } = props
+  <Dynamic component={tag} id={id ?? p.id + "-thumb"} {...form.dataset()} {...checkData(p)} {...rest} />
+}
+
+export component CheckboxIndicator(props: ForceProps) {
+  p = use checkbox
+  form = useFormControl()
+  { as: tag = "div", forceMount, id, ...rest } = props
+  present = createPresence(forceMount || p.indeterminate || p.checked)
+  {if present {
+    <Dynamic component={tag} id={id ?? p.id + "-indicator"} {...form.dataset()} {...checkData(p)} {...rest} />
+  }}
+}
+
+export component CheckboxLabel(props: BoxProps) {
+  p = use checkbox
+  <FormLabel {...checkData(p)} {...props} />
+}
+
+export component SwitchLabel(props: BoxProps) {
+  p = use switchState
+  <FormLabel {...checkData(p)} {...props} />
+}
+
+export component CheckboxDescription(props: BoxProps) {
+  p = use checkbox
+  <FormDescription {...checkData(p)} {...props} />
+}
+
+export component SwitchDescription(props: BoxProps) {
+  p = use switchState
+  <FormDescription {...checkData(p)} {...props} />
+}
+
+export component CheckboxErrorMessage(props: ForceProps) {
+  p = use checkbox
+  <FormErrorMessage {...checkData(p)} {...props} />
+}
+
+export component SwitchErrorMessage(props: ForceProps) {
+  p = use switchState
+  <FormErrorMessage {...checkData(p)} {...props} />
+}

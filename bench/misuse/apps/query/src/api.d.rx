@@ -1,0 +1,16 @@
+// The app's own JS (api.js), reviewed: the reads are questions (`pure`: the same inputs, the same answer, safe to re-ask),
+// the writes are io, and each says what it rejects with. The types are api.d.ts's.
+export type Tag
+export type Todo
+export error NotFound
+export error Refused
+export pure fn fetchTodos(...): Promise<unknown>
+export pure fn fetchTodo(...): Promise<unknown> rejects(NotFound)
+export fn addTodo(...): Promise<unknown> rejects(Refused)
+export fn renameTodo(...): Promise<unknown> rejects(NotFound | Refused)
+export fn toggleTodo(...): Promise<unknown> rejects(NotFound)
+export pure fn makeClient(...) instantiates
+export const sharedClient
+export fn track(...)
+export fn inBrowser(...)
+export fn clockLabel(...)

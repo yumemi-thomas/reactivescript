@@ -1,0 +1,7 @@
+export pure fn dictionary(value: unknown, arrays: boolean): boolean
+export pure fn own(value: unknown, key: string): unknown
+export pure fn replacement(text: string, key: string, value: unknown): string
+export pure fn placeholders(text: string): object[]
+export pure fn tagRanges(text: string): object[]
+export pure fn missingTag(tag: string, content: string): string
+export pure fn proxy(translate: Function, path: string, join: Function): any

@@ -1,0 +1,135 @@
+// Port of @solid-primitives/timer. Delay accessors are observed here. A number
+// arms synchronously because callers can advance the clock before the first flush.
+import { countdown, readDelay, finite, neverTime, arm, clock, constantTimer, managedTimer, derived, interval, isTimeout, milliseconds, now, untracked } from "./timer-platform.js"
+
+export type Delay = number | false
+export type TimeoutSource = number | (() => Delay)
+export type Scheduler = (callback: VoidFunction, delay: number) => number
+
+export fn makeTimer(run: handler VoidFunction, delay: number, schedule: handler Scheduler): VoidFunction {
+  clear = constantTimer(run, delay, schedule)
+  clear
+}
+
+fn elapsed(previous: Delay, started: number, time: number): number =>
+  previous === false ? 0 : (time - started) / previous
+
+export fn createTimer(run: VoidFunction, timeout: TimeoutSource, schedule: Scheduler) {
+  fixed = managedTimer(run, timeout, schedule)
+  state = clock()
+  effect (milliseconds(timeout)) {
+    if (fixed) return
+    let old = state.read()
+    if (old.done) return
+    let t = now()
+    let fraction = old.progress + elapsed(old.delay, old.started, t)
+    if ($0 === false) {
+      state.write({ delay: false, started: t, progress: fraction, reconcile: old.reconcile, done: false })
+      return
+    }
+    let progress = old.reconcile ? fraction : 0
+    let once = isTimeout(schedule)
+    let delay = $0
+    let tick = (reconciled: boolean) => {
+      untracked(run)
+      state.write({ delay, started: now(), progress: 0, reconcile: state.read().reconcile && !reconciled, done: once })
+    }
+    state.write({ delay, started: t, progress: 0, reconcile: true, done: false })
+    if (progress >= 1) {
+      tick(false)
+      if (once) return
+    }
+    let first = progress > 0 && progress < 1 ? (1 - progress) * delay : null
+    return arm(schedule, delay, first, once, tick)
+  }
+  undefined
+}
+
+export fn createTimeoutLoop(run: VoidFunction, timeout: TimeoutSource) {
+  fixed = managedTimer(run, timeout, interval)
+  source current: Delay := peek(milliseconds(timeout))
+  delay = current === false ? milliseconds(timeout) : current
+  effect (delay) {
+    if (fixed || $0 === false) return
+    return arm(interval, $0, null, false, () => {
+      run()
+      current := milliseconds(timeout)
+    })
+  }
+  undefined
+}
+
+// Reading tick makes the calculation depend on the clock and on whatever
+// sample() itself reads. Returning the derived accessor preserves custom equals.
+fn poll<T>(sample: (prev: T | undefined) => T, previous: T | undefined, initial: T | undefined, tick: number): T =>
+  sample(previous === undefined ? initial : previous)
+
+export fn createPolled<T>(sample: (prev: T | undefined) => T, timeout: TimeoutSource, initial?: T, options?: import("solid-js").SignalOptions<T>) {
+  source ticks := 0
+  read = derived((prev: T | undefined) => poll(sample, prev, initial, ticks), options)
+  action advance() { ticks := n => n + 1 }
+  timer = createTimer(advance, timeout, interval)
+  read
+}
+
+export fn createIntervalCounter(timeout: TimeoutSource, options?: import("solid-js").SignalOptions<number>) {
+  counter = createPolled<number>((prev) => (prev ?? -1) + 1, timeout, -1, options)
+  counter
+}
+
+// The pausable clock is an immediate state machine. Every command operates
+// on the preceding command's result, including several commands in one task.
+export type PausableDelay = Delay | (() => Delay)
+export type PausableTimerOptions = { autoStart?: boolean; pauseWhenHidden?: boolean }
+export type PausableTimer = {
+  start: VoidFunction
+  pause: VoidFunction
+  resume: VoidFunction
+  stop: VoidFunction
+  clear: VoidFunction
+  reset: VoidFunction
+  setDelay: (delay: Delay) => void
+  remaining: () => number
+  isActive: () => boolean
+  isPaused: () => boolean
+}
+export type ReactivePausableTimer = Omit<PausableTimer, "setDelay">
+type Countdown = { phase: string; total: number; left: number; started: number; hidden: boolean }
+
+fn duration(delay: Delay): number => delay !== false && delay >= 0 && finite(delay) ? delay : neverTime
+fn idle(total: number): Countdown => { phase: "idle", total, left: total, started: 0, hidden: false }
+fn positive(n: number): number => n > 0 ? n : 0
+fn remaining(s: Countdown, t: number): number =>
+  s.phase === "running" ? positive(s.left - (t - s.started)) : s.left
+fn scale(s: Countdown, t: number, total: number): number =>
+  s.phase === "idle" || !finite(total) || !finite(s.total) ? total :
+    s.total === 0 ? 0 : remaining(s, t) / s.total * total
+fn resized(s: Countdown, t: number, total: number): Countdown =>
+  total === s.total ? s : { ...s, started: t, total, left: scale(s, t, total) }
+fn pause(s: Countdown, t: number, hidden: boolean): Countdown =>
+  s.phase === "running" ? { ...s, phase: "paused", left: remaining(s, t), hidden } :
+    !hidden && s.hidden ? { ...s, hidden: false } : s
+fn resume(s: Countdown, t: number, visible: boolean): Countdown =>
+  s.phase === "paused" && (!visible || s.hidden) ? { ...s, phase: "running", started: t, hidden: false } : s
+
+fn transition(s: Countdown, command: string, t: number, next: Delay): Countdown =>
+  command === "delay" ? resized(s, t, duration(next)) :
+  command === "start" ? { ...idle(s.total), phase: "running", started: t } :
+  command === "stop" ? idle(s.total) :
+  command === "reset" ? { ...s, left: s.total, started: t } :
+  command === "fire" ? { ...idle(s.total), left: 0 } :
+  command === "hide" || command === "pause" ? pause(s, t, command === "hide") :
+  resume(s, t, command === "show")
+
+export fn makePausableTimer(run: VoidFunction, delay: Delay) {
+  controls = countdown(run, idle(duration(delay)), transition, remaining, undefined)
+  controls
+}
+
+export fn createPausableTimer(run: VoidFunction, timeout: PausableDelay, options?: PausableTimerOptions) {
+  controls = countdown(run, idle(duration(peek(readDelay(timeout)))), transition, remaining, options ?? {})
+  effect (milliseconds(timeout)) { controls.setDelay($0) }
+  { start: controls.start, pause: controls.pause, resume: controls.resume, reset: controls.reset,
+    stop: controls.stop, clear: controls.clear, remaining: controls.remaining,
+    isActive: controls.isActive, isPaused: controls.isPaused }
+}

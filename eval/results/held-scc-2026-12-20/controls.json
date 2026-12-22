@@ -1,0 +1,86 @@
+{
+  "total": 1786,
+  "printed": 26,
+  "groups": {
+    "stores": {
+      "cases": 270,
+      "accepted": 54,
+      "codes": {
+        "REGION_ESCAPE": 216
+      }
+    },
+    "sameRegion": {
+      "cases": 270,
+      "accepted": 270,
+      "codes": {}
+    },
+    "instances": {
+      "cases": 32,
+      "accepted": 18,
+      "codes": {
+        "REGION_ESCAPE": 14
+      }
+    },
+    "forwarded": {
+      "cases": 20,
+      "accepted": 10,
+      "codes": {
+        "REGION_ESCAPE": 10
+      }
+    },
+    "provider": {
+      "cases": 8,
+      "accepted": 3,
+      "codes": {
+        "CONTEXT_NOT_FOUND": 4,
+        "REGION_ESCAPE": 2
+      }
+    },
+    "aliasCycles": {
+      "cases": 968,
+      "accepted": 968,
+      "codes": {}
+    },
+    "substitutions": {
+      "cases": 8,
+      "accepted": 8,
+      "codes": {}
+    },
+    "stars": {
+      "cases": 60,
+      "accepted": 60,
+      "codes": {}
+    },
+    "renders": {
+      "cases": 48,
+      "accepted": 16,
+      "codes": {
+        "RENDERS_ESCAPES": 32
+      }
+    },
+    "resultMode": {
+      "cases": 64,
+      "accepted": 48,
+      "codes": {
+        "REGION_ESCAPE": 16
+      }
+    },
+    "foreignViews": {
+      "cases": 6,
+      "accepted": 6,
+      "codes": {}
+    },
+    "interfaces": {
+      "cases": 6,
+      "accepted": 6,
+      "codes": {}
+    },
+    "printed": {
+      "cases": 26,
+      "accepted": 14,
+      "codes": {
+        "REGION_ESCAPE": 12
+      }
+    }
+  }
+}

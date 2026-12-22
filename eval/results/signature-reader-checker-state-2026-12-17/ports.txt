@@ -1,0 +1,7 @@
+port-formisch exit 0 23s |    Duration  795ms (transform 405ms, setup 61ms, import 447ms, tests 12ms, environment 172ms)
+port-kobalte exit 0 31s | hydrate passed
+port-solid-primitives exit 0 136s | ✓ solid-primitives installed consumer, SSR, hydration, client render, actions and cleanup
+port-ui-sdk exit 0 100s | ✓ viewport, SSR and hydration and cleanup match @ui-sdk/solid
+port-tanstack-solid-query exit 0 20s | ✓ JS adapter returns the explicit and provided client by identity
+port-tanstack-solid-router exit 0 134s | catch-boundary: 4 groups pass (upstream CatchBoundary on Solid at the pin)
+port-tracker exit 0 58s | tracker: all checks pass

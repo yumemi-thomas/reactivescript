@@ -1,0 +1,1292 @@
+[
+ {
+  "group": "nest",
+  "id": "nested closures 61 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "11.9",
+  "crate": {
+   "ms": 39,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 67
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested closures 62 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.9",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested closures 200",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.9",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested closures 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.9",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested closures 3000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.9",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested closures, nothing written 61 (the limit)",
+  "want": "accepted",
+  "load": "11.9",
+  "crate": {
+   "ms": 37,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 63
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested closures, nothing written 62 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.9",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested closures, nothing written 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.4",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "returned closures 83 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "11.4",
+  "crate": {
+   "ms": 956,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 1139
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "returned closures 84 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.4",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "returned closures 100",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.4",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "returned closures 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.4",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "returned closures, never called 83 (the limit)",
+  "want": "accepted",
+  "load": "11.4",
+  "crate": {
+   "ms": 855,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 1076
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "returned closures, never called 84 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.4",
+  "crate": {
+   "ms": 4,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "returned closures, never called 100",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.4",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "returned closures, never called 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.4",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested arrays 125 (the limit)",
+  "want": "accepted",
+  "load": "12.0",
+  "crate": {
+   "ms": 11,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 27
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested arrays 126 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 9,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested arrays 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 12,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested arrays 5000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 9,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested parentheses 125 (the limit)",
+  "want": "accepted",
+  "load": "12.0",
+  "crate": {
+   "ms": 10,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 21
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested parentheses 126 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 8,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested parentheses 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 9,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested parentheses 5000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 10,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "a sum 251 (the limit)",
+  "want": "accepted",
+  "load": "12.0",
+  "crate": {
+   "ms": 7,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 31
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "a sum 252 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 8,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "a sum 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 8,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "a sum 5000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 8,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested choices 250 (the limit)",
+  "want": "accepted",
+  "load": "12.0",
+  "crate": {
+   "ms": 18,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 29
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested choices 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 4,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 3
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested choices 500",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 3
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested choices 2000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 3
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested ifs 124 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "12.0",
+  "crate": {
+   "ms": 6,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 24
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested ifs 125 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 3
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested ifs 300",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 3
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested ifs 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 4,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 3
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "else-if chain 248 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "12.0",
+  "crate": {
+   "ms": 14,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 51
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "else-if chain 249 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 4,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 5
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "else-if chain 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 4,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 5
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested statement closures 41 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "12.0",
+  "crate": {
+   "ms": 9,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 37
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested statement closures 42 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested statement closures 300",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested statement closures 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 4,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested records 125 (the limit)",
+  "want": "accepted",
+  "load": "12.0",
+  "crate": {
+   "ms": 5,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 23
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested records 126 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested records 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "member chain 250 (the limit)",
+  "want": "accepted",
+  "load": "12.0",
+  "crate": {
+   "ms": 12,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 31
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "member chain 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "member chain 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "call chain 250 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "11.5",
+  "crate": {
+   "ms": 119,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 170
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "call chain 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "call chain 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "prefix chain 250 (the limit)",
+  "want": "accepted",
+  "load": "11.5",
+  "crate": {
+   "ms": 4,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 22
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "prefix chain 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "prefix chain 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested markup 255 (the limit)",
+  "want": "accepted",
+  "load": "11.5",
+  "crate": {
+   "ms": 6,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 9
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested markup 256 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested markup 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested patterns 251 (the limit)",
+  "want": "accepted",
+  "load": "11.5",
+  "crate": {
+   "ms": 17,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 31
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested patterns 252 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested patterns 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "sums in parentheses 83 (the limit)",
+  "want": "accepted",
+  "load": "11.5",
+  "crate": {
+   "ms": 5,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 22
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "sums in parentheses 84 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "sums in parentheses 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "typed arrows 250 (the limit)",
+  "want": "accepted",
+  "load": "11.5",
+  "crate": {
+   "ms": 24,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 78
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "typed arrows 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "typed arrows 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 3,
+   "verdict": "NESTING_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "NESTING_TOO_DEEP",
+   "ms": 2
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 16",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "11.5",
+  "crate": {
+   "ms": 8,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 35
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 32",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "11.5",
+  "crate": {
+   "ms": 21,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 54
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 64",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "11.5",
+  "crate": {
+   "ms": 74,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 133
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 128",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "11.5",
+  "crate": {
+   "ms": 262,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 338
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 129",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 8,
+   "verdict": "ANALYSIS_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "ANALYSIS_TOO_DEEP",
+   "ms": 27
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 400",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 14,
+   "verdict": "ANALYSIS_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "ANALYSIS_TOO_DEEP",
+   "ms": 39
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 1000",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 31,
+   "verdict": "ANALYSIS_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "ANALYSIS_TOO_DEEP",
+   "ms": 61
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 3000",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 84,
+   "verdict": "ANALYSIS_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "ANALYSIS_TOO_DEEP",
+   "ms": 114
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 10000",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "11.5",
+  "crate": {
+   "ms": 281,
+   "verdict": "ANALYSIS_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "ANALYSIS_TOO_DEEP",
+   "ms": 279
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 128, ignored",
+  "want": "accepted",
+  "load": "11.0",
+  "crate": {
+   "ms": 67,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 101
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 30",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "11.0",
+  "crate": {
+   "ms": 51,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 91
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 84",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "11.0",
+  "crate": {
+   "ms": 909,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 489
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 85",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "11.0",
+  "crate": {
+   "ms": 544,
+   "verdict": "ANALYSIS_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "ANALYSIS_TOO_DEEP",
+   "ms": 355
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 200",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "11.0",
+  "crate": {
+   "ms": 592,
+   "verdict": "ANALYSIS_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "ANALYSIS_TOO_DEEP",
+   "ms": 367
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 1000",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "11.0",
+  "crate": {
+   "ms": 653,
+   "verdict": "ANALYSIS_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "ANALYSIS_TOO_DEEP",
+   "ms": 458
+  },
+  "ok": true
+ },
+ {
+  "group": "cost",
+  "id": "records 64 deep",
+  "want": "accepted",
+  "load": "10.7",
+  "crate": {
+   "ms": 126,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 445
+  },
+  "ok": true
+ },
+ {
+  "group": "cost",
+  "id": "records 127 deep",
+  "want": "accepted",
+  "load": "10.7",
+  "crate": {
+   "ms": 343,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 1652
+  },
+  "ok": true
+ },
+ {
+  "group": "cost",
+  "id": "records 128 deep",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "10.7",
+  "crate": {
+   "ms": 315,
+   "verdict": "ANALYSIS_TOO_DEEP"
+  },
+  "ref": {
+   "verdict": "ANALYSIS_TOO_DEEP",
+   "ms": 1263
+  },
+  "ok": true
+ },
+ {
+  "group": "cost",
+  "id": "copies 14 deep",
+  "want": "accepted",
+  "load": "10.3",
+  "crate": {
+   "ms": 7,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 23
+  },
+  "ok": true
+ }
+]

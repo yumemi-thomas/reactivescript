@@ -1,0 +1,70 @@
+--- a/compiler/Cargo.toml
++++ b/compiler/Cargo.toml
+@@ -27,17 +27,17 @@
+ serde_json = { version = "1", features = ["preserve_order"] }
+ # CP-1b: Solid's compiler, at the commit ref/ runs on (ref/SOLID_NEXT), and the Oxc release it is built against (CP-1c:
+ # the program crosses the seam, so the versions must match)
+-solidjs-compiler = { git = "https://github.com/solidjs/solid", rev = "c6b68980dfd19825eb7e5a072a4fd91ce436ace1", default-features = false }
+-oxc_allocator = "0.144"
+-oxc_ast = "0.144"
+-oxc_span = "0.144"
+-oxc_sourcemap = "8.1"
+-oxc_syntax = "0.144"
+-napi = { version = "=3.12.1", default-features = false, features = ["napi4"], optional = true }
+-napi-derive = { version = "=3.6.3", optional = true }
++solidjs-compiler = { git = "https://github.com/solid-toolchain/solid-toolchain", rev = "7a24024334c6ba4288a1971ceb91135dd4c79a38", default-features = false }
++oxc_allocator = "0.162"
++oxc_ast = "0.162"
++oxc_span = "0.162"
++oxc_sourcemap = "11.0"
++oxc_syntax = "0.162"
++napi = { version = "3.12", default-features = false, features = ["napi4"], optional = true }
++napi-derive = { version = "3.6", optional = true }
+ 
+ [build-dependencies]
+-napi-build = "=2.4.1"   # held with napi and napi-derive: the WASI build's emnapi setup (build.rs) is written for this set
++napi-build = "2.7"   # held with napi and napi-derive: the WASI build's emnapi setup (build.rs) is written for this set
+ 
+ [profile.release]
+ debug = false
+--- a/compiler/src/oxc.rs
++++ b/compiler/src/oxc.rs
+@@ -18,7 +18,6 @@
+ use oxc_ast::ast::*;
+ use oxc_ast::builder::AstBuilder;
+ use oxc_span::{GetSpanMut, SourceType, Span, SPAN};
+-use oxc_syntax::number::NumberBase;
+ use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, LogicalOperator, UnaryOperator};
+ 
+ pub struct Build<'a> {
+@@ -92,7 +91,7 @@
+             Pat::Id(n) => BindingPattern::new_binding_identifier(SPAN, self.s(n), &self.b),
+             Pat::Arr(ns) => BindingPattern::new_array_pattern(
+                 SPAN,
+-                self.vec(ns.iter().map(|n| Some(BindingPattern::new_binding_identifier(SPAN, self.s(n), &self.b)))),
++                self.vec(ns.iter().map(|n| ArrayPatternElement::from(BindingPattern::new_binding_identifier(SPAN, self.s(n), &self.b)))),
+                 None,
+                 &self.b,
+             ),
+@@ -281,7 +280,7 @@
+         match e {
+             E::Id(n) => Expression::new_identifier(SPAN, self.s(n), b),
+             E::Str(s) => Expression::new_string_literal(SPAN, self.s(s), None, b),
+-            E::Num(n) => Expression::new_numeric_literal(SPAN, *n, None, NumberBase::Decimal, b),
++            E::Num(n) => Expression::new_numeric_literal(SPAN, *n, None, b),
+             E::Bool(v) => Expression::new_boolean_literal(SPAN, *v, b),
+             E::Null => Expression::new_null_literal(SPAN, b),
+             E::Member(..) | E::Index(..) | E::Call(..) => self.link(e),
+@@ -345,10 +344,10 @@
+                     Prop::Kv(k, v) => {
+                         let key = match k {
+                             Key::Ident(n) => PropertyKey::new_static_identifier(SPAN, self.s(n), b),
+-                            Key::Str(s) => PropertyKey::new_string_literal(SPAN, self.s(s), None, b),
++                            Key::Str(s) => PropertyKey::new_static_string_literal(SPAN, self.s(s), None, b),
+                             Key::Computed(e) => PropertyKey::from(self.expr(e)),
+                         };
+-                        ObjectPropertyKind::new_object_property(SPAN, PropertyKind::Init, key, self.expr(v), false, false, matches!(k, Key::Computed(_)), b)
++                        ObjectPropertyKind::new_object_property(SPAN, key, self.expr(v), false, b)
+                     }
+                     Prop::Spread(x) => ObjectPropertyKind::new_spread_property(SPAN, self.expr(x), b),
+                 })),

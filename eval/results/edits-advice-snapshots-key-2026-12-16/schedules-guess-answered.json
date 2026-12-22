@@ -1,0 +1,925 @@
+{
+ "seeds": 1000,
+ "first": 1,
+ "build": "development",
+ "seconds": 2.37,
+ "sum": {
+  "steps": 41993,
+  "held": 19512,
+  "hungSaves": 0,
+  "hungReads": 0,
+  "refused": 4271,
+  "accepted": 4774,
+  "failedReads": 851,
+  "aheadOfServer": 10717,
+  "refusedShown": 3799,
+  "failureHidden": 0,
+  "restWrong": 8
+ },
+ "program": "guess",
+ "wrongSchedules": 995,
+ "wrong": [
+  {
+   "seed": 1,
+   "wrong": [
+    {
+     "step": 12,
+     "what": "start 1 add n1",
+     "got": "a=a b=b c=cx n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 24,
+     "what": "start 6 state n2",
+     "got": "",
+     "bad": [
+      "rows moved while a list was out: n2=n2r3x"
+     ]
+    },
+    {
+     "step": 25,
+     "what": "refused 6",
+     "got": "",
+     "bad": [
+      "rows moved while a list was out: n2=n2r3x"
+     ]
+    },
+    {
+     "step": 26,
+     "what": "refused 4",
+     "got": "",
+     "bad": [
+      "rows moved while a list was out: n2=n2r3x"
+     ]
+    },
+    {
+     "step": 27,
+     "what": "accepted 5",
+     "got": "",
+     "bad": [
+      "rows moved while a list was out: n2=n2r3x"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "wrong": [
+    {
+     "step": 9,
+     "what": "list open@8",
+     "got": "a=a b=b c=cx n2=n2",
+     "bad": [
+      "rows, want a=a b=b n2=n2"
+     ]
+    },
+    {
+     "step": 15,
+     "what": "list closed@13",
+     "got": "a=a b=br3",
+     "bad": [
+      "rows, want c=cx n4=n4x"
+     ]
+    },
+    {
+     "step": 20,
+     "what": "start 6 add n5",
+     "got": "= =br3 n5=n5",
+     "bad": [
+      "rows, want a=a b=br3 n5=n5",
+      "twice"
+     ]
+    },
+    {
+     "step": 21,
+     "what": "filter all",
+     "got": "= =br3 n5=n5",
+     "bad": [
+      "twice"
+     ]
+    },
+    {
+     "step": 22,
+     "what": "the server takes 6",
+     "got": "= =br3 n5=n5",
+     "bad": [
+      "twice"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 3,
+   "wrong": [
+    {
+     "step": 5,
+     "what": "start 2 remove c",
+     "got": "a=a b=br1",
+     "bad": [
+      "rows moved while a list was out: a=a b=br1 c=cx"
+     ]
+    },
+    {
+     "step": 6,
+     "what": "list closed@4",
+     "got": "a=a b=br1",
+     "bad": [
+      "rows, want "
+     ]
+    },
+    {
+     "step": 7,
+     "what": "the server takes 2",
+     "got": "a=a b=br1",
+     "bad": [
+      "rows, want "
+     ]
+    },
+    {
+     "step": 24,
+     "what": "list all@18",
+     "got": "a=a b=br1",
+     "bad": [
+      "rows, want a=ar3 n2=n2"
+     ]
+    },
+    {
+     "step": 25,
+     "what": "refused 3",
+     "got": "a=a b=br1",
+     "bad": [
+      "rows, want a=ar3 b=br1 n2=n2"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 4,
+   "wrong": [
+    {
+     "step": 11,
+     "what": "refused 4",
+     "got": "",
+     "bad": [
+      "rows, want n2=n2x"
+     ]
+    },
+    {
+     "step": 12,
+     "what": "accepted 3",
+     "got": "",
+     "bad": [
+      "rows, want n2=n2x"
+     ]
+    },
+    {
+     "step": 13,
+     "what": "the server takes 2",
+     "got": "",
+     "bad": [
+      "rows, want n2=n2x"
+     ]
+    },
+    {
+     "step": 14,
+     "what": "refused 5",
+     "got": "",
+     "bad": [
+      "rows, want c=cr1x n2=n2x"
+     ]
+    },
+    {
+     "step": 15,
+     "what": "start 6 add n3",
+     "got": "n3=n3x",
+     "bad": [
+      "rows, want c=cr1x n2=n2x n3=n3x"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 5,
+   "wrong": [
+    {
+     "step": 4,
+     "what": "start 1 rename a",
+     "got": "a=ar1 b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 5,
+     "what": "refused 1",
+     "got": "a=ar1 b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 6,
+     "what": "start 2 add n2",
+     "got": "a=ar1 b=b c=cx n2=n2",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 7,
+     "what": "start 3 rename b",
+     "got": "a=ar1 b=br3 c=cx n2=n2",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 8,
+     "what": "the server takes 2",
+     "got": "a=ar1 b=br3 c=cx n2=n2",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 6,
+   "wrong": [
+    {
+     "step": 20,
+     "what": "list all@18",
+     "got": "b=br4",
+     "bad": [
+      "rows, want b=br3"
+     ]
+    },
+    {
+     "step": 21,
+     "what": "start 7 add n5",
+     "got": "b=br4 n5=n5",
+     "bad": [
+      "rows, want b=br3 n5=n5"
+     ]
+    },
+    {
+     "step": 23,
+     "what": "start 8 rename b",
+     "got": "b=br6 n5=n5",
+     "bad": [
+      "rows moved while a list was out: b=br4 n5=n5"
+     ]
+    },
+    {
+     "step": 24,
+     "what": "reload",
+     "got": "b=br6 n5=n5",
+     "bad": [
+      "rows moved while a list was out: b=br4 n5=n5"
+     ]
+    },
+    {
+     "step": 25,
+     "what": "filter closed",
+     "got": "b=br6 n5=n5",
+     "bad": [
+      "rows moved while a list was out: b=br4 n5=n5"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 7,
+   "wrong": [
+    {
+     "step": 6,
+     "what": "start 1 rename c",
+     "got": "c=cr1x",
+     "bad": [
+      "rows moved while a list was out: c=cx"
+     ]
+    },
+    {
+     "step": 10,
+     "what": "list closed@9",
+     "got": "b=b c=cr1x",
+     "bad": [
+      "rows, want c=cr1x"
+     ]
+    },
+    {
+     "step": 11,
+     "what": "start 3 rename c",
+     "got": "b=b c=cr2x",
+     "bad": [
+      "rows, want c=cr2x"
+     ]
+    },
+    {
+     "step": 12,
+     "what": "start 4 rename c",
+     "got": "b=b c=cr3x",
+     "bad": [
+      "rows, want c=cr3x"
+     ]
+    },
+    {
+     "step": 13,
+     "what": "start 5 add n4",
+     "got": "b=b c=cr3x n4=n4x",
+     "bad": [
+      "rows, want c=cr3x n4=n4x"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 8,
+   "wrong": [
+    {
+     "step": 7,
+     "what": "refused 3",
+     "got": "a=a b=b c=cr3x n2=n2",
+     "bad": [
+      "rows, want a=a b=b c=cx n2=n2"
+     ]
+    },
+    {
+     "step": 12,
+     "what": "start 4 rename a",
+     "got": "a=ar4 b=b",
+     "bad": [
+      "rows moved while a list was out: a=a b=b"
+     ]
+    },
+    {
+     "step": 13,
+     "what": "start 5 rename b",
+     "got": "a=ar4 b=br5",
+     "bad": [
+      "rows moved while a list was out: a=a b=b"
+     ]
+    },
+    {
+     "step": 14,
+     "what": "start 6 add n6",
+     "got": "a=ar4 b=br5",
+     "bad": [
+      "rows moved while a list was out: a=a b=b"
+     ]
+    },
+    {
+     "step": 15,
+     "what": "start 7 rename a",
+     "got": "a=ar7 b=br5",
+     "bad": [
+      "rows moved while a list was out: a=a b=b"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 9,
+   "wrong": [
+    {
+     "step": 4,
+     "what": "start 1 remove a",
+     "got": "b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 5,
+     "what": "reload",
+     "got": "b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 6,
+     "what": "filter all",
+     "got": "b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 7,
+     "what": "list closed@5",
+     "got": "b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 9,
+     "what": "start 2 remove c",
+     "got": "b=b c=cx",
+     "bad": [
+      "rows, want b=b"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 10,
+   "wrong": [
+    {
+     "step": 25,
+     "what": "list closed@20",
+     "got": "UNREAD",
+     "bad": [
+      "rows, want c=cx n2=n2x"
+     ]
+    },
+    {
+     "step": 26,
+     "what": "reload",
+     "got": "UNREAD",
+     "bad": [
+      "rows, want c=cx n2=n2x"
+     ]
+    },
+    {
+     "step": 27,
+     "what": "list closed@22",
+     "got": "UNREAD",
+     "bad": [
+      "rows, want c=cx n2=n2x"
+     ]
+    },
+    {
+     "step": 28,
+     "what": "accepted 1",
+     "got": "UNREAD",
+     "bad": [
+      "rows, want c=cx n2=n2x"
+     ]
+    },
+    {
+     "step": 29,
+     "what": "accepted 2",
+     "got": "UNREAD",
+     "bad": [
+      "rows, want c=cx n2=n2x"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 11,
+   "wrong": [
+    {
+     "step": 10,
+     "what": "start 6 rename n2",
+     "got": "a=ar1 b=b c=c n2=n2r3",
+     "bad": [
+      "rows moved while a list was out: a=ar1 b=b c=c n2=n2"
+     ]
+    },
+    {
+     "step": 11,
+     "what": "start 7 remove c",
+     "got": "a=ar1 b=b c=c n2=n2r3",
+     "bad": [
+      "rows moved while a list was out: a=ar1 b=b c=c n2=n2"
+     ]
+    },
+    {
+     "step": 12,
+     "what": "the server takes 3",
+     "got": "a=ar1 b=b c=c n2=n2r3",
+     "bad": [
+      "rows moved while a list was out: a=ar1 b=b c=c n2=n2"
+     ]
+    },
+    {
+     "step": 13,
+     "what": "accepted 3",
+     "got": "a=ar1 b=b c=c n2=n2r3",
+     "bad": [
+      "rows moved while a list was out: a=ar1 b=b c=c n2=n2"
+     ]
+    },
+    {
+     "step": 14,
+     "what": "accepted 1",
+     "got": "a=ar1 b=b c=c n2=n2r3",
+     "bad": [
+      "rows moved while a list was out: a=ar1 b=b c=c n2=n2"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 12,
+   "wrong": [
+    {
+     "step": 11,
+     "what": "refused 4",
+     "got": "a=a b=b n3=n3r4x n5=n5",
+     "bad": [
+      "rows, want a=a b=b n3=n3x n5=n5"
+     ]
+    },
+    {
+     "step": 12,
+     "what": "accepted 3",
+     "got": "a=a b=b n3=n3r4x n5=n5",
+     "bad": [
+      "rows, want a=a b=b n3=n3x n5=n5"
+     ]
+    },
+    {
+     "step": 13,
+     "what": "start 7 rename n5",
+     "got": "a=a b=b n3=n3r4x n5=n5r6",
+     "bad": [
+      "rows, want a=a b=b n3=n3x n5=n5r6"
+     ]
+    },
+    {
+     "step": 14,
+     "what": "start 8 state n5",
+     "got": "a=a b=b n3=n3r4x n5=n5r6",
+     "bad": [
+      "rows, want a=a b=b n3=n3x n5=n5r6"
+     ]
+    },
+    {
+     "step": 15,
+     "what": "refused 8",
+     "got": "a=a b=b n3=n3r4x n5=n5r6",
+     "bad": [
+      "rows, want a=a b=b n3=n3x n5=n5r6"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 13,
+   "wrong": [
+    {
+     "step": 13,
+     "what": "list open@12",
+     "got": "a=a b=br2",
+     "bad": [
+      "rows, want a=a b=br2 n1=n1"
+     ]
+    },
+    {
+     "step": 14,
+     "what": "start 4 remove a",
+     "got": "b=br2",
+     "bad": [
+      "rows, want b=br2 n1=n1"
+     ]
+    },
+    {
+     "step": 15,
+     "what": "start 5 state b",
+     "got": "b=br2",
+     "bad": [
+      "rows, want b=br2 n1=n1"
+     ]
+    },
+    {
+     "step": 16,
+     "what": "refused 4",
+     "got": "b=br2",
+     "bad": [
+      "rows, want a=a b=br2 n1=n1"
+     ]
+    },
+    {
+     "step": 17,
+     "what": "start 6 state b",
+     "got": "",
+     "bad": [
+      "rows, want a=a n1=n1"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 14,
+   "wrong": [
+    {
+     "step": 8,
+     "what": "start 2 rename a",
+     "got": "a=ar2 b=b c=cx n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx n1=n1x"
+     ]
+    },
+    {
+     "step": 9,
+     "what": "filter open",
+     "got": "a=ar2 b=b c=cx n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx n1=n1x"
+     ]
+    },
+    {
+     "step": 10,
+     "what": "refused 2",
+     "got": "a=ar2 b=b c=cx n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx n1=n1x"
+     ]
+    },
+    {
+     "step": 11,
+     "what": "start 3 rename c",
+     "got": "a=ar2 b=b c=cr3x n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx n1=n1x"
+     ]
+    },
+    {
+     "step": 12,
+     "what": "start 4 state a",
+     "got": "a=ar2 b=b c=cr3x n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx n1=n1x"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 15,
+   "wrong": [
+    {
+     "step": 6,
+     "what": "start 1 rename b",
+     "got": "a=a b=br1",
+     "bad": [
+      "rows moved while a list was out: a=a b=b"
+     ]
+    },
+    {
+     "step": 16,
+     "what": "refused 4",
+     "got": "UNREAD",
+     "bad": [
+      "rows, want a=a b=br1 c=cr2x n3=n3"
+     ]
+    },
+    {
+     "step": 17,
+     "what": "dismiss no4",
+     "got": "UNREAD",
+     "bad": [
+      "rows, want a=a b=br1 c=cr2x n3=n3"
+     ]
+    },
+    {
+     "step": 18,
+     "what": "the server takes 2",
+     "got": "UNREAD",
+     "bad": [
+      "rows, want a=a b=br1 c=cr2x n3=n3"
+     ]
+    },
+    {
+     "step": 19,
+     "what": "accepted 2",
+     "got": "UNREAD",
+     "bad": [
+      "rows, want a=a b=br1 c=cr2x n3=n3"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 16,
+   "wrong": [
+    {
+     "step": 12,
+     "what": "refused 5",
+     "got": "a=a b=b c=cx n1=n1 n2=n2 n3=n3 n4=n4",
+     "bad": [
+      "rows, want a=a b=b c=cx n1=n1 n2=n2 n3=n3"
+     ]
+    },
+    {
+     "step": 13,
+     "what": "start 6 rename n4",
+     "got": "a=a b=b c=cx n1=n1 n2=n2 n3=n3 n4=n4r5",
+     "bad": [
+      "rows, want a=a b=b c=cx n1=n1 n2=n2 n3=n3"
+     ]
+    },
+    {
+     "step": 14,
+     "what": "accepted 4",
+     "got": "a=a b=b c=cx n1=n1 n2=n2 n3=n3 n4=n4r5",
+     "bad": [
+      "rows, want a=a b=b c=cx n1=n1 n2=n2 n3=n3"
+     ]
+    },
+    {
+     "step": 15,
+     "what": "refused 2",
+     "got": "a=a b=b c=cx n1=n1 n2=n2 n3=n3 n4=n4r5",
+     "bad": [
+      "rows, want a=a b=b c=cx n1=n1 n3=n3"
+     ]
+    },
+    {
+     "step": 16,
+     "what": "start 7 rename b",
+     "got": "a=a b=br6 c=cx n1=n1 n2=n2 n3=n3 n4=n4r5",
+     "bad": [
+      "rows, want a=a b=br6 c=cx n1=n1 n3=n3"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 17,
+   "wrong": [
+    {
+     "step": 5,
+     "what": "list closed@4",
+     "got": "a=ax b=b c=cx",
+     "bad": [
+      "rows, want c=cx"
+     ]
+    },
+    {
+     "step": 6,
+     "what": "start 2 remove a",
+     "got": "b=b c=cx",
+     "bad": [
+      "rows, want c=cx"
+     ]
+    },
+    {
+     "step": 7,
+     "what": "the server takes 1",
+     "got": "b=b c=cx",
+     "bad": [
+      "rows, want c=cx"
+     ]
+    },
+    {
+     "step": 14,
+     "what": "start 4 rename b",
+     "got": "b=br2 c=cx",
+     "bad": [
+      "rows moved while a list was out: b=b c=cx"
+     ]
+    },
+    {
+     "step": 15,
+     "what": "start 5 add n3",
+     "got": "b=br2 c=cx",
+     "bad": [
+      "rows moved while a list was out: b=b c=cx"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 18,
+   "wrong": [
+    {
+     "step": 10,
+     "what": "list closed@8",
+     "got": "a=a",
+     "bad": [
+      "rows, want c=cx"
+     ]
+    },
+    {
+     "step": 11,
+     "what": "start 2 remove a",
+     "got": "",
+     "bad": [
+      "rows, want c=cx"
+     ]
+    },
+    {
+     "step": 12,
+     "what": "refused 2",
+     "got": "",
+     "bad": [
+      "rows, want c=cx"
+     ]
+    },
+    {
+     "step": 34,
+     "what": "list closed@30",
+     "got": "a=ar1",
+     "bad": [
+      "rows, want c=cx"
+     ]
+    },
+    {
+     "step": 35,
+     "what": "list closed@32",
+     "got": "a=ar1",
+     "bad": [
+      "rows, want c=cx"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 19,
+   "wrong": [
+    {
+     "step": 4,
+     "what": "start 1 state a",
+     "got": "a=ax b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 5,
+     "what": "refused 1",
+     "got": "a=ax b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 6,
+     "what": "start 2 add n1",
+     "got": "a=ax b=b c=cx n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 7,
+     "what": "start 3 remove n1",
+     "got": "a=ax b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 8,
+     "what": "refused 2",
+     "got": "a=ax b=b c=cx",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 20,
+   "wrong": [
+    {
+     "step": 4,
+     "what": "start 1 add n1",
+     "got": "a=a b=b c=cx n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 5,
+     "what": "start 2 rename b",
+     "got": "a=a b=br2 c=cx n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 6,
+     "what": "start 3 rename c",
+     "got": "a=a b=br2 c=cr3x n1=n1x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 7,
+     "what": "start 4 add n4",
+     "got": "a=a b=br2 c=cr3x n1=n1x n4=n4x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    },
+    {
+     "step": 8,
+     "what": "refused 3",
+     "got": "a=a b=br2 c=cr3x n1=n1x n4=n4x",
+     "bad": [
+      "rows moved while a list was out: a=a b=b c=cx"
+     ]
+    }
+   ]
+  }
+ ],
+ "controls": []
+}

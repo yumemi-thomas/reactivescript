@@ -1,0 +1,2 @@
+export pure fn handler(callback: handler (...args: unknown[]) => void): VoidFunction instantiates
+export pure fn recurring(callback: handler (resume: VoidFunction) => void): VoidFunction instantiates

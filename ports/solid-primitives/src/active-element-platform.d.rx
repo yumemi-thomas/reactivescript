@@ -1,0 +1,2 @@
+export fn capture(target: Element | Window | undefined, change: handler (event: Event) => void): VoidFunction
+export pure fn captureOwned(target: Element | Window | undefined, change: handler (event: Event) => void): VoidFunction instantiates

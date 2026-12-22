@@ -1,0 +1,838 @@
+--- a/compiler/src/check/held.rs
++++ b/compiler/src/check/held.rs
+@@ -624,7 +624,7 @@
+     let before = v.args.len();
+     v.args.retain(|a| a.0 < depth);
+     if v.args.len() < before { v.absorb_opaque(true, false); }
+-    v.runs = std::mem::take(&mut v.runs).map(|(t, a, m)| (opaque_args(t, depth), a.map(|x| opaque_args(x, depth)), m));
++    v.runs = std::mem::take(&mut v.runs).into_iter().map(|(t, a, m)| (opaque_args(t, depth), a.map(|x| opaque_args(x, depth)), m)).collect();
+     v.answers = std::mem::take(&mut v.answers).into_iter().map(|(t, a, p, w)| (opaque_args(t, depth), a.map(|x| opaque_args(x, depth)), p, w)).collect();
+     v.fields = std::mem::take(&mut v.fields).into_iter().map(|(k, f)| (k, opaque_args(f, depth))).collect();
+     v.result = v.result.take().map(|r| Box::new(opaque_args(*r, depth + 1)));
+--- a/compiler/src/check/mutations.rs
++++ b/compiler/src/check/mutations.rs
+@@ -280,16 +280,7 @@
+         let given: Vec<Value> = if callee.adapters.is_empty() { vec![] } else { args.iter().map(&go).collect() };
+         let mut out = vec![];
+         let mut paths = callee.mutates_at(&given, 8);
+-        // One site, fixed lexical scope and argument owner. Paths form a
+-        // set and each argument reports only its first offending origin.
+-        // A repeat of the entire block adds nothing. In a speculative
+-        // cycle the open set can grow during a callback read, so retain
+-        // the ordered walk there. Confirmation restores it on every read.
+-        let empty = DeferredRuns::default();
+-        let runs = callee.result.as_ref().map_or(&empty, |v| &v.runs);
+-        let mut read = false;
+-        for (j, (target, supplied, mode)) in runs.iter().enumerate() {
+-            if j == runs.period().len() && (!read || self.sharing.replaying() || !self.frames.hit.get()) { break; }
++        for (target, supplied, mode) in callee.result.iter().flat_map(|v| &v.runs) {
+             if *mode == Mode::Opaque { continue; }
+             for (depth, index, path) in &target.args {
+                 let (0, Argument::One(i)) = (*depth, index) else { continue };
+@@ -298,7 +289,6 @@
+                     continue;
+                 }
+                 let Some(cb) = args.get(*i) else { continue };
+-                read = true;
+                 let callback = go(cb).project(path);
+                 let actual = if callback.adapters.is_empty() { vec![] } else { supplied.clone().expand() };
+                 for at in callback.mutates_at(&actual, 8) {
+@@ -639,13 +629,6 @@
+                 assert_eq!(graph.nodes.len(), n);
+                 assert_eq!(graph.rows.len(), n * n);
+                 assert!(c.frames.changes.get_mut().is_empty());
+-                // From f1 the mutator lies behind n-1 double calls.
+-                // The logical budget sees all of them, storage sees one.
+-                let start = Expr::made(ExprKind::Id("f1".into()));
+-                let longest = c.value_of(&start, env);
+-                let runs = &longest.result.as_ref().unwrap().runs;
+-                assert_eq!(runs.len(), 1 << (n - 1));
+-                assert_eq!(runs.period().len(), 1);
+                 // No cached answer may bypass a cut on a later, deeper read.
+                 for _ in 0..INFER_LIMIT - 1 { assert!(c.deeper(&f)); }
+                 assert!(c.frames.graph.get_mut().is_none());
+@@ -653,32 +636,6 @@
+                 assert!(c.depth.cut_at().is_some());
+             }
+         });
+-    }
+-
+-    #[test]
+-    fn repeated_callbacks_project_each_distinct_call_once() {
+-        let sigs = IndexMap::new();
+-        let declarations = IndexMap::new();
+-        let f = Expr::made(ExprKind::Id("forward".into()));
+-        let args = [Expr::made(ExprKind::Id("cb".into()))];
+-        let mut c = Checker::new(Opts { sigs: &sigs, file: None, declarations: &declarations,
+-            generated: None, drafts_advice: None, spa: false, whole: false });
+-        let region = c.region(None, "program", false, None);
+-        let env = c.syms.env(None, region);
+-        let target = Value { args: vec![(0, Argument::One(0), vec![])].into(), ..Value::default() };
+-        let mut runs: DeferredRuns = [7, 8].into_iter().map(|id| {
+-            let actual = Value { origins: vec![(id, false)].into(), ..Value::default() };
+-            (target.clone(), vec![actual].into(), Mode::Sync)
+-        }).collect();
+-        for _ in 0..10 { runs.append_all(runs.clone()); }
+-        let callee = Value { result: Some(Box::new(Value { runs, ..Value::default() })), ..Value::default() };
+-        let reads = Cell::new(0);
+-        let changes = c.changes(&f, &args, env, &callee, None, |_| {
+-            reads.set(reads.get() + 1);
+-            Value { mutates: vec![At::whole(0)].into(), ..Value::default() }
+-        });
+-        assert_eq!(reads.get(), 2);
+-        assert_eq!(changes.iter().map(|m| m.value.origins[0].0).collect::<Vec<_>>(), [7, 8]);
+     }
+ 
+     #[test]
+--- a/compiler/src/check/stands.rs
++++ b/compiler/src/check/stands.rs
+@@ -165,7 +165,7 @@
+         let callee = self.settled(f, env);
+         let Some(r) = callee.result.as_deref() else { return vec![] };
+         let mut out: IndexSet<Vec<String>> = r.answered.iter().chain(&r.handlers).filter(|(j, _)| *j == i).map(|(_, p)| p.clone()).collect();
+-        for (t, ..) in r.runs.period() { for (d, j, p) in &t.args { if *d == 0 && matches!(j, Argument::One(j) if *j == i) { out.insert(p.iter().filter(|k| !k.starts_with("\0repeat:")).cloned().collect()); } } }
++        for (t, ..) in &r.runs { for (d, j, p) in &t.args { if *d == 0 && matches!(j, Argument::One(j) if *j == i) { out.insert(p.iter().filter(|k| !k.starts_with("\0repeat:")).cloned().collect()); } } }
+         out.into_iter().filter(|p| !p.iter().any(|k| k == "()") && self.taken(f, env, i, p).is_none()).collect()
+     }
+     /// R-f-6a: the paths under what stands at `path` of `f`'s argument i that `f` may call, or keep, and leave unhandled.
+--- a/compiler/src/check/types.rs
++++ b/compiler/src/check/types.rs
+@@ -41,8 +41,8 @@
+                             Some((_, runs, h, _)) => {
+                                 self.depth.observe(*h);
+                                 let mut out = runs.clone();
+-                                if mode != Mode::Return && out.period().iter().any(|(_, _, m)| *m == Mode::Return) {
+-                                    for (_, _, m) in out.period_mut() {
++                                if mode != Mode::Return && out.iter().any(|(_, _, m)| *m == Mode::Return) {
++                                    for (_, _, m) in &mut out {
+                                         if *m == Mode::Return { m.clone_from(&mode); }
+                                     }
+                                 }
+--- a/compiler/src/contract.rs
++++ b/compiler/src/contract.rs
+@@ -212,7 +212,7 @@
+                 let (_, cycles) = walk.active.remove(&t).unwrap();
+                 if !cycles.is_empty() {
+                     let routes = format!("\0repeat:{}", serde_json::to_string(&cycles).unwrap());
+-                    for (target, _, _) in &mut out.runs.edit()[start..] {
++                    for (target, _, _) in &mut out.runs[start..] {
+                         target.args[0].2.insert(path.len(), routes.clone());
+                     }
+                 }
+@@ -290,7 +290,7 @@
+ pub(crate) fn js_callback_paths(params: &[Option<String>], aliases: &Aliases) -> Vec<(usize, Vec<String>)> {
+     let Some(contract) = js_call_contract(params, &[], None, aliases) else { return vec![] };
+     let mut paths = Vec::new();
+-    for (target, _, mode) in contract.runs.iter().cloned() {
++    for (target, _, mode) in contract.runs {
+         if mode == Mode::Opaque { continue; }
+         for (_, arg, mut path) in target.args {
+             let Argument::One(index) = arg else { continue };
+--- a/compiler/src/signature.rs
++++ b/compiler/src/signature.rs
+@@ -1131,7 +1131,7 @@
+                             (k < 2 || !matches!(ops[k-2].as_str(), ".slice" | ".toSorted" | ".toReversed" | ".toSpliced" | ".concat" | ".map" | ".filter")) { mutates.push(At::whole(i)); }
+                     }
+                 }
+-                for (target, _, _) in value.runs.iter() {
++                for (target, _, _) in &value.runs {
+                     for (d, arg, path) in &target.args {
+                         if let (0, crate::value::Argument::One(i)) = (*d, arg) {
+                             if path.last().is_some_and(|p| changes(p)) && !path.iter().rev().nth(1).is_some_and(|p| p.starts_with(crate::value::COPY)) { mutates.push(At::whole(*i)); }
+--- a/compiler/src/value.rs
++++ b/compiler/src/value.rs
+@@ -65,84 +65,7 @@
+ #[serde(try_from = "Vec<Actual>")]
+ pub struct Actuals(List<Actual>);
+ 
+-type Run = (Value, Actuals, Mode);
+-
+-/// Forwarding the same ordered block of calls twice need not copy or
+-/// re-substitute it twice. Only fold complete, equal blocks, including
+-/// lexical places, origins, actuals and modes. The signature, equality,
+-/// traversal budgets and any positional edit still see the full sequence.
+-#[derive(Clone, Debug, Default)]
+-pub struct DeferredRuns(Option<Rc<RunBlock>>);
+-#[derive(Clone, Debug)]
+-struct RunBlock { calls: Vec<Run>, copies: usize }
+-
+-impl DeferredRuns {
+-    pub fn period(&self) -> &[Run] { self.0.as_ref().map_or(&[], |b| &b.calls) }
+-    fn copies(&self) -> usize { self.0.as_ref().map_or(1, |b| b.copies) }
+-    pub fn len(&self) -> usize { self.period().len() * self.copies() }
+-    pub fn is_empty(&self) -> bool { self.0.is_none() }
+-    pub fn iter(&self) -> impl Iterator<Item = &Run> {
+-        std::iter::repeat_n(self.period(), self.copies()).flatten()
+-    }
+-    pub fn period_mut(&mut self) -> &mut [Run] {
+-        self.0.as_mut().map_or(&mut [], |b| &mut Rc::make_mut(b).calls)
+-    }
+-    fn repeat(&mut self, n: usize) {
+-        if let Some(b) = &mut self.0 { Rc::make_mut(b).copies *= n; }
+-    }
+-    fn expand(&mut self) {
+-        if self.copies() > 1 { *self = self.iter().cloned().collect(); }
+-    }
+-    pub fn edit(&mut self) -> &mut [Run] {
+-        self.expand();
+-        self.period_mut()
+-    }
+-    pub fn push(&mut self, call: Run) {
+-        self.expand();
+-        if let Some(b) = &mut self.0 { Rc::make_mut(b).calls.push(call); }
+-        else { *self = vec![call].into(); }
+-    }
+-    pub fn append_all(&mut self, other: Self) {
+-        if other.is_empty() { return; }
+-        if self.is_empty() { *self = other; return; }
+-        if self.period() == other.period() {
+-            Rc::make_mut(self.0.as_mut().unwrap()).copies += other.copies();
+-        } else {
+-            self.expand();
+-            Rc::make_mut(self.0.as_mut().unwrap()).calls.extend(other.into_vec());
+-        }
+-    }
+-    fn into_vec(mut self) -> Vec<Run> {
+-        self.expand();
+-        self.0.map(|b| Rc::unwrap_or_clone(b).calls).unwrap_or_default()
+-    }
+-    pub fn map(self, f: impl FnMut(Run) -> Run) -> Self {
+-        let Some(b) = self.0 else { return Self::default() };
+-        let b = Rc::unwrap_or_clone(b);
+-        Self(Some(Rc::new(RunBlock { calls: b.calls.into_iter().map(f).collect(), copies: b.copies })))
+-    }
+-}
+-impl From<Vec<Run>> for DeferredRuns {
+-    fn from(calls: Vec<Run>) -> Self {
+-        Self((!calls.is_empty()).then(|| Rc::new(RunBlock { calls, copies: 1 })))
+-    }
+-}
+-impl FromIterator<Run> for DeferredRuns {
+-    fn from_iter<I: IntoIterator<Item = Run>>(xs: I) -> Self { Vec::from_iter(xs).into() }
+-}
+-impl PartialEq for DeferredRuns {
+-    fn eq(&self, other: &Self) -> bool {
+-        if self.copies() == other.copies() {
+-            matches!((&self.0, &other.0), (Some(a), Some(b)) if Rc::ptr_eq(a, b)) || self.period() == other.period()
+-        } else { self.len() == other.len() && self.iter().eq(other.iter()) }
+-    }
+-}
+-impl Serialize for DeferredRuns {
+-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> { s.collect_seq(self.iter()) }
+-}
+-impl<'de> Deserialize<'de> for DeferredRuns {
+-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> { Vec::deserialize(d).map(Into::into) }
+-}
++pub type DeferredRuns = List<(Value, Actuals, Mode)>;
+ 
+ impl TryFrom<Vec<Actual>> for Actuals {
+     type Error = &'static str;
+@@ -556,7 +479,7 @@
+     pub promise: List<String>, // rejection classes when this value is a promise
+     #[serde(skip_serializing_if = "List::is_empty")]
+     pub adapters: List<(Value, Vec<Value>, Adapter)>,
+-    #[serde(skip_serializing_if = "DeferredRuns::is_empty")]
++    #[serde(skip_serializing_if = "List::is_empty")]
+     pub runs: DeferredRuns,
+     #[serde(skip_serializing_if = "List::is_empty")]
+     pub answers: List<Answer>,
+@@ -644,15 +567,9 @@
+             // table of unrelated commands does not expand a single call.
+             if v.fields.iter().any(|(_, f)| !fits(f, left)) || v.result.as_ref().is_some_and(|r| !r.calls_fit()) { return false; }
+             if calls == 0 { return true; }
+-            {
+-                let before = *left;
+-                if !v.runs.period().iter().all(|(f, a, _)| fits(f, left) && a.unique().all(|x| fits(x, left))) { return false; }
+-                let extra = (before - *left) * (v.runs.copies() - 1);
+-                if extra > *left { return false; }
+-                *left -= extra;
+-            }
+             let mut check = |f: &Value, a: &Actuals| fits(f, left) && a.unique().all(|x| fits(x, left));
+-            v.answers.iter().all(|(f, a, ..)| check(f, a))
++            v.runs.iter().all(|(f, a, _)| check(f, a))
++                && v.answers.iter().all(|(f, a, ..)| check(f, a))
+                 && v.reads.iter().all(|r| match r { Read::Answer(a) => check(&a.0, &a.1), _ => true })
+                 && v.adapters.iter().all(|(f, a, _)| fits(f, left) && a.iter().all(|x| fits(x, left)))
+         }
+@@ -675,7 +592,7 @@
+     /// Whether a part of this value is opaque and `checked`.
+     pub fn some_checked(&self) -> bool {
+         self.checked || self.fields.iter().any(|(_, f)| f.some_checked()) || self.result.as_ref().is_some_and(|r| r.some_checked())
+-            || self.runs.period().iter().any(|(t, a, _)| t.some_checked() || a.unique().any(Self::some_checked)) || self.answers.iter().any(|(t, a, ..)| t.some_checked() || a.unique().any(Self::some_checked))
++            || self.runs.iter().any(|(t, a, _)| t.some_checked() || a.unique().any(Self::some_checked)) || self.answers.iter().any(|(t, a, ..)| t.some_checked() || a.unique().any(Self::some_checked))
+     }
+     /// (2026-12-18, follow-ups 3) this value with no opacity `checked`, at any depth: what a call answers where a type
+     /// argument written there is not data (`holder<any>()`), so that its type parameters are not checked.
+@@ -683,7 +600,7 @@
+         self.checked = false;
+         self.fields = std::mem::take(&mut self.fields).into_iter().map(|(k, f)| (k, f.unchecked())).collect();
+         self.result = self.result.take().map(|r| Box::new(r.unchecked()));
+-        self.runs = std::mem::take(&mut self.runs).map(|(t, a, m)| (t.unchecked(), a.map(Self::unchecked), m));
++        self.runs = std::mem::take(&mut self.runs).into_iter().map(|(t, a, m)| (t.unchecked(), a.map(Self::unchecked), m)).collect();
+         self.answers = std::mem::take(&mut self.answers).into_iter().map(|(t, a, p, w)| (t.unchecked(), a.map(Self::unchecked), p, w)).collect();
+         self.adapters = std::mem::take(&mut self.adapters).into_iter().map(|(t, a, k)| (t.unchecked(), a.into_iter().map(Self::unchecked).collect(), k)).collect();
+         self
+@@ -727,7 +644,7 @@
+             if m.all { for (_, args, ..) in &v.answers { for a in args.unique() { go(a, m, left, f); } } }
+             let Some(r) = &v.result else { return };
+             let run = Met { level: m.level + 1, all: false, runs: true };
+-            for (t, args, mode) in r.runs.iter() {
++            for (t, args, mode) in &r.runs {
+                 if *mode == Mode::Opaque { continue; }
+                 go(t, run, left, f);
+                 if t.opaque || !t.args.is_empty() || !t.answers.is_empty() {
+@@ -1137,7 +1054,7 @@
+         if self.rejecting || (self.effect == Some(Effect::Action) && !self.rejects.is_empty()) { return true; }
+         if fuel == 0 { return false; }
+         // A returned closure can already have a concrete callback substituted.
+-        if self.result.as_ref().is_some_and(|r| r.runs.period().iter().any(|(target, actual, mode)|
++        if self.result.as_ref().is_some_and(|r| r.runs.iter().any(|(target, actual, mode)|
+             matches!(mode, Mode::Return | Mode::Sync) && target.call_rejects(&actual.clone().expand(), fuel - 1)
+         )) { return true; }
+         self.adapters.iter().any(|(held, prefix, kind)| {
+@@ -1372,25 +1289,7 @@
+                 if left.get() > 0 { saved.insert(k, (original, args.clone(), before - left.get())); }
+             }
+         };
+-        let before = left.get();
+-        let original = (budget.is_some() && self.runs.copies() > 1).then(|| self.runs.clone());
+-        for (target, args, _) in self.runs.period_mut() { call(target, args); }
+-        if let Some(original) = original {
+-            // A copy straddling exhaustion can produce a different answer.
+-            // Replay the remaining copies in order in that case.
+-            let cost = before - left.get();
+-            let extra = cost * (original.copies() - 1);
+-            if left.get() > extra {
+-                left.set(left.get() - extra);
+-            } else {
+-                let mut calls = self.runs.period().to_vec();
+-                for (mut t, mut a, m) in original.iter().skip(calls.len()).cloned() {
+-                    call(&mut t, &mut a);
+-                    calls.push((t, a, m));
+-                }
+-                self.runs = calls.into();
+-            }
+-        }
++        for (target, args, _) in &mut self.runs { call(target, args); }
+         for (target, args, _, _) in &mut self.answers { call(target, args); }
+         for r in &mut self.reads {
+             if let Read::Answer(a) = r { call(&mut a.0, &mut a.1); }
+@@ -1407,7 +1306,7 @@
+             if let Argument::Context { context } = arg { map(context); }
+         }
+         self.writes.iter_mut().chain(self.rejects.iter_mut()).chain(self.fails.iter_mut()).chain(self.promise.iter_mut()).for_each(map);
+-        for (_, _, mode) in self.runs.period_mut() {
++        for (_, _, mode) in &mut self.runs {
+             if let Mode::Catch(classes) = mode { classes.iter_mut().for_each(map); }
+         }
+         for r in &mut self.reads { if let Read::Source(k) | Read::Sampled { peek: k } | Read::Watch { watch: k } = r { map(k); } }
+@@ -1450,7 +1349,7 @@
+             cycles: self.cycles.clone(),
+             local: self.local.clone(),
+             adapters: self.adapters.iter().map(|(f, a, k)| (f.callable_part(), a.iter().map(Self::callable_part).collect(), *k)).collect(),
+-            runs: self.runs.clone().map(|(f, a, m)| (f.callable_part(), a.map(|v| v.callable_part()), m)),
++            runs: self.runs.iter().map(|(f, a, m)| (f.callable_part(), a.clone().map(|v| v.callable_part()), m.clone())).collect(),
+             answers: self.answers.iter().map(|(f, a, p, w)| (f.callable_part(), a.clone().map(|v| v.callable_part()), p.clone(), *w)).collect(),
+             ..Self::default()
+         };
+@@ -1501,7 +1400,7 @@
+         }
+         let rest = std::mem::take(&mut self.rest_origins);
+         self.join_copies(rest.into_iter().filter(|(w, m, _)| place(*w, *m)).map(|(_, m, e)| (m, e)).collect());
+-        for (_, args, _) in self.runs.period_mut() {
++        for (_, args, _) in &mut self.runs {
+             for v in args.unique_mut() { *v = std::mem::take(v).shared(place); }
+         }
+         self.fields = std::mem::take(&mut self.fields).into_iter().map(|(k, v)| (k, v.shared(place))).collect();
+@@ -1516,7 +1415,7 @@
+         }
+         for (module, except) in std::mem::take(&mut self.copies) { add_rest(&mut self.rest_origins, (id, module, except)); }
+         // (what the import itself gives is shared whole: a copy's field of the same kind adds nothing)
+-        for (_, args, _) in self.runs.period_mut() {
++        for (_, args, _) in &mut self.runs {
+             for v in args.unique_mut() { *v = std::mem::take(v).localized(id); }
+         }
+         self.fields = std::mem::take(&mut self.fields).into_iter().map(|(k, v)| (k, v.localized(id))).collect();
+@@ -1752,39 +1651,10 @@
+             answer.join(value);
+             effects.join(nested);
+         }
+-        // Nested effects are a stable union except for runs and inputs,
+-        // which concatenate. Opaque calls inspect the preceding output.
+-        if runs.copies() > 1 && !runs.period().iter().any(|r| r.2 == Mode::Opaque) {
+-            let before = budget.get();
+-            let mut block = Self::default();
+-            block.run_callbacks(runs.period().iter().cloned(), &mode, fuel, budget, context);
+-            let extra = (before - budget.get()) * (runs.copies() - 1);
+-            if budget.get() > extra {
+-                budget.set(budget.get() - extra);
+-                block.runs.repeat(runs.copies());
+-                if !block.inputs.is_empty() {
+-                    let inputs = block.inputs.clone();
+-                    for _ in 1..runs.copies() { block.inputs.append_all(inputs.clone()); }
+-                }
+-                effects.join(block);
+-            } else {
+-                effects.join(block);
+-                effects.run_callbacks(runs.iter().skip(runs.period().len()).cloned(), &mode, fuel, budget, context);
+-            }
+-        } else if !runs.is_empty() {
+-            effects.run_callbacks(runs.into_vec(), &mode, fuel, budget, context);
+-        }
+-        if let Mode::Catch(classes) = mode {
+-            effects.fails.retain(|c| !classes.is_empty() && (c == "Error" || !classes.contains(c)));
+-        }
+-        (answer, effects)
+-    }
+-
+-    fn run_callbacks(&mut self, runs: impl IntoIterator<Item = Run>, mode: &Mode, fuel: usize, budget: &std::cell::Cell<usize>, context: &dyn Fn(&str) -> Self) {
+         for (target, actual, usage) in runs {
+             if usage != Mode::Opaque && target.still_deferred(&actual, &[], fuel, budget) {
+                 let usage = if usage == Mode::Return { mode.clone() } else { usage };
+-                self.runs.push((target.target(), actual.normalized(), usage));
++                effects.runs.push((target.target(), actual.normalized(), usage));
+                 continue;
+             }
+             let actual = actual.expand();
+@@ -1801,18 +1671,22 @@
+                 held(&target, &mut refs);
+                 let (answer, nested) = target.invoke_inner(actual.clone(), Mode::Opaque, None, fuel - 1, budget, context);
+                 held(&answer, &mut refs);
+-                self.runs.append_all(nested.runs.map(|(t, a, _)| (t, a, Mode::Opaque)));
++                effects.runs.extend(nested.runs.into_iter().map(|(t, a, _)| (t, a, Mode::Opaque)));
+                 for r in refs {
+                     // This is a possible call, just like the one above. A
+                     // peek changes tracking, never which field is called.
+                     let t = Self { args: vec![r].into(), ..Self::default() }.target();
+-                    if !self.runs.iter().any(|(x, _, m)| *m == Mode::Opaque && *x == t) { self.runs.push((t, Actuals::default(), Mode::Opaque)); }
++                    if !effects.runs.iter().any(|(x, _, m)| *m == Mode::Opaque && *x == t) { effects.runs.push((t, Actuals::default(), Mode::Opaque)); }
+                 }
+                 continue;
+             }
+             let (_, nested) = target.invoke_inner(actual, if usage == Mode::Return { mode.clone() } else { usage }, None, fuel - 1, budget, context);
+-            self.join(nested);
+-        }
++            effects.join(nested);
++        }
++        if let Mode::Catch(classes) = mode {
++            effects.fails.retain(|c| !classes.is_empty() && (c == "Error" || !classes.contains(c)));
++        }
++        (answer, effects)
+     }
+ 
+     /// `ints`: the arguments written out as integers; `len`: how many items `xs` certainly has (`Checker::exact_items`).
+@@ -2019,91 +1893,6 @@
+     }
+     fn deferred(target: Value) -> Value {
+         Value { answers: vec![(target, Actuals::default(), vec![], false)].into(), ..Value::default() }
+-    }
+-
+-    #[test]
+-    fn repeated_blocks_charge_logical_calls_and_substitute_once() {
+-        use std::cell::Cell;
+-        let ctx = Value { args: vec![(0, Argument::Context { context: "a#theme".into() }, vec![])].into(), ..Value::default() };
+-        let mut runs: DeferredRuns = vec![
+-            (ctx, vec![argument(1), argument(1)].into(), Mode::Return),
+-            (argument(0), vec![argument(2), argument(1)].into(), Mode::Sync),
+-        ].into();
+-        let mut n = 2;
+-        while n <= CALL_LIMIT {
+-            let value = Value { runs: runs.clone(), ..Value::default() };
+-            assert_eq!(value.runs.len(), n);
+-            assert_eq!(value.runs.period().len(), 2);
+-            assert!(value.calls_fit());
+-            let visits = Cell::new(0);
+-            let callee = Value { result: Some(Box::new(value)), ..Value::default() };
+-            let budget = Cell::new(CALL_LIMIT * 2);
+-            let (_, effects) = callee.invoke_inner(vec![argument(2), argument(1), argument(0)], Mode::Await,
+-                None, 32, &budget, &|key| {
+-                    assert_eq!(key, "a#theme");
+-                    visits.set(visits.get() + 1);
+-                    argument(3)
+-                });
+-            assert_eq!(visits.get(), 1);
+-            assert_eq!(budget.get(), CALL_LIMIT * 2 - 1 - n);
+-            assert_eq!(effects.runs.len(), n);
+-            assert_eq!(effects.runs.period().len(), 2);
+-            for (i, (target, actual, mode)) in effects.runs.iter().enumerate() {
+-                let even = i % 2 == 0;
+-                assert_eq!(target, &argument(if even { 3 } else { 2 }));
+-                assert_eq!(actual.unique().count(), if even { 1 } else { 2 });
+-                assert_eq!(*mode, if even { Mode::Await } else { Mode::Sync });
+-            }
+-            runs.append_all(runs.clone());
+-            n *= 2;
+-        }
+-        assert!(!Value { runs, ..Value::default() }.calls_fit());
+-    }
+-
+-    #[test]
+-    fn repeated_blocks_match_flat_calls_at_exhaustion() {
+-        use std::cell::Cell;
+-        let captured = Value { origins: vec![(7, false)].into(), owned: true, cleanup: true, ..Value::default() };
+-        let other = Value { origins: vec![(8, false)].into(), ..captured.clone() };
+-        let action = Value { inputs: vec![(9, vec!["x".into()])].into(), awaits: true,
+-            result: Some(Box::new(Value { promise: vec!["E".into()].into(), ..Value::default() })), ..Value::action() };
+-        // Equal public shapes with different lexical origins are distinct.
+-        let one = |v| DeferredRuns::from(vec![(argument(0), Actuals::from(vec![v]), Mode::Sync)]);
+-        let mut separate = one(captured.clone());
+-        separate.append_all(one(other.clone()));
+-        assert_eq!(separate.period().len(), 2);
+-        let mut nested = one(deferred(argument(0)));
+-        nested.repeat(CALL_LIMIT / 2);
+-        assert!(Value { runs: nested.clone(), ..Value::default() }.calls_fit());
+-        nested.append_all(one(deferred(argument(0))));
+-        assert!(!Value { runs: nested, ..Value::default() }.calls_fit());
+-        for mode in [Mode::Return, Mode::Opaque, Mode::Catch(vec!["E".into()])] {
+-            let mut block: DeferredRuns = vec![
+-                (argument(0), vec![deferred(argument(1)), captured.clone(), captured.clone()].into(), mode),
+-                (argument(1), vec![captured.clone(), other.clone()].into(), Mode::Sync),
+-            ].into();
+-            block.append_all(block.clone());
+-            block.append_all(block.clone());
+-            // Wire format omits local origins. Compare that separately
+-            // and keep the original origins in the invocation control.
+-            let flat: DeferredRuns = block.iter().cloned().collect();
+-            let wire = serde_json::to_string(&block).unwrap();
+-            assert_eq!(wire, serde_json::to_string(&flat).unwrap());
+-            assert_eq!(serde_json::from_str::<DeferredRuns>(&wire).unwrap().len(), 8);
+-            assert_eq!(flat.period().len(), 8);
+-            assert_eq!(flat, block);
+-            for fuel in [1, 2, 32] {
+-                for left in 0..=16 {
+-                    let run = |runs| {
+-                        let budget = Cell::new(left);
+-                        let callee = Value { result: Some(Box::new(Value { runs, ..Value::default() })), ..Value::default() };
+-                        let result = callee.invoke_inner(vec![action.clone(), argument(3)], Mode::Await, None, fuel, &budget, &|_| unreachable!());
+-                        (result, budget.get())
+-                    };
+-                    assert_eq!(run(block.clone()), run(flat.clone()), "fuel {fuel}, budget {left}");
+-                }
+-            }
+-        }
+     }
+ 
+     // A use of the same callback result as both arguments is counted
+--- a/ref/src/value.ts
++++ b/ref/src/value.ts
+@@ -10,49 +10,6 @@
+ // the value at an earlier argument position in this call.
+ type Actuals = (Value | number)[];
+ type Run = [Value, Actuals, Mode];
+-// Within inference keep one copy of an exactly repeated, ordered block.
+-// Iteration and publication still expose every logical call. Unlike a
+-// cache, a block never outlives or changes the value that owns it.
+-type Runs = Run[] | Repeated;
+-class Repeated {
+-  readonly block: Run[];
+-  readonly copies: number;
+-  constructor(block: Run[], copies: number) { this.block = block; this.copies = copies; }
+-  get length() { return this.block.length * this.copies; }
+-  *[Symbol.iterator]() { for (let i = 0; i < this.copies; i++) yield* this.block; }
+-  some(test: (r: Run) => unknown) { return this.block.some(test); }
+-  toJSON() { return [...this]; }
+-}
+-export const period = (runs: Runs): Run[] => runs instanceof Repeated ? runs.block : runs;
+-const copies = (runs: Runs) => runs instanceof Repeated ? runs.copies : 1;
+-function repeat(runs: Runs, n: number): Runs {
+-  return n === 1 ? runs : new Repeated(period(runs), copies(runs) * n);
+-}
+-// Values and their tuples are plain data except inputs, which hold
+-// lexical Region identities. Never walk a region or compare it by name.
+-function same(a: unknown, b: unknown): boolean {
+-  if (a === b) return true;
+-  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+-  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i]));
+-  if (Array.isArray(b)) return false;
+-  const x = a as Record<string, unknown>, y = b as Record<string, unknown>;
+-  const keys = Object.keys(x), other = Object.keys(y);
+-  return keys.length === other.length && keys.every((k, i) => k === other[i]
+-    && (k === "inputs" ? x[k] === y[k] : same(x[k], y[k])));
+-}
+-function concatRuns(a?: Runs, b?: Runs): Runs {
+-  if (!a?.length) return Array.isArray(b) ? b.slice() : b ?? [];
+-  if (!b?.length) return Array.isArray(a) ? a.slice() : a;
+-  if (same(period(a), period(b))) return new Repeated(Array.isArray(a) ? a.slice() : a.block, copies(a) + copies(b));
+-  return [...a, ...b];
+-}
+-export function mapRuns(runs: Runs, f: (r: Run) => Run): Runs {
+-  return repeat(period(runs).map(f), copies(runs));
+-}
+-export function appendRun(v: Value, r: Run) {
+-  if (Array.isArray(v.runs)) v.runs.push(r);
+-  else v.runs = [...(v.runs ?? []), r];
+-}
+ export function pack(args: Value[]): Actuals {
+   if (args.length < 2) return args;
+   const seen = new Map<string, number>();
+@@ -118,7 +75,7 @@
+   promise?: string[]; // rejection classes when this value is a promise
+   // Function.prototype operations and the arguments captured by bind.
+   adapters?: [Value, Value[], "call" | "apply" | "bind" | "bound"][];
+-  runs?: Runs;
++  runs?: Run[];
+   answers?: Answer[];
+   // Paths from this record back to the same declared type.
+   cycles?: string[][];
+@@ -198,7 +155,7 @@
+     ...(a.args || b.args ? { args: argsJoin(a.args, b.args) } : {}),
+     ...(a.promise || b.promise ? { promise: union(a.promise, b.promise) } : {}),
+     ...(a.adapters || b.adapters ? { adapters: [...(a.adapters ?? []), ...(b.adapters ?? [])] } : {}),
+-    ...(a.runs || b.runs ? { runs: concatRuns(a.runs, b.runs) } : {}),
++    ...(a.runs || b.runs ? { runs: [...(a.runs ?? []), ...(b.runs ?? [])] } : {}),
+     ...(a.answers || b.answers ? { answers: [...(a.answers ?? []), ...(b.answers ?? [])] } : {}),
+     ...(a.cycles || b.cycles ? { cycles: [...new Map([...(a.cycles ?? []), ...(b.cycles ?? [])].map(p => [JSON.stringify(p), p])).values()] } : {}),
+     ...(fields.size ? { fields: [...fields] } : {}),
+@@ -359,7 +316,7 @@
+   const { checked: _c, ...out } = v;
+   if (out.fields) out.fields = out.fields.map(([k, f]) => [k, unchecked(f)]);
+   if (out.result) out.result = unchecked(out.result);
+-  if (out.runs) out.runs = mapRuns(out.runs, ([t, a, m]) => [unchecked(t), mapActuals(a, unchecked), m]);
++  if (out.runs) out.runs = out.runs.map(([t, a, m]) => [unchecked(t), mapActuals(a, unchecked), m]);
+   if (out.answers) out.answers = out.answers.map(([t, a, p, w]) => [unchecked(t), mapActuals(a, unchecked), p, w]);
+   if (out.adapters) out.adapters = out.adapters.map(([t, a, k]) => [unchecked(t), a.map(unchecked), k]);
+   return out;
+@@ -555,7 +512,7 @@
+     if (v.fields) out.fields = v.fields.map(([k, f]) => [k, bind(f)]);
+     if (v.result) out.result = bind(v.result);
+     if (v.adapters) out.adapters = v.adapters.map(([f, a, m]) => [bind(f), a.map(bind), m]);
+-    if (v.runs) out.runs = mapRuns(v.runs, ([f, a, m]) => [bind(f), mapActuals(a, bind), m]);
++    if (v.runs) out.runs = v.runs.map(([f, a, m]) => [bind(f), mapActuals(a, bind), m]);
+     if (v.answers) out.answers = v.answers.map(([f, a, p, w]) => [bind(f), mapActuals(a, bind), p, w]);
+     return out;
+   };
+@@ -563,7 +520,7 @@
+ }
+ /** Whether a part of this value is opaque and `checked`. The crate's `some_checked`. */
+ export function someChecked(v: Value): boolean {
+-  const calls = [...period(v.runs ?? []), ...(v.answers ?? [])];
++  const calls = [...(v.runs ?? []), ...(v.answers ?? [])];
+   return !!v.checked || (v.fields ?? []).some(([, f]) => someChecked(f)) || !!v.result && someChecked(v.result) || calls.some(([t, a]) => someChecked(t) || a.some(v => typeof v !== "number" && someChecked(v)));
+ }
+ const ANY: string[] = ["*"];
+@@ -723,7 +680,7 @@
+   const move = (x: Value) => shift(x, by, bound);
+   if (v.reads) out.reads = v.reads.map(r => mapRead(r, move, undefined, moved));
+   if (v.adapters) out.adapters = v.adapters.map(([f, a, m]) => [move(f), a.map(move), m]);
+-  if (v.runs) out.runs = mapRuns(v.runs, ([f, a, m]) => [move(f), mapActuals(a, move), m]);
++  if (v.runs) out.runs = v.runs.map(([f, a, m]) => [move(f), mapActuals(a, move), m]);
+   if (v.answers) out.answers = v.answers.map(([f, a, p, wait]) => [move(f), mapActuals(a, move), p, wait]);
+   if (v.fields) out.fields = v.fields.map(([k, f]) => [k, shift(f, by, bound)]);
+   if (v.result) out.result = shift(v.result, by, bound + 1);
+@@ -745,7 +702,7 @@
+   if (v.escapes) out.escapes = [...v.escapes];
+   if (v.args) out.args = v.args;
+   if (v.adapters) out.adapters = v.adapters.map(([f, a, k]) => [callablePart(f), a.map(callablePart), k]);
+-  if (v.runs) out.runs = mapRuns(v.runs, ([f, a, m]) => [callablePart(f), mapActuals(a, callablePart), m]);
++  if (v.runs) out.runs = v.runs.map(([f, a, m]) => [callablePart(f), mapActuals(a, callablePart), m]);
+   if (v.answers) out.answers = v.answers.map(([f, a, p, w]) => [callablePart(f), mapActuals(a, callablePart), p, w]);
+   if (v.cycles) out.cycles = v.cycles;
+   const fields = (v.fields ?? []).map(([k, f]): [string, Value] => [k, callablePart(f)]).filter(([, f]) => !empty(f));
+@@ -769,7 +726,7 @@
+   let out: Value = base;
+   if (v.reads) out.reads = v.reads.map(r => mapRead(r, publicValue));
+   if (v.adapters) out.adapters = v.adapters.map(([f, a, m]) => [publicValue(f), a.map(publicValue), m]);
+-  if (runs) out.runs = Array.from(runs, ([f, a, m]) => [publicValue(f), mapActuals(a, publicValue), m]);
++  if (runs) out.runs = runs.map(([f, a, m]) => [publicValue(f), mapActuals(a, publicValue), m]);
+   if (answers) out.answers = answers.map(([f, a, p, wait]) => [publicValue(f), mapActuals(a, publicValue), p, wait]);
+   for (const [k, f] of fields ?? []) out = join(out, field(k, publicValue(f)));
+   if (result) {
+@@ -784,7 +741,7 @@
+ export function shared(v: Value): Value {
+   const { origins, restOrigins, shares, copies, ...out }: Value = { ...v };
+   let r: Value = { ...out, ...sharesOf(shares, (origins ?? []).map(([, m]) => m), [...(copies ?? []), ...(restOrigins ?? []).map(([, m, e]): [boolean, string[]] => [m, e])]) };
+-  if (r.runs) r.runs = mapRuns(r.runs, ([f, args, m]) => [f, mapActuals(args, shared), m]);
++  if (r.runs) r.runs = r.runs.map(([f, args, m]) => [f, mapActuals(args, shared), m]);
+   if (r.fields) r = { ...r, fields: r.fields.map(([k, f]) => [k, shared(f)]) };
+   if (r.result) r = { ...r, result: shared(r.result) };
+   return r;
+@@ -797,7 +754,7 @@
+   const rest = copies?.map(([m, e]): [string, boolean, string[]] => [text(m), m, e]).filter(([w]) => w);
+   if (at?.length) out.origins = tuples(out.origins, at);
+   if (rest?.length) out.restOrigins = rests(out.restOrigins, rest);
+-  if (out.runs) out.runs = mapRuns(out.runs, ([f, args, m]) => [f, mapActuals(args, a => localized(a, text)), m]);
++  if (out.runs) out.runs = out.runs.map(([f, args, m]) => [f, mapActuals(args, a => localized(a, text)), m]);
+   if (out.fields) out.fields = out.fields.map(([k, f]) => [k, localized(f, text)]);
+   if (out.result) out.result = localized(out.result, text);
+   return out;
+@@ -809,19 +766,7 @@
+   let out: Value = base;
+   const sub = (x: Value) => apply(x, args, depth, fuel, budget, context, tail);
+   if (v.adapters) out.adapters = v.adapters.map(([f, a, m]) => [sub(f), a.map(sub), m]);
+-  if (runs) {
+-    const before = budget.left;
+-    const transform = ([f, a, m]: Run): Run => [sub(f), mapActuals(a, sub), m];
+-    const block = period(runs).map(transform);
+-    const extra = (before - budget.left) * (copies(runs) - 1);
+-    if (budget.left > extra) {
+-      budget.left -= extra;
+-      out.runs = repeat(block, copies(runs));
+-    } else {
+-      for (let i = 1; i < copies(runs); i++) for (const r of period(runs)) block.push(transform(r));
+-      out.runs = block;
+-    }
+-  }
++  if (runs) out.runs = runs.map(([f, a, m]) => [sub(f), mapActuals(a, sub), m]);
+   const resolve = ([f, a, path, wait]: Answer) => {
+     const answer = invoke(sub(f), expand(mapActuals(a, sub)), "return", context, undefined, fuel - 1, budget).answer;
+     return project(wait ? awaited(answer) : answer, path);
+@@ -894,7 +839,7 @@
+ export function callRejects(f: Value, args: Value[], fuel = 8): boolean {
+   if (f.rejecting || f.effect === "action" && !!f.rejects?.length) return true;
+   // A returned closure can already have a concrete callback substituted.
+-  if (fuel) for (const [target, actual, mode] of period(f.result?.runs ?? []))
++  if (fuel) for (const [target, actual, mode] of f.result?.runs ?? [])
+     if ((mode === "return" || mode === "sync") && callRejects(target, expand(actual), fuel - 1)) return true;
+   if (fuel) for (const [held, prefix, kind] of f.adapters ?? []) {
+     const target = kind === "bound" ? held : rethis(held, args[0]);
+@@ -920,14 +865,8 @@
+   const fits = (x: Value): boolean => {
+     const call = ([f, args]: Run | Answer | NonNullable<Value["adapters"]>[number]) =>
+       --left >= 0 && fits(f) && args.every(a => typeof a === "number" || fits(a));
+-    if (x.fields?.some(([, field]) => !fits(field)) || x.result && !callsFit(x.result)) return false;
+-    if (x.runs) {
+-      const before = left;
+-      if (!period(x.runs).every(call)) return false;
+-      left -= (before - left) * (copies(x.runs) - 1);
+-      if (left < 0) return false;
+-    }
+-    return (!x.answers || x.answers.every(call))
++    return (!x.fields || x.fields.every(([, field]) => fits(field))) && (!x.result || callsFit(x.result))
++      && (!x.runs || x.runs.every(call)) && (!x.answers || x.answers.every(call))
+       && (!x.reads || x.reads.every(r => !Array.isArray(r) || r.length !== 4 || call(r)))
+       && (!x.adapters || x.adapters.every(call));
+   };
+@@ -984,43 +923,22 @@
+     answer = join(answer, nested.answer);
+     effects = join(effects, nested.effects);
+   }
+-  if (runs instanceof Repeated && !runs.some(r => r[2] === "opaque")) {
+-    const before = budget.left;
+-    let block = callbacks({}, runs.block);
+-    const extra = (before - budget.left) * (runs.copies - 1);
+-    if (budget.left > extra) {
+-      budget.left -= extra;
+-      // Only inputs and runs concatenate. Joining the other effects
+-      // again also normalizes duplicates in a lone callback's row.
+-      const { runs: calls, inputs, ...facts } = block;
+-      block = join(facts, facts);
+-      if (calls) block.runs = repeat(calls, runs.copies);
+-      if (inputs) block.inputs = Array(runs.copies).fill(inputs).flat();
+-      effects = join(effects, block);
+-    } else {
+-      effects = join(effects, block);
+-      for (let i = 1; i < runs.copies; i++) effects = callbacks(effects, runs.block);
+-    }
+-  } else if (runs) effects = callbacks(effects, runs);
+-  function callbacks(effects: Value, calls: Runs) {
+-    for (const [callee, stored, usage] of calls) {
+-      const actual = expand(stored);
+-      if (usage === "opaque") {
+-        // Only what is still a parameter's crosses on, itself opaque; a parameter's part held anywhere in what the host is
+-        // given (a field, an item, a function's answer) may be called by it too. The crate's same branch.
+-        const held = (v: Value, out: Arg[]) => { out.push(...(v.args ?? [])); for (const [, f] of v.fields ?? []) held(f, out); if (v.result) held(v.result, out); };
+-        const refs: Arg[] = []; held(callee, refs);
+-        const nested = invoke(callee, actual, "opaque", context, undefined, fuel - 1, budget);
+-        held(nested.answer, refs);
+-        const out: Run[] = Array.from(nested.effects.runs ?? [], ([t, a]) => [t, a, "opaque"] as Run);
+-        for (const r of refs) { const t = target({ args: [r] }); if (!out.some(([x, , m]) => m === "opaque" && JSON.stringify(x) === JSON.stringify(t))) out.push([t, [], "opaque"]); }
+-        if (out.length) effects = join(effects, { runs: out });
+-        continue;
+-      }
+-      const nested = invoke(callee, actual, usage === "return" ? mode : usage, context, undefined, fuel - 1, budget);
+-      effects = join(effects, nested.effects);
+-    }
+-    return effects;
++  for (const [callee, stored, usage] of runs ?? []) {
++    const actual = expand(stored);
++    if (usage === "opaque") {
++      // Only what is still a parameter's crosses on, itself opaque; a parameter's part held anywhere in what the host is
++      // given (a field, an item, a function's answer) may be called by it too. The crate's same branch.
++      const held = (v: Value, out: Arg[]) => { out.push(...(v.args ?? [])); for (const [, f] of v.fields ?? []) held(f, out); if (v.result) held(v.result, out); };
++      const refs: Arg[] = []; held(callee, refs);
++      const nested = invoke(callee, actual, "opaque", context, undefined, fuel - 1, budget);
++      held(nested.answer, refs);
++      const out: Run[] = (nested.effects.runs ?? []).map(([t, a]) => [t, a, "opaque"] as Run);
++      for (const r of refs) { const t = target({ args: [r] }); if (!out.some(([x, , m]) => m === "opaque" && JSON.stringify(x) === JSON.stringify(t))) out.push([t, [], "opaque"]); }
++      if (out.length) effects = join(effects, { runs: out });
++      continue;
++    }
++    const nested = invoke(callee, actual, usage === "return" ? mode : usage, context, undefined, fuel - 1, budget);
++    effects = join(effects, nested.effects);
+   }
+   if (typeof mode === "object") {
+     const uncaught = union(effects.fails, answer.promise).filter(c => mode.catch.length && (c === "Error" || !mode.catch.includes(c)));
+@@ -1203,7 +1121,7 @@
+   "result", "shares", "copies", "data"];
+ export function canonical(v: Value): Value {
+   const raw = v as Record<string, unknown>, out: Record<string, unknown> = {};
+-  const calls = (xs: Iterable<unknown>) => Array.from(xs, c => { const [f, a, ...rest] = c as [Value, Actuals, ...unknown[]]; return [canonical(f), mapActuals(a, canonical), ...rest]; });
++  const calls = (xs: unknown[]) => xs.map(c => { const [f, a, ...rest] = c as [Value, Actuals, ...unknown[]]; return [canonical(f), mapActuals(a, canonical), ...rest]; });
+   for (const k of [...PRINTED, ...Object.keys(raw).filter(k => !PRINTED.includes(k))]) {
+     if (!(k in raw) || raw[k] === undefined) continue;
+     const x = raw[k];
+--- a/ref/src/check.ts
++++ b/ref/src/check.ts
+@@ -2818,10 +2818,7 @@
+   private changes(f: Expr, args: Expr[], env: Env, callee: V.Value, depth: number | undefined, go: (x: Expr) => V.Value): Mutation[] {
+     const out: Mutation[] = [];
+     const paths = V.mutatesAt(callee, callee.adapters ? args.map(go) : []);
+-    // Each repeated block here has the same owner, scope, open frames
+-    // and actual arguments. Paths are unioned and only the first
+-    // offending origin of each argument is reported.
+-    for (const [target, stored, mode] of V.period(callee.result?.runs ?? [])) {
++    for (const [target, stored, mode] of callee.result?.runs ?? []) {
+       const supplied = V.expand(stored);
+       if (mode === "opaque") continue;
+       for (const [d, i, path] of target.args ?? []) {
+@@ -5002,7 +4999,7 @@
+       if (!target.args?.some(([d]) => !d)) continue;
+       const actual = args.map(go);
+       if (named && actual.every(V.empty)) continue;
+-      V.appendRun(result, [target, V.pack(actual), waited ? "await" : "sync"]);
++      (result.runs ??= []).push([target, V.pack(actual), waited ? "await" : "sync"]);
+     }
+   }
+   /** C-3, O-4b (2026-12-18, follow-ups 2): what an action of this module answers, as far as calling that goes: what each
+@@ -9827,7 +9824,7 @@
+   if (!marks0) return [undefined, []];
+   const marks = marks0.map(m => m && [m[0], [...m[1]]] as [boolean, string[]]);
+   const refused: [string, boolean][] = [];
+-  const targets: [V.Value, boolean][] = [...V.period(value.runs ?? []).map(r => [r[0], r[2] === "opaque"] as [V.Value, boolean]), ...(value.answers ?? []).map(a => [a[0], false] as [V.Value, boolean]), ...(value.adapters ?? []).map(a => [a[0], false] as [V.Value, boolean])];
++  const targets: [V.Value, boolean][] = [...(value.runs ?? []).map(r => [r[0], r[2] === "opaque"] as [V.Value, boolean]), ...(value.answers ?? []).map(a => [a[0], false] as [V.Value, boolean]), ...(value.adapters ?? []).map(a => [a[0], false] as [V.Value, boolean])];
+   for (const [t, host] of targets) for (const [depth, arg, path] of t.args ?? []) {
+     if (depth !== 0 || typeof arg !== "number") continue;
+     const m = marks[arg]; if (!m) continue;
+@@ -9870,12 +9867,12 @@
+       if (expand(t, path, (body, cycles) => {
+         const start = out.runs?.length ?? 0;
+         visit(i, path, body, expand, sole);
+-        if (cycles.length) for (const [target] of V.period(out.runs ?? []).slice(start))
++        if (cycles.length) for (const [target] of out.runs?.slice(start) ?? [])
+           target.args![0][2].splice(path.length, 0, "\0repeat:" + JSON.stringify(cycles));
+       })) continue;
+       if ((t === "Function" || t === "VoidFunction" || tyFn(t)) && t !== "VoidFunction" && !voidCallback(t) && !has(out.answered, here)) (out.answered ??= []).push(here);   // review P1: a member, part or choice that reads the answer keeps it
+       if (t === "Function" || t === "VoidFunction" || tyFn(t))
+-        V.appendRun(out, [{ args: [[0, i, [...path]]] }, [], tyMembers(jsReturnType(tyStep(t, "call") ?? "", aliases), true).some(m => promisePayload(m) !== undefined) ? { catch: [] } : "sync"]);   // G5: `T | Promise<T>` admits a promise too
++        (out.runs ??= []).push([{ args: [[0, i, [...path]]] }, [], tyMembers(jsReturnType(tyStep(t, "call") ?? "", aliases), true).some(m => promisePayload(m) !== undefined) ? { catch: [] } : "sync"]);   // G5: `T | Promise<T>` admits a promise too
+       else {
+         const parts = splitTop(t, "&");
+         const elem = tyStep(t, "elem");
+@@ -9884,7 +9881,7 @@
+           splitTop(t.slice(1, -1), ",").forEach((item, j) => visit(i, [...path, String(j)], item, expand, true));
+         else if (elem) visit(i, [...path, "*"], elem, expand, true);
+         else if (tyFields(t)?.length) for (const [key, field] of tyFields(t)!) visit(i, [...path, key], field, expand, true);
+-        else if (tyOpaque(t)) V.appendRun(out, [{ args: [[0, i, [...path]]] }, [], "opaque"]);
++        else if (tyOpaque(t)) (out.runs ??= []).push([{ args: [[0, i, [...path]]] }, [], "opaque"]);
+       }
+     }
+   }
+@@ -10170,7 +10167,7 @@
+     if (kept.length < v.args.length) { out.opaque = true; delete out.checked; }
+     if (kept.length) out.args = kept; else delete out.args;
+   }
+-  if (v.runs) out.runs = V.mapRuns(v.runs, ([t, a, m]) => [opaqueArgs(t, depth), V.mapActuals(a, x => opaqueArgs(x, depth)), m]);
++  if (v.runs) out.runs = v.runs.map(([t, a, m]) => [opaqueArgs(t, depth), V.mapActuals(a, x => opaqueArgs(x, depth)), m]);
+   if (v.answers) out.answers = v.answers.map(([t, a, p, w]) => [opaqueArgs(t, depth), V.mapActuals(a, x => opaqueArgs(x, depth)), p, w]);
+   if (v.fields) out.fields = v.fields.map(([k, f]) => [k, opaqueArgs(f, depth)]);
+   if (v.result) out.result = opaqueArgs(v.result, depth + 1);

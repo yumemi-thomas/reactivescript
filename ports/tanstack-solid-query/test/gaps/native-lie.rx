@@ -1,0 +1,7 @@
+// G4, malicious: the importer re-checks the signature's summary, so the unproven handler admits no write.
+import { useLie } from "./native-lie-lib.rx"
+export default component App() {
+  source saved := 0
+  m = useLie({ onDone: (s: string) => { saved := saved + 1 } })
+  <p>{saved}{m.x}</p>
+}

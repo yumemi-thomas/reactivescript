@@ -1,0 +1,7 @@
+{"set":"tracker, its ports and libraries","files":1,"check_ms_before":10.1,"check_ms_now":10.2}
+{"set":"ports: every module","files":200,"check_ms_before":11553.7,"check_ms_now":11777.7}
+{"set":"examples","files":47,"check_ms_before":115.6,"check_ms_now":117}
+{"target":"dom","programs":35,"same":31,"before":272986,"now":273093,"gz_before":63859,"gz_now":63904,"one_side_only":[],"changed":[["examples/todos.rx",29],["examples/notes/data.rx",26],["examples/notes/main.rx",26],["examples/notes/ui.rx",26]]}
+{"target":"ssr","programs":35,"same":31,"before":246082,"now":246189,"gz_before":59838,"gz_now":59884,"one_side_only":[],"changed":[["examples/todos.rx",29],["examples/notes/data.rx",26],["examples/notes/main.rx",26],["examples/notes/ui.rx",26]]}
+{"runtime":"web.js","before":47523,"now":49610,"gz_before":14736,"gz_now":15177}
+{"runtime":"server.js","before":37043,"now":37169,"gz_before":11708,"gz_now":11756}

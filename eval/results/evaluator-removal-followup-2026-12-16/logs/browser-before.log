@@ -1,0 +1,51 @@
+✓ the fault shows: callback: a row's action, untyped: unhandled rejection: refused, refused
+✓ the fault shows: callback: a row's action, typed as a promise: unhandled rejection: refused, refused
+✓ the fault shows: callback: a row's action, typed void: unhandled rejection: refused, refused
+✓ the fault shows: callback: a row's action as the handler: unhandled rejection: refused, refused
+✓ the fault shows: callback: a row's action, from a module: unhandled rejection: refused, refused
+✓ the fault shows: callback: a row's action, from a barrel: unhandled rejection: refused, refused
+✓ runs as meant: callback: a row's action that catches
+✓ runs as meant: callback: a row's action, caught by the component
+✓ the fault shows: callback: a prop given to a helper that answers its call: unhandled rejection: refused, refused
+✓ runs as meant: callback: a prop given to a helper that handles it
+✓ the fault shows: callback: a prop put in a context: unhandled rejection: refused, refused
+✓ runs as meant: callback: an action that catches, put in a context
+✓ the fault shows: callback: every prop given to a JS function typed any: unhandled rejection: refused, refused
+✓ compiled, and harmless at run time: callback: a prop read as a string
+✓ the fault shows: callback: a prop added to a string: unhandled rejection: refused
+✓ the fault shows: callback: a prop called by forEach: unhandled rejection: refused, refused
+✓ the fault shows: callback: a prop found and called: unhandled rejection: refused, refused
+✓ runs as meant: callback: a JS component's prop typed as a promise
+✓ runs as meant: callback: a record a JS declaration says handles it
+✓ the fault shows: callback: a mapped record a callback gives to JS: unhandled rejection: refused, refused
+✓ the fault shows: callback: a mapped record's field a callback gives to JS: unhandled rejection: refused, refused
+✓ the fault shows: callback: a mapped record another map gives to JS: unhandled rejection: refused, refused
+✓ runs as meant: callback: a mapped record a callback gives to what handles it
+✓ runs as meant: callback: a helper that calls itself
+✓ the fault shows: list: a named callback keeps the whole list: shows "a,b", not "a"
+✓ the fault shows: list: a rest callback keeps the whole list: shows "a,b", not "a"
+✓ the fault shows: list: a rest callback gives the whole list to JS: JavaScript's list: a -> a,b
+✓ the fault shows: list: an awaited list is the list: shows "a,b", not "a"
+✓ the fault shows: list: an awaited list is the list, after a pause: shows "a,b", not "a"
+✓ the fault shows: list: an awaited list given to JS: JavaScript's list: a -> a,b
+✓ the fault shows: list: a JS object's own filter: JavaScript's list: z,a -> a,z
+✓ the fault shows: list: a JS object's own filter, at once: JavaScript's list: z,a -> a,z
+✓ the fault shows: list: a JS object's own slice: JavaScript's list: z,a -> a,z
+✓ the fault shows: list: a JS object's own concat: JavaScript's list: z,a -> a,z
+✓ the fault shows: list: an any's forEach may run later: the screen's list:  -> late
+✓ the fault shows: list: an exported fn given JavaScript's list, NonNullable: JavaScript's list: z,a -> a,z
+✓ the fault shows: list: an exported fn given JavaScript's list, Iterable: JavaScript's list: z,a -> a,z
+✓ runs as meant: list: a callback that reads the item only
+✓ runs as meant: list: a callback that reads the whole list
+✓ runs as meant: list: a list filled over an await
+✓ runs as meant: list: a JS object's own sort
+✓ runs as meant: list: a copy of a JS object's own filter
+✓ the fault shows: update: read by an equation: two clicks sent 1 and 1
+✓ the fault shows: update: an equation in the argument: two clicks sent 1 and 1
+✓ the fault shows: update: read by a fn: two clicks sent 1 and 1
+✓ the fault shows: update: read by a local closure: two clicks sent 1 and 1
+✓ the fault shows: update: read by peek: two clicks sent 1 and 1
+✓ the fault shows: update: written by an action: two clicks sent 1 and 1
+✓ runs as meant: update: read by latest
+✓ runs as meant: update: another field
+34 faults shown, 16 valid programs run as meant, 28 refused and not run, 0 failed

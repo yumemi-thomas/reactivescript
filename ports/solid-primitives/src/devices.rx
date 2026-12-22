@@ -1,0 +1,33 @@
+import { tryOnCleanup } from "./utils"
+import { watchDevices, selected } from "./devices-platform.js"
+
+fn equal(previous: MediaDeviceInfo[], next: MediaDeviceInfo[]): boolean =>
+  previous.length === next.length && previous.every(item => next.includes(item))
+
+export fn createDevices() {
+  // Each enumeration is an immutable snapshot. An array initializer creates
+  // a store whose identity stays stable across replacements.
+  source snapshot: MediaDeviceInfo[] | undefined := undefined
+  action publish(next: MediaDeviceInfo[]) { snapshot := next }
+  devices: MediaDeviceInfo[] = snapshot ?? []
+  stop = watchDevices(publish)
+  cleanup = tryOnCleanup(peek(stop))
+  devices
+}
+fn group(kind: MediaDeviceKind) {
+  devices = createDevices()
+  matched = selected(() => devices.filter(device => device.kind === kind), equal)
+  matched
+}
+export fn createMicrophones() {
+  devices = group("audioinput")
+  devices
+}
+export fn createSpeakers() {
+  devices = group("audiooutput")
+  devices
+}
+export fn createCameras() {
+  devices = group("videoinput")
+  devices
+}

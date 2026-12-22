@@ -1,27 +1,98 @@
-# Async in .rx: read this before writing any
+# Async in .rx
 
-This is the one page to read before you write code that talks to a server. The rules it cites are in `spec/`; you
-don't need them to follow it.
+Look things up here. [Write an app](app.md) shows the usual read, save and guess first. The numbers in parentheses are
+rules in `spec/`.
 
-## Rule zero: don't track requests yourself
+## Clearing a draft after a successful submit
 
-Don't write sequence numbers, request ids, "latest token" checks, `if (stillCurrent)` guards, cancellation flags,
-or lists of pending requests. In .rx those are bugs waiting to happen, and they are never needed. The language
-already knows which question is current and which change a write belongs to. If you're reaching for a counter, you
-want one of the moves below.
+Suppose a user ships K/4 from A and stages W/1 in B before the receipt arrives. Success should clear A
+and leave W/1 for the next shipment. If the user stages K/4 again in A, even with identical text, that
+also counts as new cargo. Only the application knows which edits count.
+
+Give each slot a revision. Advance it on every stage and drop, including a drop followed by a re-add.
+Capture the payload and revision together. On success use an updater to compare against the slot being
+written. Define `edit` outside the component and the source and actions inside it.
+
+```rx
+type Slot = { text: string; revision: number }
+fn edit(slot: Slot, text: string): Slot => ({ text, revision: slot.revision + 1 })
+
+source a: Slot := { text: "-", revision: 0 }
+source status := "idle"
+action stage(text: string) { a := x => edit(x, text) }
+action submit() {
+  affects status
+  let sent = a
+  try {
+    await ship(sent.text)
+    a := current => current.revision === sent.revision ? edit(current, "-") : current
+    status := "sent"
+  } catch {
+    status := "failed"
+  }
+}
+```
+
+Disable Submit while `pending? status` or the slot is empty. Keep editing enabled. Check each of several slots in the
+same action. See the [two-slot example](../scenarios/S-action-reconcile.md).
+
+A record held across an `await` is a copy, so `a === sent` misses even without an edit
+([KEPT_IDENTITY](diagnostics.md#kept_identity)). A stable id identifies the slot, and a revision identifies the edit.
+For retries after an uncertain network outcome, the service also needs a way to recognize a repeated submission.
+
+## Closing a view while a save is pending
+
+A save that has started runs to its end when Escape closes its editor, a guess removes its row or the page changes:
+its success, `catch` and `finally` steps still run, and its callbacks can update a parent. What it wrote for the closed
+view stays invisible.
+
+Take the id and the payload before suspending. The live prop can be another entity after the wait, so reading it is
+refused (`PROP_AFTER_AWAIT`). A callback such as `props.saved(id)` can still be called. Inside `{if note { … }}`, a
+closure that runs after the region has closed sees `note` as it last was there. Here the editor shows its own progress with
+`pending? stored`. The parent still gets the outcome if the editor closes.
+
+```rx
+source stored := ""
+saving = pending? stored
+action save() {
+  affects stored
+  let id = props.note.id
+  let body = draft
+  try {
+    await send(id, body)
+    stored := body
+    props.saved(id)
+  } catch (e) {
+    props.failed(id, e.message)
+  }
+}
+```
+
+If the parent must show progress after the editor closes, let the parent own the save and its pending state.
+If the host never settles, the action stays open. Arrange a timeout with the host when that matters.
+
+An action an effect starts, for an autosave say, does not hold a click made later. An event's `preventDefault()` comes before
+the first `await` (`EXPIRED_EVENT_FIELD`).
+
+## When does a request start?
+
+A bound equation runs on mount even if its answer is hidden. Put the `await` in the branch that needs it, as in
+`rows = selected == null ? [] : await fetchRows(selected)`. Delete unused equations, and keep independent fields in
+separate equations or contexts: a record that reads a menu flag and a held page number makes the menu wait too.
 
 ## What lands together, and what waits
 
 Everything one run writes (one handler call, one apply block) lands together, as one **instant** (W-3). An instant
-waits, or is **held**, while anything downstream of it is still loading (H-2). You don't need an `await` for that:
-`page := 2` in a plain handler holds if a fetch reads `page`. An action is the other way in: it keeps its change open
-across its awaits, and the handler that launches it joins it (AC-1). Then every other write in that instant waits
-too, so `open := false; page := 2` closes the menu only when page 2 arrives (S-flush-1).
+waits, or is **held**, while anything downstream of it is still loading (H-2), with or without an `await`:
+`open := false; page := 2` closes the menu only when page 2 arrives, if a fetch reads `page`. An action keeps its change
+open across its awaits, and the handler that launches it joins it (AC-1).
 
-Usually that's right: the screen changes in one frame. When a write must not wait (clear the input you just
-submitted, close a menu, clear an error), give it its own instant: `onFlush(() => { text := "" })` (EF-8). The
-compiler can't tell a reset from a write that should wait with the rest, such as a tab highlight that moves with its
-page, so it's your call. Decide it for each write that sits next to work that loads.
+Each `onFlush` callback is an instant of its own, in the order registered (S-flush-order). An equation or a provision
+that combines two values joins their holds.
+
+Usually that's right: the screen changes in one frame. When a write must not wait (clear the input you just submitted,
+close a menu), give it its own instant with `onFlush` (EF-8). The compiler can't tell a reset from a write that should
+wait with the rest, such as a tab highlight that moves with its page, so it's your call.
 
 ```rx
 // submit a todo: the input clears now, the row shows as a guess until the server answers
@@ -29,6 +100,32 @@ let t = text
 onFlush(() => { text := "" })
 addTodo(t)
 ```
+
+**Actions started together end together.** Two actions that one handler starts, or that two effects or two components
+start after the same change, are one change: none of their plain writes shows until the last one ends. A later click is
+not held by them. When one run starts them, the checker may flag the calls
+([`STARTED_TOGETHER`](diagnostics.md#started_together)). It can't when two components do, since each is right alone. To
+keep them apart:
+
+- **To load, write one equation for each read.** Each shows, or fails, when its own answer arrives, and an old answer is
+  dropped. Give each its own `loading` and `errored`: what one region reads shows as one.
+
+  ```rx
+  component Lane(props: { name: string }) {
+    cards = await fetchCards(props.name)
+    {errored fallback(e) { <p>{e.message}</p> } {
+      {loading fallback { <p>loading</p> } { <ul>{for c in cards { <li>{c.title}</li> }}</ul> }}
+    }}
+  }
+  ```
+
+- **For independent saves, capture each argument before scheduling the call.** For example,
+  `let t = text; onFlush(() => { send(t) }); text := ""` sends the original text. Reading `text` inside
+  `onFlush` would send the cleared value. Each action still commits its own writes together.
+  The starting action's `affects` no longer covers those calls, so its `pending?` can clear while they run.
+
+If both results must appear together, keep the calls in one action or use
+`await Promise.all([take(), put()])` and handle failures together.
 
 ## 1. Reading from the server: an equation
 
@@ -46,38 +143,130 @@ forecast = city == "" ? null : city.length < 3 ? throw TooShort(city) : await fe
   show the fallback again each time a key changes (a new selection, not a refinement), use `loading on(selected)`.
 - An answer read outside the region that loads it (elsewhere on the page, a count, a button's `disabled`) needs a
   value before it lands, or every one of those readers waits with it, and so does every reader of a store over it.
-  Give the answer its value where it's declared, and lay the store over it:
+  Give the answer its value where it's declared: `messages key id = await fetchFolder(name) -> []`. To tell "not
+  loaded" from "empty", keep the answer and lay the store over it:
 
   ```rx
   source folderAns = await fetchFolder(name) -> null           // null until the first answer (R-7)
-  messages key id = folderAns == null ? [] : folderAns         // the store the page reads and the guesses go on
+  messages key id = folderAns ?? []                            // the store the page reads and the guesses go on
   ```
+- **Several questions in one equation**: `cards = await Promise.all(ids.map(id => fetchCard(id)))`. They are asked at
+  once and answer together, in order. The first refusal fails them all, unless each item catches its own:
+  `ids.map(id => loadOrNull(id))` with `fn loadOrNull(id: number) => await fetchCard(id) catch => null`. When `ids`
+  changes, **every** item is asked again, the ones already shown too. For a list that grows, give each row a component
+  with its own equation (`card = await fetchCard(props.id)`), or let the function you call keep its answers. The promises are
+  written there, in the call. For any other way to wait, declare a JS function that takes the list:
+  `export pure fn settled<T>(asks: Promise<T>[]): Promise<Settled<T>[]>`, then `await settled(ids.map(id => fetchCard(id)))`.
+- A `fn` whose body awaits answers later, and reading it is asking: `{load(id)}` and `title={load(id)}` each ask on
+  their own. Inside a closure or in the middle of another `fn` it is refused (`LATER_NOT_LIFTED`): ask in an equation,
+  or give each item a component that asks.
 
-  Its own `loading` region shows while `folderAns == null`; every other reader reads `messages` and never waits.
+### Showing answers as they arrive
+
+One input can ask two questions. To show each answer as soon as it arrives, read `pending? latest x` and `latest x` on
+**that equation**. Use plain reads where the pair must agree.
+
+```rx
+import pure { stock, price } from "warehouse"
+export default component App() {
+  source item := ""
+  units = item === "" ? "-" : (await stock(item) catch => "offline")
+  cost = item === "" ? "-" : (await price(item) catch => "offline")
+  quantity = pending? latest units ? "checking" : latest units
+  amount = pending? latest cost ? "checking" : latest cost
+
+  <label>Item<input value={latest item} onInput={e => { item := e.currentTarget.value }} /></label>
+  <output id="stock">{quantity}</output>
+  <output id="price">{amount}</output>
+  <output id="together">{units}/{cost}</output>
+}
+```
+
+If the price arrives first, it shows while stock still says `checking`. The last output keeps the previous pair until
+both arrive. `pending? cost` would include that wait. `pending? latest cost` tracks the price request itself.
+
+If stock must also **retry independently**, replace the last output with these two lines. A plain read of the pair
+would keep the retry's `affects` active until the whole pair could update.
+
+```rx
+<output id="together">{quantity}/{amount}</output>
+<button disabled={quantity !== "offline"} onClick={() => { affects units; refresh units }}>Retry stock</button>
+```
+
+### When one answer starts the next request
+
+Feed the first answer into the second equation with a **plain read**. Use
+`latest` for display. A request made from `latest item` could use the old
+item while a new lookup is pending.
+
+```rx
+import pure { findItem, warehouse } from "stockroom"
+
+export default component App() {
+  source code := ""
+  item = code === "" ? null : (await findItem(code) catch => null)
+  location = item ? (await warehouse(item.id) catch => null) : "-"
+  checking = pending? latest location
+  looking = pending? latest item
+  shown = latest item
+  result = latest location
+
+  <label>Code<input value={latest code} onInput={e => { code := e.currentTarget.value }} /></label>
+  <output>{looking ? "looking" : shown ? shown.name : (latest code) === "" ? "-" : "missing"}</output>
+  <output>{looking ? "-" : checking ? "checking" : (result ?? "offline")}</output>
+}
+```
+
+Type a code and the outputs read `looking` and `-`. When the item arrives, its name appears beside `checking`. A failed
+lookup shows `missing` and never asks the warehouse. A failed warehouse request keeps the name.
 
 ## 2. Failures: a region where they're read
 
-There are two kinds of failure, and each has one home. A **read** that failed (the server's answer couldn't be
-loaded) is shown by an `errored` region where it's read; nothing else handles it. A **write** that failed is the
-client's own state: a plain source the action's `catch` writes, shown beside the thing it failed on (section 3).
+A **read** that failed is shown by an `errored` region where it's read. A **write** that failed is the client's own
+state: a plain source the action's `catch` writes, shown beside the thing it failed on (section 3).
 
 - `errored fallback(e) { <p>failed: {e.message}</p> } { … }` shows a failure in place of the content under it.
-  Give each answer's readers their own, so one answer's failure never takes down what doesn't read it.
-- **A failure is shown where it's read.** A value that failed is failed for every reader, and derivations over it are
-  plain code: no `catch` inside them. What needs several answers (a row found by searching several
-  lists) fails when any of them fails. Put those readers in an `errored` region of their own, whose fallback says it
-  can't show that part right now, so what reads other answers beside it stays.
-- **A handler reads what its region shows**, the row, the list it is in, its index, and passes them on as plain
-  values. A handler that reads an answer its region doesn't show takes that answer's failure too, and no region can
-  show it there: the read throws. When a write changes more than its own list, it re-asks the answers it can touch
-  (section 3) instead of reading them.
+  Give each answer's readers their own, so one failure never takes down what doesn't read it. What needs several
+  answers fails when any of them fails: put those readers in a region of their own.
+- **A handler reads what its region shows** and passes it on as plain values. One that reads an answer its region
+  doesn't show takes that answer's failure too, and no region can show it there: the read throws.
 - `catch` follows an `await` and nothing else: `await fetchUser(id) catch (e: NotFound) => null` makes that rejection
   the answer. Use it when a rejection means something the page shows as data (missing, empty), not to hide a failure.
+- **A failure the server rendered keeps its message only if you declared its class.** For any other error the fallback
+  shows `Internal Server Error` in production, also after hydration, so that a database error or a path never reaches
+  the page. The same request made in the browser shows its own message. To send one, declare it beside the function:
+  `export error Offline()` and `rejects(Offline)` in its `.d.rx`.
+- **A command that you start and don't await.** With `rejects(…)` in its declaration, dropping its promise is refused
+  (`REJECTION_DROPPED`). With no `rejects(…)`, the check assumes nothing, and a failure is only an unhandled rejection
+  in the console. Declare what your API can refuse.
 - A rule the user breaks (a field left empty) is a value, not a failure: `fn problem(s) => s.name == "" ? "Name is
   required" : ""`, shown next to the field.
-- An answer that means "missing" (`null`) is a failure you declare: `export error NotFound(id: number) => …`, and
+- An answer that means "missing" can be a failure you declare: `export error NotFound(id: number) => …`, and
   `found(await fetchUser(id), id)` with `fn found(it, id) => it == null ? throw NotFound(id) : it`.
 - Retry is `refresh x`. It is quiet (AC-4): the failure stays on screen until the new answer replaces it (H-12).
+
+### Showing a retry in progress
+
+Use `affects` before `refresh` to show that the same question is being asked again.
+
+```rx
+// Visible retry
+import pure { forecast } from "./weather"
+export default component App() {
+  source city: string := ""
+  weather = city === "" ? null : (await forecast(city) catch => "unavailable")
+  waiting = pending? weather
+  <main>
+    <label>City<input value={latest city} onInput={e => { city := e.currentTarget.value }} /></label>
+    <p>{waiting ? "Updating" : weather}</p>
+    <button disabled={waiting || (latest city) === ""}
+      onClick={() => { affects weather; refresh weather }}>Retry</button>
+  </main>
+}
+```
+
+If the service also needs an attempt number, advance it with `attempt := n => n + 1`.
+[Functional updates](diagnostics.md#lost_update) compose across overlapping requests.
 
 ## 3. Writing to the server: an action
 
@@ -87,29 +276,30 @@ export source saveError: string := ""
 
 export action save(next: Profile) {
   guess profile := next        // shows now; reverts by itself if the save fails
-  onFlush(() => { saveError := "" })   // the old error goes now, in its own instant (EF-8)
+  onFlush(() => { saveError := "" })   // the old message goes now, in its own instant (EF-8)
   affects profile                   // `pending? profile` is true until the save ends
   try {
     let answer = await saveProfile(next)
     profile := answer               // the truth
   } catch (e) {
-    saveError := e.message          // lands in the same frame as the revert
-    onFlush(() => { saveError := e.message })   // and stays, if the body failed before its first await
+    saveError := e.message          // the message shows as the guess reverts
   }
 }
 ```
 
-Write the error both ways. A failure after the `await` lands in the action's last instant, with the revert, and the
-`onFlush` run then writes the same value, which changes nothing. A failure before the first `await` (a `throw`, or a
-call that throws) lands in the action's first instant, so the clear above runs after it and would erase it; the second
-`onFlush` runs after the clear, in the same instant (EF-8: one step's callbacks run in call order), and puts it back.
+An action whose `await` rejects ends there: the guess reverts and the message shows in the same frame. If the body can
+throw *before* its first `await`, write the message in an `onFlush` instead, so it runs after the clear (S-flush-2).
 
-A handler can be the action itself, with no keyword: an arrow that writes `guess`, declares `affects`, or both
-writes and awaits is an action (AC-1b). Declare a named `action` when you call it from more than one place.
+A handler can be the action itself, with no keyword: an arrow that writes `guess`, declares `affects`, or both writes and
+awaits is an action (AC-1b). Declare a named `action` when you call it from more than one place.
 
-An action's body is **one change**: every plain write in it, before or after an `await`, is held until the body
-returns (AC-1). That is what makes it safe, and it is why a plain write there doesn't show at once. Pick the write
-by what the screen should do:
+An action catches its own failures, because the handler that starts it does not wait for it. When another action awaits
+it, the inner one may hand a failure on: `action save(next: Profile) rejects(Declined) { … }`, and the caller's
+`try { await save(p) } catch (e: Declined) { … }` handles it. Whoever calls it must await it, or return it, before
+waiting for anything else. A call that drops the promise is [`REJECTION_DROPPED`](diagnostics.md#rejection_dropped).
+
+An action's body is **one change**: every plain write in it is held until the body returns (AC-1). Pick the write by
+what the screen should do:
 
 | You want | Write |
 | --- | --- |
@@ -117,23 +307,39 @@ by what the screen should do:
 | `pending? x` true while the action runs | `affects x` |
 | Land a UI write now and keep it (close a menu, clear a message) | `onFlush(() => { x := v })` (EF-8) |
 | Record the server's answer | `x := answer` after the `await` |
-| Handle a failure | `try { … } catch (e) { … }`: the catch's writes and the revert are one frame (AC-7) |
+| Show why it failed | `try { … } catch (e) { error := e.message }` |
+
+A plain write before the `await` of a declared `action` compiles with advice, `WRITE_BEFORE_AWAIT`: it shows only when
+the work ends. Keep it when it belongs with the answer. Otherwise use `onFlush` or `guess`. The same goes for a write
+beside a prop that starts the work: `onFlush(() => { props.onClose() })`.
+
+### What an action remembers
+
+A parameter or a local is the value it was when the action took it, records and lists included, whatever was written to
+the store meanwhile (SC-2d).
+
+- **Plain data only.** An object with a function or a getter, a class instance, a `Map` or a `Date` stays the live
+  object, so take the field you need: `let title = form.title`.
+- **A copy is not the row.** Compare by id: `rs.filter(r => r.id != row.id)`, not `r != row` (`KEPT_IDENTITY`).
+- **To read the value as it is now**, read the source again after the `await`: `rows[i].title`.
+- A list of 10,000 rows takes about 7 to 20 ms to copy. Pass an id when you don't need the list.
 
 To guess a value a component gets as a prop, guess its own equation of it: `shown = props.title`, then
 `guess shown := t` in the action. A prop itself is read-only (O-4), and the guess shows wherever the child reads `shown`.
 
 ### Guesses go on the answer
 
-There is one shape for a write on server data. The server's answers are the stores the screen reads, and a write
+A guess belongs to its action. The server's answers are the stores the screen reads, and a write
 guesses on them, as the server will make them:
 
 1. **Guess on every store the write shows in.** An edit is a path guess on its row (`guess issues[i].title := t`), at
    an index the handler works out from the screen and passes in. An add, a removal or a move is a function guess on
    each list it changes (`guess open := rs => moved(rs, m)`). A title shown in a list row and in a detail heading is
    two guesses, one on each answer.
-2. **Accepted: re-ask the answers it changed** (`refresh issues`). Its guesses stay until the new answers land (D-34),
-   so the change never blinks out and never shows twice. On a decline re-ask nothing: the guesses revert with the
-   message, in one frame (AC-7).
+2. **Then re-ask every answer you guessed on** (`refresh issues`), after the `try`, accepted or refused. Nothing warns
+   you about a missing `refresh`: the guess leaves with its action and the old answer is back. The guesses stay
+   until the new answers land (D-34), so the change never blinks out and never shows twice. A refusal can mean that the
+   list on screen was out of date, and its message shows with the fresh one.
 3. **A row that wasn't on screen to guess** (the handler's index was -1: a filtered-out row, a list still loading)
    gets the server's answer as a guess after the `await`, until the re-ask lands:
    `if (i < 0) { guess issues := rs => rs.map(x => x.id == r.id ? { ...x, title: r.title } : x) }`.
@@ -149,80 +355,86 @@ export action rename(id: number, title: string, i: number) {    // i: the row's 
     guess detail.title := title
     let r = await renameIssue(id, title)
     if (i < 0) { guess issues := rs => rs.map(x => x.id == r.id ? { ...x, title: r.title } : x) }
-    refresh issues
-    refresh detail
   } catch (e) {
     renameError := e.message
   }
+  refresh issues
+  refresh detail
 }
 ```
 
-- **Don't keep writes in lists of your own laid over the answers.** That shape needs every view to merge every list,
-  and every accept to be written back by hand, and those hand-written writes are where apps go wrong: a row written
-  into the column it was in at the click, a card whose rename is lost, a placeholder shown beside its own row.
-- **A new row** is a placeholder guessed into the list it will join, under a key minted in the handler. With a server
-  id it is inert (no controls, since the server doesn't know it yet) and the re-ask replaces it; a client id the
-  server keeps lets the placeholder be the row.
+- **Don't lay lists of your own over the answers by hand**, and don't keep a list of pending ids with your own revert.
+  Deciding when an accepted write may leave such a list is where apps go wrong. When users write one list again while
+  earlier writes are out, use `createEdits`, below.
+- **A new row** is a placeholder guessed into the list it will join, under a key minted in the handler. It has no
+  controls until the server gives its id, and the re-ask replaces it.
 - **When the server answers a kind of row in several fetches** (one list per status, per folder, per page), each fetch
-  is its own keyed store, row for row in the server's order, so a row shows once. Each list has its own
-  `loading` value and `errored` region (sections 1 and 2), so no fetch holds or fails another. A move guesses the list it leaves
-  and the list it joins. On accept, re-ask **every list the row can be in**, not only the two the handler saw: another
-  write of the same row may have been answered first and moved it elsewhere. Don't work out which list holds it now
-  from the screen (`latest`): a list that hasn't answered yet has no value to read, and the read throws.
-- **Work out positions in the handler and pass them in**: an index, a count, a place in the target, computed from
-  the screen (a snapshot, R-8). An action that reads a value another action guessed and then guesses is one change
-  with that action (H-11, D-33).
-- **After the `await`, take only what is the server's.** A plain write into an answer after the server answered
-  takes its answer and the answer's own value at the write (`x := rs => …`, rows found by id), never a row the handler
-  saw or one read from another source: by then it may have changed, or be held with this write. Pass actions plain
-  values (ids, titles, indexes), not rows. The compiler flags the rest (`STALE_CAPTURE`, AC-1g).
-- **A failure is the client's, not a guess.** A guess reverts when its action ends; a failure must outlast it, so it
-  is a plain source, and a successful retry removes it.
-- **Generate ids on the client** in the handler, before calling the action, so a declined add can be shown again
-  with its retry.
-- **Show that something is in flight**, so a long wait isn't silent: a row flag set by the guess
-  (`guess issues[i].saving := true`), or `pending? issues` with `affects issues`.
+  is its own keyed store with its own `loading` value and `errored` region. A move guesses the list it leaves and the
+  list it joins. Then re-ask **every list the row can be in**: another write of the same row may have moved it.
+- **Work out positions in the handler and pass them in**, with ids, titles and other plain values, not rows (R-8).
+- **After the `await`, take only what is the server's.** A plain write into an answer takes the server's reply and the
+  answer's own value at the write (`x := rs => …`, rows found by id), never a row the handler saw (`STALE_CAPTURE`).
+- **A failure is the client's, not a guess.** It must outlast the action, so it is a plain source.
+- **Show that something is in flight**: `guess issues[i].saving := true`, or `pending? issues` with `affects issues`.
 
 ### When a guess holds
 
-A guess belongs to its action, and the screen it guessed on waits for that action to end. This is the design
-(H-11): the screen is never wrong in between. It shows the guesses, then the truth, in one frame.
+The screen a guess is on waits for its action to end: it shows the guesses, then the truth, in one frame (H-11).
 
-- **Two writes on one slot or one list end together.** Two moves that change one list, or two adds to it, share it:
-  a declined one stays until the other ends. Writes on different rows' paths stay apart.
-- **A new question for a guessed answer waits for the write.** Switching a filter, a selection, or reopening the page
-  re-asks the answer, and the switch holds with the write's action: the screen stays on the old answer until the
-  action ends. Keep the switch and the write in different clicks; don't move the guess off the answer to dodge it.
-- **A guess on a value loading a new question** composes on the previous answer, and the new answer replaces it
-  (D-34), so the change doesn't show until the re-ask lands. Keep the control out until the value is shown (under
-  its `loading` boundary, or `disabled={pending? x}`); the compiler flags a control that can guess while its value
-  loads (`GUESS_WHILE_LOADING`). A control under the boundary is enough, even while a held `loading on(sel)` keeps
-  it on screen. Don't skip a guess because `pending? x` reads `true` in the handler: it is also `true` while a
-  refresh or another write's hold is out (R-9), and a guess skipped there leaves the row unchanged until the server
-  answers.
-- **Don't rebuild guesses by hand** (a plain list of pending ids with your own revert) to end them one by one: it
-  loses the revert and the hold that keep the screen consistent.
+- **Two writes on one list end together.** A declined one stays until the other ends. Writes on different rows' paths
+  stay apart. If your page does this, see the next section.
+- **A new question for a guessed answer waits for the write.** Switching a filter or a selection re-asks the answer, so
+  the switch holds until the action ends. Keep the switch and the write in different clicks.
+- **A guess on a value loading a new question** composes on the previous answer, and the new answer replaces it (D-34).
+  Keep the control under the value's `loading` boundary, or `disabled={pending? x}` (`GUESS_WHILE_LOADING`).
+
+### Several edits out at once
+
+Guesses on one list end together, so a refused edit stays on screen while another is still out. When users can do that,
+keep each edit as data of its own over the newest answer. `createEdits`
+([packages/edits](../packages/edits/README.md), a package you build from this repository) does it:
+
+```rx
+import { createEdits } from "@reactivescript/edits"
+
+edits = createEdits({ key: filter, read: fetchIssues, save: sendChange, apply: changed })
+issues key id = edits.value                       // the newest answer, with every edit still out done to it
+failed key id = edits.failed                      // one entry for each refusal, until it is dismissed
+
+<button onClick={() => { edits.run({ kind: "remove", id }) }}>delete</button>
+```
+
+A refused edit leaves the list at once and shows in `edits.failed`, whatever else is out. An accepted one stays until an
+answer asked after it arrives, so an older answer cannot take it off. If the list cannot be asked again, that is
+`edits.refreshError`: the edit was still saved.
+
+`save` is one function. To choose between two writes, choose in it:
+`fn send(op: Change) => op.join ? joinShift(op.id) : leaveShift(op.id)`, then `save: send`.
+
+A refusal can mean the list on screen is out of date (someone else took the last place). `edits.failed` shows the
+refusal, but the list is not asked again unless you do it: `edits.reload()`, from an action that awaited the edit.
+
+```rx
+action change(op: Change) {
+  try { let ok = await edits.run(op); if (!ok) { edits.reload() } } catch (e) { }
+}
+```
+
+You write `apply(value, op, key)`, one edit done to an answer. It can run on an answer that already has the edit, so say
+where things end up (`open` is now false), not how far they move (`count + 1`), and look rows up by id. Create the edits
+in the component that should still show a failure after an editor has closed. The server must read its own writes: the
+package's README has this and its other limits, and [examples/edits](../examples/edits) is an app on it.
 
 ### Data belongs with its lifetime
 
-In .rx, state is not tied to components: a `source` can be declared in a module, a component or a region, and a
-component only reads and calls what it is given. So give each value one lifetime, and declare it where that lifetime
-is:
+A `source` can be declared in a module, a component or a region. Give each value one lifetime:
 
-- **The app.** What every page shares and that outlives any one of them (the signed-in user, a setting the whole app
-  reads): a module.
-- **The visit.** What a page asks for, its stores and guesses, the writes made on it and their errors, and its
-  inputs: declared in the page's component, asked when the page opens, gone when it closes. Opening the page again
-  starts it as the app starts. A write still out when its page closes changes nothing on the next visit: the page
-  asks the server again.
-- **The screen.** What copies what is shown lives where it is shown, inside the region that shows it. A store a
-  write guesses on is not screen state: a write can outlive the region it was made in (select another item and come
-  back), so the store and its guesses live with the page, keyed by what they belong to, not in a region rebuilt on
-  each selection.
-
-So a page's lists and their actions are declared in the page component, not in a module, and a page that is not
-open asks nothing. Don't move a page's data to a module with a counter that reloads it on each visit: the inputs,
-errors and guesses of the last visit then show on the next.
+- **The app.** What every page shares (the signed-in user, a setting the whole app reads): a module.
+- **The visit.** What a page asks for, its guesses, the writes made on it, their errors, and its inputs: the page's
+  component, asked when the page opens, gone when it closes. Don't move them to a module with a counter that reloads
+  them on each visit: the last visit's inputs and errors then show on the next.
+- **The screen.** What copies what is shown: the region that shows it. A store a write guesses on is not screen state,
+  since the write can outlive the region. It lives with the page.
 
 - **A write whose answer is the new value** (a save that returns the saved settings) writes that answer and re-asks
   nothing.
@@ -232,14 +444,16 @@ errors and guesses of the last visit then show on the next.
 
 ## 4. Things that look like bugs and aren't
 
-- **A plain write in an action doesn't show until the server answers.** That's the hold. Use `guess` or
-  `onFlush` (the table above). Don't move the code into a plain handler to escape it.
-- **A declined row guess stays until another action's re-ask lands.** While an action's `refresh` of the list is
-  in flight, the list's rows wait for that action (H-11), declined guesses included. That's by design; see "When
-  a guess holds" above.
+- **A plain write in an action doesn't show until the server answers.** Use `guess` or `onFlush` (the table above).
+- **A declined row guess stays until another action's re-ask lands.** See "When a guess holds" above.
 - **A click waits for an action it has nothing to do with.** A plain write to a source an action in flight has
   written or guessed joins that action's hold (H-2): a click that clears the action's error waits for the
   server. Keep such a write off the action's sources, or make it an `onFlush` run.
+- **A new filter's list doesn't show until an action ends, though its answer has arrived.** The action read
+  `latest filter` while the filter was changing, and so joined that change (R-12). Read `filter`, or pass the value in.
+- **`await navigate(…)` in an action commits what the action wrote so far.** A navigation's promise settles only
+  when the new page commits, so the action's held writes commit at that `await` (AC-1m), and the rest of the action
+  is a new hold. A library marks such promises (libraries.md).
 - **A failure stays up while its retry is in flight.** That's H-12. To show `loading…` instead, put
   `loading on(k)` above the `errored`.
 - **The server accepted, and the screen went back to the old value.** The action guessed on one question and
@@ -265,7 +479,18 @@ holds you to it: a block that writes a source declared beside it from what it re
 `EFFECT_RELAY_TEAR` — write `b = a * 2`. And the block sees only what the effect names: a changing value it reads that
 is not an input is read as it stood then (the compiler says so, as advice); read it through `$n`, or say `peek(x)`.
 
-- **When it runs**: once when its component appears, then after any change in which an input's value differs from
+Use `effect changes` when the current value is already on screen and only
+later changes should trigger work. For example, a search page can open with
+a saved query and report subsequent edits.
+
+```rx
+effect changes (query) { log("edited " + $0) }
+```
+
+The first successful read sets the baseline. A returned cleanup runs before replacement and on disposal, just as it does
+for ordinary effects. Use at least one input.
+
+- **When an ordinary effect runs**: once when its component appears, then after any change in which an input's value differs from
   the value the block last received (EF-2). The same value again is not a change. It runs after everything has
   settled, against what is on screen, and its writes are a new change of their own.
 - **Loading inputs**: an input that is loading (a first load, or a re-ask after its inputs changed) is pending, and

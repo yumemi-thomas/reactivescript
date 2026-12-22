@@ -1,0 +1,10 @@
+import makeModule from "@rx-ports/solid-primitives/graphql";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const GraphQLError = api.GraphQLError();
+export const createGraphQLClient = (...args) => api.createGraphQLClient(...args)();
+export const createGraphQLMutation = (...args) => api.createGraphQLMutation(...args)();
+export const gql = api.gql;
+export const makeMultipartBody = api.makeMultipartBody();
+export const multipartRequest = api.multipartRequest();
+export const request = api.request();

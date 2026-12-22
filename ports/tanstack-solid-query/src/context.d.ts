@@ -1,0 +1,13 @@
+import type { Context } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import type { QueryClient } from "@tanstack/query-core";
+export declare const HYDRATION_KEY_PREFIX: "sq:";
+export declare const FLIGHT_DATA_SOURCE: "sq";
+export declare const QueryClientContext: Context<(() => QueryClient) | null>;
+export declare const IsRestoringContext: Context<() => boolean>;
+export declare function useIsRestoring(): () => boolean;
+export declare function useQueryClient(queryClient?: QueryClient): QueryClient;
+export declare function clientOf(queryClient?: () => QueryClient | undefined): () => QueryClient;
+export declare function resolveClient(queryClient?: () => QueryClient | undefined): () => QueryClient;
+export declare function ClientScope(props: { client: QueryClient; children?: JSX.Element }): JSX.Element;
+export declare function mountClient(client: QueryClient): void;

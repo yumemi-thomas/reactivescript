@@ -1,0 +1,8 @@
+import { createForm, useField, useFieldArray, Form, Field, insert, reset, getInput } from "@rx-ports/formisch"
+import { object, string, array } from "valibot"
+// A method that writes the form (reset) called where a value is computed.
+export default component App() {
+  form = createForm({ schema: object({ email: string(), tags: array(string()) }), initialInput: { email: "", tags: [] } })
+  cleared = reset(form)
+  <p>{form.isDirty}</p>
+}

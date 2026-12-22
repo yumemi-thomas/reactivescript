@@ -1,0 +1,16 @@
+470 segments lost
+280 dom | other line | ]; 
+    S-action-5 accept #1
+    out ];
+    src <button onClick={go}>{status}</button> @2
+    now <button onClick={top}>{status}</button>
+157 dom | other line | [ 
+    S-action-5 accept #1
+    out return [
+    src <button onClick={go}>{status}</button> @2
+    now export default component App() {
+33 dom | other line | ]); 
+    S-seed-peek-setup-4 Program
+    out })()]);
+    src <p>{one.value}/{two.value}/{three.value}/{four.value}/{five.value}/{six.value}</p> @2
+    now <i>{props.name}</i>

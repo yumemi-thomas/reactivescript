@@ -1,0 +1,13 @@
+import { dispatcher } from "./event-dispatcher-platform.js"
+
+export type Handlers<T> = { [K in keyof T as K extends `on${infer E}` ? Uncapitalize<E> : never]: T[K] }
+export type DispatcherOptions = { cancelable?: boolean }
+type Arguments<N, H> = H extends undefined | ((event?: CustomEvent<infer D>) => any) ? [name: N, payload?: D, options?: DispatcherOptions] : H extends undefined | ((event: CustomEvent<infer D>) => any) ? [name: N, payload: D, options?: DispatcherOptions] : [name: N, payload?: any, options?: DispatcherOptions]
+export type Dispatcher<P> = <N extends keyof Handlers<P> & string>(...args: Arguments<N, Handlers<P>[N]>) => boolean
+
+fn handlerName(name: string) => "on" + name[0].toUpperCase() + name.slice(1)
+fn init(detail: unknown, options?: DispatcherOptions) => { detail, cancelable: options?.cancelable ?? false }
+export fn createEventDispatcher<P>(props: P) {
+  dispatch = dispatcher<P>(props, handlerName, init)
+  dispatch
+}

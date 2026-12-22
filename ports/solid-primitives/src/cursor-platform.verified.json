@@ -1,0 +1,45 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module cursor-platform.js": "78fd168b38c3a330",
+    "probe": "none",
+    "fixture": "e10ffc28f9322108",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "9f8aa4d091e317dc": {
+      "line": 5,
+      "status": "ok",
+      "what": "bindPointer: delivery outside tracking, cancellation and disposal"
+    },
+    "67d00aa3bf12b6df": {
+      "line": 1,
+      "status": "unverified",
+      "what": "body: the export not checked by running; body: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "f688234734fe3df1": {
+      "line": 2,
+      "status": "unverified",
+      "what": "immediate: the export not checked by running"
+    },
+    "9dd1ad2b82ec8906": {
+      "line": 3,
+      "status": "unverified",
+      "what": "apply: the export not checked by running"
+    },
+    "91b9df899f434a5d": {
+      "line": 4,
+      "status": "unverified",
+      "what": "restoreAll: the export not checked by running"
+    },
+    "8da586d7cb392fb7": {
+      "line": 6,
+      "status": "unverified",
+      "what": "collect: the export not checked by running; collect: its result's fields (ref, pending, fails) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

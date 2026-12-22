@@ -1,0 +1,9 @@
+parity exit=0 217s load 10.86 9.43 9.42
+ref-oracle exit=0 5s load 10.47 9.38 9.40
+ref-compiled exit=0 6s load 10.00 9.31 9.38
+ref-test-rejections exit=0 3s load 10.00 9.31 9.38
+ref-ssr exit=0 326s load 7.19 10.19 10.07
+ref-types exit=0 4s load 7.33 10.17 10.07
+literals-cuts exit=0 17s load 8.61 10.33 10.13
+suites exit=0 483s load 11.38 10.52 10.29
+ref-test exit=0 31s load 10.05 10.29 10.21

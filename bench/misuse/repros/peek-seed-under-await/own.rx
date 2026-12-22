@@ -1,0 +1,12 @@
+// (2026-12-14, after review) A setup call given a peek of a value the same component awaited.
+import { fetchProfile, makeBox } from "./api.js"
+component Page() {
+  profile = await fetchProfile(1)
+  box = makeBox(peek(profile.name))
+  <p class="seed">{box.value}</p>
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

@@ -1,0 +1,16 @@
+{
+ "rxc": {
+  "path": "/private/tmp/claude-501/-Users-thomas-dev-reactivescript/5fee24c5-4930-4727-85cb-15077e4ba335/scratchpad/ci/paired-out/rxc-7f59422a7f80",
+  "sha256": "7f59422a7f802b048add2545a9c648f2645ce4dc65026bf3ac187e3f8cfb89e1",
+  "from": "/Users/thomas/dev/reactivescript/compiler/target/release/rxc"
+ },
+ "node": "v26.13.0",
+ "platform": "darwin 27.2.0",
+ "args": [
+  "--apps",
+  "primitives",
+  "--modes",
+  "reviewed,native"
+ ],
+ "started": "2026-12-17T10:51:34.656Z"
+}

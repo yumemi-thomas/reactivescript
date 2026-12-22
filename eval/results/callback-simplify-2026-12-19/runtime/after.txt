@@ -1,0 +1,41 @@
+control safe: ignore(bump)   [accepted and built; a sound program: 0]
+    prod: shows "0"
+    dev : shows "0"
+control (must be refused): invoke(bump)
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+NEW hofAns(identity, bump)
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+NEW hof3(rest closure, bump)
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+OLD viaClos(bump)
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+OLD hofChoice(invoke, bump, true)
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+TYPE generic default Box
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+TYPE { name: string }
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+TYPE conditional naming a function alias
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+control lifetime (must be refused): register(() => n)
+    refused before it runs: REGION_ESCAPE
+LIFE relayChoice(register, () => n, true)
+    refused before it runs: REGION_ESCAPE
+LIFE regThunk(() => () => n)
+    refused before it runs: REGION_ESCAPE
+LIFE relay3((a, ...gs) => register(gs[1]), () => n)
+    refused before it runs: REGION_ESCAPE
+TYPE { name: string } | null
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+TYPE { length: number } | null
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+OLD a factory's part: effect (m.c) { m.b() }
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+control safe: another instance, effect (k.c) { m.b() }   [accepted and built; a sound program: 01]
+    prod: shows "01"
+    dev : shows "01"
+TYPE let c: any at a data parameter
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+control safe: a component lends a reader, its number added   [accepted and built; a sound program: 14]
+    prod: shows "use0" | use → "use7" | use → "use14"
+    dev : shows "use0" | use → "use7" | use → "use14"

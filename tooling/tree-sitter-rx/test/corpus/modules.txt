@@ -466,7 +466,8 @@ export type RouteParams<S> = import("@solidjs/router").RouteParams<S>
           (ref_modifier)
           (predefined_type)))
       (uses_clause
-        (identifier))))
+        (context_use
+          (identifier)))))
   (export_statement
     (fn_signature
       (pure)
@@ -505,13 +506,10 @@ export type RouteParams<S> = import("@solidjs/router").RouteParams<S>
         (type_parameter
           (type_identifier)))
       (import_type
-        (member_expression
-          (call_expression
-            (import)
-            (arguments
-              (string
-                (string_fragment))))
-          (property_identifier))
+        (import)
+        (string
+          (string_fragment))
+        (type_identifier)
         (type_arguments
           (type_identifier))))))
 
@@ -594,7 +592,8 @@ export pure fn useQuery(ref options: { queryFn: tracked () => Promise<any> }): {
               (row_type
                 (predefined_type))))))
       (uses_clause
-        (identifier)))))
+        (context_use
+          (identifier))))))
 
 ========================================
 Declaration file components
@@ -618,7 +617,8 @@ export component Form(props: { of: any; onSubmit: handler (output: any, event: a
           (type_annotation
             (object_type))))
       (uses_clause
-        (identifier))
+        (context_use
+          (identifier)))
       (row_word)))
   (export_statement
     (component_signature
@@ -639,7 +639,8 @@ export component Form(props: { of: any; onSubmit: handler (output: any, event: a
                 (type_annotation
                   (predefined_type)))))))
       (uses_clause
-        (identifier))))
+        (context_use
+          (identifier)))))
   (export_statement
     (component_signature
       (identifier)
@@ -745,3 +746,72 @@ export { add as buy, Badge } from "./cart"
         (identifier)))
     (string
       (string_fragment))))
+
+==================
+JS host retention
+==================
+
+export fn subscribe(onOpen: () => void, onClose: () => void): void keeps(onOpen, onClose)
+
+---
+
+(program
+  (export_statement
+    (fn_signature
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (function_type
+              (formal_parameters)
+              (predefined_type))))
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (function_type
+              (formal_parameters)
+              (predefined_type)))))
+      (type_annotation
+        (predefined_type))
+      (keeps_clause
+        (identifier)
+        (identifier)))))
+
+==================
+JS host relay
+==================
+
+export fn relay(send: (read: () => number) => void, read: () => number): void relays(send(read))
+
+---
+
+(program
+  (export_statement
+    (fn_signature
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (function_type
+              (formal_parameters
+                (required_parameter
+                  (identifier)
+                  (type_annotation
+                    (function_type
+                      (formal_parameters)
+                      (predefined_type)))))
+              (predefined_type))))
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (function_type
+              (formal_parameters)
+              (predefined_type)))))
+      (type_annotation
+        (predefined_type))
+      (relays_clause
+        (relay_call
+          (identifier)
+          (identifier))))))

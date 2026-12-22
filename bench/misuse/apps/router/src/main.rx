@@ -1,0 +1,124 @@
+// A directory on TanStack Router (upstream @tanstack/solid-router 2, declared in rx-types/): code-based routes under a
+// root layout, a people list whose search lives in the URL (validated) and whose data a loader fetches, a person page
+// that awaits its person and renames it, an admin page guarded by beforeLoad, and a sign-in page. Client-rendered.
+import { createRootRoute, createRoute, createRouter, RouterProvider, Outlet, Link, useParams, useSearch, useNavigate, useLoaderData, useRouter, redirect } from "@tanstack/solid-router"
+import { fetchPeople, fetchPerson, savePerson, currentUser, signIn, signOut, track, onHistory, NotFound } from "./people.js"
+import type { Person } from "./people.js"
+
+component Root() {
+  <nav>
+    <Link class="nav-home" to="/">Home</Link>{" "}
+    <Link class="nav-people" to="/people" search={{ q: undefined }}>People</Link>{" "}
+    <Link class="nav-ann" to="/people/$id" params={{ id: "1" }}>Ann</Link>{" "}
+    <Link class="nav-nobody" to="/people/$id" params={{ id: "9" }}>Nobody</Link>{" "}
+    <Link class="nav-admin" to="/admin">Admin</Link>
+  </nav>
+  errored fallback(e) { <p class="failed">failed: {e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <main><Outlet /></main> }
+  }
+}
+
+component Home() {
+  <h1>Directory</h1>
+}
+
+component Missing() {
+  <h1 class="missing">nothing here</h1>
+}
+
+component People() {
+  search = useSearch({ from: "/people" })
+  people = useLoaderData({ from: "/people" })
+  navigate = useNavigate()
+  q = search.q ?? ""
+  source backs := 0
+  effect () {
+    let stop = onHistory(() => { backs := n => n + 1 })
+    return () => { stop() }
+  }
+  <h1>People</h1>
+  <input class="q" value={q} onInput={(e) => { navigate({ to: "/people", search: { q: e.target.value }, replace: true }) }} />
+  <ul class="people">
+    {for p in people {
+      <li><Link class="person" to="/people/$id" params={{ id: p.id }}>{p.name}</Link></li>
+    }}
+  </ul>
+  <p class="found">{people.length} found</p>
+  <p class="backs">{backs} back</p>
+}
+
+component PersonPage() {
+  params = useParams({ from: "/people/$id" })
+  router = useRouter()
+  person = await fetchPerson(params.id)
+  source draft := ""
+  source note := ""
+  action rename() {
+    note := ""
+    try {
+      let id = person.id
+      await savePerson({ id: id, name: draft })
+      refresh person
+      note := "saved"
+    } catch (e) {
+      note := e.message
+    }
+  }
+  <h1 class="name">{person.name}</h1>
+  <p class="role">{person.role}, #{params.id}</p>
+  <input class="draft" value={draft} onInput={(e) => { draft := e.target.value }} />
+  <button class="save" onClick={() => { rename() }}>save</button>
+  <p class="note">{note}</p>
+  <Link class="back" to="/people" search={{ q: undefined }}>all people</Link>
+}
+
+component Admin() {
+  navigate = useNavigate()
+  <h1 class="admin">Admin for {currentUserName()}</h1>
+  <button class="signout" onClick={() => { signOut(); navigate({ to: "/" }) }}>sign out</button>
+}
+fn currentUserName(): string => "the team"
+
+component Login() {
+  navigate = useNavigate()
+  source busy := false
+  source problem := ""
+  action enter() {
+    busy := true
+    try {
+      await signIn("ann")
+      await navigate({ to: "/admin" })
+    } catch (e) {
+      problem := e.message
+    } finally {
+      busy := false
+    }
+  }
+  <h1 class="login">Sign in</h1>
+  <button class="signin" disabled={busy} onClick={() => { enter() }}>sign in</button>
+  <p class="problem">{problem}</p>
+}
+
+rootRoute = createRootRoute({ component: Root, notFoundComponent: Missing })
+homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home })
+peopleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/people",
+  validateSearch: (s: Record<string, unknown>) => ({ q: typeof s.q === "string" && s.q != "" ? s.q : undefined }),
+  loaderDeps: (m: { search: { q?: string } }) => ({ q: m.search.q ?? "" }),
+  loader: (m: { deps: { q: string } }) => fetchPeople(m.deps.q),
+  component: People,
+})
+personRoute = createRoute({ getParentRoute: () => rootRoute, path: "/people/$id", remountDeps: (m: any) => m.params, component: PersonPage })
+adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin",
+  beforeLoad: () => { if (currentUser() == null) { throw redirect({ to: "/login" }) } },
+  component: Admin,
+})
+loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: Login })
+export router = createRouter({ routeTree: rootRoute.addChildren([homeRoute, peopleRoute, personRoute, adminRoute, loginRoute]) })
+
+export default component App() {
+  <RouterProvider router={router} />
+}

@@ -1,0 +1,7 @@
+import { evaluate } from "../../solid-primitives/src/instantiate.js"
+export component Counter() {
+  source count := 0
+  next = evaluate(bump, [])
+  action bump() { count := count + 1 }
+  <span>{count}</span>
+}

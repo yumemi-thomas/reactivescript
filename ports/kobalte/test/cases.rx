@@ -1,0 +1,29 @@
+import { Wizard } from "./steps"
+import { Pages } from "./pages"
+import { Images } from "./images"
+import { TabCases } from "./tabs"
+import { Dashboard } from "./dashboard"
+import { Choices } from "./listbox"
+import { Numbers } from "./numbers"
+import { Segments } from "./segments"
+import { Fields } from "./fields"
+import { Buttons } from "./buttons"
+import { Collections } from "./collections"
+import { Ranges } from "./ranges"
+import { Radios } from "./radios"
+
+export default component Page() {
+  <Fields />
+  <Buttons />
+  <Collections />
+  <Ranges />
+  <Radios />
+  <TabCases />
+  <Pages />
+  <Images />
+  <Dashboard />
+  <Numbers />
+  <Segments />
+  <Choices />
+  <Wizard />
+}

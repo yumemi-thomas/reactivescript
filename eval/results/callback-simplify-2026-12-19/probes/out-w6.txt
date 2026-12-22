@@ -1,0 +1,15 @@
+ok   M1 unsafe list of functions, appended by an updater
+ok   M2 safe list of functions, only harmless ones appended
+ok   M3 unsafe copied from another source
+ok   M4 unsafe copied in a second handler
+ok   M5 unsafe a record's field replaced
+ok   M6 unsafe chosen by a condition in the updater
+ok   M7 unsafe written through a helper fn's answer
+ok   M8 unsafe an equation over the source is what the effect reads
+ok   M9 unsafe an equation wrapping it in a record
+ok   M10 unsafe the source holds invoke, the effect hands it bump
+ok   M11 safe the source only ever holds ignore
+BAD  M12 unsafe store path write  | want W | src: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+BAD  M13 unsafe a Map of handlers  | want W | src: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+ok   M14 unsafe written from a list item selected by index
+2 bad

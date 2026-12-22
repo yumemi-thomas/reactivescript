@@ -1,0 +1,16 @@
+import makeModule from "@rx-ports/solid-primitives/i18n";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const chainedTranslator = api.chainedTranslator();
+export const flatten = api.flatten();
+export const identityResolveTemplate = api.identityResolveTemplate();
+export const missingKeyAsPath = api.missingKeyAsPath();
+export const missingKeyAsTemplate = api.missingKeyAsTemplate();
+export const prefix = api.prefix();
+export const proxyTranslator = api.proxyTranslator();
+export const resolveRichTemplate = api.resolveRichTemplate();
+export const resolveTemplate = api.resolveTemplate();
+export const richText = api.richText();
+export const scopedTranslator = api.scopedTranslator();
+export const template = api.template();
+export const translator = api.translator();

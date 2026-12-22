@@ -1,0 +1,12 @@
+export {
+  Tabs as Root,
+  TabsList as List,
+  TabsTrigger as Trigger,
+  TabsContent as Content,
+  TabsIndicator as Indicator,
+  Tabs,
+  tabs
+} from "../tabs"
+export type { Activation, Orientation } from "../selection"
+export type { TabsProps as TabsRootProps, TabsProps, TabsTriggerProps, TabsContentProps } from "../tabs"
+export type { BoxProps as TabsListProps, BoxProps as TabsIndicatorProps } from "../elements"

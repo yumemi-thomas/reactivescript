@@ -1,0 +1,27 @@
+// The native policies choose when a wait completes and whether to retry.
+// The host owns timers, Promise settlement and the lifetime of Solid observers.
+import type { Truthy } from "./utils"
+import { floor } from "./raf-platform.js"
+import { finite } from "./timer-platform.js"
+import { waitFor, retryWith, timeout, race, countdown } from "./promise-platform.js"
+
+export type Until<T> = Promise<Truthy<T>> & { dispose: VoidFunction }
+export type UntilAll<T> = Promise<Truthy<T>[]> & { dispose: VoidFunction }
+export type RetryOptions = { times?: number; delay?: number | ((attempt: number) => number); shouldRetry?: (error: unknown) => boolean }
+
+fn first(values: unknown[]) => values.find(value => !!value)
+fn all(values: unknown[]) => values.every(value => !!value) ? values : undefined
+fn attempts(times: number) => finite(times) && times >= 1 ? floor(times) : 0
+fn again(attempt: number, count: number) => attempt + 1 < count
+fn reached(remaining: number) => remaining === 0
+
+export promiseTimeout = timeout
+export raceTimeout = race
+export until = waitFor("one", first)
+export untilAny = waitFor("any", first)
+export untilAll = waitFor("all", all)
+export retry = retryWith(attempts, again)
+export fn changed(sourceFn: () => unknown, times?: number) {
+  read = countdown(sourceFn, (times ?? 1) + 1, reached)
+  read
+}

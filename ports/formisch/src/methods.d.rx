@@ -1,0 +1,32 @@
+//@ for @formisch/methods b294051 (solid-2 build), bundled into methods.js by build.mjs
+// The form methods. Each takes a form store (what createForm answers) and
+// a config. The getters and predicates read the store and answer a value;
+// they track what they read, so an equation over one follows the form.
+// Every method that sets input, errors or array items, resets, focuses,
+// validates or submits writes the store and is io. handleSubmit only builds
+// the submit listener: calling that listener is the write.
+export pure fn getDeepError(...): any
+export pure fn getDeepErrorEntries(...): any
+export pure fn getDeepErrorEntry(...): any
+export pure fn getDeepErrors(...): any
+export pure fn getDirtyInput(...): any
+export pure fn getDirtyPaths(...): any
+export pure fn getErrors(...): any
+export pure fn getInput(...): any
+export pure fn isDirty(...): any
+export pure fn isEdited(...): any
+export pure fn isTouched(...): any
+export pure fn isValid(...): any
+export pure fn pickDirty(...): any
+export pure fn handleSubmit(form: any, handler: handler (output: any, event: any) => unknown): (event?: any) => Promise<void>
+export fn focus(...): any
+export fn insert(...): any
+export fn move(...): any
+export fn remove(...): any
+export fn replace(...): any
+export fn reset(...): any
+export fn setErrors(...): any
+export fn setInput(...): any
+export fn submit(...): any
+export fn swap(...): any
+export fn validate(...): any

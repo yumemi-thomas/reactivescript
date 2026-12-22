@@ -1,0 +1,2127 @@
+{
+  "total": 508,
+  "stats": {
+    "local": {
+      "cases": 80,
+      "accepted": 32,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 64
+      }
+    },
+    "signature": {
+      "cases": 112,
+      "accepted": 112,
+      "codes": {}
+    },
+    "retain": {
+      "cases": 64,
+      "accepted": 32,
+      "codes": {
+        "REGION_ESCAPE": 32
+      }
+    },
+    "mixed": {
+      "cases": 64,
+      "accepted": 0,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 80
+      }
+    },
+    "barrel": {
+      "cases": 80,
+      "accepted": 32,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 64
+      }
+    },
+    "depth": {
+      "cases": 108,
+      "accepted": 48,
+      "codes": {
+        "ANALYSIS_TOO_DEEP": 60
+      }
+    }
+  },
+  "changed": [
+    {
+      "id": 1,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          615,
+          6721
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 3,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          615,
+          6721
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 5,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          599,
+          8379
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 7,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          599,
+          8379
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 9,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1427,
+          8782
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 11,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1427,
+          8782
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 15,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          711,
+          9361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 17,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          710,
+          10536
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 19,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          615,
+          6924
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 21,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 25,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          711,
+          9137
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 27,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          689,
+          8279
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 29,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1759,
+          11420
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 31,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          695,
+          10641
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 33,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          405,
+          6435
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 35,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          405,
+          6435
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 37,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          389,
+          8073
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 39,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          389,
+          8073
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 41,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1203,
+          8479
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 43,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1203,
+          8479
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 47,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          499,
+          8997
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 49,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          498,
+          10155
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 51,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          405,
+          6631
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 53,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 57,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          499,
+          8773
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 59,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          477,
+          7915
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 61,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1525,
+          11000
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 63,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          483,
+          10257
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 65,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          615,
+          6721
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 67,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          615,
+          6721
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 69,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          599,
+          8379
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 71,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          599,
+          8379
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 73,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1427,
+          8782
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 75,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1427,
+          8782
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 79,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          711,
+          9361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 81,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          710,
+          10536
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 83,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          615,
+          6924
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 85,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 89,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          711,
+          9137
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 91,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          689,
+          8279
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 93,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1759,
+          11420
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 95,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          695,
+          10641
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 97,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          405,
+          6435
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 99,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          405,
+          6435
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 101,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          389,
+          8073
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 103,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          389,
+          8073
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 105,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1203,
+          8479
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 107,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1203,
+          8479
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 111,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          499,
+          8997
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 113,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          498,
+          10155
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 115,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          405,
+          6631
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 117,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 121,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          499,
+          8773
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 123,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          477,
+          7915
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 125,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1525,
+          11000
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 127,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          483,
+          10257
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 129,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          821,
+          7409
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 131,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          821,
+          7409
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 133,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          781,
+          9210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 135,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          781,
+          9210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 137,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          2851,
+          9121
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 139,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          2851,
+          9121
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 143,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1061,
+          10318
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 145,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1063,
+          11864
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 147,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          821,
+          7438
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 149,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 153,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1061,
+          10158
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 155,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1006,
+          9157
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 157,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          3940,
+          11627
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 159,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1021,
+          11849
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 161,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          608,
+          7110
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 163,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          608,
+          7110
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 165,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          568,
+          8891
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 167,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          568,
+          8891
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 169,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          2603,
+          8818
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 171,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          2603,
+          8818
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 175,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          843,
+          9928
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 177,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          845,
+          11454
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 179,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          608,
+          7138
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 181,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 185,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          843,
+          9768
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 187,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          788,
+          8767
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 189,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          3663,
+          11207
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 191,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          803,
+          11439
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 193,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          821,
+          7409
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 195,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          821,
+          7409
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 197,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          781,
+          9210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 199,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          781,
+          9210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 201,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          2851,
+          9121
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 203,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          2851,
+          9121
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 207,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1061,
+          10318
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 209,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1063,
+          11864
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 211,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          821,
+          7438
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 213,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 217,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1061,
+          10158
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 219,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1006,
+          9157
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 221,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          3940,
+          11627
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 223,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1021,
+          11849
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 225,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          608,
+          7110
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 227,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          608,
+          7110
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 229,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          568,
+          8891
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 231,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          568,
+          8891
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 233,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          2603,
+          8818
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 235,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          2603,
+          8818
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 239,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          843,
+          9928
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 241,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          845,
+          11454
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 243,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          608,
+          7138
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 245,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 249,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          843,
+          9768
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 251,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          788,
+          8767
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 253,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          3663,
+          11207
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 255,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          803,
+          11439
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 400,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 401,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 402,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 403,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 404,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 409,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 410,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 411,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 412,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 413,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 418,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 419,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 420,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 421,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 422,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 427,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1881,
+          8368
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 428,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1881,
+          8368
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 429,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1881,
+          8368
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 436,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          663,
+          6646
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 437,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          663,
+          6646
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 438,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          663,
+          6646
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 445,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          639,
+          7773
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 446,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          639,
+          7773
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 447,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          639,
+          7773
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 454,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 455,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 456,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 457,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 458,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1362,
+          9278
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 463,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 464,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 465,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 466,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 467,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          550,
+          6878
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 472,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 473,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 474,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 475,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 476,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          534,
+          8653
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 481,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1881,
+          8368
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 482,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1881,
+          8368
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 483,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          1881,
+          8368
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 490,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          663,
+          6646
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 491,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          663,
+          6646
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 492,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          663,
+          6646
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 499,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          639,
+          7773
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 500,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          639,
+          7773
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 501,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          639,
+          7773
+        ]
+      ],
+      "diags": null,
+      "other": false
+    }
+  ]
+}

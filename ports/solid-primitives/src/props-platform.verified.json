@@ -1,0 +1,59 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module props-platform.js": "c9ddbfa0457cd55d",
+    "probe": "none",
+    "fixture": "a901caec90f19b72",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "0970a21fa3e843ef": {
+      "line": 4,
+      "status": "ok",
+      "what": "memo: accessor delivery and cleanup"
+    },
+    "5b87f319b5f1ed73": {
+      "line": 1,
+      "status": "unverified",
+      "what": "traps: the export not checked by running"
+    },
+    "254a3d941faa76f4": {
+      "line": 2,
+      "status": "unverified",
+      "what": "view: the export not checked by running; view: pure not checked by running: give it in a probe, or mark the row `trusted`; view: callback get (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; view: callback has (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; view: callback keys (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a20d49108ad49c18": {
+      "line": 3,
+      "status": "unverified",
+      "what": "merged: the export not checked by running; merged: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "48f8b60320d8f2d9": {
+      "line": 5,
+      "status": "unverified",
+      "what": "dictionary: the export not checked by running; dictionary: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "0c3f16621df630ab": {
+      "line": 6,
+      "status": "unverified",
+      "what": "bind: the export not checked by running; bind: pure not checked by running: give it in a probe, or mark the row `trusted`; bind: callback callback (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "ef6370c378b132de": {
+      "line": 7,
+      "status": "unverified",
+      "what": "enumerableKeys: the export not checked by running; enumerableKeys: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "567d80c43f3df110": {
+      "line": 8,
+      "status": "unverified",
+      "what": "trailingName: the export not checked by running; trailingName: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "6fab972e3a8c3ed4": {
+      "line": 9,
+      "status": "unverified",
+      "what": "stripHyphens: the export not checked by running; stripHyphens: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

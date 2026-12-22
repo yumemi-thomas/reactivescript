@@ -1,0 +1,8 @@
+//@ for @tanstack/query-core 5.107.1
+export pure fn mutationTracker(): { begin: (client: any, mutation: any) => void; end: (mutation: any) => void; clear: () => void; failureCount: number; failureReason: any; isPaused: boolean; submittedAt: number } instantiates
+export fn buildMutation(client: any, options: any): any
+export fn execute(mutation: any, variables: any): Promise<any>
+export pure fn submittedAt(mutation: any): number
+export fn report(error: any): void
+export pure fn rejecting(run: handler (variables: any) => Promise<any>, ref client: any, ref options: { onMutate?: handler (variables: any, context: any) => unknown; onSuccess?: handler (data: any, variables: any, onMutateResult: undefined, context: any) => unknown; onError?: handler (error: any, variables: any, onMutateResult: undefined, context: any) => unknown; onSettled?: handler (data: any, error: any, variables: any, onMutateResult: undefined, context: any) => unknown; mutationFn?: handler (variables: any, context: any) => Promise<unknown>; retry?: boolean | number | ((failureCount: number, error: any) => boolean); retryDelay?: number | ((failureCount: number, error: any) => number) }): (...args: any[]) => Promise<any>
+export pure fn throwOnError(ref state: { status: string; error: any }, ref options: { throwOnError?: boolean | ((error: any) => boolean) }): void instantiates

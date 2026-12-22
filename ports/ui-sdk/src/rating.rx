@@ -1,0 +1,77 @@
+// Adapted from packages/solid/src/rating.tsx.
+import type { Native, Renderable } from "./part.rx"
+import { rating, ratingItemValues, makeRatingController } from "./core.js"
+import { Owner, Slot, childrenView } from "./host.js"
+import { FieldView } from "./field-host.js"
+import { listContent, starIndices } from "./list-host.js"
+import { withInput } from "./text-host.js"
+import type { RatingProps, RatingItemProps } from "./parts.js"
+import { nearestField, ControlGroup } from "./field.rx"
+import { usePrimitive, usePart, ButtonElement, Inline, TextInput } from "./part.rx"
+
+context root: Owner
+context star: { index: number; step: number }
+
+export fn createRatingController() {
+  controller = makeRatingController()
+  controller
+}
+
+export component Rating(props: Renderable<RatingProps>) {
+  {
+    value, defaultValue, onValueChange, max, step, deselectable, disabled, readOnly, required, name,
+    form, loop, previewOnHover, getValueLabel, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  owner = usePrimitive(rating, {
+    value, defaultValue, onValueChange, max, step, deselectable, disabled: disabled || field?.disabled,
+    readOnly, required, name: name ?? field?.name, form, loop, previewOnHover, getValueLabel, controller, debug
+  })
+  item = usePart(owner, "root", {}, rest)
+  stars = starIndices(max)
+  provide root = owner
+  <Stars slot={item} field={field}>
+    {for index in stars {
+      <Star index={index} step={step ?? 1}>{props.children}</Star>
+    }}
+  </Stars>
+}
+
+component Stars(props: FieldView) {
+  item = listContent(peek props.slot, peek props)
+  <ControlGroup field={props.field} slot={item} authorLabel children={item.user.children} />
+}
+
+component Star(props: { index: number; step: number; children?: View }) {
+  provide star = { index: props.index, step: props.step }
+  content = props.children
+  {if content == null || content == undefined {
+    <RatingItem />
+  } else {
+    {content}
+  }}
+}
+
+export component RatingItem(props: Native<RatingItemProps>) {
+  scope = use star
+  item = usePart(use root, "item", { index: scope.index }, props)
+  <Icon slot={item} content={props.children}>
+    {for score in ratingItemValues(scope.index, scope.step) {
+      <Radio value={"" + score} />
+    }}
+  </Icon>
+}
+
+component Icon(props: { slot: Slot; content?: unknown; children?: View }) {
+  item = withInput(peek props.slot, peek props)
+  <Inline slot={item} children={childrenView(item.user.children, item.state)} />
+}
+
+component Radio(props: { value: string }) {
+  owner = use root
+  named = { value: props.value }
+  button = usePart(owner, "radio", named, {})
+  input = usePart(owner, "input", named, {})
+  <ButtonElement slot={button} />
+  <TextInput slot={input} />
+}

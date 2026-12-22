@@ -1,0 +1,7 @@
+// the intended use: the command called from a handler
+import { useThing } from "./thing.js"
+export default component App() {
+  source name := "a"
+  thing = useThing()
+  <button onClick={() => { thing.run(name) }}>{name}</button>
+}

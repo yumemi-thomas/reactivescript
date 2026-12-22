@@ -1,0 +1,13 @@
+import { raw } from "./api.js"
+component Page(props: { u: any }) {
+  source n := 0
+  <p>{props.u.name} <button class="inc" onClick={() => { n := v => v + 1 }}>{n}</button></p>
+}
+export default component App() {
+  source at := 1
+  data = await raw(at)
+  <div>
+    {errored fallback(e) { <i>{e.message}</i> } { loading fallback { <p>…</p> } { <Page key={data.k} u={data} /> } }}
+    <button class="nx" onClick={() => { at := 2 }}>nx</button>
+  </div>
+}

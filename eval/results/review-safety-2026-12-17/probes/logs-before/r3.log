@@ -1,0 +1,8 @@
+[deve] G3 try{await; saved(props.id)}catch{failed}: [["ask one"],"FAILED undefined"]  
+[deve] G4 control: id taken first: [["ask one"],"saved 1"]  
+[deve] G5 not closed: [["ask one"],"saved 1"]  
+[deve] G6 local draft read after close: [["ask x"],"saved 3"] PROBLEMS ["[RUN_WITH_DISPOSED_OWNER] runWithOwner called with a disposed owner. Children created inside will never be disposed.\n  in <V$App> › <Show> › value › <V$Ed>\n[RUN_WITH_DISPOSED_OWNER] what it means and how to fix it: https"] 
+[deve] C: {"mount":[1,1,0],"t":"0","b":[1,1,0],"after":"1","c":[1,2,1],"l":["ask j","ask j"]}  
+[deve] C3 async plain handler closure from effect: {"mount":[1,1,0],"t":"1","b":[1,2,1],"l":["ask j0","ask j1"]}  
+[deve] D preventDefault after await: "/"  
+[deve] D2 preventDefault before await: ["/","ok"]  

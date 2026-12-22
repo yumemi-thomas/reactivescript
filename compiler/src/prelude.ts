@@ -6,8 +6,10 @@ export declare function awaitS<T>(v: T): T extends AsyncIterable<infer U> ? U : 
  *  where it enters (`any`: not known here; Solid still consumes it). */
 type Async<T> = 0 extends (1 & T) ? false : true extends (T extends PromiseLike<any> | AsyncIterable<any> ? true : false) ? true : false;
 /** Test overlap in the callback. An unresolved generic may still be synchronous.
- * A concrete promise or stream has no overlap with true, even in a union. */
-export declare function eq<T>(v: T, ok: (sync: Async<T> extends true ? { reason: "MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)" } : true) => boolean): T;
+ * A concrete promise or stream has no overlap with true, even in a union.
+ * Check a defaulted copy of T so contextual typing of the callback does not fix T before inference finishes.
+ * A literal stays exact as an equation and widens normally when used to initialize a mutable array or field. */
+export declare function eq<T, Checked = T>(v: T, ok: (sync: Async<Checked> extends true ? { reason: "MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)" } : true) => boolean): T;
 /** MO-10b: convert only declared accessor fields. Preserve other callables. */
 type ReadPart<T> = T extends () => infer V ? V : T;
 export declare function parts<T, K extends PropertyKey>(v: T, ...keys: K[]): { readonly [P in keyof T]: P extends K ? ReadPart<T[P]> : T[P] };
@@ -51,8 +53,16 @@ export declare function until<T>(p: () => T): Promise<Exclude<T, false | 0 | "" 
 export declare function onSettled(f: () => void): void;                   // EF-7: imperative scope only, so no cleanup return
 export declare function onFlush(f: () => void): void;                     // EF-8
 export declare function str(x: unknown): string;
+type Scalar = string | number | boolean | bigint | null | undefined;
+export declare function String(value?: Scalar | symbol): string;
+export declare const Number: ((value?: Scalar) => number) &
+  Readonly<Pick<NumberConstructor, "isFinite" | "isNaN" | "isInteger" | "isSafeInteger">>;
+export declare function Boolean(value?: unknown): boolean;
+export declare const Infinity: number, NaN: number;
+export declare const Math: Readonly<Pick<globalThis.Math, "E" | "PI" | "abs" | "ceil" | "floor" | "round" | "sign" | "trunc" | "min" | "max">>;
 export declare function map<X, U>(xs: X, f: (x: ElemOf<X>, i: number) => U): U[];
 export declare function filter<X>(xs: X, f: (x: ElemOf<X>) => unknown): ElemOf<X>[];
+export declare function indexOf<X>(xs: X, f: (x: ElemOf<X>) => unknown): number;
 export declare function every<X>(xs: X, f: (x: ElemOf<X>) => unknown): boolean;
 export declare function sum(xs: readonly number[]): number;
 export declare function fail(msg: string): never;

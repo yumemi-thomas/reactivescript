@@ -1,0 +1,31 @@
+{
+  "cases": 600,
+  "stats": {
+    "plain": {
+      "cases": 72,
+      "codes": {}
+    },
+    "exports": {
+      "cases": 192,
+      "codes": {}
+    },
+    "callbacks": {
+      "cases": 240,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 216
+      }
+    },
+    "mutation": {
+      "cases": 72,
+      "codes": {
+        "MUTATION_IN_PLACE": 36
+      }
+    },
+    "stores": {
+      "cases": 24,
+      "codes": {
+        "REGION_ESCAPE": 24
+      }
+    }
+  }
+}

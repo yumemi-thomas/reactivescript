@@ -1,0 +1,122 @@
+✓ the tracker compiles against the installed packages (dom and ssr)
+✓ server render for an admin: the shell, the user's projects, the first page with write controls
+✗ hydrated and fresh mounts (development and production): adopted, live, quiet; pages, filters, latest-wins search, optimistic writes (accepted and declined), drag and keyboard moves, live update, create, issue page, sign-out and sign-in
+  development, hydrated: a second drag during the first move shows at once (at /projects/core; page: app 1TrackerCoreWebalicesign outcoreallopendoingdoneIn progresslogin failsIn progresssearch failsDoneexport failsOpenbilling failsIn progressavatar fails12 issuesprevious1 / 3nextadd(self.$R=self.$R||{})[""]=[];_$HY.r["A3r33"]=$R[0]=($R[1]=($R[2]=() => {
+  	const resolver = {
+  		p: 0,
+  		s: 0,
+  		f: 0
+  	};
+  	resolver.p = new Promise((resolve, reject) => {
+  		resolver.s = resolve;
+  		resolver.f = reject;
+  	})
+  development, hydrated: a request matching "POST /api/issues/5/move" is held (at /projects/core; page: app 1TrackerCoreWebalicesign outcoreallopendoingdoneIn progresslogin failsIn progresssearch failsDoneexport failsOpenbilling failsIn progressavatar fails12 issuesprevious1 / 3nextadd(self.$R=self.$R||{})[""]=[];_$HY.r["A3r33"]=$R[0]=($R[1]=($R[2]=() => {
+  	const resolver = {
+  		p: 0,
+  		s: 0,
+  		f: 0
+  	};
+  	resolver.p = new Promise((resolve, reject) => {
+  		resolver.s = resolve;
+  		resolver.f = reject;
+  	})
+  development, hydrated: #board-error is "the server failed", was "null" (at /projects/core; page: app 1TrackerCoreWebalicesign outcoreallopendoingdoneIn progresslogin failsIn progresssearch failsDoneexport failsOpenbilling failsIn progressavatar fails12 issuesprevious1 / 3nextadd(self.$R=self.$R||{})[""]=[];_$HY.r["A3r33"]=$R[0]=($R[1]=($R[2]=() => {
+  	const resolver = {
+  		p: 0,
+  		s: 0,
+  		f: 0
+  	};
+  	resolver.p = new Promise((resolve, reject) => {
+  		resolver.s = resolve;
+  		resolver.f = reject;
+  	})
+  development, hydrated: after the accepted move: 1,2,3,4,5
+  development, hydrated: the cursor on the second row (at /projects/core; page: app 1TrackerCoreWebalicesign outcoreallopendoingdoneIn progresslogin failsIn progresssearch failsDoneexport failsOpenbilling failsIn progressavatar fails12 issuesprevious1 / 3nextadd(self.$R=self.$R||{})[""]=[];_$HY.r["A3r33"]=$R[0]=($R[1]=($R[2]=() => {
+  	const resolver = {
+  		p: 0,
+  		s: 0,
+  		f: 0
+  	};
+  	resolver.p = new Promise((resolve, reject) => {
+  		resolver.s = resolve;
+  		resolver.f = reject;
+  	})
+  development, hydrated: the keyboard move (at /projects/core; page: app 1TrackerCoreWebalicesign outcoreallopendoingdoneIn progresslogin failsIn progresssearch failsOpenbilling failsDoneexport failsIn progressavatar fails12 issuesprevious1 / 3nextadd(self.$R=self.$R||{})[""]=[];_$HY.r["A3r33"]=$R[0]=($R[1]=($R[2]=() => {
+  	const resolver = {
+  		p: 0,
+  		s: 0,
+  		f: 0
+  	};
+  	resolver.p = new Promise((resolve, reject) => {
+  		resolver.s = resolve;
+  		resolver.f = reject;
+  	})
+  development, hydrated: the server's order after both moves: 1,2,4,3,5
+  development, hydrated: #issue #title is "#1 login fails", was "#4 billing is fixed" (at /issues/4; page: app 1TrackerCoreWebalicesign outcore#4 billing is fixedOpen0 savedsave(self.$R=self.$R||{})[""]=[];_$HY.r["A3r33"]=$R[0]=($R[1]=($R[2]=() => {
+  	const resolver = {
+  		p: 0,
+  		s: 0,
+  		f: 0
+  	};
+  	resolver.p = new Promise((resolve, reject) => {
+  		resolver.s = resolve;
+  		resolver.f = reject;
+  	});
+  	return resolver;
+  })()).p;($R[3]=(resolver, data) => {
+  	resolver.s(data);
+  	resolver.p.s = 1;
+  	resolver.p.v = )
+  development, hydrated: #issue #title is "#1 login works", was "#4 login works" (at /issues/4; page: app 1TrackerCoreWebalicesign outcore#4 login worksOpen1 savedsave(self.$R=self.$R||{})[""]=[];_$HY.r["A3r33"]=$R[0]=($R[1]=($R[2]=() => {
+  	const resolver = {
+  		p: 0,
+  		s: 0,
+  		f: 0
+  	};
+  	resolver.p = new Promise((resolve, reject) => {
+  		resolver.s = resolve;
+  		resolver.f = reject;
+  	});
+  	return resolver;
+  })()).p;($R[3]=(resolver, data) => {
+  	resolver.s(data);
+  	resolver.p.s = 1;
+  	resolver.p.v = data;)
+  development, hydrated: a request matching "PATCH /api/issues/1" is held (at /issues/4; page: app 1TrackerCoreWebalicesign outcore#4 login worksOpen1 savedsave(self.$R=self.$R||{})[""]=[];_$HY.r["A3r33"]=$R[0]=($R[1]=($R[2]=() => {
+  	const resolver = {
+  		p: 0,
+  		s: 0,
+  		f: 0
+  	};
+  	resolver.p = new Promise((resolve, reject) => {
+  		resolver.s = resolve;
+  		resolver.f = reject;
+  	});
+  	return resolver;
+  })()).p;($R[3
+✓ server render for a viewer: no write controls (badges disabled, no drag, no form)
+✓ server render of a project the user is not in: the board's failure, shown in place
+✓ server render for an anonymous visitor: a sign-in link, the board's 'sign in first'
+✓ carol on /projects/web (hydrated and fresh, both builds): the board's failure, no event stream asked
+✓ an anonymous visitor on /projects/core (hydrated and fresh, both builds): the board's failure, no event stream asked
+✓ backend: the role matrix for read, create, patch and move (admin, member, viewer, outsider, anonymous)
+✓ backend: issue ids are positive safe integers in paths and bodies (404 in a path, 422 in a body)
+✓ backend: a move goes before another issue of the same project or last; anything else is 422 and changes nothing
+✓ backend: a save against a version the issue has moved past is 409 Conflict and changes nothing
+✓ backend: sign-out ends the session and its event streams; refused streams are not kept; no request log outside tests
+✓ rejected: a page outside the router's provider (CONTEXT_NOT_FOUND)
+✓ rejected: the app's own root route component reading the session with no boundary (UNHANDLED_FAILURE)
+✓ rejected: a page outside QueryClientProvider that passes no client (CONTEXT_NOT_FOUND)
+✓ rejected: signing out while rendering (a command in markup) (IO_IN_REACTIVE)
+✓ accepted: a page outside QueryClientProvider that passes its own client (MO-12e)
+✓ reused identity control compiles
+✓ unkeyed pages leak drafts in all four mounts
+✓ key identity control compiles
+✓ keyed pages reset drafts on project, issue and back navigation
+✓ region identity control compiles
+✓ one-row regions reset drafts on project, issue and back navigation
+✓ the control compiles
+✓ control: the one-sided allocation is caught in both hydrated builds
+✓ control: fresh mounts of the same page pass
+tracker: 1 failed

@@ -1,0 +1,15 @@
+// Both custom and built-in parts use the same RX options and slot observers.
+import { usePrimitive as makeRoot, usePart as makePart } from "./part.rx"
+import { bind } from "./primitive-host.js"
+import { Attributes } from "./attributes.js"
+
+helpers = bind(makeRoot, makePart)
+export createParts = helpers.createParts
+export usePrimitive = helpers.usePrimitive
+export usePart = helpers.usePart
+
+export component PartAttributesProvider<P extends import("@ui-sdk/core").Primitive>(
+  props: { primitive: P; attributes: import("@ui-sdk/core").PartAttributes<P>; children?: View }
+) {
+  <Attributes {...props} />
+}

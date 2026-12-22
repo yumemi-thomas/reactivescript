@@ -1,0 +1,20 @@
+// Adapted from packages/solid/src/menubar.tsx.
+import { menubar, makeMenubarController } from "./core.js"
+import { childrenView, Owner } from "./host.js"
+import { usePrimitive, usePart, Block } from "./part.rx"
+import type { Native } from "./part.rx"
+import type { MenubarView } from "./parts.js"
+
+export context nearestBar: Owner | null = null
+
+export fn createMenubarController() {
+  controller = makeMenubarController()
+  controller
+}
+export component Menubar(props: Native<MenubarView>) {
+  { orientation, loop, disabled, modal, controller, debug, ...rest } = props
+  owner = usePrimitive(menubar, { orientation, loop, disabled, modal, controller, debug })
+  item = usePart(owner, "root", {}, rest)
+  provide nearestBar = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}

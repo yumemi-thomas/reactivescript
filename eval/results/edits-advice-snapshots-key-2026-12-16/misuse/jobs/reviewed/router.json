@@ -1,0 +1,2761 @@
+{
+ "app": "router",
+ "mode": "reviewed",
+ "title": "TanStack Router (upstream @tanstack/solid-router 2.0.0-rc.12)",
+ "boundaries": {
+  "@tanstack/solid-router": "js-package",
+  "./people.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/rxc-ec5f7a9115bf",
+ "generated": null,
+ "control": {
+  "rx": [],
+  "advice": [
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 57,
+    "msg": "note := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { note := … })` (EF-8); to show it now and take it back when the work ends, `guess note := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   },
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 87,
+    "msg": "busy := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { busy := … })` (EF-8); to show it now and take it back when the work ends, `guess busy := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [],
+   "status": 0
+  },
+  "strict": {
+   "status": 1,
+   "errors": 0,
+   "rx": [
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 8,
+     "msg": "createRootRoute: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 9,
+     "msg": "createRoute: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 10,
+     "msg": "createRouter: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 11,
+     "msg": "RouterProvider: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 12,
+     "msg": "Outlet: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 13,
+     "msg": "Link: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 14,
+     "msg": "useParams: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 15,
+     "msg": "useSearch: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 16,
+     "msg": "useLoaderData: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 17,
+     "msg": "useNavigate: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 18,
+     "msg": "useRouter: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-router.d.rx",
+     "line": 19,
+     "msg": "redirect: nothing verified it: run `rx-verify --record solid-router.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 4,
+     "msg": "NotFound: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 5,
+     "msg": "Denied: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 6,
+     "msg": "fetchPeople: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 7,
+     "msg": "fetchPerson: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 8,
+     "msg": "savePerson: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 9,
+     "msg": "currentUser: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 10,
+     "msg": "signIn: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 11,
+     "msg": "signOut: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 12,
+     "msg": "track: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "people.d.rx",
+     "line": 13,
+     "msg": "onHistory: nothing verified it: run `rx-verify --record people.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    }
+   ]
+  },
+  "runtime": {
+   "compiled": true,
+   "checks": [
+    {
+     "name": "home: the root layout and the index route render",
+     "ok": true
+    },
+    {
+     "name": "people: the loader's list renders",
+     "ok": true
+    },
+    {
+     "name": "search: typing writes the URL's search and the loader refetches",
+     "ok": true
+    },
+    {
+     "name": "person: a link with params opens the person page",
+     "ok": true
+    },
+    {
+     "name": "back: history restores the search (and the list for it)",
+     "ok": true
+    },
+    {
+     "name": "back: the people page's history listener counts a back while it is open",
+     "ok": true
+    },
+    {
+     "name": "cleanup: no history listener outlives the people page",
+     "ok": true
+    },
+    {
+     "name": "deep link: a person's URL renders that person",
+     "ok": true
+    },
+    {
+     "name": "rename: the save lands and the page shows the new name",
+     "ok": true
+    },
+    {
+     "name": "navigate: a param change shows the other person",
+     "ok": true
+    },
+    {
+     "name": "navigate: the other person's page does not keep the previous draft's note",
+     "ok": true
+    },
+    {
+     "name": "not found: a missing person shows the error at the root's boundary",
+     "ok": true
+    },
+    {
+     "name": "guard: the admin page redirects to sign-in when signed out",
+     "ok": true
+    },
+    {
+     "name": "sign in: lands on the admin page",
+     "ok": true
+    },
+    {
+     "name": "sign out: back home",
+     "ok": true
+    },
+    {
+     "name": "not found route: an unknown URL renders the root's notFoundComponent",
+     "ok": true
+    }
+   ],
+   "problems": [],
+   "error": null,
+   "stopped": null
+  }
+ },
+ "controls": [
+  {
+   "id": "rc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 22,
+     "last": 24
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 67,
+     "last": 70
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 75,
+     "last": 80
+    },
+    {
+     "file": "main.rx",
+     "first": 83,
+     "last": 83
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 56
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 58,
+     "last": 67
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 33,
+     "last": 35
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc10",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 116,
+     "last": 116
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "r01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 122,
+     "last": 124
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 123,
+      "msg": "use useNavigate() (in <App>): no provision of router (declared in solid-router.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 123,
+      "msg": "use useNavigate() (in <App>): no provision of router (declared in solid-router.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "r02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 123,
+     "last": 124
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 123,
+      "msg": "use router (in <Link>) (in <App>): no provision of router (declared in solid-router.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 123,
+      "msg": "use router (in <Link>) (in <App>): no provision of router (declared in solid-router.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "r03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 22,
+     "last": 23
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "home: the root layout and the index route render",
+     "people: the loader's list renders",
+     "search: typing writes the URL's search and the loader refetches",
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "people: the loader's list renders",
+     "search: typing writes the URL's search and the loader refetches",
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 112,
+     "last": 112
+    },
+    {
+     "file": "main.rx",
+     "first": 120,
+     "last": 120
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' is not assignable to type 'IntrinsicAttributes & Omit<AnchorHTMLAttributes<HTMLAnchorElement> & Properties<HTMLAnchorElement>, \"search\" | ... 10 more ... | keyof ActiveLinkOptionProps<...>> & ... 8 more ... & LinkPropsChildren'. Property 'search' is missing in type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' but required in type 'MakeRequiredSearchParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, undefined>, \"never\", false, RouterHistory, Record<...>>, string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 13,
+      "msg": "Type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' is not assignable to type 'IntrinsicAttributes & Omit<AnchorHTMLAttributes<HTMLAnchorElement> & Properties<HTMLAnchorElement>, \"search\" | ... 10 more ... | keyof ActiveLinkOptionProps<...>> & ... 8 more ... & LinkPropsChildren'. Property 'search' is missing in type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' but required in type 'MakeRequiredSearchParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, undefined>, \"never\", false, RouterHistory, Record<...>>, string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' is not assignable to type 'IntrinsicAttributes & Omit<AnchorHTMLAttributes<HTMLAnchorElement> & Properties<HTMLAnchorElement>, \"search\" | ... 10 more ... | keyof ActiveLinkOptionProps<...>> & ... 8 more ... & LinkPropsChildren'. Property 'search' is missing in type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' but required in type 'MakeRequiredSearchParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, undefined>, \"never\", false, RouterHistory, Record<...>>, string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 120,
+     "last": 120
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "rule": "RG-4a",
+      "file": "main.rx",
+      "line": 119,
+      "msg": "component Login is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 116,
+      "msg": "Type '\"/login\"' is not assignable to type '\"/\" | \"/people\" | \"/people/$id\" | \"/admin\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "file": "main.rx",
+      "line": 119,
+      "msg": "component Login is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o) (RG-4a)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "COMPONENT_AS_VALUE"
+   }
+  },
+  {
+   "id": "r07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 120,
+     "last": 120
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "rule": "RG-4a",
+      "file": "main.rx",
+      "line": 103,
+      "msg": "component Home is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "rule": "RG-4a",
+      "file": "main.rx",
+      "line": 104,
+      "msg": "component People is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "rule": "RG-4a",
+      "file": "main.rx",
+      "line": 112,
+      "msg": "component PersonPage is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "rule": "RG-4a",
+      "file": "main.rx",
+      "line": 113,
+      "msg": "component Admin is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "rule": "RG-4a",
+      "file": "main.rx",
+      "line": 119,
+      "msg": "component Login is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 5
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 11,
+      "msg": "Type '\"/people\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 11,
+      "msg": "Object literal may only specify known properties, and '\"q\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"SEARCH\", string, \"/people\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Type '\"/people/$id\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Object literal may only specify known properties, and '\"id\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"PATH\", string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 13,
+      "msg": "Type '\"/people/$id\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 13,
+      "msg": "Object literal may only specify known properties, and '\"id\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"PATH\", string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 14,
+      "msg": "Type '\"/admin\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 30,
+      "msg": "Type '\"/people\"' is not assignable to type '\"__root__\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "Type '\"/people\"' is not assignable to type '\"__root__\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "Property 'q' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "Type '\"/people\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "Object literal may only specify known properties, and '\"q\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"SEARCH\", string, \"/people\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Type '\"/people/$id\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Object literal may only specify known properties, and '\"id\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"PATH\", string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Property 'id' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Property 'name' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "Property 'length' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "Type '\"/people/$id\"' is not assignable to type '\"__root__\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 53,
+      "msg": "Property 'id' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 68,
+      "msg": "Property 'id' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "Type '\"/people\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "Object literal may only specify known properties, and '\"q\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"SEARCH\", string, \"/people\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 90,
+      "msg": "Type '\"/admin\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 116,
+      "msg": "Type '\"/login\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "file": "main.rx",
+      "line": 103,
+      "msg": "component Home is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o) (RG-4a)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "file": "main.rx",
+      "line": 104,
+      "msg": "component People is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o) (RG-4a)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "file": "main.rx",
+      "line": 112,
+      "msg": "component PersonPage is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o) (RG-4a)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "file": "main.rx",
+      "line": 113,
+      "msg": "component Admin is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o) (RG-4a)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "file": "main.rx",
+      "line": 119,
+      "msg": "component Login is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o) (RG-4a)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "COMPONENT_AS_VALUE, COMPONENT_AS_VALUE, COMPONENT_AS_VALUE, COMPONENT_AS_VALUE, COMPONENT_AS_VALUE"
+   }
+  },
+  {
+   "id": "r08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 31,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "Argument of type '{}' is not assignable to parameter of type 'UseLoaderDataOptions<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefin...'. Property 'from' is missing in type '{}' but required in type '{ from: ConstrainLiteral<undefined, \"/\" | \"__root__\" | \"/people\" | \"/people/$id\" | \"/admin\" | \"/login\", \"/\" | \"__root__\" | \"/people\" | \"/people/$id\" | \"/admin\" | \"/login\">; strict?: true | undefined; }'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Property 'id' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Property 'name' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "Property 'length' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 12,
+     "last": 12
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Type '\"/person/$id\"' is not assignable to type '\"/\" | \"/people\" | \"/people/$id\" | \"/admin\" | \"/login\" | \".\" | \"..\"'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Object literal may only specify known properties, and '\"id\"' does not exist in type 'ParamsReducerFn<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, u...'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 12,
+     "last": 12
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Type '{ children: string; class: string; to: \"/people/$id\"; }' is not assignable to type 'IntrinsicAttributes & Omit<AnchorHTMLAttributes<HTMLAnchorElement> & Properties<HTMLAnchorElement>, \"search\" | ... 10 more ... | keyof ActiveLinkOptionProps<...>> & ... 8 more ... & LinkPropsChildren'. Property 'params' is missing in type '{ children: string; class: string; to: \"/people/$id\"; }' but required in type 'MakeRequiredPathParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undef...'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "navigate: a param change shows the other person",
+      "got": "Bobdesigner, #2savesavedall people"
+     },
+     {
+      "name": "navigate: the other person's page does not keep the previous draft's note",
+      "got": "saved"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 11,
+     "last": 11
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 11,
+      "msg": "Object literal may only specify known properties, and '\"query\"' does not exist in type '{ q: string | undefined; } | ParamsReducerFn<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, ... 4 more ..., undefined>, \"never\", false, RouterHistory, Record<...>>, \"SEARCH\", string, \"/people\">'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 51,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 53,
+      "msg": "Property 'id' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 68,
+      "msg": "Property 'id' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 90,
+     "last": 90
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2820",
+      "file": "main.rx",
+      "line": 90,
+      "msg": "Type '\"/admim\"' is not assignable to type '\"/\" | \"/people\" | \"/people/$id\" | \"/admin\" | \"/login\" | \".\" | \"..\"'. Did you mean '\"/admin\"'?",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "sign in: lands on the admin page",
+      "got": "nothing here @ http://127.0.0.1:52754/admim"
+     }
+    ],
+    "missing": [
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "r14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "Argument of type 'string' is not assignable to parameter of type 'NavigateOptions<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, u...'. Type 'string' is not assignable to type 'MakeOptionalSearchParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, und...'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "sign out: back home",
+      "got": "Sign insign in"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r15",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 107,
+     "last": 107
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "Property 'q' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 33,
+     "last": 34
+    },
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "source q := … reads search outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "source q := … reads search outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "r17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "Back leaves the search page instead of walking the typed prefixes",
+      "got": "http://127.0.0.1:52763/people?q=a"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 108,
+     "last": 108
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "search: typing writes the URL's search and the loader refetches",
+      "got": "PeopleAnnBoCyDi4 found0 back @ http://127.0.0.1:52769/people?q=an"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 62
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "rename: the save lands and the page shows the new name",
+      "got": "Bodesigner, #2saveall people"
+     },
+     {
+      "name": "navigate: a param change shows the other person",
+      "got": "Bodesigner, #2saveall people"
+     },
+     {
+      "name": "not found: a missing person shows the error at the root's boundary",
+      "got": "Home People Ann Nobody AdminBodesigner, #2saveall people"
+     },
+     {
+      "name": "guard: the admin page redirects to sign-in when signed out",
+      "got": "Bodesigner, #2saveall people @ http://127.0.0.1:52782/login"
+     }
+    ],
+    "missing": [
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "r20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 61
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "rename: the save lands and the page shows the new name",
+      "got": "Bodesigner, #2savesavedall people"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 16,
+     "last": 16
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "main.rx",
+      "line": 65,
+      "msg": "a reader of person.name (in <PersonPage>) (in <App>) can fail with NotFound and no catch or errored boundary above it discharges NotFound — show it where it is read: `errored fallback(e: NotFound) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "main.rx",
+      "line": 66,
+      "msg": "a reader of person.role (in <PersonPage>) (in <App>) can fail with NotFound and no catch or errored boundary above it discharges NotFound — show it where it is read: `errored fallback(e: NotFound) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "main.rx",
+      "line": 65,
+      "msg": "a reader of person.name (in <PersonPage>) (in <App>) can fail with NotFound and no catch or errored boundary above it discharges NotFound — show it where it is read: `errored fallback(e: NotFound) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "main.rx",
+      "line": 66,
+      "msg": "a reader of person.role (in <PersonPage>) (in <App>) can fail with NotFound and no catch or errored boundary above it discharges NotFound — show it where it is read: `errored fallback(e: NotFound) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNHANDLED_FAILURE, UNHANDLED_FAILURE"
+   }
+  },
+  {
+   "id": "r22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ASYNC_OUTSIDE_LOADING_BOUNDARY",
+      "rule": "CN-3d",
+      "file": "main.rx",
+      "line": 67,
+      "msg": "a reader of person.name (in <PersonPage>) (in <App>) can have no value yet, and no `loading` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under `loading fallback { … } { … }`, or give the await a first paint (`await f() -> v`). Later answers are transitions and need no region",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "ASYNC_OUTSIDE_LOADING_BOUNDARY",
+      "rule": "CN-3d",
+      "file": "main.rx",
+      "line": 68,
+      "msg": "a reader of person.role (in <PersonPage>) (in <App>) can have no value yet, and no `loading` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under `loading fallback { … } { … }`, or give the await a first paint (`await f() -> v`). Later answers are transitions and need no region",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ASYNC_OUTSIDE_LOADING_BOUNDARY, ASYNC_OUTSIDE_LOADING_BOUNDARY"
+   }
+  },
+  {
+   "id": "r23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 57,
+     "last": 61
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 56,
+      "msg": "action rename can fail with NotFound and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 56,
+      "msg": "action rename can fail with NotFound and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "r24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 109,
+     "last": 109
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "PROMISE_CALLBACK",
+      "rule": "AC-1i",
+      "file": "main.rx",
+      "line": 104,
+      "msg": ".catch(…) on a promise: its callback runs whenever the promise settles, after any later run's, outside any action, so an older answer can land last — await it in a statement of an action (`let v = await …`, a later run's answer wins) or ask in an equation (`v = await …`)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS18047",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "'people' is possibly 'null'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "PROMISE_CALLBACK",
+      "file": "main.rx",
+      "line": 109,
+      "msg": ".catch(…) on a promise: its callback runs whenever the promise settles, after any later run's, outside any action, so an older answer can land last — await it in a statement of an action (`let v = await …`, a later run's answer wins) or ask in an equation (`v = await …`) (AC-1i)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "PROMISE_CALLBACK"
+   }
+  },
+  {
+   "id": "r25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 116,
+     "last": 116
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 89,
+     "last": 90
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "sign in: lands on the admin page",
+      "got": "Sign insign in @ http://127.0.0.1:52795/login"
+     }
+    ],
+    "missing": [
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "r27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "navigate(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "navigate(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "r28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 67,
+     "last": 68
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 67,
+      "msg": "router.invalidate(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 67,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 67,
+      "msg": "router.invalidate(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "r29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "useNavigate(…) declares state: bind it, `x = useNavigate(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "useNavigate(…) declares state: bind it, `x = useNavigate(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "r30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 59,
+     "last": 60
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "useParams(…) declares state: bind it, `x = useParams(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "Property 'id' does not exist on type 'Accessor<{ id: string; }>'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "useParams(…) declares state: bind it, `x = useParams(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "r31",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 77
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "currentUser(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "currentUser(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "r32",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "onHistory(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = onHistory(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "onHistory(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = onHistory(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "DISPOSER_DROPPED"
+   }
+  },
+  {
+   "id": "r33",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "NAMED_NOT_CALLED",
+      "rule": "EF-5b",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "`() => { stop }` in the effect's cleanup answers the record { stop } (braces around names alone are a record, not a block), which the effect's cleanup discards: `stop` is named and never called — call it, `() => { stop() }`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "NAMED_NOT_CALLED",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "`() => { stop }` in the effect's cleanup answers the record { stop } (braces around names alone are a record, not a block), which the effect's cleanup discards: `stop` is named and never called — call it, `() => { stop() }` (EF-5b)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "NAMED_NOT_CALLED"
+   }
+  },
+  {
+   "id": "r34",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 112,
+     "last": 112
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "navigate: the other person's page does not keep the previous draft's note",
+      "got": "saved"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r35",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 56
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "source draft := … reads person outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "source draft := … reads person outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "r36",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "rule": "W-1a",
+      "file": "main.rx",
+      "line": 42,
+      "msg": "people.sort(…) changes the value people reads from its library, which every reader of it shares, in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `people.toSorted(…)` gives a sorted copy",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "file": "main.rx",
+      "line": 42,
+      "msg": "people.sort(…) changes the value people reads from its library, which every reader of it shares, in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `people.toSorted(…)` gives a sorted copy (W-1a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "MUTATION_IN_PLACE"
+   }
+  },
+  {
+   "id": "r37",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 52
+    },
+    {
+     "file": "main.rx",
+     "first": 56,
+     "last": 57
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r38",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "sign out: back home",
+      "got": "Admin for the teamsign out"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r39",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 60,
+     "last": 60
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REJECTION_DROPPED",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 60,
+      "msg": "savePerson(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REJECTION_DROPPED",
+      "file": "main.rx",
+      "line": 60,
+      "msg": "savePerson(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REJECTION_DROPPED"
+   }
+  },
+  {
+   "id": "r40",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 43,
+     "last": 43
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 674524,
+ "at": "2026-12-16T05:24:16.730Z"
+}

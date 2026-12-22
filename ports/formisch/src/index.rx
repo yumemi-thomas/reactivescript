@@ -1,0 +1,149 @@
+// @formisch/solid 1.3.0 (Solid 2 adapter, open-circle/formisch@b294051, MIT) for ReactiveScript.
+// The framework-independent core (internals.js) and methods (methods.js) are upstream's, bundled from the pinned
+// source by build.mjs; this module is the adapter: frameworks/solid-2/src, primitives and components.
+import { safeParseAsync } from "valibot"
+import {
+  INTERNAL, createFormStore, getFieldBool, getFieldInput, getFieldStore, getElementInput, setFieldBool,
+  setFieldInput, validateIfRequired, validateFormInput,
+} from "./internals.js"
+import { registerElement, releaseElements, registerForm, fieldProps } from "./elements.js"
+import type { FormConfig, FormSchema, RequiredPath, SubmitEventHandler } from "./types.js"
+import { getDeepError as m$getDeepError, getDeepErrorEntries as m$getDeepErrorEntries, getDeepErrorEntry as m$getDeepErrorEntry, getDeepErrors as m$getDeepErrors, getDirtyInput as m$getDirtyInput, getDirtyPaths as m$getDirtyPaths, getErrors as m$getErrors, getInput as m$getInput, isDirty as m$isDirty, isEdited as m$isEdited, isTouched as m$isTouched, isValid as m$isValid, pickDirty as m$pickDirty, handleSubmit as m$handleSubmit, focus as m$focus, insert as m$insert, move as m$move, remove as m$remove, replace as m$replace, reset as m$reset, setErrors as m$setErrors, setInput as m$setInput, submit as m$submit, swap as m$swap, validate as m$validate } from "./methods.js"
+export type { DeepPartial, FieldElement, FormConfig, PartialValues, PathValue, RequiredPath, FormSchema, Schema, SubmitEventHandler, SubmitHandler, ValidArrayPath, ValidationMode, ValidPath } from "./types.js"
+export type { FocusFieldConfig, GetFormDeepErrorConfig, GetFieldDeepErrorConfig, DeepErrorEntry, GetFormDeepErrorEntriesConfig, GetFieldDeepErrorEntriesConfig, GetFormDeepErrorEntryConfig, GetFieldDeepErrorEntryConfig, GetFormDeepErrorsConfig, GetFieldDeepErrorsConfig, GetFormDirtyInputConfig, GetFieldDirtyInputConfig, GetFormDirtyPathsConfig, GetFieldDirtyPathsConfig, GetFormErrorsConfig, GetFieldErrorsConfig, GetFormInputConfig, GetFieldInputConfig, InsertConfig, IsFormDirtyConfig, IsFieldDirtyConfig, IsFormEditedConfig, IsFieldEditedConfig, IsFormTouchedConfig, IsFieldTouchedConfig, IsFormValidConfig, IsFieldValidConfig, MoveConfig, PickDirtyConfig, RemoveConfig, ReplaceConfig, ResetFormConfig, ResetFieldConfig, SetFormErrorsConfig, SetFieldErrorsConfig, SetFormInputConfig, SetFieldInputConfig, SwapConfig, ValidateFormConfig } from "./types.js"
+export type { MaybeGetter, FormStore, FieldElementProps, FieldStore, FieldArrayStore, FormProps, FieldProps, FieldArrayProps, UseFieldConfig, UseFieldArrayConfig } from "./types.js"
+import type { FormStore, FieldStore, FieldArrayStore, UseFieldConfig, UseFieldArrayConfig, FormProps, FieldProps, FieldArrayProps } from "./types.js"
+
+// createForm.ts: one store per form, and the form-level flags as equations over it.
+export fn createForm<TSchema extends FormSchema>(config: FormConfig<TSchema>): FormStore<TSchema>
+export fn createForm(config: FormConfig): FormStore {
+  store = createFormStore(config, (input) => safeParseAsync(config.schema, input))
+  isTouched = getFieldBool(store, "isTouched")
+  isEdited = getFieldBool(store, "isEdited")
+  isDirty = getFieldBool(store, "isDirty")
+  isValid = !getFieldBool(store, "errors")
+  effect () { if (config.validate === "initial") { validateFormInput(store) } }
+  {
+    [INTERNAL]: store,
+    isSubmitting: store.isSubmitting.value,
+    isSubmitted: store.isSubmitted.value,
+    isValidating: store.isValidating.value,
+    isTouched,
+    isEdited,
+    isDirty,
+    isValid,
+    errors: store.errors.value,
+  }
+}
+
+// useField.ts: a field of a form, by path. The form and the config may change (`ref`); a JS caller passes either a
+// value or a getter (upstream's MaybeGetter).
+export fn useField<TSchema extends FormSchema, TFieldPath extends RequiredPath>(ref form: FormStore<TSchema>, ref config: UseFieldConfig<TSchema, TFieldPath>): FieldStore<TSchema, TFieldPath>
+export fn useField(ref form: FormStore, ref config: UseFieldConfig): FieldStore {
+  path = config.path
+  formStore = form[INTERNAL]
+  // A typed path names a field the schema has; upstream asserts it (`!`), this fails loudly if it does not hold.
+  fieldStore = getFieldStore(formStore, path) ?? fail("no field at " + path.join("."))
+  input = getFieldInput(fieldStore)
+  isTouched = getFieldBool(fieldStore, "isTouched")
+  isEdited = getFieldBool(fieldStore, "isEdited")
+  isDirty = getFieldBool(fieldStore, "isDirty")
+  isValid = !getFieldBool(fieldStore, "errors")
+  // Solid 2 runs ref callbacks without an owner, so disconnected elements are released when the field goes.
+  effect (fieldStore) { return () => { releaseElements($0) } }
+  action setInput(value: any) {
+    setFieldInput(formStore, path, value)
+    validateIfRequired(formStore, fieldStore, "input")
+  }
+  action register(element: any) { registerElement(fieldStore, element) }
+  action focused() {
+    setFieldBool(fieldStore, "isTouched", true)
+    validateIfRequired(formStore, fieldStore, "touch")
+  }
+  action typed(event: any) {
+    setFieldInput(formStore, path, getElementInput(event.currentTarget, fieldStore))
+    validateIfRequired(formStore, fieldStore, "input")
+  }
+  action changed() { validateIfRequired(formStore, fieldStore, "change") }
+  action blurred() { validateIfRequired(formStore, fieldStore, "blur") }
+  // upstream's `props`: one object for the field's life, its `name` a getter, so a captured `field.props` follows the
+  // path. Errors are read once on purpose, to focus a field that is already invalid when it is rendered.
+  props = fieldProps(fieldStore.name, peek(fieldStore.errors.value !== null), register, focused, typed, changed, blurred)
+  {
+    path,
+    input,
+    errors: fieldStore.errors.value,
+    isTouched,
+    isEdited,
+    isDirty,
+    isValid,
+    onInput: setInput,
+    props,
+  }
+}
+
+// useFieldArray.ts
+export fn useFieldArray<TSchema extends FormSchema, TFieldArrayPath extends RequiredPath>(ref form: FormStore<TSchema>, ref config: UseFieldArrayConfig<TSchema, TFieldArrayPath>): FieldArrayStore<TSchema, TFieldArrayPath>
+export fn useFieldArray(ref form: FormStore, ref config: UseFieldArrayConfig<FormSchema, any>): FieldArrayStore<FormSchema, any> {
+  // upstream casts the store (`as InternalArrayStore`); this checks it
+  found = getFieldStore(form[INTERNAL], config.path)
+  fieldStore = found?.kind === "array" ? found : fail("no field array at " + config.path.join("."))
+  isTouched = getFieldBool(fieldStore, "isTouched")
+  isEdited = getFieldBool(fieldStore, "isEdited")
+  isDirty = getFieldBool(fieldStore, "isDirty")
+  isValid = !getFieldBool(fieldStore, "errors")
+  {
+    path: config.path,
+    items: fieldStore.items.value,
+    errors: fieldStore.errors.value,
+    isTouched,
+    isEdited,
+    isDirty,
+    isValid,
+  }
+}
+
+// Form.tsx
+export component Form<TSchema extends FormSchema>(props: FormProps<TSchema>) {
+  { of, onSubmit, children, ...other } = props
+  <form {...other} novalidate ref={(element) => { registerForm(of[INTERNAL], element) }} onSubmit={(event) => { let submit = m$handleSubmit(of, onSubmit); submit(event) }}>{children}</form>
+}
+
+// Field.tsx and FieldArray.tsx. `children` is stated here as a function giving a View: RX reads render props from RX
+// types, not from a .d.ts interface (upstream's FieldProps, whose other members this takes as they are).
+export component Field<TSchema extends FormSchema, TFieldPath extends RequiredPath>(props: { of: FieldProps<TSchema, TFieldPath>["of"]; path: FieldProps<TSchema, TFieldPath>["path"]; children: (store: FieldStore<TSchema, TFieldPath>) => View }) {
+  field = useField(props.of, { path: props.path })
+  {props.children(field)}
+}
+
+export component FieldArray<TSchema extends FormSchema, TFieldArrayPath extends RequiredPath>(props: { of: FieldArrayProps<TSchema, TFieldArrayPath>["of"]; path: FieldArrayProps<TSchema, TFieldArrayPath>["path"]; children: (store: FieldArrayStore<TSchema, TFieldArrayPath>) => View }) {
+  field = useFieldArray(props.of, { path: props.path })
+  {props.children(field)}
+}
+
+// The methods (index.tsx: `export * from '@formisch/methods/solid-2'`), upstream's own functions.
+export getDeepError = m$getDeepError
+export getDeepErrorEntries = m$getDeepErrorEntries
+export getDeepErrorEntry = m$getDeepErrorEntry
+export getDeepErrors = m$getDeepErrors
+export getDirtyInput = m$getDirtyInput
+export getDirtyPaths = m$getDirtyPaths
+export getErrors = m$getErrors
+export getInput = m$getInput
+export isDirty = m$isDirty
+export isEdited = m$isEdited
+export isTouched = m$isTouched
+export isValid = m$isValid
+export pickDirty = m$pickDirty
+export handleSubmit = m$handleSubmit
+export focus = m$focus
+export insert = m$insert
+export move = m$move
+export remove = m$remove
+export replace = m$replace
+export reset = m$reset
+export setErrors = m$setErrors
+export setInput = m$setInput
+export submit = m$submit
+export swap = m$swap
+export validate = m$validate

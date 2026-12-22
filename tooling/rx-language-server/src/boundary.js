@@ -33,11 +33,11 @@ function importFrom(dir, file) {
  *  spec }` from the crate's analysis), checked against the module its importer's import resolves to, and each `.d.rx`
  *  the project names itself (`named`), against the module beside it. A declaration nothing imports and the project
  *  does not name is not the program's. */
-function boundaryUnits(ts, uses, named, options, host) {
+function boundaryUnits(resolve, uses, named) {
   const out = [], seen = new Set();
   const add = (file, module, why) => { const k = `${path.resolve(file)}\0${module}`; if (seen.has(k)) return; seen.add(k); out.push({ file, module, why }); };
   for (const u of uses) {
-    const r = ts.resolveModuleName(u.spec, u.importer, options, host).resolvedModule;
+    const r = resolve(u.spec, u.importer);
     if (!r) { add(u.file, u.spec, { ...u, unresolved: true }); continue; }
     add(u.file, importFrom(path.dirname(u.file), r.resolvedFileName), u);
   }
@@ -71,18 +71,27 @@ function declarations(rxFiles) {
   return out;
 }
 
-/** @param {typeof import("typescript")} ts
- *  @param {{ uses?: { file: string, importer: string, spec: string }[], named?: string[], requireTypes?: boolean }} [scope] what to check: the
- *  declarations the program consumed and the ones the project names; without it, every `.d.rx` beside `rxFiles` (the
- *  older, directory-wide reading)
- *  @returns {{ file: string, line: number, name: string, message: string }[]} */
-function checkBoundaries(ts, rxFiles, options, scope) {
+/** Whether a `.d.rx` is a module signature (09-modules MO-3, MO-9) and not a JS declaration, by provenance: the crate's
+ *  loader read it as one (`signatures`, from each analysis), or its grammar says so — it does not read as a declaration
+ *  and reads as a signature. Never by a comment (fixed 2026-12-14 after review: a first line that said "signature"
+ *  skipped the check of any file, so a forged line hid a wrong JS type). A file the loader consumed as a JS declaration
+ *  (`uses`) is checked whatever it says. */
+function isSignature(file, signatures) {
+  if (signatures?.has(path.resolve(file))) return true;
+  const r = require("./rxc").rows(file);
+  return !!(r?.error && r.signature);
+}
+
+function prepareBoundaries(resolve, rxFiles, scope) {
   const found = [];
   const units = [];
-  const host = ts.createCompilerHost(options);
-  const list = scope ? boundaryUnits(ts, scope.uses ?? [], scope.named ?? [], options, host) : declarations(rxFiles);
+  const list = scope ? boundaryUnits(resolve, scope.uses ?? [], scope.named ?? []) : declarations(rxFiles);
   const taken = new Set();
   for (const d of list) {
+    // TY-6 checks a declaration of JavaScript; a module signature the compiler printed (MO-3, `rxc build --lib`'s
+    // dist/*.d.rx beside its compiled JS) describes an RX module in the signature grammar, which the crate reads itself.
+    // A declaration the loader consumed as JavaScript's (`d.why`, from `uses`) is always checked
+    if (!d.why && isSignature(d.file, scope?.signatures)) continue;
     const r = boundary(d.file, d.module);
     if (r.error) { if (!found.some(f => f.file === d.file && f.message === r.error)) found.push({ file: d.file, line: 1, name: "", message: r.error }); continue; }
     // one declaration checked against two installed copies is two files
@@ -91,38 +100,53 @@ function checkBoundaries(ts, rxFiles, options, scope) {
     taken.add(path.resolve(at));
     units.push({ ...d, at, code: r.code, checks: r.checks, overlays: r.overlays ?? [] });
   }
-  if (!units.length) return found;
-  const byPath = new Map(units.map(u => [path.resolve(u.at), u]));
-  const { getSourceFile, fileExists, readFile } = host;
-  host.getSourceFile = (f, lang, ...rest) => byPath.has(path.resolve(f)) ? ts.createSourceFile(f, byPath.get(path.resolve(f)).code, lang) : getSourceFile.call(host, f, lang, ...rest);
-  host.fileExists = f => byPath.has(path.resolve(f)) || fileExists.call(host, f);
-  host.readFile = f => byPath.has(path.resolve(f)) ? byPath.get(path.resolve(f)).code : readFile.call(host, f);
-  const program = ts.createProgram([...byPath.keys()], { ...options, noEmit: true }, host);
+  return { found, units };
+}
+
+function checkBoundaries(api, rxFiles, options, scope) {
+  const ts = require("./native.js").backend();
+  const resolver = api.createModuleResolver(options);
+  const resolve = (spec, file) => resolver.resolveModuleName(spec, path.dirname(file)).resolvedModule;
+  const { found, units } = prepareBoundaries(resolve, rxFiles, scope);
+  const typed = new Map();
   for (const u of units) {
-    const sf = program.getSourceFile(u.at);
-    const typesOf = sf && ts.resolveModuleName(u.module, u.at, options, host).resolvedModule;
-    // a module with no TypeScript types of its own is typed by its .d.rx (TY-4b): there is nothing to check it against
-    if (u.why?.unresolved || !typesOf || /\.(?:[cm]?js|jsx)$/.test(typesOf.resolvedFileName) || require("./declarations.js").isVirtual(typesOf.resolvedFileName)) {
-      const row = u.overlays[0];
-      if (row) found.push({ file: u.file, line: row.line, name: row.name, message:
-        "this overlay requires TypeScript declarations for " + (u.why?.spec ?? u.module) + ". Install its types or supply a complete .d.rx signature." });
-      else if (scope?.requireTypes) found.push({ file: u.file, line: 1, name: "", message: "no TypeScript declarations found for " + u.module });
-      continue;
-    }
-    const origin = typesOf.resolvedFileName;
+    const origin = !u.why?.unresolved && resolve(u.module, u.at)?.resolvedFileName;
+    if (!origin || /\.(?:[cm]?js|jsx)$/.test(origin)) missingTypes(found, u, scope);
+    else typed.set(u, origin);
+  }
+  if (!typed.size) return found;
+  const files = [...typed.keys()].map(u => [u.at, u.code]);
+  const snapshot = api.createSnapshot({ fileSystem: ts.createFileSystemLayer(files),
+    createPrograms: [{ rootFiles: files.map(([file]) => file), compilerOptions: { ...options, noEmit: true } }] });
+  const program = snapshot.operation.createdPrograms[0];
+  const sources = new Set(program.getSourceFileNames().map(f => path.resolve(f)));
+  for (const [u, origin] of typed) {
+    if (!sources.has(path.resolve(origin)) || !sources.has(path.resolve(u.at))) throw Error("missing host or boundary in tsrs: " + origin);
     for (const row of u.overlays) if (row.kind === "fn") {
-      for (const message of overlayErrors(ts, program.getTypeChecker(), sf, row))
+      for (const message of overlayErrors(ts, program.project.checker, program.getSourceFile(u.at), row))
         found.push({ file: u.file, line: row.line, name: row.name, message: message + " (from " + origin + ")" });
     }
-    for (const dg of [...program.getSyntacticDiagnostics(sf), ...program.getSemanticDiagnostics(sf)]) {
-      const line = dg.start === undefined ? 0 : sf.getLineAndCharacterOfPosition(dg.start).line + 1;
-      const c = u.checks.find(x => x.at === line) ?? u.checks.find(x => x.at === line + 1 && sf.text.split("\n")[line - 1]?.includes("type __decl_"));
-      const text = ts.flattenDiagnosticMessageText(dg.messageText, "\n  ");
-      const via = u.why && units.filter(x => x.file === u.file).length > 1 ? ` (as ${path.basename(u.why.importer)} imports ${u.why.spec})` : "";
-      found.push(c ? { file: u.file, line: c.line, name: c.name, message: text + via + " (from " + origin + ")" } : { file: u.file, line: 1, name: "", message: `in a type the declaration states: ${text}${via}` });
+    for (const dg of [...program.getSyntacticDiagnostics(u.at), ...program.getSemanticDiagnostics(u.at)]) {
+      const line = dg.startPosition ? dg.startPosition.line + 1 : 0;
+      found.push(boundaryDiagnostic(units, u, origin, line, ts.flattenDiagnosticMessage(dg, "\n  ")));
     }
   }
   return found;
+}
+
+function missingTypes(found, u, scope) {
+  const row = u.overlays[0];
+  if (row) found.push({ file: u.file, line: row.line, name: row.name, message:
+    "this overlay requires TypeScript declarations for " + (u.why?.spec ?? u.module) + ". Install its types or supply a complete .d.rx signature." });
+  else if (scope?.requireTypes) found.push({ file: u.file, line: 1, name: "", message: "no TypeScript declarations found for " + u.module });
+}
+
+// The crate's check table is shared by both backends, including a diagnostic
+// pointing into the type alias just before an assignment.
+function boundaryDiagnostic(units, u, origin, line, text) {
+  const c = u.checks.find(x => x.at === line) ?? u.checks.find(x => x.at === line + 1 && u.code.split("\n")[line - 1]?.includes("type __decl_"));
+  const via = u.why && units.filter(x => x.file === u.file).length > 1 ? ` (as ${path.basename(u.why.importer)} imports ${u.why.spec})` : "";
+  return c ? { file: u.file, line: c.line, name: c.name, message: text + via + " (from " + origin + ")" } : { file: u.file, line: 1, name: "", message: `in a type the declaration states: ${text}${via}` };
 }
 
 // An inline options record describes specific fields. Check those even when
@@ -130,7 +154,7 @@ function checkBoundaries(ts, rxFiles, options, scope) {
 // Return undefined for a normal parameter, or the field diagnostics (possibly empty).
 function optionErrors(ts, checker, typeOf, want, have, ref, position) {
   const record = ref ? want.getCallSignatures()[0]?.getReturnType() : want;
-  if (!(record?.symbol?.flags & ts.SymbolFlags.TypeLiteral) || !record.getProperties().length) return;
+  if (!(record?.getSymbol()?.flags & ts.SymbolFlags.TypeLiteral) || !record.getProperties().length) return;
   const input = checker.getNonNullableType(have);
   const targets = ref ? input.getCallSignatures().map(s => s.getReturnType()) : [input];
   if (!targets.length) return;
@@ -140,6 +164,10 @@ function optionErrors(ts, checker, typeOf, want, have, ref, position) {
       const real = checker.getPropertyOfType(target, prop.name);
       const given = typeOf(prop);
       if (real && checker.isTypeAssignableTo(given, typeOf(real))) continue;
+      // a field typed by the library's type parameter (`queryKey: TQueryKey & {}`) is inferred at each call, where
+      // TypeScript checks it: the overlay's type must meet the parameter's constraint
+      const bound = real && checker.getBaseConstraintOfType(typeOf(real));
+      if (bound && bound !== typeOf(real) && checker.isTypeAssignableTo(given, bound)) continue;
       const detail = real ? " accepts " + checker.typeToString(typeOf(real)) + ", the overlay supplies " + checker.typeToString(given) : " is absent";
       errors.push(position + "." + prop.name + detail + ". Check the option name and callback type.");
     }
@@ -160,7 +188,7 @@ function overlayErrors(ts, checker, sf, row) {
   const expected = checker.getTypeAtLocation(alias.type).getCallSignatures()[0];
   if (!expected) return ["cannot read the overlay signature. Check the parameter and result types."];
   const errors = [];
-  const typeOf = p => checker.getTypeOfSymbolAtLocation(p, p.valueDeclaration ?? sf);
+  const typeOf = p => checker.getTypeOfSymbolAtLocation(p, p.valueDeclaration?.resolve() ?? sf);
   for (const [i, sig] of signatures.entries()) {
     const which = "overload " + (i + 1) + " of " + signatures.length;
     const args = sig.getParameters();
@@ -176,7 +204,7 @@ function overlayErrors(ts, checker, sf, row) {
       }
     }
     const result = sig.getReturnType(), want = expected.getReturnType();
-    if (checker.getPromisedTypeOfPromise(result) && !row.promise)
+    if (result.getProperty("then") && checker.getAwaitedType(result)?.id !== result.id && !row.promise)
       errors.push(which + " returns a promise. Keep : Promise<unknown> or rejects(...) so the checker can track it.");
     if (isDisposer(ts, result) && !row.disposer)
       errors.push(which + " returns a disposer. Keep : () => void so dropping the cleanup is diagnosed.");
@@ -185,4 +213,4 @@ function overlayErrors(ts, checker, sf, row) {
   return errors;
 }
 
-module.exports = { checkBoundaries, declarations, moduleOf };
+module.exports = { checkBoundaries, prepareBoundaries, missingTypes, boundaryDiagnostic, declarations, moduleOf, isSignature };

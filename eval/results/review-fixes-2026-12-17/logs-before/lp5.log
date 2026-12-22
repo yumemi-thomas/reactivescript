@@ -1,0 +1,24 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before [deve] keyed remount via prop action: {"ticks":99999,"hostHadToStopIt":false,"blockedMs":277} 
+      PROBLEMS(1) ["Error: Potential Infinite Loop Detected. Kept alive by scheduled work; last staged node: onSettled"] 
+before [prod] keyed remount via prop action: {"ticks":5161963,"hostHadToStopIt":true,"blockedMs":9001}  
+before [prod] keyed remount via prop action (no postTask): {"ticks":5580272,"hostHadToStopIt":true,"blockedMs":9001}  
+before [deve] keyed remount via onFlush: {"ticks":2538735,"hostHadToStopIt":true,"blockedMs":9001}  
+before [prod] keyed remount via onFlush: {"ticks":3460793,"hostHadToStopIt":true,"blockedMs":9002}  
+before [prod] keyed remount via onFlush (no postTask): {"ticks":3506124,"hostHadToStopIt":true,"blockedMs":9002}  
+before [deve] keyed remount via cached await: {"ticks":1795590,"hostHadToStopIt":true,"blockedMs":9001}  
+before [prod] keyed remount via cached await: {"ticks":2412788,"hostHadToStopIt":true,"blockedMs":9001}  
+before [prod] keyed remount via cached await (no postTask): {"ticks":2324916,"hostHadToStopIt":true,"blockedMs":9001}  
+before [deve] onSettled remount: {"ticks":49999,"hostHadToStopIt":false,"blockedMs":164} 
+      PROBLEMS(1) ["Error: Potential Infinite Loop Detected. Kept alive by scheduled work; last staged node: onSettled"] 
+before [prod] onSettled remount: {"ticks":5073175,"hostHadToStopIt":true,"blockedMs":9001}  
+before [prod] onSettled remount (no postTask): {"ticks":5073554,"hostHadToStopIt":true,"blockedMs":9001}  
+before [deve] growing rows: {"ticks":11066,"hostHadToStopIt":true,"blockedMs":9014}  
+before [prod] growing rows: {"ticks":11227,"hostHadToStopIt":true,"blockedMs":9014}  
+before [prod] growing rows (no postTask): {"ticks":11262,"hostHadToStopIt":true,"blockedMs":9014}  
+before [deve] plain effect onFlush (control): {"ticks":512880,"hostHadToStopIt":false,"blockedMs":1002} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <V$C> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and 
+before [prod] plain effect onFlush (control): {"ticks":605870,"hostHadToStopIt":false,"blockedMs":1002} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [prod] plain effect onFlush (control) (no postTask): {"ticks":614721,"hostHadToStopIt":false,"blockedMs":1002} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  

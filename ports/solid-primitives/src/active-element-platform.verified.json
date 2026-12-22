@@ -1,0 +1,24 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module active-element-platform.js": "d8e96b8e2765df6e",
+    "probe": "833ce7fc975dd34a",
+    "runner": "b9bb23e2be61cb3c",
+    "dependency solid-js from .": "2.0.6",
+    "dependency event-platform.js": "6461035735300a5e",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "48575b3d61409dd0": {
+      "line": 1,
+      "status": "ok",
+      "what": "capture: exported, a function; capture: a fn; capture: change is not kept: once the call, its result and its owner are gone, it is collected (O-4a); capture: callback change holds: the library calls it outside tracking, as a handler"
+    },
+    "c2644e2d6be7a7d6": {
+      "line": 2,
+      "status": "ok",
+      "what": "captureOwned: exported, a function; captureOwned: change is not kept: once the call, its result and its owner are gone, it is collected (O-4a); captureOwned: callback change holds: the library calls it outside tracking, as a handler"
+    }
+  }
+}

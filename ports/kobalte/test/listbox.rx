@@ -1,0 +1,70 @@
+import { Root as Listbox, Item, ItemLabel, ItemDescription, ItemIndicator, Section } from "@rx-ports/kobalte/listbox"
+import { ListboxItem } from "@rx-ports/kobalte"
+
+type City = { code: string; name: string; closed: boolean }
+type Country = { country: string; cities: City[] }
+
+export component Choices() {
+  source selected: string[] := []
+  source denied: string[] := []
+  source changed := false
+  source descriptions := true
+  source log: string[] := []
+  source offset := 0
+  source range: string[] := []
+  action record(key: string) {
+    log := xs => [...xs, key]
+    if (key === "Stars") { offset := 1 }
+    if (key === "Sun") { offset := 0 }
+  }
+  cities: City[] = [
+    { code: "a", name: "Århus", closed: false },
+    { code: "b", name: "Bergen", closed: true },
+    { code: "c", name: changed ? "Cardiff" : "Cologne", closed: false },
+    { code: "d", name: "Copenhagen", closed: false }
+  ]
+  countries: Country[] = [
+    { country: "Denmark", cities: [cities[0], cities[3]] },
+    { country: "Germany", cities: [cities[2]] }
+  ]
+  <button id="before-cities">Before list</button>
+  <Listbox id="cities" aria-label="Cities" options={cities} optionValue="code" optionTextValue="name" optionDisabled="closed"
+    selectionMode="multiple" shouldFocusWrap value={selected} onChange={keys => { selected := [...keys] }}>
+    {view renderItem (item) {
+      <Item id={"city-" + item.key} item={item}>
+        <ItemLabel>{item.rawValue.name}</ItemLabel>
+        {if descriptions { <ItemDescription>{item.index + 1}</ItemDescription> }}
+        <ItemIndicator>✓</ItemIndicator>
+      </Item>
+    }}
+  </Listbox>
+  <output id="selected-cities">{selected.join(",")}</output>
+  <button id="rename-city" onClick={() => { changed := !changed }}>Change row</button>
+  <button id="describe-city" onClick={() => { descriptions := !descriptions }}>Describe</button>
+  <Listbox id="grouped" options={countries} optionValue={(row: City) => row.code}
+    optionTextValue={(row: City) => row.name} optionGroupChildren={(group: Country) => group.cities}
+    selectionBehavior="replace" shouldFocusOnHover shouldSelectOnPressUp>
+    {view renderSection (group) {
+      <Section>{group.rawValue.country}</Section>
+    }}
+    {view renderItem (item) {
+      <ListboxItem item={item} data-level={item.level}>{item.rawValue.name}</ListboxItem>
+    }}
+  </Listbox>
+  <Listbox id="string-list" value={["Oak"]} options={["Oak", "Elm", "Willow"]} disallowEmptySelection
+    allowDuplicateSelectionEvents onChange={keys => { denied := [...keys] }}>
+    {view renderItem (item) {
+      <Item item={item}>{item.rawValue.toUpperCase()}</Item>
+    }}
+  </Listbox>
+  <output id="denied">{denied.join(",")}</output>
+  <Listbox id="windowed" options={["Sun", "Moon", "Stars"]} virtualized scrollToItem={record}
+    selectionMode="multiple" onChange={keys => { range := [...keys] }}>
+    {view (items) {
+      visible = [...items()].slice(offset, offset + 2)
+      {for row in visible { <Item item={row}>{row.rawValue}</Item> }}
+    }}
+  </Listbox>
+  <output id="range">{range.join(",")}</output>
+  <output id="scrolled">{log.join(",")}</output>
+}

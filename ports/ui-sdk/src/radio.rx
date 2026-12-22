@@ -1,0 +1,54 @@
+// Adapted from packages/solid/src/radio.tsx.
+import type { Native } from "./part.rx"
+import { radioGroup, makeRadioGroupController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import type { RadioGroupProps, RadioProps, RadioIndicatorProps } from "./parts.js"
+import { nearestField, ControlButton, ControlGroup } from "./field.rx"
+import { usePrimitive, usePart, Inline, TextInput } from "./part.rx"
+
+context root: Owner
+context groupField: Owner | null
+context itemValue: string
+
+export fn createRadioGroupController<T extends string = string>() {
+  controller = makeRadioGroupController<T>()
+  controller
+}
+
+export component RadioGroup<T extends string = string>(props: Native<RadioGroupProps<T>>) {
+  {
+    value, defaultValue, onValueChange, disabled, readOnly, required, name, form,
+    loop, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  options = {
+    value, defaultValue, onValueChange, disabled: disabled || field?.disabled,
+    readOnly, required, name: name ?? field?.name, form, loop, controller, debug
+  }
+  owner = usePrimitive(radioGroup, options)
+  group = usePart(owner, "group", {}, rest)
+  provide root = owner
+  provide groupField = field?.owner ?? null
+  <ControlGroup field={field} slot={group} children={childrenView(props.children, group.state)} />
+}
+
+export component Radio(props: Native<RadioProps>) {
+  { value, disabled, ...rest } = props
+  owner = use root
+  nearest = use nearestField
+  field = nearest?.owner == (use groupField) ? null : nearest
+  named = { value, disabled: disabled || field?.disabled }
+  item = usePart(owner, "root", named, rest)
+  input = usePart(owner, "input", named, {})
+  provide itemValue = value
+  <ControlButton field={field} slot={item} children={childrenView(props.children, item.state)} />
+  <TextInput slot={input} />
+}
+
+export component RadioIndicator(props: Native<RadioIndicatorProps>) {
+  { keepMounted, ...rest } = props
+  item = usePart(use root, "indicator", { value: use itemValue, keepMounted }, rest)
+  {if item.present {
+    <Inline slot={item} children={childrenView(props.children, item.state)} />
+  }}
+}

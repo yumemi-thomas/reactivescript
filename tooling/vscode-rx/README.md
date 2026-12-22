@@ -33,31 +33,30 @@ artifact of a run of the repository's `editor` workflow, or build one (below),
 then run **Extensions: Install from VSIX…** in the command palette, or
 
 ```sh
-code --install-extension reactivescript-0.3.1.vsix
+code --install-extension reactivescript-linux-x64-0.3.1.vsix
 ```
 
 The project needs a `tsconfig.json` with Solid's JSX (`"jsx": "preserve"`,
 `"jsxImportSource": "@solidjs/web"`) and `@solidjs/web` in its `node_modules`;
 the server writes the projection's prelude to `node_modules/.reactivescript/`.
-It uses the workspace's TypeScript, else the one VS Code ships.
-
-One `.vsix` serves every platform: the compiler comes in it as WebAssembly
-(`dist/rxc.wasm`), run in the server's process.
+Choose the VSIX for the machine running the extension host. Each includes
+the compiler as WebAssembly and the matching native tsrs 7.1.0 executable,
+SDK and standard libraries. The server starts only in trusted file workspaces.
 
 ## Building it
 
 ```sh
 cargo build --lib --release --target wasm32-unknown-unknown --manifest-path compiler/Cargo.toml
 npm --prefix tooling/rx-language-server install
-cd tooling/vscode-rx && npm install && npm run package   # dist/, then reactivescript-<version>.vsix
+cd tooling/vscode-rx && npm install && npm run package   # dist/, then reactivescript-<target>-<version>.vsix
 ```
 
 `npm run build` makes `dist/` alone; then
 `code --extensionDevelopmentPath=$PWD examples/shop` (from this folder, with
 the path adjusted) runs it without installing. The settings
 `reactivescript.server.path`, `reactivescript.rxc.path` and
-`reactivescript.typescript.tsdk` point at another server, an `rxc` binary (run
-per request instead of the WebAssembly build) or TypeScript.
+`reactivescript.tsrs.path` point at another server, an `rxc` binary (run
+per request instead of the WebAssembly build) or a matching tsrs 7.1.0 binary.
 
 ## Publishing
 

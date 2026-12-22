@@ -1,0 +1,3 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after [deve] focus lock, focus moved by an effect: ["box hidden","typed a: box hidden","blur:  scrolls"]  
+after [prod] focus lock, focus moved by an effect: ["box hidden","typed a: box hidden","blur:  scrolls"]  

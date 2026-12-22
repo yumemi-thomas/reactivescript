@@ -1,0 +1,15 @@
+// The same program with a loading boundary inside the awaiting component, around the child: renders "Ann".
+import { fetchProfile } from "./api.js"
+component Editor(props: { name: string }) {
+  source seed := peek(props.name)
+  <p class="seed">{seed}</p>
+}
+component Page() {
+  profile = await fetchProfile(1)
+  loading fallback { <p class="inner">loading…</p> } { <Editor name={profile.name} /> }
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

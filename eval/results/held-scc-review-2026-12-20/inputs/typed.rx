@@ -1,0 +1,7 @@
+type Todo = { title: string, size: () => number }
+export default component App() {
+ source n := 0
+ source todos: Todo[] := []
+ action add(t: string) { todos := [...todos, { title: t, size: () => todos.length }] }
+ <button onClick={() => { add("x") }}>{n}</button>
+}

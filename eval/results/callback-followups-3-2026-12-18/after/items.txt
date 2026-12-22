@@ -1,0 +1,36 @@
+ok   local held safe an item's field                              rust [] 58ms ref [] 198ms
+ok   local held unsafe an item's field                            rust ["EFFECT_WRITES_OWN_SOURCE"] 73ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local held unsafe the second item's field                    rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   local held safe map                                          rust [] 98ms ref [] 5ms
+ok   local held safe find                                         rust [] 10ms ref [] 4ms
+ok   local held unsafe flatMap                                    rust ["EFFECT_WRITES_OWN_SOURCE"] 23ms ref ["EFFECT_WRITES_OWN_SOURCE"] 40ms
+ok   local held safe a let of a list                              rust [] 23ms ref [] 8ms
+ok   local held unsafe a choice of lists                          rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   local held safe a deeper path                                rust [] 9ms ref [] 3ms
+ok   local held unsafe a deeper path                              rust ["EFFECT_WRITES_OWN_SOURCE"] 18ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   local held unsafe the item whole                             rust ["EFFECT_WRITES_OWN_SOURCE"] 46ms ref ["EFFECT_WRITES_OWN_SOURCE"] 13ms
+ok   local held unsafe the list, third                            rust ["EFFECT_WRITES_OWN_SOURCE"] 53ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   local refused, conservatively: held a spread list            rust ["EFFECT_WRITES_OWN_SOURCE"] 28ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local refused, conservatively: held reduce                   rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe held a source's list (by mention; it holds no writer) rust [] 10ms ref [] 4ms
+ok   local loop safe an item's field called                       rust [] 89ms ref [] 5ms
+ok   import loop safe an item's field called                      rust [] 10ms ref [] 6ms
+ok   local loop unsafe an item's field called                     rust ["EFFECT_WRITES_OWN_SOURCE"] 16ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import loop unsafe an item's field called                    rust ["EFFECT_WRITES_OWN_SOURCE"] 22ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local loop safe a block callback                             rust [] 11ms ref [] 4ms
+ok   import loop safe a block callback                            rust [] 21ms ref [] 2ms
+ok   local loop unsafe a block callback                           rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import loop unsafe a block callback                          rust ["EFFECT_WRITES_OWN_SOURCE"] 29ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local loop safe a let of a list                              rust [] 28ms ref [] 3ms
+ok   import loop safe a let of a list                             rust [] 24ms ref [] 4ms
+ok   local loop unsafe the list, third                            rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import loop unsafe the list, third                           rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local loop unsafe the item whole                             rust ["EFFECT_WRITES_OWN_SOURCE"] 26ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import loop unsafe the item whole                            rust ["EFFECT_WRITES_OWN_SOURCE"] 27ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local loop safe the item whole                               rust [] 20ms ref [] 2ms
+ok   import loop safe the item whole                              rust [] 12ms ref [] 4ms
+ok   local refused, conservatively: loop reduce                   rust ["EFFECT_WRITES_OWN_SOURCE"] 36ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import refused, conservatively: loop reduce                  rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local refused, conservatively: loop a spread list            rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import refused, conservatively: loop a spread list           rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+0 bad of 35

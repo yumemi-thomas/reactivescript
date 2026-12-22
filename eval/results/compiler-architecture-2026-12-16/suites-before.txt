@@ -1,0 +1,7 @@
+build-rxc exit 0 0s |     Finished `release` profile [optimized] target(s) in 0.30s
+build-node exit 0 69s |     Finished `release` profile [optimized] target(s) in 1m 07s
+build-runtime exit 0 1s | > node build.mjs
+abi exit 0 18s | 34 passed, 0 failed
+ref-props exit 0 1s | fewer valid programs refused than the ceiling ({"refused":43,"written":156}): lower it
+bench-strict exit 1 144s |   sequential-awaits · hand-written .d.rx words: 3, was 0 in bench/scorecard.json
+done

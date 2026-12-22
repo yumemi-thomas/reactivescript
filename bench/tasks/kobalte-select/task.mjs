@@ -6,9 +6,6 @@ const stray = async h => { const base = await h.serve(); const page = await h.op
 export default {
   title: "Kobalte: a Select whose options are objects",
   declare: { "@kobalte/core/select": ["--run", "--dom"] },
-  known: {
-    "no console errors or warnings": "When the list grows, Kobalte 2.0.0-alpha runs SelectBase’s effect to keep the selected keys. SelectionManager.setSelectedKeys calls getKey, which reads the reactive collection inside the effect callback. Solid warns (STRICT_READ_UNTRACKED) even with plain copies of the options and value. Selection and list updates still work.",
-  },
   types: [
     { name: "the root's props are Kobalte's own", edit: ['optionValue="id"', "optionValue={5}"], expect: /TS2322|TS2769/ },
     { name: "an option keeps its type in the app's item component", edit: ["{props.item.rawValue.label}", "{props.item.rawValue.lable}"], expect: /TS2339|TS2551/ },

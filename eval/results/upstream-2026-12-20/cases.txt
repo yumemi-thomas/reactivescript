@@ -1,0 +1,138 @@
+node ref/run.ts S-flush-order S-guard-conditional S-infer-called-action S-store-path-update S-surface-escapes
+PASS S-flush-order
+  ✓ Frames instant 0: 0:0
+  ✓ Frames instant 1: 0:0
+  ✓ Frames instant 2: 0:0
+  ✓ Frames instant 3: 0:0
+  ✓ Frames instant 4: 0:1
+  ✓ Frames instant 5: 2:1
+  ✓ Variant: one callback, one instant instant 0: 0:0
+  ✓ Variant: one callback, one instant instant 1: 0:0
+  ✓ Variant: one callback, one instant instant 2: 0:0
+  ✓ Variant: one callback, one instant instant 3: 0:0
+  ✓ Variant: one callback, one instant instant 4: 2:1
+  ✓ Variant: a nested registration follows both earlier registrations instant 0: 0:0
+  ✓ Variant: a nested registration follows both earlier registrations instant 1: 0:0
+  ✓ Variant: a nested registration follows both earlier registrations instant 2: 1:0
+  ✓ Variant: a nested registration follows both earlier registrations instant 3: 1:2
+  ✓ Variant: a nested registration follows both earlier registrations instant 4: 3:2
+PASS S-guard-conditional
+  ✓ Frames instant 0: go
+  ✓ Frames instant 1: failed
+  ✓ accepted #1 (per module)
+  ✓ rejected(UNGUARDED_SNAPSHOT): UNGUARDED_SNAPSHOT (R-8) line 3: <button> onClick reads props.lens in a handler. <Lane> on line 9 passes n, which can fail. Read the value unconditionally inside the surrounding errored region, or catch the failure in the handler.
+  ✓ rejected(UNGUARDED_SNAPSHOT): UNGUARDED_SNAPSHOT (R-8) line 5: <button> onClick reads n as a snapshot, and n can fail: the click then throws its error — move the element inside a `loading` / `errored` region whose content reads n (with `disabled={pending? n}` for a new question), or read it inside `try { … } catch (e) { … }`
+  ✓ rejected(UNGUARDED_SNAPSHOT): UNGUARDED_SNAPSHOT (R-8) line 4: <button> onClick reads n as a snapshot, and n can fail: the click then throws its error — move the element inside a `loading` / `errored` region whose content reads n (with `disabled={pending? n}` for a new question), or read it inside `try { … } catch (e) { … }`
+PASS S-infer-called-action
+  ✓ Frames instant 0: 0:0
+  ✓ Frames instant 1: 0:0
+  ✓ Frames instant 2: 1:1
+  ✓ accepted #1 (per module)
+  ✓ accepted #2 (per module)
+  ✓ rejected(STALE_OWN_READ): STALE_OWN_READ (AC-1d) line 4: latest count misses this change's earlier write to count. It includes writes held by other changes (R-12). Keep the new value in a local and read it directly (`let v = …; count := v`).
+  ✓ rejected(STALE_OWN_READ): STALE_OWN_READ (AC-1d) line 8: record(…) reads count after this change wrote count. The call runs in the same change (AC-1), so the read misses that write. Pass the new value as an argument (`let v = …; count := v; record(v)`).
+  ✓ rejected(LOST_UPDATE): LOST_UPDATE (AC-1h) line 9: add(…) is given a value computed from issued as this run reads it, and writes it to issued; but an action holds a write to issued until its work ends (line 5): while it is held, the read sees the committed value, so this write drops the held one — a lost update when the two overlap (a second click, another action). Hand add the change, not the new value: a function it applies with `issued := f` (W-6)
+  ✓ rejected(ACTION_IN_SETTER): ACTION_IN_SETTER (W-6) line 4: add(…) starts an action inside the function written to seq. Compute the new value in the surrounding handler or action, write it, then call add there.
+  ✓ rejected(STALE_OWN_READ): STALE_OWN_READ (AC-1d) line 5: relay(…) reads latest count after this change wrote count. The call runs in the same change (AC-1), so the read misses that write. Pass the new value as an argument (`let v = …; count := v; relay(v)`).
+  ✓ rejected(LOST_UPDATE): LOST_UPDATE (AC-1h) line 9: relay(…) is given a value computed from issued as this run reads it, and writes it to issued; but an action holds a write to issued until its work ends (line 5): while it is held, the read sees the committed value, so this write drops the held one — a lost update when the two overlap (a second click, another action). Hand relay the change, not the new value: a function it applies with `issued := f` (W-6)
+PASS S-store-path-update
+  ✓ Frames instant 0: add1
+  ✓ Frames instant 1: add2
+  ✓ Frames instant 2: add3
+  ✓ Variant: a path of an answer instant 0: loading
+  ✓ Variant: a path of an answer instant 1: 1
+  ✓ Variant: a path of an answer instant 2: 2
+  ✓ Variant: a path of an answer that is also guessed instant 0: loading
+  ✓ Variant: a path of an answer that is also guessed instant 1: A-
+  ✓ Variant: a path of an answer that is also guessed instant 2: A!-
+  ✓ rejected(MUTATION_IN_PLACE): MUTATION_IN_PLACE (W-1a) line 3: items.push(…) changes the value the write is given (items) in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports)
+  ✓ rejected(MUTATION_IN_PLACE): MUTATION_IN_PLACE (W-1a) line 3: items.push(…) changes the value the write is given (items) in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports)
+PASS S-surface-escapes
+  ✓ Frames instant 0: 6:10:9:34:928:12:13:11:0:39:AB🌍🌍9:10:96:${escaped}\2:13joined:joined
+  ✓ rejected(PARSE): main.rx: line 1: expected hex digits in string escape near '0Z"}'
+  ✓ rejected(PARSE): main.rx: line 1: invalid Unicode scalar in string escape near '`}'
+  ✓ rejected(PARSE): main.rx: line 1: invalid Unicode scalar in string escape near '"}'
+  ✓ rejected(PARSE): main.rx: line 1: legacy numeric string escape near '1"}'
+
+RX_CRATE=1 node --conditions=browser --conditions=development ref/compile/run.ts (five new scenarios)
+PASS S-flush-order
+  ✓ Frames instant 0: 0:0
+  ✓ Frames instant 1: 0:0
+  ✓ Frames instant 4: 0:1
+  ✓ Frames instant 5: 2:1
+  ✓ Variant: one callback, one instant instant 0: 0:0
+  ✓ Variant: one callback, one instant instant 1: 0:0
+  ✓ Variant: one callback, one instant instant 3: 0:0
+  ✓ Variant: one callback, one instant instant 4: 2:1
+  ✓ Variant: a nested registration follows both earlier registrations instant 0: 0:0
+  ✓ Variant: a nested registration follows both earlier registrations instant 4: 3:2
+PASS S-guard-conditional
+  ✓ Frames instant 0: go
+  ✓ Frames instant 1: failed
+PASS S-infer-called-action
+  ✓ Frames instant 0: 0:0
+  ✓ Frames instant 1: 0:0
+  ✓ Frames instant 2: 1:1
+PASS S-store-path-update
+  ✓ Frames instant 0: add1
+  ✓ Frames instant 1: add2
+  ✓ Frames instant 2: add3
+  ✓ Variant: a path of an answer instant 0: loading
+  ✓ Variant: a path of an answer instant 1: 1
+  ✓ Variant: a path of an answer instant 2: 2
+  ✓ Variant: a path of an answer that is also guessed instant 0: loading
+  ✓ Variant: a path of an answer that is also guessed instant 1: A-
+  ✓ Variant: a path of an answer that is also guessed instant 2: A!-
+PASS S-surface-escapes
+  ✓ Frames instant 0: 6:10:9:34:928:12:13:11:0:39:AB🌍🌍9:10:96:${escaped}\2:13joined:joined
+
+5 pass, 0 fail, 0 skip; 0 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+
+RX_CRATE=1 node ref/ssr/run.ts (five new scenarios)
+PASS S-flush-order
+  ✓ Frames: '0:0'
+  ✓ Frames [hydrated late]: '0:0' → '0:1' → '2:1'
+  ✓ Variant: one callback, one instant: '0:0'
+  ✓ Variant: one callback, one instant [hydrated late]: '0:0' → '2:1'
+  ✓ Variant: a nested registration follows both earlier registrations: '0:0'
+  ✓ Variant: a nested registration follows both earlier registrations [hydrated late]: '0:0' → '3:2'
+PASS S-guard-conditional
+  ✓ Frames: 'go'
+  ✓ Frames [hydrated late]: 'failed'
+  ✓ Frames [hydrated early]: 'go' → 'failed'
+PASS S-infer-called-action
+  ✓ Frames: '0:0'
+  ✓ Frames [hydrated late]: '0:0' → '1:1'
+PASS S-store-path-update
+  ✓ Frames: 'add1'
+  ✓ Frames [hydrated late]: 'add1' → 'add2' → 'add3'
+  ✓ Variant: a path of an answer: 'loading' → '1'
+  ✓ Variant: a path of an answer [hydrated late]: '1' → '2'
+  ✓ Variant: a path of an answer [hydrated early]: 'loading' → '1' → '2'
+  ✓ Variant: a path of an answer that is also guessed: 'loading' → 'A-'
+  ✓ Variant: a path of an answer that is also guessed [hydrated late]: 'A-' → 'A!-'
+  ✓ Variant: a path of an answer that is also guessed [hydrated early]: 'loading' → 'A-' → 'A!-'
+PASS S-surface-escapes
+  ✓ Frames: '6:10:9:34:928:12:13:11:0:39:AB🌍🌍9:10:96:${escaped}\2:13joined:joined'
+  ✓ Frames [hydrated late]: '6:10:9:34:928:12:13:11:0:39:AB🌍🌍9:10:96:${escaped}\2:13joined:joined'
+
+5 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)
+
+sh eval/results/upstream-2026-12-20/solid206.sh (version probe, DV-22 difference and totals)
+solid-js 2.0.6
+@solidjs/web 2.0.6
+@solidjs/signals 2.0.6
+@solidjs/universal 2.0.6
+ℹ pass 5
+  ✗ Frames instant 3: expected '3 9 9 false' effects [], got '3 9 9 true' effects []
+289 pass, 0 fail, 0 skip; 10 recorded divergence(s) (oracle: npm Solid 2.0.6, fork compiler pin)
+289 pass, 0 fail, 0 skip; 4 recorded divergence(s) (compiled → npm Solid 2.0.6, fork compiler pin)
+1 pass, 0 fail, 0 skip (server render → npm Solid 2.0.6, fork compiler pin, streamed to Chromium)
+1 pass, 0 fail, 0 skip (server render → npm Solid 2.0.6, fork compiler pin, streamed to Chromium)
+1 pass, 0 fail, 0 skip (server render → npm Solid 2.0.6, fork compiler pin, streamed to Chromium)
+1 pass, 0 fail, 0 skip (server render → npm Solid 2.0.6, fork compiler pin, streamed to Chromium)
+1 pass, 0 fail, 0 skip (server render → npm Solid 2.0.6, fork compiler pin, streamed to Chromium)
+1 pass, 0 fail, 0 skip (server render → npm Solid 2.0.6, fork compiler pin, streamed to Chromium)
+1 pass, 0 fail, 0 skip (server render → npm Solid 2.0.6, fork compiler pin, streamed to Chromium)
+1 pass, 0 fail, 0 skip (server render → npm Solid 2.0.6, fork compiler pin, streamed to Chromium)
+1 pass, 0 fail, 0 skip (server render → npm Solid 2.0.6, fork compiler pin, streamed to Chromium)

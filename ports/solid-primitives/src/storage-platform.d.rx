@@ -1,0 +1,23 @@
+export type SyncStore
+export type AsyncStore
+export type Cookie
+export type SyncData
+export type SyncAPI
+export type Pair
+export type Initial
+export pure fn array(value: unknown): boolean
+export pure fn own(value: object, key: string): boolean
+export pure fn pairs(value: object): [string, any][]
+export pure fn object(pairs: [string, any][]): Record<string, any>
+export pure fn plain(value: unknown): boolean
+export pure fn dateText(value: unknown): string
+export pure fn clearable<S extends object>(storage: S): S & { clear(): void } instantiates
+export pure fn configurable<S extends object>(storage: S, methods: string[]): S & { withOptions(options: object): S } instantiates
+export pure fn fromObject(data: Record<string, string>): { getItem: (key: string) => string | null; setItem: (key: string, value: string) => void; removeItem: (key: string) => void; clear: () => void } instantiates
+export pure fn storageGroup<S extends (import("./storage-platform.js").AsyncStore | import("./storage-platform.js").SyncStore)[]>(storages: S, choose: (value: unknown) => boolean, max: (lengths: (number | undefined)[]) => number): Extract<S[number], import("./storage-platform.js").AsyncStore> extends never ? import("./storage-platform.js").SyncStore : import("./storage-platform.js").AsyncStore instantiates
+export pure fn cookies(serialize: (options?: import("./storage-platform.js").Cookie) => string): import("./storage-platform.js").SyncStore<import("./storage-platform.js").Cookie>
+export pure fn seed<T>(initial: T): [() => T, (value: T) => void] instantiates
+export pure fn managed<T>(pair: [...import("solid-js").Signal<T>, import("./storage-platform.js").Initial, VoidFunction]): { current: ref T; set: (value: T) => void; dispose: VoidFunction } instantiates
+export pure fn channel(kind: string, target: Window | BroadcastChannel | WebSocket | undefined, warn: boolean | undefined, url: string | undefined, valid: (input: any) => boolean): import("./storage-platform.js").SyncAPI
+export pure fn syncGroup(channels: SyncAPI[]): SyncAPI
+export pure fn persisted<S extends import("./storage-platform.js").Pair>(pair: S, options: object, policy: object): [unknown, (...args: never[]) => void, import("./storage-platform.js").Initial, () => void] instantiates

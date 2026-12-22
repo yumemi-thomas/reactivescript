@@ -1,0 +1,31 @@
+ok   L1 unsafe register(() => n)
+ok   L2 safe ignore(() => n)
+ok   L3 unsafe relay(register, () => n)
+ok   L4 safe relay(ignore, () => n)
+ok   L5 safe relay(invoke, () => n)
+ok   L6 unsafe viaClosKeep(() => n)
+ok   L7 unsafe viaClosReg(() => n)
+ok   L8 unsafe viaChoiceKeep(() => n, true)
+ok   L9 unsafe relayChoice(register, () => n, true)
+ok   L10 unsafe relayClos(register, () => n)
+ok   L11 unsafe relayAns(identity, () => n): the answer is kept
+BAD  L12 safe relayAns(g => () => 0, () => n)  | want ok | src: rust R ref R | pkg: rust R ref R
+ok   L13 unsafe handBack(identity, () => n) then register
+ok   L14 unsafe relay(g => register(g), () => n)
+ok   L15 unsafe relay(rest → register)
+ok   L16 unsafe relay3((a, ...gs) => register(gs[1]))
+ok   L17 unsafe relay3((a, b, g) => register(g))
+ok   L18 safe relay3((g) => register(g)): position 0 is a number
+ok   L19 unsafe relayRec(r => register(r.k), () => n)
+ok   L20 unsafe mkReg()(() => n)
+ok   L21 unsafe relay(mkReg(), () => n)
+ok   L22 unsafe regField(wrapK(() => n))
+ok   L23 unsafe regField({ k: () => n })
+ok   L24 safe regField({ k: () => 0, j: () => n })
+ok   L25 unsafe regThunk(() => () => n)
+ok   L26 unsafe relay(let alias of register)
+ok   L27 unsafe a record's field
+ok   L28 unsafe list forEach
+ok   L29 unsafe closure kept through a record value
+ok   L30 safe a value, not a closure
+1 bad

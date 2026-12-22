@@ -1,0 +1,9 @@
+export default component App() {
+  source id := 1
+  labels = await fetch("labels:" + id)
+  errored fallback(e) { <p>failed</p> } {
+    loading fallback { <p>loading</p> } {
+      <button disabled={pending? labels} onClick={() => { log(labels.length) }}>probe</button>
+    }
+  }
+}

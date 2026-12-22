@@ -1,0 +1,3278 @@
+{
+ "app": "tracker",
+ "mode": "reviewed",
+ "title": "Tracker (ports/tracker on the native ports, with JS boundaries)",
+ "boundaries": {
+  "@rx-ports/tanstack-solid-router": "native",
+  "@rx-ports/tanstack-solid-query": "native",
+  "@rx-ports/formisch": "native",
+  "@rx-ports/solid-primitives": "native",
+  "@tracker/domain": "native",
+  "@tracker/ui": "native",
+  "@tracker/features": "native",
+  "@tracker/domain/api": "js-local",
+  "./client.js": "js-local",
+  "./history.js": "js-local",
+  "./ids.js": "js-local",
+  "valibot": "js-package"
+ },
+ "rxc": "/Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/rxc-579a4ddb09dd",
+ "generated": null,
+ "control": {
+  "rx": [],
+  "advice": [
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "packages/features/src/board.rx",
+    "line": 133,
+    "msg": "dragging := … is in one change with move(…), an action that awaits, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { dragging := … })` (EF-8); to show it now and take it back when the work ends, `guess dragging := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [],
+   "status": 0
+  },
+  "strict": {
+   "status": 1,
+   "errors": 0,
+   "rx": [
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 71,
+     "msg": "contextRouter: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 74,
+     "msg": "contextRouterUnless: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 76,
+     "msg": "nearestRouteId: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 77,
+     "msg": "nearestMatch: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 79,
+     "msg": "read: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 82,
+     "msg": "navigate: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 85,
+     "msg": "navigator: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 87,
+     "msg": "invariantFailed: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 90,
+     "msg": "createRouter: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 91,
+     "msg": "Router: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 92,
+     "msg": "createRootRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 93,
+     "msg": "createRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 94,
+     "msg": "createRootRouteWithContext: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 95,
+     "msg": "rootRouteWithContext: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 96,
+     "msg": "getRouteApi: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 97,
+     "msg": "createRouteMask: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 98,
+     "msg": "RouteApi: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 99,
+     "msg": "Route: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 100,
+     "msg": "RootRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 101,
+     "msg": "NotFoundRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 102,
+     "msg": "createFileRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 103,
+     "msg": "createLazyRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 104,
+     "msg": "createLazyFileRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 105,
+     "msg": "FileRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 106,
+     "msg": "FileRouteLoader: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 107,
+     "msg": "LazyRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 108,
+     "msg": "lazyRouteComponent: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 109,
+     "msg": "useAwaited: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 110,
+     "msg": "Await: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 111,
+     "msg": "CatchBoundary: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 113,
+     "msg": "useLinkProps: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 114,
+     "msg": "createLink: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 115,
+     "msg": "linkOptions: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 116,
+     "msg": "Matches: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 117,
+     "msg": "useMatchRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 118,
+     "msg": "MatchRoute: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 119,
+     "msg": "Match: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 120,
+     "msg": "Outlet: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 121,
+     "msg": "RouterProvider: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 122,
+     "msg": "RouterContextProvider: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 123,
+     "msg": "useElementScrollRestoration: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 124,
+     "msg": "ScrollRestoration: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 125,
+     "msg": "useBlocker: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 126,
+     "msg": "Block: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 127,
+     "msg": "CatchNotFound: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 128,
+     "msg": "HeadContent: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 129,
+     "msg": "useTags: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 130,
+     "msg": "Scripts: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 133,
+     "msg": "RouterServer: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 134,
+     "msg": "RouterClient: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "app/history.d.rx",
+     "line": 2,
+     "msg": "pageHistory: nothing verified it: run `rx-verify --record history.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "app/client.d.rx",
+     "line": 2,
+     "msg": "makeClient: nothing verified it: run `rx-verify --record client.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 2,
+     "msg": "Unauthorized: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 3,
+     "msg": "Forbidden: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 4,
+     "msg": "NotFound: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 5,
+     "msg": "Invalid: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 6,
+     "msg": "ServerError: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 8,
+     "msg": "Conflict: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 20,
+     "msg": "fetchMe: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 21,
+     "msg": "fetchProjects: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 24,
+     "msg": "fetchIssues: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 26,
+     "msg": "fetchIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 27,
+     "msg": "login: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 28,
+     "msg": "logout: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 30,
+     "msg": "createIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 31,
+     "msg": "patchIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 33,
+     "msg": "moveIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 34,
+     "msg": "eventsUrl: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/src/api.d.rx",
+     "line": 36,
+     "msg": "parseId: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/features/rx-types/valibot.d.rx",
+     "line": 3,
+     "msg": "object: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/features/rx-types/valibot.d.rx",
+     "line": 4,
+     "msg": "string: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/features/rx-types/valibot.d.rx",
+     "line": 5,
+     "msg": "pipe: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/features/rx-types/valibot.d.rx",
+     "line": 6,
+     "msg": "nonEmpty: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/features/rx-types/valibot.d.rx",
+     "line": 7,
+     "msg": "maxLength: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 2,
+     "msg": "Unauthorized: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 3,
+     "msg": "Forbidden: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 4,
+     "msg": "NotFound: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 5,
+     "msg": "Invalid: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 6,
+     "msg": "ServerError: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 8,
+     "msg": "Conflict: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 20,
+     "msg": "fetchMe: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 21,
+     "msg": "fetchProjects: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 24,
+     "msg": "fetchIssues: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 26,
+     "msg": "fetchIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 27,
+     "msg": "login: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 28,
+     "msg": "logout: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 30,
+     "msg": "createIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 31,
+     "msg": "patchIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 33,
+     "msg": "moveIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 34,
+     "msg": "eventsUrl: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "node_modules/@tracker/domain/dist/api.d.rx",
+     "line": 36,
+     "msg": "parseId: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/features/src/ids.d.rx",
+     "line": 2,
+     "msg": "mintId: nothing verified it: run `rx-verify --record ids.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 2,
+     "msg": "Unauthorized: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 3,
+     "msg": "Forbidden: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 4,
+     "msg": "NotFound: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 5,
+     "msg": "Invalid: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 6,
+     "msg": "ServerError: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 8,
+     "msg": "Conflict: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 20,
+     "msg": "fetchMe: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 21,
+     "msg": "fetchProjects: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 24,
+     "msg": "fetchIssues: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 26,
+     "msg": "fetchIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 27,
+     "msg": "login: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 28,
+     "msg": "logout: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 30,
+     "msg": "createIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 31,
+     "msg": "patchIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 33,
+     "msg": "moveIssue: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 34,
+     "msg": "eventsUrl: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "packages/domain/dist/api.d.rx",
+     "line": 36,
+     "msg": "parseId: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    }
+   ]
+  },
+  "runtime": {
+   "compiled": true,
+   "checks": [
+    {
+     "name": "ssr+hydrate: an anonymous visitor is asked to sign in",
+     "ok": false,
+     "got": ""
+    }
+   ],
+   "problems": [
+    {
+     "type": "server",
+     "text": "server: [reactivescript] a module compiled by an older @reactivescript/compiler was loaded by a runtime with ABI 1: what it was compiled to is not what this runtime does. Rebuild it with the installed compiler, and clear the bundler's cache; a package's own dist is rebuilt by its author (rxc build --lib) or updated. The stack names the module."
+    },
+    {
+     "type": "error",
+     "text": "mount threw: [reactivescript] a module compiled by an older @reactivescript/compiler was loaded by a runtime with ABI 1: what it was compiled to is not what this runtime does. Rebuild it with the installed compiler, and clear the bundler's cache; a package's own dist is rebuilt by its author (rxc bu"
+    }
+   ],
+   "error": null,
+   "stopped": "page.click: Timeout 4000ms exceeded."
+  }
+ },
+ "controls": [
+  {
+   "id": "tc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 35,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "tc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 17,
+     "last": 18
+    },
+    {
+     "file": "app/app.rx",
+     "first": 27,
+     "last": 28
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "tc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 49,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "tc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 36,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "tc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 26,
+     "last": 28
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "tc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "tc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 15,
+     "last": 19
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "tc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 34,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "tc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 118,
+     "last": 118
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "tc10",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/ui/src/index.rx",
+     "first": 9,
+     "last": 9
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "t01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 35,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Shell>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Home>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Login>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Board>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <IssuePage>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 5
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Shell>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Home>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Login>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Board>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <IssuePage>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "t02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 35,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Shell>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Home>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Login>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Board>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <IssuePage>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 5
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Shell>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Home>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Login>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Board>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <IssuePage>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "t03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 33,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 26,
+     "last": 26
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 29,
+     "last": 29
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 21,
+     "last": 21
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 19,
+     "last": 19
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 29,
+     "last": 29
+    },
+    {
+     "file": "app/app.rx",
+     "first": 31,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 31,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "rule": "RG-4a",
+      "file": "app/app.rx",
+      "line": 29,
+      "msg": "component IssuePage is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "file": "app/app.rx",
+      "line": 29,
+      "msg": "component IssuePage is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o) (RG-4a)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "COMPONENT_AS_VALUE"
+   }
+  },
+  {
+   "id": "t10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/client.js",
+     "first": 5,
+     "last": 5
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/history.js",
+     "first": 6,
+     "last": 6
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/history.js",
+     "first": 8,
+     "last": 8
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 23,
+     "last": 23
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 49,
+     "last": 50
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t15",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:45:3 UNCAUGHT_ACTION_FAILURE action cycle can fail with Unauthorized, Forbidden, NotFound, Invalid, Conflict, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 47,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "packages/features/src/board.rx",
+      "line": 45,
+      "msg": "action cycle can fail with Unauthorized, Forbidden, NotFound, Invalid, Conflict, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "packages/features/src/board.rx",
+      "line": 45,
+      "msg": "action cycle can fail with Unauthorized, Forbidden, NotFound, Invalid, Conflict, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "t16",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:49:7 REJECTION_DROPPED patchIssue(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 49,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REJECTION_DROPPED",
+      "rule": "R-f-6",
+      "file": "packages/features/src/board.rx",
+      "line": 49,
+      "msg": "patchIssue(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REJECTION_DROPPED",
+      "file": "packages/features/src/board.rx",
+      "line": 49,
+      "msg": "patchIssue(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REJECTION_DROPPED"
+   }
+  },
+  {
+   "id": "t17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 48,
+     "last": 48
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t18",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:31:44 IO_IN_REACTIVE navigate(…) is io and is called in reactive scope (R-io-3)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 30,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "packages/features/src/board.rx",
+      "line": 31,
+      "msg": "navigate(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "packages/features/src/board.rx",
+      "line": 31,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "packages/features/src/board.rx",
+      "line": 31,
+      "msg": "navigate(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "t19",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:117:50 INSTANTIATION_NOT_BOUND debounce(…) declares state: bind it, `x = debounce(…)` (RG-6)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 117,
+     "last": 117
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "packages/features/src/board.rx",
+      "line": 117,
+      "msg": "debounce(…) declares state: bind it, `x = debounce(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "packages/features/src/board.rx",
+      "line": 117,
+      "msg": "debounce(…) declares state: bind it, `x = debounce(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "t20",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:135:52 INSTANTIATION_NOT_BOUND createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 135,
+     "last": 135
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "packages/features/src/board.rx",
+      "line": 135,
+      "msg": "createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "packages/features/src/board.rx",
+      "line": 135,
+      "msg": "createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "t21",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:36:3 SNAPSHOT_INITIALIZER source draft := … reads q outside peek(…): write the snapshot as one (DV-6)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 36,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "packages/features/src/board.rx",
+      "line": 36,
+      "msg": "source draft := … reads q outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "packages/features/src/board.rx",
+      "line": 36,
+      "msg": "source draft := … reads q outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "t22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 36,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 26,
+     "last": 27
+    },
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 14,
+     "last": 14
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/session.rx",
+     "first": 6,
+     "last": 6
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 97,
+     "last": 98
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t26",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:148:52 ACTION_CALLED_IN_OWNED_SCOPE onSubmit={create(…)} calls create(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { create(…) }}`\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 148,
+     "last": 148
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "SC-4",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "onSubmit={create(…)} calls create(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { create(…) }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "Type 'Promise<void>' is not assignable to type 'SubmitEventHandler<ObjectSchema<{ readonly title: SchemaWithPipe<readonly [StringSchema<undefined>, NonEmptyAction<string, \"a title is required\">, MaxLengthAction<string, 80, \"at most 80 characters\">]>; }, undefined>>'. Type 'Promise<void>' provides no match for the signature '(output: { title: string; }, event: SubmitEvent): unknown'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "onSubmit={create(…)} calls create(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { create(…) }}` (SC-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "t27",
+   "kind": "case",
+   "buildError": "features: packages/features/src/board.rx.tsx(223,47): error TS2322: Type '\"name\"' is not assignable to type '\"title\"'.\n\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 149,
+     "last": 149
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "packages/features/src/board.rx",
+      "line": 149,
+      "msg": "Type '\"name\"' is not assignable to type '\"title\"'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "features: packages/features/src/board.rx.tsx(223,47): error TS2322: Type '\"name\"' is not assignable to type '\"title\"'.\n\n"
+   }
+  },
+  {
+   "id": "t28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 138,
+     "last": 138
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t29",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:116:29 IO_IN_REACTIVE mintId(…) is io and is called in reactive scope (R-io-3)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 115,
+     "last": 117
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "packages/features/src/board.rx",
+      "line": 116,
+      "msg": "mintId(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "packages/features/src/board.rx",
+      "line": 116,
+      "msg": "mintId(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "t30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 32,
+     "last": 33
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t31",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 121,
+     "last": 121
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Forbidden and no catch or errored boundary above it discharges Forbidden — show it where it is read: `errored fallback(e: Forbidden) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with ServerError and no catch or errored boundary above it discharges ServerError — show it where it is read: `errored fallback(e: ServerError) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Unauthorized and no catch or errored boundary above it discharges Unauthorized — show it where it is read: `errored fallback(e: Unauthorized) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 4
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Forbidden and no catch or errored boundary above it discharges Forbidden — show it where it is read: `errored fallback(e: Forbidden) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with ServerError and no catch or errored boundary above it discharges ServerError — show it where it is read: `errored fallback(e: ServerError) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Unauthorized and no catch or errored boundary above it discharges Unauthorized — show it where it is read: `errored fallback(e: Unauthorized) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNHANDLED_FAILURE, UNHANDLED_FAILURE, UNHANDLED_FAILURE, UNHANDLED_FAILURE"
+   }
+  },
+  {
+   "id": "t32",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 22,
+     "last": 25
+    },
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 39,
+     "last": 39
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t33",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:148:21 INSTANTIATION_NOT_BOUND createForm(…) declares state: bind it, `x = createForm(…)` (RG-6)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 148,
+     "last": 149
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "createForm(…) declares state: bind it, `x = createForm(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "createForm(…) declares state: bind it, `x = createForm(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "t34",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 124,
+     "last": 124
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t35",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:118:5 MUTATION_IN_PLACE statuses.sort(…) changes the equation statuses in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `statuses.toSorted(…)` gives a sorted copy\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 118,
+     "last": 118
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "rule": "W-1a",
+      "file": "packages/features/src/board.rx",
+      "line": 118,
+      "msg": "statuses.sort(…) changes the equation statuses in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `statuses.toSorted(…)` gives a sorted copy",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "file": "packages/features/src/board.rx",
+      "line": 118,
+      "msg": "statuses.sort(…) changes the equation statuses in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `statuses.toSorted(…)` gives a sorted copy (W-1a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "MUTATION_IN_PLACE"
+   }
+  },
+  {
+   "id": "t36",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/issue.rx:72:3 SNAPSHOT_ARGUMENT createForm(…): the argument for value parameter config reads props and would be snapshotted — declare the parameter `ref`, or pass peek(…)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_ARGUMENT",
+      "rule": "E-10",
+      "file": "packages/features/src/issue.rx",
+      "line": 72,
+      "msg": "createForm(…): the argument for value parameter config reads props and would be snapshotted — declare the parameter `ref`, or pass peek(…)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_ARGUMENT",
+      "file": "packages/features/src/issue.rx",
+      "line": 72,
+      "msg": "createForm(…): the argument for value parameter config reads props and would be snapshotted — declare the parameter `ref`, or pass peek(…) (E-10)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_ARGUMENT"
+   }
+  },
+  {
+   "id": "t37",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 35,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t38",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 32,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t39",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/issue.rx:61:20 ACTION_CALLED_IN_OWNED_SCOPE onCycle={cycle(…)} calls cycle(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onCycle={() => { cycle(…) }}`\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 61,
+     "last": 61
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "SC-4",
+      "file": "packages/features/src/issue.rx",
+      "line": 60,
+      "msg": "onCycle={cycle(…)} calls cycle(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onCycle={() => { cycle(…) }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "packages/features/src/issue.rx",
+      "line": 61,
+      "msg": "Type 'Promise<void>' is not assignable to type '() => void'. Type 'Promise<void>' provides no match for the signature '(): void'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "packages/features/src/issue.rx",
+      "line": 61,
+      "msg": "onCycle={cycle(…)} calls cycle(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onCycle={() => { cycle(…) }}` (SC-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "t40",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 19,
+     "last": 21
+    },
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 10,
+     "last": 10
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t41",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/shell.rx:13:3 UNCAUGHT_ACTION_FAILURE action signOut can fail with ServerError, Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 15,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "packages/features/src/shell.rx",
+      "line": 13,
+      "msg": "action signOut can fail with ServerError, Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "packages/features/src/shell.rx",
+      "line": 13,
+      "msg": "action signOut can fail with ServerError, Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "t42",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 16,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t43",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/shell.rx:16:7 REJECTION_DROPPED logout(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 16,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REJECTION_DROPPED",
+      "rule": "R-f-6",
+      "file": "packages/features/src/shell.rx",
+      "line": 16,
+      "msg": "logout(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REJECTION_DROPPED",
+      "file": "packages/features/src/shell.rx",
+      "line": 16,
+      "msg": "logout(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REJECTION_DROPPED"
+   }
+  },
+  {
+   "id": "t44",
+   "kind": "case",
+   "buildError": "features: packages/features/src/shell.rx.tsx(14,32): error TS2559: Type 'string[]' has no properties in common with type 'InvalidateQueryFilters<readonly unknown[]>'.\n\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 17,
+     "last": 18
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2559",
+      "file": "packages/features/src/shell.rx",
+      "line": 17,
+      "msg": "Type 'string[]' has no properties in common with type 'InvalidateQueryFilters<readonly unknown[]>'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "features: packages/features/src/shell.rx.tsx(14,32): error TS2559: Type 'string[]' has no properties in common with type 'InvalidateQueryFilters<readonly unknown[]>'.\n\n"
+   }
+  },
+  {
+   "id": "t45",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 34,
+     "last": 36
+    },
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 43,
+     "last": 43
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t46",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/login.rx:17:3 UNCAUGHT_ACTION_FAILURE action submit can fail with Unauthorized, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/login.rx",
+     "first": 17,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "packages/features/src/login.rx",
+      "line": 17,
+      "msg": "action submit can fail with Unauthorized, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "packages/features/src/login.rx",
+      "line": 17,
+      "msg": "action submit can fail with Unauthorized, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "t47",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/login.rx",
+     "first": 19,
+     "last": 19
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t48",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/login.rx",
+     "first": 19,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t49",
+   "kind": "case",
+   "buildError": "features: packages/features/src/board.rx.tsx(91,29): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error.\n    Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'.\n      Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type",
+   "ranges": [
+    {
+     "file": "packages/features/src/session.rx",
+     "first": 6,
+     "last": 6
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2769",
+      "file": "packages/features/src/board.rx",
+      "line": 26,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'. Overload 2 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }, queryClient?: QueryClient | undefined): Override<OmitKeyof<QueryObserverResult<unknown, Error>, \"isInitialLoading\">, { ...; }>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/board.rx",
+      "line": 33,
+      "msg": "Property 'roles' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/board.rx",
+      "line": 143,
+      "msg": "Property 'roles' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2769",
+      "file": "packages/features/src/issue.rx",
+      "line": 19,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'. Overload 2 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }, queryClient?: QueryClient | undefined): Override<OmitKeyof<QueryObserverResult<unknown, Error>, \"isInitialLoading\">, { ...; }>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/issue.rx",
+      "line": 22,
+      "msg": "Property 'roles' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2769",
+      "file": "packages/features/src/shell.rx",
+      "line": 9,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'. Overload 2 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }, queryClient?: QueryClient | undefined): Override<OmitKeyof<QueryObserverResult<unknown, Error>, \"isInitialLoading\">, { ...; }>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/shell.rx",
+      "line": 29,
+      "msg": "Property 'projects' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/shell.rx",
+      "line": 33,
+      "msg": "Property 'name' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2769",
+      "file": "packages/features/src/shell.rx",
+      "line": 47,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'. Overload 2 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }, queryClient?: QueryClient | undefined): Override<OmitKeyof<QueryObserverResult<unknown, Error>, \"isInitialLoading\">, { ...; }>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/shell.rx",
+      "line": 53,
+      "msg": "Property 'projects' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "features: packages/features/src/board.rx.tsx(91,29): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error.\n    Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'.\n      Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type"
+   }
+  },
+  {
+   "id": "t50",
+   "kind": "case",
+   "buildError": "ui: /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/reviewed/tracker/packages/ui/src/index.rx:9:5 NAMED_NOT_CALLED `props.onCycle` names a function and does not call it: the statement does nothing — call it, `props.onCycle()`\n",
+   "ranges": [
+    {
+     "file": "packages/ui/src/index.rx",
+     "first": 9,
+     "last": 9
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "NAMED_NOT_CALLED",
+      "rule": "EF-5b",
+      "file": "packages/ui/src/index.rx",
+      "line": 9,
+      "msg": "`props.onCycle` names a function and does not call it: the statement does nothing — call it, `props.onCycle()`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "NAMED_NOT_CALLED",
+      "file": "packages/ui/src/index.rx",
+      "line": 9,
+      "msg": "`props.onCycle` names a function and does not call it: the statement does nothing — call it, `props.onCycle()` (EF-5b)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "NAMED_NOT_CALLED"
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 592737,
+ "at": "2026-12-16T09:51:39.781Z"
+}

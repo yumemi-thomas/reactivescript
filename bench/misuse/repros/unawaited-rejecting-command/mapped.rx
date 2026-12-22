@@ -1,0 +1,8 @@
+// (2026-12-15, second review) the rejecting command through an identity map: the same function, its promise dropped (refused)
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  fns = [save]
+  <button onClick={() => { fns.map(x => x)[0]("a"); note := "saved" }}>save</button>
+  <p>{note}</p>
+}

@@ -1,0 +1,10 @@
+import makeModule from "@rx-ports/solid-primitives/input-mask";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const anyMaskToFn = api.anyMaskToFn();
+export const createInputMask = (...args) => api.createInputMask(...args)();
+export const createMaskPattern = (...args) => api.createMaskPattern(...args)();
+export const maskArrayToFn = api.maskArrayToFn();
+export const regexMaskToFn = api.regexMaskToFn();
+export const stringMaskRegExp = api.stringMaskRegExp();
+export const stringMaskToArray = api.stringMaskToArray;

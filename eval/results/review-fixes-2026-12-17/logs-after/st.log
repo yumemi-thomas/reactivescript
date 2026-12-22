@@ -1,0 +1,45 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+--- C-3 feedback
+after BAD cleanup writes own input                               EFFECT_WRITES_OWN_SOURCE@7 
+after BAD cleanup calls action writing input                     EFFECT_WRITES_OWN_SOURCE@8 
+after BAD onSettled writes input                                 EFFECT_WRITES_OWN_SOURCE@7 
+after BAD onFlush writes input                                   EFFECT_WRITES_OWN_SOURCE@7 
+after BAD timer writes input (yields)                            ok 
+after BAD via equation                                           EFFECT_WRITES_OWN_SOURCE@8 
+after OK cleanup writes other                                    ok 
+after OK effect () cleanup resets a on unmount                   ok 
+after OK cleanup writes constant into input? (idempotent reset)  EFFECT_WRITES_OWN_SOURCE@7 
+after OK setup of effect writes under a guard (clamp)            EFFECT_WRITES_OWN_SOURCE@7 
+after OK onSettled clamp                                         EFFECT_WRITES_OWN_SOURCE@7 
+--- events
+after BAD preventDefault after await                             PARSE@8 
+after OK preventDefault before                                   PARSE@8 
+after BAD bound alias ev                                         PARSE@8 
+after BAD method extracted                                       PARSE@8 
+after BAD conditional after ask                                  PARSE@8 
+after BAD stopPropagation in timer                               ok 
+after OK branch returns                                          PARSE@8 
+after OK own event obj in closure listener after await           PARSE@8 
+after BAD passed to action after await                           PARSE@8 
+--- seeds
+after OK source from pure const                                  ok 
+after OK source from module fn                                   ok 
+after BAD seed from props                                        SNAPSHOT_INITIALIZER@7 
+after BAD seed via fn of props                                   SNAPSHOT_INITIALIZER@7 
+after BAD seed through module source                             ok 
+--- releases
+after BAD f := start()                                           RELEASE_AS_UPDATER@8 
+after OK f := () => s                                            ok 
+after BAD updater returns release f := v => start()              ok 
+after OK release in ternary kept                                 ok 
+after BAD async handler drop                                     PARSE@8 
+after BAD bus.on in handler                                      DISPOSER_DROPPED@8 
+after OK bus.on in effect                                        ok 
+after BAD in later from effect                                   DISPOSER_DROPPED@7 
+after OK helper closure in effect twice                          ok 
+after BAD closure handed to JS unknown from effect               DISPOSER_DROPPED@7 
+after ?? closure used both now & later                           DISPOSER_DROPPED@7 
+after OK each(() => {start()})                                   ok 
+after OK if in loop + early return                               ok 
+after ?? async iife in effect                                    DISPOSER_DROPPED@8 
+after OK fn returning release to a caller that uses              UNBOUND@7 

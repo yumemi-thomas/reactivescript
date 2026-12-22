@@ -1,0 +1,2 @@
+export pure fn subscribe(type: (angle: number) => import("./orientation.js").OrientationType, notify: handler (state: import("./orientation.js").OrientationState) => void): () => void instantiates
+export pure fn observe(type: (angle: number) => import("./orientation.js").OrientationType): { angle: () => number; type: () => import("./orientation.js").OrientationType } instantiates

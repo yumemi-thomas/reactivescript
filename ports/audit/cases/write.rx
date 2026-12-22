@@ -1,0 +1,6 @@
+export component Counter() {
+  source count := 0
+  next = bump()
+  action bump() { count := count + 1 }
+  <span>{count}</span>
+}

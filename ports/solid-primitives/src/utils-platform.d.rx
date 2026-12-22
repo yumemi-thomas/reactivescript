@@ -1,0 +1,24 @@
+export const server: boolean
+export const development: boolean
+export pure fn instance(value: unknown, ctor: abstract new (...args: any) => any): boolean
+export pure fn array(value: unknown): boolean
+export pure fn identical(a: unknown, b: unknown): boolean
+export pure fn pairs<T extends object>(object: T): [keyof T, T[keyof T]][]
+export pure fn objectKeys<T extends object>(object: T): (keyof T)[]
+export pure fn decode<T>(raw: string): T
+export pure fn numeric(value: string): number
+export pure fn accessor<T>(value: T): () => T extends () => infer U ? U : T
+export pure fn invoke<T>(fn: T | Function, args: unknown[]): unknown
+export pure fn chainOf<A extends any[]>(callbacks: Iterable<((...args: A) => any) | undefined>, reverse: boolean): () => void
+export pure fn guard<T>(fn: (value: string) => T, fallback?: T): (value: string) => T | undefined
+export pure fn shared<T>(key: string, factory: () => T): T instantiates
+export pure fn hostOf(element: HTMLElement): HTMLElement | null
+export pure fn generator(): () => string instantiates
+export pure fn cleanup(fn: handler () => void): () => void instantiates
+export pure fn stack<A, B, C, D>(): { clear: () => void; execute: (a: A, b: B, c: C, d: D) => void; push: (...args: never[]) => void } instantiates
+export pure fn coalesce<A extends any[]>(fn: handler (...args: A) => void): () => void instantiates
+export pure fn frame(fn: handler () => void, count: number): void instantiates
+export pure fn deferred<S, T>(read: () => S, fn: (input: S, last: S, previous: T | undefined) => T, initial?: T): (previous?: T) => T | undefined instantiates
+export pure fn writable<T>(value: T, options?: import("solid-js").SignalOptions<T>): import("solid-js").Signal<T> instantiates
+export pure fn hydrating(): boolean
+export pure fn signal<T>(initial: T, update: (() => T) | undefined, options?: import("solid-js").SignalOptions<T>): import("solid-js").Signal<T> instantiates

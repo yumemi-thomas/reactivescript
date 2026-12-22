@@ -1,0 +1,20 @@
+// (2026-12-14, after review) An RX setup fn given a peek of an alias of a prop that comes from its parent's await.
+import { fetchProfile } from "./api.js"
+fn counter(start: string) {
+  source n := start
+  return { get: () => n }
+}
+component Editor(props: { name: string }) {
+  a = props.name
+  c = counter(peek(a))
+  <p class="seed">{c.get()}</p>
+}
+component Page() {
+  profile = await fetchProfile(1)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

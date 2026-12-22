@@ -1,0 +1,20 @@
+draft: basic                                   ok | advice DRAFT_IDENTITY
+     9 <Ed> seeds draft once from note.body but sends it with the live note.id. If cur can change, key the editor by a stable identity or reconcile the draft explicitly
+draft: id local                                ok 
+draft: body local                              ok 
+draft: separate props                          ok 
+draft: inline arrow handler                    ok 
+draft: record payload                          ok 
+draft: keyed                                   ok 
+draft: for                                     ok 
+draft: static only entity                      ok | advice DRAFT_IDENTITY
+     9 <Ed> seeds draft once from note.body but sends it with the live note.id. If cur can change, key the editor by a stable identity or reconcile the draft explicitly
+draft: reconciled effect                       ok 
+event: helper closure                          EXPIRED_EVENT_FIELD@4 
+event: alias                                   EXPIRED_EVENT_FIELD@4 
+event: wrapped record                          ok 
+event: later closure helper                    ok 
+event: after await to helper                   ok 
+event: stored in source                        ok 
+event: after-wait preventDefault               ok 
+event: after-wait helper preventDefault        ok 

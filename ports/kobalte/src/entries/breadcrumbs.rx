@@ -1,0 +1,9 @@
+export {
+  Breadcrumbs as Root,
+  BreadcrumbsLink as Link,
+  BreadcrumbsSeparator as Separator,
+  Breadcrumbs,
+  breadcrumbs
+} from "../breadcrumbs"
+export type { BreadcrumbsProps as BreadcrumbsRootProps, BreadcrumbsProps, BreadcrumbsLinkProps } from "../breadcrumbs"
+export type { BoxProps as BreadcrumbsSeparatorProps } from "../elements"

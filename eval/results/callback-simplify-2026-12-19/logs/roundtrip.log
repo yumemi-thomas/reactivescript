@@ -1,0 +1,1 @@
+✓ seed 20261219: 399 libraries read back from their signatures as from source, through two renaming re-exports, by both compilers (397 with a wildcard write, 318 applications refused, 1 libraries refused on their own); 12 of them built and installed as three packages

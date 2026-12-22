@@ -1,0 +1,10 @@
+export type Maybe<T> = T | (() => T);
+export type Registration = { id(): string | undefined, register(value: string): VoidFunction };
+export type Announce = (message: string, mode?: "polite" | "assertive") => void;
+export function access<T>(value: Maybe<T>): T;
+export function unique(prefix: string): () => string;
+export function registration(): Registration;
+export function required<T>(value: T | undefined): T;
+export function regions(style: string, delay: number, managed: boolean): [Announce, VoidFunction];
+export function matchMedia(query: string): MediaQueryList | undefined;
+export function subscribe(query: MediaQueryList | undefined, handler: (matches: boolean) => void): void;

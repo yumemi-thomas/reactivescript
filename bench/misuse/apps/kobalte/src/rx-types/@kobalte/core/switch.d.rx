@@ -1,0 +1,13 @@
+//@ for @kobalte/core ^2.1.0
+// Kobalte's Switch in rows, as `rx-declare --run --dom @kobalte/core/switch` drafts it, kept to the root and its dotted parts. Reviewed by
+// hand: the root's onChange is called later (`handler`), and the root provides the parts' contexts (each part throws outside it).
+export context formControl
+export context switch
+// controls(checked by onChange default defaultChecked): Kobalte's documented controlled/uncontrolled pair (MO-11t), added 2026-12-14
+export component Switch(props: { checked?: boolean | undefined; defaultChecked?: boolean | undefined; onChange?: handler (...args: any[]) => any; value?: string | undefined; name?: string | undefined; validationState?: any; required?: boolean | undefined; disabled?: boolean | undefined; readOnly?: boolean | undefined; children?: any; id?: string | undefined; ref?: any; onPointerDown?: any; as?: any }) provides(formControl) provides(switch) controls(checked by onChange default defaultChecked)
+export component Switch.Control(props: { id?: string | undefined; onClick?: any; onKeyDown?: any; as?: any }) uses(formControl) uses(switch)
+export component Switch.Description(props: { id?: string | undefined; as?: any }) uses(switch) uses(formControl)
+export component Switch.ErrorMessage(props: { forceMount?: boolean | undefined; id?: string | undefined; as?: any }) uses(switch) uses(formControl)
+export component Switch.Input(props: { id?: string | undefined; ref?: any; style?: any; onChange?: any; onFocus?: any; onBlur?: any; as?: any }) uses(formControl) uses(switch)
+export component Switch.Label(props: { id?: string | undefined; ref?: any; as?: any }) uses(switch) uses(formControl)
+export component Switch.Thumb(props: { id?: string | undefined; as?: any }) uses(formControl) uses(switch)

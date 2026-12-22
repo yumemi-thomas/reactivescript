@@ -1,0 +1,30 @@
+  ✓ packages/edits/dist is what packages/edits/src builds (else: rxc build --lib packages/edits)
+  ✓ dev: the list loads
+  ✓ dev: both show at once
+  ✓ dev: the refused one is taken back, the other stays
+2:21:29 PM [vite] (client) [console.warn] [IMMUTABLE_UPDATE_IN_STORE] "store.0" was replaced with a fresh object whose leaves are mostly the same values (2 of 3 unchanged, 1 changed) — a spread-copy update. The store already tracks leaves; a new container makes every reader of "store.0" re-run for the one that moved. Instead, assign the leaf on the draft (`store.0.<key> = …`) so only readers of that key re-run. For data arriving from outside (a fetch result), merge it with reconcile(data, key)(store.0).
+  in <V$App>
+[IMMUTABLE_UPDATE_IN_STORE] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/immutable-update-in-store
+[IMMUTABLE_UPDATE_IN_STORE] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#immutable_update_in_store — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#immutable_update_in_store
+[IMMUTABLE_UPDATE_IN_STORE] deeper evidence: import { attribution } from "solid-js/attribution"; attribution.enable() explains every re-run — why-chains, costs(), feedback(), history("hold" | "waterfall") — agent loop: node_modules/@solidjs/diagnostics/skills/agent-loops/SKILL.md — https://github.com/solidjs/solid/blob/next/packages/diagnostics/skills/agent-loops/SKILL.md
+  ✓ dev: another edit lands
+  ✓ dev: the editor keeps what was typed, and the focus
+2:21:29 PM [vite] (client) [console.warn] [IMMUTABLE_UPDATE_IN_STORE] "store.1" was replaced with a fresh object whose leaves are mostly the same values (2 of 3 unchanged, 1 changed) — a spread-copy update. The store already tracks leaves; a new container makes every reader of "store.1" re-run for the one that moved. Instead, assign the leaf on the draft (`store.1.<key> = …`) so only readers of that key re-run. For data arriving from outside (a fetch result), merge it with reconcile(data, key)(store.1).
+  in <V$App>
+  ✓ dev: the refusal is told while the filter loads
+  ✓ dev: the filter's list is the server's, without the refused title
+  ✓ dev: the input is cleared at once
+  ✓ dev: an issue added while a filter loads is there when it has loaded
+  ✓ dev: no errors or warnings
+  ✓ build: the list loads
+  ✓ build: both show at once
+  ✓ build: the refused one is taken back, the other stays
+  ✓ build: another edit lands
+  ✓ build: the editor keeps what was typed, and the focus
+  ✓ build: the refusal is told while the filter loads
+  ✓ build: the filter's list is the server's, without the refused title
+  ✓ build: the input is cleared at once
+  ✓ build: an issue added while a filter loads is there when it has loaded
+  ✓ build: no errors or warnings
+
+21 passed, 0 failed

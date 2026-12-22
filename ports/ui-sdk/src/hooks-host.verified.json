@@ -1,0 +1,94 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module hooks-host.js": "8bfb214d0aa8aef2",
+    "probe": "7dc7b5cd13e96f8b",
+    "runner": "b9bb23e2be61cb3c",
+    "dependency @ui-sdk/core from .": "0.1.0-beta.25",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "4f72a5ba7aedb0e1": {
+      "line": 8,
+      "status": "ok",
+      "what": "makeAsyncOptions: a value, exported"
+    },
+    "34d7b30439d8e68c": {
+      "line": 9,
+      "status": "ok",
+      "what": "startOptions: exported, a function"
+    },
+    "711453a3d3414430": {
+      "line": 10,
+      "status": "ok",
+      "what": "watchOptions: exported, a function; watchOptions: a fn; watchOptions: changed is not kept: once the call, its result and its owner are gone, it is collected (O-4a); watchOptions: callback changed holds: the library calls it outside tracking, as a handler"
+    },
+    "8a0c286ba3e2f87c": {
+      "line": 11,
+      "status": "ok",
+      "what": "asyncView: exported, a function"
+    },
+    "949c9ec02c32e4a1": {
+      "line": 12,
+      "status": "unverified",
+      "what": "initialApple: pure not contradicted: two calls with the same arguments answer alike and write nothing into what they are given, which cannot show a fn is pure"
+    },
+    "cf499b74ec5045dc": {
+      "line": 13,
+      "status": "unverified",
+      "what": "isApple: pure not contradicted: two calls with the same arguments answer alike and write nothing into what they are given, which cannot show a fn is pure"
+    },
+    "539bd201db55f60a": {
+      "line": 14,
+      "status": "unverified",
+      "what": "readMaybe: pure not run (it needs what the app passes: give it in a probe); readMaybe: callback value not run: give its arguments in a probe"
+    },
+    "a6e8dc2f7398cd59": {
+      "line": 15,
+      "status": "unverified",
+      "what": "formatKeys: pure not run (it needs what the app passes: give it in a probe)"
+    },
+    "813fc36575f6f08e": {
+      "line": 16,
+      "status": "unverified",
+      "what": "accessibleKeys: pure not run (it needs what the app passes: give it in a probe)"
+    },
+    "698c9eb6ed7d1e2b": {
+      "line": 17,
+      "status": "ok",
+      "what": "registerKeys: a value, exported"
+    },
+    "8609bdfa9a01e1de": {
+      "line": 18,
+      "status": "ok",
+      "what": "registry: a value, exported"
+    },
+    "80e0ddeeb5a3399a": {
+      "line": 19,
+      "status": "ok",
+      "what": "bindKeys: exported, a function; bindKeys: a fn"
+    },
+    "6bd7a0ccfc9dd470": {
+      "line": 20,
+      "status": "unverified",
+      "what": "preferencesScript: pure not run (it needs what the app passes: give it in a probe)"
+    },
+    "5ada57806271bf89": {
+      "line": 21,
+      "status": "unverified",
+      "what": "defaults: pure not run (it needs what the app passes: give it in a probe)"
+    },
+    "451786164d020a89": {
+      "line": 22,
+      "status": "ok",
+      "what": "showPreferences: exported, a function; showPreferences: a fn"
+    },
+    "aa001fe3ea99683a": {
+      "line": 23,
+      "status": "ok",
+      "what": "observePreference: exported, a function; observePreference: a fn; observePreference: changed is not kept: once the call, its result and its owner are gone, it is collected (O-4a); observePreference: callback changed holds: the library calls it outside tracking, as a handler"
+    }
+  }
+}

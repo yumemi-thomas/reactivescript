@@ -1,0 +1,13 @@
+// index.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=4
+export source count := …
+export context theme: string = …
+export pure fn stamp(n: number)
+export action inc() writes(["./index.rx#count"])
+export action addAll(xs) writes(["./index.rx#count"])
+
+as built                                                     ok signature text changed: false
+leaf patch: a comment above                                  ok signature text changed: false
+leaf patch: fn body                                          ok signature text changed: false
+leaf minor: one new export                                   STALE_PACKAGE signature text changed: true
+leaf minor: one new type                                     STALE_PACKAGE signature text changed: true
+leaf patch: rename a parameter of an fn bar never uses       STALE_PACKAGE signature text changed: true

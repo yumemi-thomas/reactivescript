@@ -1,0 +1,35 @@
+
+> handlers
+> node --experimental-strip-types handlers.ts
+
+seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for their form; 0 parity differences, 0 crashes; 64 that throw on their own left out
+
+> handlers
+> node --experimental-strip-types handlers.ts --seed 2 --cases 10000
+
+seed 2: 10000 handlers, 4929 unsafe, 0 missed (1401 refused by a restriction alone); 5071 safe, 417 wrongly refused, 1772 refused for their form; 0 parity differences, 0 crashes; 402 that throw on their own left out
+
+> handlers
+> node --experimental-strip-types handlers.ts --seed 3 --cases 10000 --modules
+
+node:internal/errors:999
+  const err = new Error(message);
+              ^
+
+Error: Command failed: /Users/thomas/dev/reactivescript/compiler/target/release/rxc conform
+    at genericNodeError (node:internal/errors:999:15)
+    at wrappedFn (node:internal/errors:544:14)
+    at checkExecSyncError (node:child_process:990:11)
+    at execFileSync (node:child_process:1026:15)
+    at file:///Users/thomas/dev/reactivescript/ref/handlers.ts:122:26 {
+  status: null,
+  signal: 'SIGTERM',
+  output: [ null, Buffer(0) [Uint8Array] [], Buffer(0) [Uint8Array] [] ],
+  pid: 67674,
+  stdout: Buffer(0) [Uint8Array] [],
+  stderr: Buffer(0) [Uint8Array] []
+}
+
+Node.js v26.13.0
+
+# 2026-12-18 14:13: stalled — rxc conform (pid 67674) blocked reading stdin with 0 s CPU while node's spawnSync polled kevent without writing (sampled both); killed by hand after ~17 min. Rerun: handlers-rerun.log

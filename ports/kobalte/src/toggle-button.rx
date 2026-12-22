@@ -1,0 +1,33 @@
+// Port of Kobalte ToggleButtonRoot and createToggleState. See NOTICE.
+import { createToggleState } from "./primitives"
+import { callHandler, isRenderer } from "./dom.js"
+import { Button } from "./button"
+import type { ButtonProps } from "./button"
+
+export type ToggleButtonState = { pressed: () => boolean }
+export type ToggleButtonProps = Omit<ButtonProps, "onChange" | "children"> & {
+  children?: View | ((state: ToggleButtonState) => View)
+  pressed?: boolean
+  defaultPressed?: boolean
+  onChange?: (pressed: boolean) => void
+}
+
+export component ToggleButton(props: ToggleButtonProps) {
+  { pressed, defaultPressed, onChange, onClick, children, ...rest } = props
+  action notify(next: boolean) { if (onChange) { onChange(next) } }
+  state = createToggleState({
+    isSelected: () => pressed,
+    defaultIsSelected: () => defaultPressed,
+    onSelectedChange: notify,
+    isDisabled: () => props.disabled
+  })
+  selected = state.isSelected()
+  action toggle(event: MouseEvent) {
+    callHandler(event, onClick)
+    state.toggle()
+  }
+  <Button aria-pressed={selected ? "true" : "false"} data-pressed={selected ? "" : undefined}
+    onClick={toggle} {...rest}>
+    {isRenderer(children) ? children({ pressed: state.isSelected }) : children}
+  </Button>
+}

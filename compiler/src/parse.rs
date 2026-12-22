@@ -1,32 +1,19 @@
 //! The parser: `ref/src/parse.ts`, a hand-rolled scanner and recursive descent over `.rx` text (07). It produces the same
 //! tree, and fails with the same messages, as the reference; `ref/crate.ts` diffs the two on every scenario program.
 
+use crate::ty;
 use crate::ast::*;
+use crate::locals::{self, Bad};
+use crate::ast::{asks_together, PROMISE_ALL};
+use crate::scan::*;
+use crate::text::*;
 use regex::Regex;
-use std::collections::HashSet;
 use std::sync::LazyLock;
 
-#[derive(Debug, Clone, PartialEq)]
-/// What failed to parse; where (a byte offset), and in which file, when known; and its code: the habit `hint` recognised
-/// (guide/diagnostics.md), else `PARSE`.
-pub struct ParseError(pub String, pub Option<usize>, pub Option<String>, pub &'static str);
-impl std::fmt::Display for ParseError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-type R<T> = Result<T, ParseError>;
-
-macro_rules! re {
-    ($name:ident, $pat:expr) => {
-        static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($pat).unwrap());
-    };
-}
-re!(IDENT, r"^[A-Za-z_$][A-Za-z0-9_$]*");
-re!(TAG, r"^[A-Za-z_$][A-Za-z0-9_$:.\-]*");
 re!(SPLIT_KEY, r"^([\s\S]*?)\s+key\s+([A-Za-z_$][A-Za-z0-9_$]*)$");
 re!(SOURCE_KEY, r"^key\s+[A-Za-z_$][A-Za-z0-9_$]*\s*(=|:=)[^=>]");
 re!(EQ_KEY, r"^key\s+[A-Za-z_$][A-Za-z0-9_$]*\s*=[^=>]");
+re!(ROWS_AHEAD, r"^for\s+[A-Za-z_$][\w$]*\s+in\b");
 re!(IMPORT_SIDE, r"^(server|client)\s+(pure[^A-Za-z0-9_]|pure$|\{)");
 re!(ERROR_DECL, r"^error\s+[A-Z]");
 re!(TYPE_DECL, r"^(type|interface)([^A-Za-z0-9_]|$)");
@@ -36,23 +23,9 @@ re!(DRAFT, r"^draft\s*\(");
 re!(BRACE_AHEAD, r"^\s*\{");
 re!(STYLE, r"^<style([^A-Za-z0-9_]|$)");
 re!(SERVER_FN_EXPR, r"^server\s+fn\s*\(");
+re!(AS_TYPE, r"^as\s+[^\s=:]");
+re!(BARE_CALL, r"^([a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*)[ \t]*\(");
 re!(NUMBER, r"^\d[\d_]*(\.\d+)?");
-re!(REJECTS, r"(^|[^A-Za-z0-9_])rejects\(");
-
-static KEYWORDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
-    [
-        "source", "effect", "component", "ref", "await", "latest", "loading", "errored", "fallback", "on", "deferred", "action", "guess", "refresh", "affects", "if", "else", "pre", "peek", "fn", "let", "for", "in", "true", "false", "undefined",
-        "null", "provide", "context", "use", "import", "export", "from", "pure", "return", "type", "interface", "try", "catch", "finally", "throw", "portal",
-    ]
-    .into_iter()
-    .collect()
-});
-fn is_kw(s: &str) -> bool {
-    KEYWORDS.contains(s)
-}
-fn is_ident_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_' || c == '$'
-}
 
 /// An expression from `start` to where the cursor is.
 fn ex(start: usize, k: ExprKind, c: &Cursor) -> Expr {
@@ -61,348 +34,93 @@ fn ex(start: usize, k: ExprKind, c: &Cursor) -> Expr {
 /// A statement from `start` to where the cursor is.
 /// The line a statement that starts at `start` is on.
 fn st_line(start: usize, c: &Cursor) -> u32 {
-    (c.src[..start.min(c.src.len())].bytes().filter(|b| *b == b'\n').count() + 1) as u32
+    c.line_at(start) as u32
 }
 fn st(start: usize, k: StmtKind, c: &Cursor) -> Stmt {
-    Stmt { k, span: Span::new(start, c.i), line: st_line(start, c) }
+    Stmt { k, to: None, span: Span::new(start, c.i), line: st_line(start, c) }
 }
 
-/// A position in the source, in bytes, always on a char boundary. `peek` at the end is `'\0'` (the reference's `""`).
-pub struct Cursor<'a> {
-    pub src: &'a str,
-    pub i: usize,
-    /// an editor's parse (CP-8e): a missing member name or expression is an error recorded in `errors`, and the parse goes
-    /// on with an empty one, so that what is being typed still projects
-    pub recover: bool,
-    pub errors: Vec<ParseError>,
-    /// a destructuring `let` (07 §5) is several statements: the rest of them, after the first
-    pub pending: Vec<Stmt>,
-    /// MO-8j: the lines of a declaration file where a row says `trusted` (as the parser read it, not a text search)
-    pub trusted: Vec<usize>,
-    /// `$$n`: the bound value of a destructuring whose right side is not a name (RG-4b)
-    pub temps: usize,
-    /// the names this module imports so far (a hook's pair is a habit only when it is not one of them)
-    pub imported: std::collections::HashSet<String>,
-}
-impl<'a> Cursor<'a> {
-    pub fn new(src: &'a str) -> Self {
-        Cursor { src, i: 0, recover: false, errors: vec![], pending: vec![], trusted: vec![], temps: 0, imported: std::collections::HashSet::new() }
-    }
-    /// What `fail` would return, recorded instead (`recover`).
-    fn note(&mut self, msg: &str) {
-        if let Err(e) = self.fail::<()>(msg) {
-            self.errors.push(e);
-        }
-    }
-    /// A member's name; in an editor's parse, `x.` with none yet is `x.` with an empty one.
-    fn member(&mut self) -> R<String> {
-        if self.recover && self.peek_ident().is_none() {
-            self.note("member");
-            return Ok(String::new());
-        }
-        self.ident_or("member")
-    }
-    pub fn line(&self) -> usize {
-        self.src[..self.i].bytes().filter(|b| *b == b'\n').count() + 1
-    }
-    pub fn eof(&self) -> bool {
-        self.i >= self.src.len()
-    }
-    pub fn rest(&self) -> &'a str {
-        &self.src[self.i.min(self.src.len())..]
-    }
-    pub fn peek(&self) -> char {
-        self.rest().chars().next().unwrap_or('\0')
-    }
-    pub fn peek_at(&self, n: usize) -> char {
-        self.rest().chars().nth(n).unwrap_or('\0')
-    }
-    /// One character on (the reference's `c.i++`).
-    pub fn bump(&mut self) {
-        if let Some(c) = self.rest().chars().next() {
-            self.i += c.len_utf8();
-        } else {
-            self.i += 1;
-        }
-    }
-    pub fn ws(&mut self, newlines: bool) {
-        loop {
-            let c = self.peek();
-            if c == ' ' || c == '\t' || c == '\r' || (newlines && c == '\n') {
-                self.bump();
-            } else if c == '/' && self.peek_at(1) == '/' {
-                while !self.eof() && self.peek() != '\n' {
-                    self.bump();
-                }
-            } else if c == '/' && self.peek_at(1) == '*' {
-                match self.src[self.i + 2..].find("*/") {
-                    Some(j) => self.i = self.i + 2 + j + 2,
-                    None => self.i = self.src.len(),
-                }
-            } else {
-                break;
-            }
-        }
-    }
-    pub fn starts_with(&self, s: &str) -> bool {
-        self.rest().starts_with(s)
-    }
-    pub fn eat(&mut self, s: &str) -> bool {
-        if self.starts_with(s) {
-            self.i += s.len();
-            true
-        } else {
-            false
-        }
-    }
-    pub fn expect(&mut self, s: &str) -> R<()> {
-        if !self.eat(s) {
-            return self.fail(&format!("expected '{}'", s));
-        }
-        Ok(())
-    }
-    pub fn fail<T>(&self, msg: &str) -> R<T> {
-        let near: String = self.rest().chars().take(20).collect();
-        let near = near.split('\n').next().unwrap_or("");
-        let near = if near.trim().is_empty() { "at the end of the line".to_string() } else { format!("near '{}'", near) };
-        let h = hint(self.src, self.i, msg);
-        let tail = h.as_ref().map(|(_, t)| format!(" — {}", t)).unwrap_or_default();
-        Err(ParseError(format!("line {}: {} {}{}", self.line(), msg, near, tail), Some(self.i), None, h.map(|(c, _)| c).unwrap_or("PARSE")))
-    }
-    pub fn ident(&mut self) -> Option<String> {
-        let m = IDENT.find(self.rest())?;
-        let s = m.as_str().to_string();
-        self.i += s.len();
-        Some(s)
-    }
-    fn tag_name(&mut self) -> Option<String> {
-        let m = TAG.find(self.rest())?;
-        let s = m.as_str().to_string();
-        self.i += s.len();
-        Some(s)
-    }
-    pub fn peek_ident(&self) -> Option<String> {
-        IDENT.find(self.rest()).map(|m| m.as_str().to_string())
-    }
-    pub fn keyword(&mut self, k: &str) -> bool {
-        let save = self.i;
-        if self.ident().as_deref() == Some(k) && !is_ident_char(self.peek()) {
-            return true;
-        }
-        self.i = save;
-        false
-    }
-    fn ident_or(&mut self, what: &str) -> R<String> {
-        match self.ident() {
-            Some(s) => Ok(s),
-            None => self.fail(what),
-        }
-    }
-}
-
-/// A TypeScript type, kept as text: balanced up to a depth-0 stop (`=`, `:=`, `,`, `)`, `=>`, `{` when `brace_stops`). 07 §2.
-/// A type's text, up to where the declaration goes on. `=>` inside brackets is a function type, as it is anywhere in
-/// a type alias (`arrows`); elsewhere at the top it starts a body (`fn f(): T => …`).
-fn parse_type(c: &mut Cursor, brace_stops: bool, arrows: bool) -> R<String> {
-    let start = c.i;
-    let mut depth: i64 = 0;
-    while !c.eof() {
-        if c.starts_with("=>") && (depth > 0 || arrows) {
-            c.bump();
-            c.bump();
-            continue;
-        }
-        let ch = c.peek();
-        if depth == 0 && (c.starts_with("//") || c.starts_with("=>") || c.starts_with(":=") || ch == '=' || ch == ',' || ch == ')' || ch == ';' || ch == '\n' || (brace_stops && ch == '{')) {
-            break;
-        }
-        if ch == '"' || ch == '\'' || ch == '`' {
-            // a string literal type is one token: a `//`, `,` or `)` inside it does not end the type
-            c.bump();
-            while !c.eof() && c.peek() != ch && c.peek() != '\n' {
-                if c.peek() == '\\' {
-                    c.bump();
-                }
-                c.bump();
-            }
-            if !c.eof() && c.peek() == ch {
-                c.bump();
-            }
-            continue;
-        }
-        if "([{<".contains(ch) {
-            depth += 1;
-        } else if ")]}>".contains(ch) {
-            depth -= 1;
-        }
-        c.bump();
-    }
-    let t = js_trim(&c.src[start..c.i]).to_string();
-    if t.is_empty() {
-        return c.fail("type");
-    }
-    Ok(t)
-}
-pub fn js_trim(s: &str) -> &str {
-    s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
-}
 /// `x: T key k = …` (ST-4): the type ends where the key begins.
 fn split_key(ty: Option<String>) -> (Option<String>, Option<String>) {
-    if let Some(t) = &ty {
+    if let Some(t) = ty.as_ref().filter(|t| t.contains("key")) {
         if let Some(m) = SPLIT_KEY.captures(t) {
             return (Some(m[1].to_string()), Some(m[2].to_string()));
         }
     }
     (ty, None)
 }
-fn opt_type(c: &mut Cursor, brace_stops: bool) -> R<Option<String>> {
-    c.ws(false);
-    if c.peek() == ':' && c.peek_at(1) != '=' {
-        c.bump();
-        c.ws(true);
-        return Ok(Some(parse_type(c, brace_stops, !brace_stops)?));
-    }
-    Ok(None)
-}
-/// R-f: `A | B` — error class names. `Error` (or TS's `unknown`/`any`) is every failure: `None`.
-fn parse_classes(c: &mut Cursor) -> R<Option<Vec<String>>> {
-    let mut out = vec![];
-    loop {
-        c.ws(true);
-        out.push(c.ident_or("error class")?);
-        c.ws(false);
-        if c.peek() == '|' && c.peek_at(1) != '|' {
-            c.bump();
-            continue;
-        }
-        break;
-    }
-    if out.iter().any(|n| n == "Error" || n == "unknown" || n == "any") {
-        return Ok(None);
-    }
-    Ok(Some(out))
-}
-
-re!(JS_APIS, r"\b(useState|useReducer|useMemo|useCallback|useEffect|useRef|createSignal|createMemo|createEffect|createStore|createResource|createAsync)\s*\(");
-re!(JS_FUNCTION, r"^(export\s+)?(default\s+)?(async\s+)?function\b");
-re!(JS_LOCAL, r"^(const|let|var)\b");
-re!(JS_RETURN, r"^return\b");
-re!(NAME_BEFORE, r"([A-Za-z_$][A-Za-z0-9_$.]*)\s*$");
-re!(ARROW_BEFORE, r"=>\s*[A-Za-z_$][A-Za-z0-9_$.]*\s*$");
-re!(OP_ASSIGN, r"^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*/%])=)");
-
-/// What a parse failure at `i` most likely meant, when the line reads like JavaScript, React or Solid: its code and the
-/// text appended to the message. `ref/src/parse.ts` `hint` is the same function.
-pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
-    let i = i.min(src.len());
-    let rest = &src[i..];
-    let at = if !rest.is_empty() && !rest.split('\n').next().unwrap_or("").trim().is_empty() { i as i64 } else { src[..i].trim_end().len() as i64 - 1 };
-    let p = at.max(0) as usize;
-    let start = if p == 0 { 0 } else { src[..p].rfind('\n').map(|j| j + 1).unwrap_or(0) };
-    let end = src[p..].find('\n').map(|j| p + j).unwrap_or(src.len());
-    let line = src[start..end].trim();
-    let before = &src[src[..i].rfind('\n').map(|j| j + 1).unwrap_or(0)..i];
-    let name = NAME_BEFORE.captures(before).map(|c| c[1].to_string()).unwrap_or_else(|| "x".into());
-    if msg.starts_with("W-2") && rest.starts_with(":=") && ARROW_BEFORE.is_match(before) {
-        return Some(("REACTIVE_WRITE_IN_OWNED_SCOPE", format!("an arrow that writes takes a braced body, `() => {{ {} := … }}`: an expression-bodied arrow is a pure function (SC-3)", name)));
-    }
-    if OP_ASSIGN.is_match(rest) || (rest.starts_with('=') && !rest[1..].starts_with('=') && !rest[1..].starts_with('>')) {
-        return Some(("ASSIGNMENT", format!("a source is written with `:=`, as a statement in a handler or action: `{n} := {n} + 1`, or `{n} := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state", n = name)));
-    }
-    if JS_FUNCTION.is_match(line) {
-        return Some(("JS_FUNCTION", "`function` is not .rx: a pure function is `fn f(x) => …`, one that writes or awaits is `action f(x) { … }`, one that renders is `component F(props) { … }`".into()));
-    }
-    if let Some(c) = JS_LOCAL.captures(line) {
-        return Some(("JS_LOCAL", format!("`{}` declares a local only in a handler or action body: in a component or at a module's top level, state is `source x := …` and a value computed from others is an equation, `x = …`", &c[1])));
-    }
-    if JS_RETURN.is_match(line) {
-        return Some(("JS_RETURN", "a component has no `return`: its body is declarations, then its markup".into()));
-    }
-    if let Some(c) = JS_APIS.captures(line) {
-        return Some(("JS_API", format!("`{}` is not .rx: state is `source x := …`, a value computed from others is `x = …`, a side effect is `effect (x) {{ … }}`", &c[1])));
-    }
-    None
-}
 
 pub fn parse_program(src: &str) -> R<Program> {
-    let mut c = Cursor::new(src);
-    let mut decls = vec![];
-    c.ws(true);
-    while !c.eof() && looks_like_decl(&mut c) {
-        decls.extend(parse_decls1(&mut c)?);
-        c.ws(true);
-        c.eat(";");
-        c.ws(true);
+    let (program, errors) = program(src, false);
+    match errors.into_iter().next() {
+        Some(e) => Err(e),
+        None => Ok(program),
     }
-    let view = parse_markup(&mut c, Close::Top)?;
-    c.ws(true);
-    if !c.eof() {
-        return c.fail("expected a declaration or markup");
-    }
-    let dflt: Vec<&Decl> = decls.iter().filter(|d| matches!(d, Decl::Component { is_default: true, .. })).collect();
-    if dflt.len() > 1 {
-        return c.fail("two default components: a module has one entry");
-    }
-    if view.is_empty() && !dflt.is_empty() {
-        let (name, line) = match dflt[0] {
-            Decl::Component { name, line, .. } => (name.clone(), *line),
-            _ => unreachable!(),
-        };
-        let el = Markup { kind: MarkupKind::El { tag: name, attrs: vec![], children: vec![] }, line: Some(line), span: Span::NONE };
-        return Ok(Program { decls, view: vec![el], legacy_view: None });
-    }
-    let legacy = !view.is_empty();
-    Ok(Program { decls, view, legacy_view: Some(legacy) })
 }
 
-/// CP-8e: an editor's parse. A declaration that does not parse is left out (the error recorded, the parse resumed at the
-/// next line that starts at column 0), and a missing member name or expression is an empty one, so the rest of the file
-/// still projects. Never used to compile: `parse_program` is the language.
+/// CP-8e: an editor skips a broken declaration and keeps projecting the others.
+/// A complete file has the same entry and diagnostics in both modes. In particular
+/// the checker knows where the view starts and how to fix top-level markup (MO-1c).
 pub fn parse_program_recovering(src: &str) -> (Program, Vec<ParseError>) {
+    program(src, true)
+}
+
+fn program(src: &str, recover: bool) -> (Program, Vec<ParseError>) {
     let mut c = Cursor::new(src);
-    c.recover = true;
+    c.recover = recover;
     let mut decls = vec![];
+    let mut view = vec![];
     c.ws(true);
     while !c.eof() {
-        if !looks_like_decl(&mut c) {
-            let (at, n) = (c.i, c.errors.len());
-            match parse_markup(&mut c, Close::Top) {
-                Ok(view) if !view.is_empty() => {
-                    let mut errors = c.errors;
-                    errors.push(ParseError("line 1: markup at a module's top level (MO-1c)".into(), Some(at), None, "PARSE"));
-                    return (Program { decls, view, legacy_view: Some(true) }, errors);
-                }
-                Ok(_) => break,
-                Err(e) => {
-                    c.errors.truncate(n);
-                    c.errors.push(e);
-                    c.i = at;
-                    skip_line(&mut c);
-                }
-            }
+        let (at, n) = (c.i, c.errors.len());
+        let step = if looks_like_decl(&mut c) {
+            parse_decls1(&mut c).map(|ds| decls.extend(ds))
         } else {
-            let (at, n) = (c.i, c.errors.len());
-            match parse_decls1(&mut c) {
-                Ok(d) => decls.extend(d),
-                Err(e) => {
-                    // what the failed attempt noted on the way is moot: the declaration is out
-                    c.errors.truncate(n);
-                    c.errors.push(e);
-                    c.i = at;
-                    skip_line(&mut c);
+            match parse_markup(&mut c, Close::Top) {
+                Ok(items) => {
+                    view = items;
+                    c.ws(true);
+                    if !c.eof() { c.note("expected a declaration or markup"); }
+                    break;
                 }
+                Err(e) => Err(e),
             }
+        };
+        if let Err(e) = step {
+            c.errors.truncate(n);
+            c.errors.push(e);
+            if !recover { break; }
+            c.i = at;
+            skip_line(&mut c);
         }
         c.ws(true);
         c.eat(";");
         c.ws(true);
     }
-    let (view, legacy_view) = match decls.iter().find(|d| matches!(d, Decl::Component { is_default: true, .. })) {
-        Some(Decl::Component { name, line, .. }) => (vec![Markup { kind: MarkupKind::El { tag: name.clone(), attrs: vec![], children: vec![] }, line: Some(*line), span: Span::NONE }], None),
-        _ => (vec![], Some(false)),
-    };
+    let mut entries = decls.iter().filter_map(|d| match d {
+        Decl::Component { name, line, is_default: true, .. } => Some((name, *line)),
+        _ => None,
+    });
+    let mut legacy_view = Some(!view.is_empty());
+    if let Some((name, line)) = entries.next() {
+        if entries.next().is_some() { c.note("two default components: a module has one entry"); }
+        if view.is_empty() {
+            let kind = MarkupKind::El { tag: name.clone(), attrs: vec![], children: vec![] };
+            view.push(Markup { kind, line: Some(line), span: Span::NONE });
+            legacy_view = None;
+        }
+    }
+    // 07 §5b: `x = e` in an arrow names a step of it. Where the module has a `source x`, or imports an `x`, it was meant
+    // as a write
+    for (name, at) in std::mem::take(&mut c.steps) {
+        if c.sources.contains(&name) || c.imported.contains(&name) {
+            c.i = at;
+            if recover || c.errors.is_empty() { c.note("expected ':='"); }
+        }
+    }
     (Program { decls, view, legacy_view }, c.errors)
 }
+
 /// On to the next line that starts at column 0 with something other than a closing brace (where a declaration may).
 fn skip_line(c: &mut Cursor) {
     loop {
@@ -418,1817 +136,6 @@ fn skip_line(c: &mut Cursor) {
             return;
         }
     }
-}
-
-/// MO-10b: what a primitive's result is — a reader (`ref T`, an accessor), an io function, a value; or a tuple or record
-/// of those (only the result and its parts are declared).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Part {
-    Setup,
-    Ref,
-    Fn,
-    Value,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Shape {
-    Part(Part),
-    Items(Vec<Part>),
-    Fields(Vec<(String, Part)>),
-    /// MO-11f: the whole result is a component
-    Comp,
-}
-impl Shape {
-    pub fn has_ref(&self) -> bool {
-        match self {
-            Shape::Part(p) => *p == Part::Ref,
-            Shape::Items(xs) => xs.contains(&Part::Ref),
-            Shape::Fields(fs) => fs.iter().any(|f| f.1 == Part::Ref),
-            Shape::Comp => false,
-        }
-    }
-}
-pub(crate) fn split_top(s: &str, seps: &str) -> Vec<String> {
-    let cs: Vec<char> = s.chars().collect();
-    let mut out = vec![];
-    let mut depth: i64 = 0;
-    let mut from = 0;
-    for i in 0..cs.len() {
-        let ch = cs[i];
-        if "([{<".contains(ch) {
-            depth += 1;
-        } else if ")]}>".contains(ch) && !(ch == '>' && i > 0 && cs[i - 1] == '=') {
-            depth -= 1;
-        } else if depth == 0 && seps.contains(ch) {
-            out.push(cs[from..i].iter().collect::<String>());
-            from = i + 1;
-        }
-    }
-    out.push(cs[from..].iter().collect::<String>());
-    out.into_iter().map(|x| js_trim(&x).to_string()).filter(|x| !x.is_empty()).collect()
-}
-re!(REF_PART, r"^ref\s");
-re!(FN_PART, r"\)\s*=>");
-re!(REF_WORD, r"\bref\s+");
-re!(INSTANTIATES, r"(^|[^A-Za-z0-9_$])instantiates([^A-Za-z0-9_$]|$)");
-re!(ROW_WORD, r"^(pending\b|fails\(([^)]*)\))\s*");
-re!(ANY_ROW_WORD, r"\b(pending|fails\()");
-// MO-10f: a row word written before a type where no record field took it (a tuple's part, a member of a union, a type argument)
-re!(STRAY_ROW_WORD, r#"\bpending\s+[A-Za-z_$({\["']|\bfails\([^)]*\)\s*[A-Za-z_$({\["']"#);
-re!(OLD_HOLDS, r"(^|[:,\[{]\s*)holds\b");
-re!(RENDER_TYPE, r"=>\s*View\s*$");
-re!(DRAFT_PARAM, r"^draft\s+[A-Za-z_$]");
-re!(TRACKED_WORD, r"\btracked\s+");
-re!(HANDLER_WORD, r"\bhandler\s+");
-re!(DRAFT_WORD, r"\bdraft\s+([A-Za-z_$][\w$]*\s*[?:,)])");
-re!(CTX_WORD, r"(^|[^A-Za-z0-9_$])(uses\(|provides\(|nests\(|renders\b|carries\b|under\(|trusted\b|forwards\b|joins\(|methods\()");
-fn part_of(t: &str) -> Part {
-    if REF_PART.is_match(t) {
-        Part::Ref
-    } else if t.starts_with('(') && FN_PART.is_match(t) {
-        Part::Fn
-    } else {
-        Part::Value
-    }
-}
-/// A declared field's name: `readonly width?` is `width` (the modifier and the `?` are TypeScript's, not the name's).
-fn field_name(k: &str) -> String {
-    let k = js_trim(k);
-    let k = k.strip_prefix("readonly ").map(js_trim).unwrap_or(k);
-    k.strip_suffix('?').unwrap_or(k).to_string()
-}
-fn shape_of(t: &str) -> Shape {
-    // MO-10b: a read-only tuple is a tuple (`as const` results)
-    if let Some(rest) = t.strip_prefix("readonly ") {
-        if rest.trim_start().starts_with('[') {
-            return shape_of(rest.trim_start());
-        }
-    }
-    if t.starts_with('[') && t.ends_with(']') && t.len() >= 2 {
-        return Shape::Items(split_top(&t[1..t.len() - 1], ",").iter().map(|x| part_of(x)).collect());
-    }
-    if t.starts_with('{') && t.ends_with('}') && t.len() >= 2 {
-        return Shape::Fields(
-            split_top(&t[1..t.len() - 1], ",;")
-                .iter()
-                .map(|f| {
-                    let (k, v) = match f.find(':') {
-                        Some(i) => (&f[..i], &f[i + 1..]),
-                        None => (&f[..f.len().saturating_sub(1)], &f[..]),
-                    };
-                    let k = js_trim(k);
-                    (field_name(k), part_of(js_trim(v)))
-                })
-                .collect(),
-        );
-    }
-    if is_component_type(t) {
-        return Shape::Comp;
-    }
-    Shape::Part(part_of(t))
-}
-
-/// MO-8: a declaration file (`api.d.rx`) for a JS module.
-#[derive(Debug, Clone)]
-pub enum JsDecl {
-    /// ret: the type text with `ref` taken out (for TY); MO-10: refs (ref parameters), shape (what the result is),
-    /// instantiates (written, or inferred from a ref on either side)
-    Fn { name: String, pure: bool, overlay: bool, params: Vec<String>, rejects: Option<Vec<String>>, line: usize, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, joins: Option<String>, forwards: bool, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, renders: bool, renders_root: bool, carries: Vec<String>, sigs: Vec<bool>, carrier: bool, under: Option<(String, String)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, methods: Vec<String>, draft_args: Vec<usize> },
-    /// SV-5a: `fields`, what of an instance is sent to the client (`export error HttpError(status, code)`); none, name and message only
-    Error { name: String, line: usize, fields: Vec<String> },
-    Type { name: String, line: usize, text: String },
-    /// MO-11a: a Solid component
-    Comp { name: String, line: usize, props: Vec<JsProp>, fails: Vec<String>, content: Option<crate::content::Shape>, uses: Vec<String>, provides: Vec<String>, outlet: bool },
-    /// MO-12a: a JS context (Solid's createContext), named by uses(…) and provides(…)
-    Context { name: String, line: usize },
-    /// MO-8g: a value the module exports (`export const pageSearch: Schema`)
-    Value { name: String, line: usize, ty: Option<String> },
-}
-/// MO-11a: a declared JS component's prop — its TypeScript type, what the component discharges for it (`None` in the list:
-/// every class), and whether it takes a component value (MO-11c: its type is `Component`).
-#[derive(Debug, Clone)]
-pub struct JsProp {
-    pub name: String,
-    pub optional: bool,
-    pub ty: Option<String>,
-    pub catches: Option<Option<Vec<String>>>,
-    pub component: bool,
-    /// MO-11k: a function giving a View (a render prop)
-    pub render: bool,
-    /// MO-10g: any other function (a callback, checked as a handler)
-    pub callback: bool,
-    /// MO-10g: a function type without `handler`: pure, whatever the prop's name
-    pub pure: bool,
-    /// MO-11o: it renders the components its value carries (`router: renders any`)
-    pub carried: bool,
-}
-impl JsDecl {
-    pub(crate) fn line(&self) -> usize {
-        match self {
-            JsDecl::Fn { line, .. } | JsDecl::Error { line, .. } | JsDecl::Type { line, .. } | JsDecl::Comp { line, .. } | JsDecl::Context { line, .. } | JsDecl::Value { line, .. } => *line,
-        }
-    }
-    /// An overlay requires the original TypeScript module. Synthesizing its
-    /// types from the semantic rows would erase overloads and constraints.
-    pub fn overlay(&self) -> bool {
-        match self {
-            JsDecl::Fn { overlay, .. } => *overlay,
-            JsDecl::Type { name, text, .. } => text.split_whitespace().eq(["type", name.as_str()]),
-            _ => false,
-        }
-    }
-    pub fn name(&self) -> &str {
-        match self {
-            JsDecl::Fn { name, .. } | JsDecl::Error { name, .. } | JsDecl::Type { name, .. } | JsDecl::Comp { name, .. } | JsDecl::Context { name, .. } | JsDecl::Value { name, .. } => name,
-        }
-    }
-}
-
-/// MO-8j, TY-7: what running must show before a row counts as verified, each a claim the row makes as this parser read
-/// it, however it is laid out: `exists` (the export is there, of its kind), `pure`, `uses`, `provides`, `fields` (a result
-/// part that is `ref`, `pending` or `fails(…)`), `fails` (a field, or a component, that fails with a class), `callbacks`
-/// (a function-typed parameter or record field: handler, tracked or pure), `draft`, `placement` (`renders…`, `nests(…)`,
-/// `forwards`, `joins(…)`, `outlet`, a prop that `renders`, a carrier). rx-verify tags each result with the claim it
-/// ran; a claim no result answers is not verified.
-pub fn obligations(d: &JsDecl) -> Vec<String> {
-    let mut out: Vec<String> = vec!["exists".into()];
-    let fn_typed = |t: &str| {
-        let t = js_trim(t);
-        let t = t.strip_prefix("ref").filter(|r| r.starts_with(char::is_whitespace)).map(js_trim).unwrap_or(t);
-        let t = ["handler", "tracked"].iter().find_map(|w| t.strip_prefix(w).filter(|r| r.starts_with(char::is_whitespace)).map(js_trim)).unwrap_or(t);
-        fn_params_text(t).is_some()
-    };
-    match d {
-        JsDecl::Fn { params, pure, instantiates, uses, provides, held, shape, ptypes, renders, renders_root, nests, forwards, joins, carrier, under, drafts, part_drafts, methods, .. } => {
-            if *pure && !*instantiates {
-                out.push("pure".into());
-            }
-            if !uses.is_empty() {
-                out.push("uses".into());
-            }
-            // RFC 28: each context it provides is a claim of its own: one hook that uses `a` says nothing of `b`
-            for c in provides {
-                out.push(format!("provides:{c}"));
-            }
-            if !held.is_empty() || shape.has_ref() {
-                out.push("fields".into());
-            }
-            if held.iter().any(|h| !h.2.is_empty()) {
-                out.push("fails".into());
-            }
-            // RFC 29: each callback position is a claim of its own (`callbacks:onChange`, `callbacks:options.onSuccess`), as
-            // rx-verify names what it ran
-            for (i, t) in ptypes.iter().enumerate() {
-                let Some(t) = t else { continue };
-                let t = js_trim(t);
-                let t = t.strip_prefix("ref").filter(|r| r.starts_with(char::is_whitespace)).map(js_trim).unwrap_or(t);
-                let name = params.get(i).map(|n| n.trim_start_matches("...").to_string()).unwrap_or_else(|| i.to_string());
-                if fn_typed(t) {
-                    out.push(format!("callbacks:{name}"));
-                } else if t.starts_with('{') && t.ends_with('}') {
-                    for f in split_top(&t[1..t.len() - 1], ",;") {
-                        let Some(at) = f.find(':') else { continue };
-                        if fn_typed(&f[at + 1..]) {
-                            out.push(format!("callbacks:{name}.{}", js_trim(&f[..at]).trim_end_matches('?').trim()));
-                        }
-                    }
-                }
-            }
-            if !drafts.is_empty() || !part_drafts.is_empty() {
-                out.push("draft".into());
-            }
-            if !methods.is_empty() {
-                out.push("methods".into());
-            }
-            if *renders || *renders_root || nests.is_some() || *forwards || joins.is_some() || *carrier || under.is_some() || matches!(shape, Shape::Comp) {
-                out.push("placement".into());
-            }
-        }
-        JsDecl::Comp { props, fails, uses, provides, outlet, .. } => {
-            if !uses.is_empty() {
-                out.push("uses".into());
-            }
-            for c in provides {
-                out.push(format!("provides:{c}"));
-            }
-            // RFC 29: a function-typed prop (`ref: handler (el) => void`, `onPick: (id) => void`) is a callback claim, each
-            // prop its own: that the export is a function says nothing of how it calls them
-            for p in props.iter().filter(|p| p.callback || p.pure) {
-                out.push(format!("callbacks:{}", p.name));
-            }
-            if !fails.is_empty() {
-                out.push("fails".into());
-            }
-            if *outlet || props.iter().any(|p| p.carried) {
-                out.push("placement".into());
-            }
-        }
-        JsDecl::Error { .. } | JsDecl::Value { .. } | JsDecl::Type { .. } | JsDecl::Context { .. } => {}
-    }
-    out
-}
-/// MO-11: `Component` or `Component<P>`, and nothing that only contains one (`Component[]`).
-/// MO-10i: a function type's parameter list (`(a: A, b: B) => R` → `a: A, b: B`), or None.
-fn fn_params_text(t: &str) -> Option<String> {
-    let t = t.trim();
-    if !t.starts_with('(') {
-        return None;
-    }
-    let cs: Vec<char> = t.chars().collect();
-    let mut depth = 0i64;
-    for i in 0..cs.len() {
-        let ch = cs[i];
-        if "([{<".contains(ch) {
-            depth += 1;
-        } else if ")]}".contains(ch) || (ch == '>' && i > 0 && cs[i - 1] != '=') {
-            depth -= 1;
-            if depth == 0 {
-                let rest: String = cs[i + 1..].iter().collect();
-                return if rest.trim_start().starts_with("=>") { Some(cs[1..i].iter().collect()) } else { None };
-            }
-        }
-    }
-    None
-}
-/// MO-10i: the positions of a function type's parameters written `draft` (`(draft state: T) => void` → [0]).
-fn draft_params(t: Option<&str>) -> Vec<usize> {
-    let Some(ps) = t.and_then(fn_params_text) else { return vec![] };
-    split_top(&ps, ",").iter().enumerate().filter(|(_, p)| DRAFT_PARAM.is_match(p)).map(|(i, _)| i).collect()
-}
-/// MO-10i: for a function type, its callback parameters' draft positions.
-fn drafts_of_fn(t: &str) -> Vec<(usize, Vec<usize>)> {
-    let Some(ps) = fn_params_text(t) else { return vec![] };
-    split_top(&ps, ",")
-        .iter()
-        .enumerate()
-        .filter_map(|(i, p)| {
-            let ds = match p.find(':') {
-                Some(c) => draft_params(Some(p[c + 1..].trim())),
-                None => vec![],
-            };
-            (!ds.is_empty()).then_some((i, ds))
-        })
-        .collect()
-}
-/// MO-10i: a result's function parts that take draft callbacks, by tuple index or field name.
-fn draft_parts(ret: Option<&str>) -> Vec<(String, Vec<(usize, Vec<usize>)>)> {
-    let Some(t) = ret.map(str::trim) else { return vec![] };
-    let mut out = vec![];
-    if t.starts_with('[') && t.ends_with(']') {
-        for (i, x) in split_top(&t[1..t.len() - 1], ",").iter().enumerate() {
-            let d = drafts_of_fn(x);
-            if !d.is_empty() {
-                out.push((i.to_string(), d));
-            }
-        }
-    } else if t.starts_with('{') && t.ends_with('}') {
-        for f in split_top(&t[1..t.len() - 1], ",;") {
-            if let Some(c) = f.find(':') {
-                let d = drafts_of_fn(f[c + 1..].trim());
-                if !d.is_empty() {
-                    out.push((field_name(&f[..c]), d));
-                }
-            }
-        }
-    }
-    out
-}
-/// MO-10g: `handler` not followed by a function type (`(`).
-fn handler_misplaced(t: &str) -> bool {
-    HANDLER_WORD.find_iter(t).any(|m| !t[m.end()..].starts_with('('))
-}
-/// MO-10g: the type without the `.d.rx`'s `handler` word.
-fn strip_handler(t: &str) -> String {
-    let mut out = String::new();
-    let mut at = 0;
-    for m in HANDLER_WORD.find_iter(t) {
-        if t[m.end()..].starts_with('(') {
-            out.push_str(&t[at..m.start()]);
-            at = m.end();
-        }
-    }
-    out.push_str(&t[at..]);
-    out
-}
-/// MO-10g: a function type marked `handler` (revised 2026-11-21): only such a type is a callback.
-fn is_handler(t: &str) -> bool {
-    t.strip_prefix("handler").is_some_and(|r| r.starts_with(char::is_whitespace) && js_trim(r).starts_with('('))
-}
-/// MO-10j: `tracked` not followed by a function type (`(`).
-fn tracked_misplaced(t: &str) -> bool {
-    TRACKED_WORD.find_iter(t).any(|m| !t[m.end()..].starts_with('('))
-}
-/// MO-10j: the type without the `.d.rx`'s `tracked` word.
-fn strip_tracked(t: &str) -> String {
-    let mut out = String::new();
-    let mut at = 0;
-    for m in TRACKED_WORD.find_iter(t) {
-        if t[m.end()..].starts_with('(') {
-            out.push_str(&t[at..m.start()]);
-            at = m.end();
-        }
-    }
-    out.push_str(&t[at..]);
-    out
-}
-fn strip_draft(t: &str) -> String {
-    DRAFT_WORD.replace_all(t, "$1").to_string()
-}
-/// 07 §3: a balanced `<…>` at the start of `s` followed by `(`: its text and the byte length up to the `(`.
-/// 07 §3: whether `text`, between a call's `<` and `>`, is TypeScript type arguments: a comma-separated list of types
-/// that a type grammar consumes completely, as TypeScript decides when it tries them and falls back to comparisons.
-/// `a<b && c>(d)`, `a<b + c>(d)` and `a<b[c+1]>(d)` are comparisons; `f<{ a: string }[]>(x)`, `f<A | B>(x)`,
-/// `f<(x: T) => U>(x)`, `f<K extends keyof T ? T[K] : never>(x)` are calls.
-fn looks_like_types(text: &str) -> bool {
-    let Some((toks, nl)) = ty_tokens(text) else { return false };
-    let mut p = TyP { t: &toks, nl: &nl, i: 0 };
-    if !p.list() {
-        return false;
-    }
-    p.i == toks.len()
-}
-#[derive(Debug, Clone, PartialEq)]
-enum TyTok {
-    Word(String),
-    /// a literal: `true` for a number (`-1` is a type, `-"1"` is not)
-    Lit(bool),
-    Punct(&'static str),
-}
-/// the tokens, and whether a line break comes before each (a member of an object type may end at one)
-fn ty_tokens(s: &str) -> Option<(Vec<TyTok>, Vec<bool>)> {
-    const PUNCT: [&str; 22] = ["...", "=>", "-?", "+?", "<", ">", "(", ")", "[", "]", "{", "}", ",", ";", ":", "?", "|", "&", ".", "=", "-", "+"];
-    let b = s.as_bytes();
-    let mut out = vec![];
-    let mut nl = vec![];
-    let mut brk = false;
-    let mut j = 0;
-    let word_ch = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80;
-    while j < b.len() {
-        let ch = b[j];
-        if ch.is_ascii_whitespace() {
-            brk |= ch == b'\n';
-            j += 1;
-            continue;
-        }
-        nl.push(brk);
-        brk = false;
-        if ch == b'"' || ch == b'\'' || ch == b'`' {
-            let mut subs = vec![];
-            j = quoted_end(b, j, &mut subs)?;
-            // a template literal type's substitution is a type: `${c+1}` makes the whole a comparison
-            if subs.iter().any(|&(a, z)| !one_type(&s[a..z])) {
-                return None;
-            }
-            out.push(TyTok::Lit(false));
-            continue;
-        }
-        if ch.is_ascii_digit() {
-            while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'.' || b[j] == b'_') {
-                j += 1;
-            }
-            out.push(TyTok::Lit(true));
-            continue;
-        }
-        if word_ch(ch) {
-            let k = j;
-            while j < b.len() && word_ch(b[j]) {
-                j += 1;
-            }
-            out.push(TyTok::Word(s[k..j].to_string()));
-            continue;
-        }
-        let rest = &s[j..];
-        let p = PUNCT.iter().find(|p| rest.starts_with(**p))?;
-        // `+`, `-?`, `+?` only as a mapped type's modifiers; elsewhere the grammar refuses them
-        out.push(TyTok::Punct(p));
-        j += p.len();
-    }
-    Some((out, nl))
-}
-/// R4 (RFC 11): the index just past the string or template literal opening at `b[j]`, with the spans of a template's own
-/// substitutions in `subs`. A substitution is scanned as code: braces nest, and a string or template inside it is skipped
-/// whole, so `${"}"}` does not end it. None when the literal is not closed.
-pub(crate) fn quoted_end(b: &[u8], j: usize, subs: &mut Vec<(usize, usize)>) -> Option<usize> {
-    let q = b[j];
-    let mut j = j + 1;
-    while j < b.len() {
-        match b[j] {
-            b'\\' => j += 2,
-            c if c == q => return Some(j + 1),
-            b'$' if q == b'`' && b.get(j + 1) == Some(&b'{') => {
-                let start = j + 2;
-                let mut depth = 1;
-                j = start;
-                while depth > 0 {
-                    match *b.get(j)? {
-                        b'{' => {
-                            depth += 1;
-                            j += 1;
-                        }
-                        b'}' => {
-                            depth -= 1;
-                            if depth == 0 {
-                                subs.push((start, j));
-                            }
-                            j += 1;
-                        }
-                        b'"' | b'\'' | b'`' => j = quoted_end(b, j, &mut vec![])?,
-                        _ => j += 1,
-                    }
-                }
-            }
-            _ => j += 1,
-        }
-    }
-    None
-}
-/// one type, consumed whole (a template literal type's substitution)
-fn one_type(text: &str) -> bool {
-    let Some((toks, nl)) = ty_tokens(text) else { return false };
-    let mut p = TyP { t: &toks, nl: &nl, i: 0 };
-    p.ty() && p.i == toks.len()
-}
-struct TyP<'t> {
-    t: &'t [TyTok],
-    nl: &'t [bool],
-    i: usize,
-}
-const TY_RESERVED: [&str; 14] = ["extends", "keyof", "typeof", "infer", "readonly", "unique", "new", "abstract", "import", "is", "asserts", "in", "as", "this"];
-impl<'t> TyP<'t> {
-    fn peek(&self) -> Option<&TyTok> {
-        self.t.get(self.i)
-    }
-    fn at(&self, p: &str) -> bool {
-        matches!(self.peek(), Some(TyTok::Punct(q)) if *q == p)
-    }
-    fn at_word(&self, w: &str) -> bool {
-        matches!(self.peek(), Some(TyTok::Word(x)) if x == w)
-    }
-    fn eat(&mut self, p: &str) -> bool {
-        if self.at(p) {
-            self.i += 1;
-            true
-        } else {
-            false
-        }
-    }
-    fn eat_word(&mut self, w: &str) -> bool {
-        if self.at_word(w) {
-            self.i += 1;
-            true
-        } else {
-            false
-        }
-    }
-    fn name(&mut self) -> bool {
-        if let Some(TyTok::Word(_)) = self.peek() {
-            self.i += 1;
-            true
-        } else {
-            false
-        }
-    }
-    fn list(&mut self) -> bool {
-        loop {
-            if !self.ty() {
-                return false;
-            }
-            if !self.eat(",") {
-                return true;
-            }
-            if self.i == self.t.len() {
-                return true; // a trailing comma
-            }
-        }
-    }
-    fn ty(&mut self) -> bool {
-        if self.fn_type() {
-            return true;
-        }
-        if !self.union() {
-            return false;
-        }
-        if self.eat_word("extends") {
-            // a conditional type: `A extends B ? C : D`
-            if !self.union() {
-                return false;
-            }
-            return self.eat("?") && self.ty() && self.eat(":") && self.ty();
-        }
-        true
-    }
-    /// `(…) => T`, `<T>(…) => T`, `new (…) => T`, `abstract new (…) => T`; a parenthesized type is not one
-    fn fn_type(&mut self) -> bool {
-        let start = self.i;
-        self.eat_word("abstract");
-        let ctor = self.eat_word("new");
-        if self.at("<") {
-            self.i += 1;
-            if !self.type_params() {
-                self.i = start;
-                return false;
-            }
-        }
-        if !self.at("(") {
-            self.i = start;
-            return false;
-        }
-        // a parenthesized type unless the matching `)` is followed by `=>`
-        let mut depth = 0;
-        let mut k = self.i;
-        while k < self.t.len() {
-            match &self.t[k] {
-                TyTok::Punct("(") | TyTok::Punct("[") | TyTok::Punct("{") => depth += 1,
-                TyTok::Punct(")") | TyTok::Punct("]") | TyTok::Punct("}") => {
-                    depth -= 1;
-                    if depth == 0 {
-                        break;
-                    }
-                }
-                _ => {}
-            }
-            k += 1;
-        }
-        if !matches!(self.t.get(k + 1), Some(TyTok::Punct("=>"))) {
-            if ctor {
-                return false;
-            }
-            self.i = start;
-            return false;
-        }
-        self.i += 1;
-        if !self.params(")") {
-            return false;
-        }
-        if !self.eat("=>") {
-            return false;
-        }
-        self.ret()
-    }
-    /// a return type: a type, or a predicate `x is T` / `asserts x [is T]`
-    fn ret(&mut self) -> bool {
-        let save = self.i;
-        if self.eat_word("asserts") && (self.name()) {
-            if self.eat_word("is") {
-                return self.ty();
-            }
-            return true;
-        }
-        self.i = save;
-        if self.name() && self.eat_word("is") {
-            return self.ty();
-        }
-        self.i = save;
-        self.ty()
-    }
-    /// `T extends U = V, …>` after the `<`
-    fn type_params(&mut self) -> bool {
-        loop {
-            self.eat_word("const");
-            self.eat_word("in");
-            self.eat_word("out");
-            if !self.name() {
-                return false;
-            }
-            if self.eat_word("extends") && !self.ty() {
-                return false;
-            }
-            if self.eat("=") && !self.ty() {
-                return false;
-            }
-            if self.eat(">") {
-                return true;
-            }
-            if !self.eat(",") {
-                return false;
-            }
-            if self.eat(">") {
-                return true;
-            }
-        }
-    }
-    /// parameters up to `close`: `...name?: T`, a binding pattern, `this: T`
-    fn params(&mut self, close: &str) -> bool {
-        loop {
-            if self.eat(close) {
-                return true;
-            }
-            self.eat("...");
-            if self.at("{") || self.at("[") {
-                if !self.skip_balanced() {
-                    return false;
-                }
-            } else if !self.name() {
-                return false;
-            }
-            self.eat("?");
-            if self.eat(":") && !self.ty() {
-                return false;
-            }
-            if self.eat("=") {
-                return false; // no initializer in a type
-            }
-            if self.eat(close) {
-                return true;
-            }
-            if !self.eat(",") {
-                return false;
-            }
-        }
-    }
-    fn skip_balanced(&mut self) -> bool {
-        let mut depth = 0;
-        while let Some(t) = self.peek() {
-            match t {
-                TyTok::Punct("(") | TyTok::Punct("[") | TyTok::Punct("{") => depth += 1,
-                TyTok::Punct(")") | TyTok::Punct("]") | TyTok::Punct("}") => {
-                    depth -= 1;
-                    if depth == 0 {
-                        self.i += 1;
-                        return true;
-                    }
-                }
-                _ => {}
-            }
-            self.i += 1;
-        }
-        false
-    }
-    fn union(&mut self) -> bool {
-        self.eat("|");
-        loop {
-            if !self.intersection() {
-                return false;
-            }
-            if !self.eat("|") {
-                return true;
-            }
-        }
-    }
-    fn intersection(&mut self) -> bool {
-        self.eat("&");
-        loop {
-            if !self.operator() {
-                return false;
-            }
-            if !self.eat("&") {
-                return true;
-            }
-        }
-    }
-    fn operator(&mut self) -> bool {
-        if self.eat_word("keyof") || self.eat_word("unique") || self.eat_word("readonly") {
-            return self.operator();
-        }
-        if self.eat_word("infer") {
-            if !self.name() {
-                return false;
-            }
-            let save = self.i;
-            // `infer U extends T` — the constraint, unless it begins a conditional type's `extends`
-            if self.eat_word("extends") {
-                if !(self.operator() && !self.at("?")) {
-                    self.i = save;
-                }
-            }
-            return true;
-        }
-        self.postfix()
-    }
-    fn postfix(&mut self) -> bool {
-        if !self.primary() {
-            return false;
-        }
-        while self.at("[") {
-            self.i += 1;
-            if self.eat("]") {
-                continue;
-            }
-            if !(self.ty() && self.eat("]")) {
-                return false;
-            }
-        }
-        true
-    }
-    fn args(&mut self) -> bool {
-        // after a name: `<T, U>`
-        if !self.eat("<") {
-            return true;
-        }
-        loop {
-            if !self.ty() {
-                return false;
-            }
-            if self.eat(">") {
-                return true;
-            }
-            if !self.eat(",") {
-                return false;
-            }
-        }
-    }
-    fn primary(&mut self) -> bool {
-        match self.peek().cloned() {
-            Some(TyTok::Lit(_)) => {
-                self.i += 1;
-                true
-            }
-            Some(TyTok::Punct("-")) => {
-                self.i += 1;
-                if matches!(self.peek(), Some(TyTok::Lit(true))) {
-                    self.i += 1;
-                    true
-                } else {
-                    false
-                }
-            }
-            Some(TyTok::Punct("(")) => {
-                self.i += 1;
-                self.ty() && self.eat(")")
-            }
-            Some(TyTok::Punct("[")) => {
-                self.i += 1;
-                self.tuple()
-            }
-            Some(TyTok::Punct("{")) => {
-                self.i += 1;
-                self.object()
-            }
-            Some(TyTok::Word(w)) if w == "typeof" => {
-                self.i += 1;
-                if !self.eat_word("import") && !self.name() {
-                    return false;
-                }
-                while self.eat(".") {
-                    if !self.name() {
-                        return false;
-                    }
-                }
-                self.args()
-            }
-            Some(TyTok::Word(w)) if w == "import" => {
-                self.i += 1;
-                if !(self.eat("(") && matches!(self.peek(), Some(TyTok::Lit(false)))) {
-                    return false;
-                }
-                self.i += 1;
-                if !self.eat(")") {
-                    return false;
-                }
-                while self.eat(".") {
-                    if !self.name() {
-                        return false;
-                    }
-                }
-                self.args()
-            }
-            Some(TyTok::Word(w)) if !TY_RESERVED.contains(&w.as_str()) || w == "this" => {
-                self.i += 1;
-                while self.eat(".") {
-                    if !self.name() {
-                        return false;
-                    }
-                }
-                self.args()
-            }
-            _ => false,
-        }
-    }
-    fn tuple(&mut self) -> bool {
-        loop {
-            if self.eat("]") {
-                return true;
-            }
-            self.eat("...");
-            // a labelled element, `name?: T`
-            let save = self.i;
-            if self.name() {
-                self.eat("?");
-                if !self.eat(":") {
-                    self.i = save;
-                }
-            }
-            if !self.ty() {
-                return false;
-            }
-            self.eat("?");
-            if self.eat("]") {
-                return true;
-            }
-            if !self.eat(",") {
-                return false;
-            }
-        }
-    }
-    fn prop_name(&mut self) -> bool {
-        match self.peek() {
-            Some(TyTok::Word(_)) | Some(TyTok::Lit(_)) => {
-                self.i += 1;
-                true
-            }
-            _ => false,
-        }
-    }
-    fn object(&mut self) -> bool {
-        loop {
-            if self.eat("}") {
-                return true;
-            }
-            if !self.member() {
-                return false;
-            }
-            if self.eat("}") {
-                return true;
-            }
-            if !(self.eat(",") || self.eat(";") || self.nl.get(self.i) == Some(&true)) {
-                return false;
-            }
-        }
-    }
-    fn member(&mut self) -> bool {
-        // a call or construct signature: `(…): T`, `<T>(…): T`, `new (…): T`
-        let save = self.i;
-        let ctor = self.at_word("new") && matches!(self.t.get(self.i + 1), Some(TyTok::Punct("(")) | Some(TyTok::Punct("<")));
-        if ctor {
-            self.i += 1;
-        }
-        if self.at("(") || self.at("<") {
-            if self.eat("<") && !self.type_params() {
-                return false;
-            }
-            return self.eat("(") && self.params(")") && (!self.eat(":") || self.ret());
-        }
-        self.i = save;
-        // modifiers: `readonly`, `+readonly`, `-readonly`, `get`/`set` accessors
-        if (self.at("-") || self.at("+")) && matches!(self.t.get(self.i + 1), Some(TyTok::Word(w)) if w == "readonly") {
-            self.i += 1;
-        }
-        if self.at_word("readonly") && !matches!(self.t.get(self.i + 1), Some(TyTok::Punct(":")) | Some(TyTok::Punct("?")) | Some(TyTok::Punct("(")) | Some(TyTok::Punct(",")) | Some(TyTok::Punct(";")) | Some(TyTok::Punct("}"))) {
-            self.i += 1;
-        }
-        if (self.at_word("get") || self.at_word("set")) && matches!(self.t.get(self.i + 1), Some(TyTok::Word(_)) | Some(TyTok::Lit(_)) | Some(TyTok::Punct("["))) {
-            self.i += 1;
-        }
-        if self.eat("[") {
-            // an index signature `[k: string]: T`, a mapped type `[K in T as U]-?: V`, or a computed name `[Symbol.iterator]`
-            let save = self.i;
-            if self.name() && self.eat(":") {
-                if !(self.ty() && self.eat("]")) {
-                    return false;
-                }
-            } else {
-                self.i = save;
-                if self.name() && self.eat_word("in") {
-                    if !self.ty() {
-                        return false;
-                    }
-                    if self.eat_word("as") && !self.ty() {
-                        return false;
-                    }
-                    if !self.eat("]") {
-                        return false;
-                    }
-                } else {
-                    self.i = save;
-                    if !self.name() {
-                        return false;
-                    }
-                    while self.eat(".") {
-                        if !self.name() {
-                            return false;
-                        }
-                    }
-                    if !self.eat("]") {
-                        return false;
-                    }
-                }
-            }
-        } else if !self.prop_name() {
-            return false;
-        }
-        let _ = self.eat("?") || self.eat("-?") || self.eat("+?");
-        if self.at("(") || self.at("<") {
-            // a method
-            if self.eat("<") && !self.type_params() {
-                return false;
-            }
-            return self.eat("(") && self.params(")") && (!self.eat(":") || self.ret());
-        }
-        if self.eat(":") {
-            return self.ty();
-        }
-        // a member with no type is `any` in a declaration but not in an object type literal
-        false
-    }
-}
-fn type_args_at(s: &str) -> Option<(String, usize)> {
-    let b = s.as_bytes();
-    if b.first() != Some(&b'<') {
-        return None;
-    }
-    let mut depth = 0i64;
-    let mut j = 0;
-    while j < b.len() {
-        let ch = b[j];
-        if ch == b'"' || ch == b'\'' || ch == b'`' {
-            // R4: a string type argument is skipped whole (`f<"}">(x)`)
-            j = quoted_end(b, j, &mut vec![])?;
-            continue;
-        }
-        if b"<([{".contains(&ch) {
-            depth += 1;
-        } else if b")]}".contains(&ch) || (ch == b'>' && (j == 0 || b[j - 1] != b'=')) {
-            depth -= 1;
-            if depth == 0 {
-                let text = s[1..j].trim();
-                return if ch == b'>' && b.get(j + 1) == Some(&b'(') && looks_like_types(text) { Some((text.to_string(), j + 1)) } else { None };
-            }
-        }
-        j += 1;
-    }
-    None
-}
-fn is_component_type(t: &str) -> bool {
-    // MO-11c: `string | Component` (a polymorphic `as`), `Component | undefined`
-    let alts = split_top(t, "|");
-    if alts.len() > 1 {
-        return alts.iter().any(|a| is_component_type(a));
-    }
-    // MO-11m: `Component & { paths: … }`, a component with properties
-    let parts = split_top(t, "&");
-    if parts.len() > 1 {
-        return is_component_type(&parts[0]);
-    }
-    match t.strip_prefix("Component") {
-        Some(r) => {
-            let r = r.trim_start();
-            if r.is_empty() {
-                return true;
-            }
-            if !r.starts_with('<') {
-                return false;
-            }
-            // the `>` that closes the first `<` ends the type
-            let b = r.as_bytes();
-            let mut depth = 0;
-            for i in 0..b.len() {
-                if b[i] == b'<' {
-                    depth += 1;
-                } else if b[i] == b'>' && (i == 0 || b[i - 1] != b'=') {
-                    depth -= 1;
-                    if depth == 0 {
-                        return i == b.len() - 1;
-                    }
-                }
-            }
-            false
-        }
-        None => false,
-    }
-}
-/// MO-11a: `component A(props: { href: string; children?: View }) fails(…) shape(…)`.
-fn parse_js_component(c: &mut Cursor, line: usize) -> R<JsDecl> {
-    c.ws(true);
-    let mut name = c.ident_or("component name")?;
-    while c.peek() == '.' {
-        // MO-11q: a member component, `component Dialog.Root(…)`
-        c.i += 1;
-        name.push('.');
-        name.push_str(&c.ident_or("a member component's name: `component Dialog.Root(…)`")?);
-    }
-    c.ws(true);
-    c.expect("(")?;
-    c.ws(true);
-    let mut props = vec![];
-    if !c.starts_with(")") {
-        if c.ident().as_deref() != Some("props") {
-            return c.fail("a component's props: `(props: { … })`");
-        }
-        c.ws(true);
-        c.expect(":")?;
-        c.ws(true);
-        c.expect("{")?;
-        loop {
-            c.ws(true);
-            if c.eat("}") {
-                break;
-            }
-            let fname = c.ident_or("a prop name")?;
-            c.ws(false);
-            let optional = c.eat("?");
-            c.ws(false);
-            let (mut ty, mut catches) = (None, None);
-            if c.eat(":") {
-                c.ws(false);
-                if c.keyword("catches") {
-                    c.ws(false);
-                    c.expect("(")?;
-                    c.ws(true);
-                    catches = Some(if c.eat("*") { None } else { parse_classes(c)? });
-                    c.ws(true);
-                    c.expect(")")?;
-                    c.ws(false);
-                }
-                let t0 = c.i;
-                let mut depth = 0i32;
-                while !c.eof() {
-                    let ch = c.peek();
-                    if depth == 0 && (matches!(ch, ';' | ',' | '}' | '\n') || c.starts_with("//")) {
-                        break;
-                    }
-                    // a string literal type
-                    if ch == '"' || ch == '\'' || ch == '`' {
-                        c.bump();
-                        while !c.eof() && c.peek() != ch {
-                            if c.peek() == '\\' {
-                                c.bump();
-                            }
-                            c.bump();
-                        }
-                        c.bump();
-                        continue;
-                    }
-                    if "([{<".contains(ch) {
-                        depth += 1;
-                    } else if ")]}".contains(ch) || (ch == '>' && c.i > 0 && c.src.as_bytes()[c.i - 1] != b'=') {
-                        depth -= 1;
-                    }
-                    c.bump();
-                }
-                let t = js_trim(&c.src[t0..c.i]);
-                ty = (!t.is_empty()).then(|| t.to_string());
-            }
-            // MO-11o: `router: renders any`
-            let mut carried = false;
-            if let Some(t) = ty.clone() {
-                if let Some(rest) = t.strip_prefix("renders ") {
-                    carried = true;
-                    let rest = js_trim(rest);
-                    ty = (!rest.is_empty()).then(|| rest.to_string());
-                }
-            }
-            // MO-10j: `onTick: tracked (n: number) => void` — called inside a computation, so not a handler
-            let mut tracked = false;
-            if let Some(t) = ty.clone() {
-                if let Some(rest) = t.strip_prefix("tracked ") {
-                    tracked = true;
-                    let rest = js_trim(rest);
-                    if part_of(rest) != Part::Fn {
-                        return c.fail(&format!("`tracked` on prop {}: it goes before a function type, one the library calls inside a computation (MO-10j)", fname));
-                    }
-                    ty = Some(rest.to_string());
-                }
-            }
-            // MO-10g: `valueChange: handler (v: number) => void` — called later, outside any computation: a handler
-            let mut handler = false;
-            if let Some(t) = ty.clone() {
-                if let Some(rest) = t.strip_prefix("handler ") {
-                    handler = true;
-                    let rest = js_trim(rest);
-                    if part_of(rest) != Part::Fn {
-                        return c.fail(&format!("`handler` on prop {}: it goes before a function type, one the library calls later, outside any computation (MO-10g)", fname));
-                    }
-                    ty = Some(rest.to_string());
-                }
-            }
-            let component = ty.as_deref().is_some_and(is_component_type);
-            let render = ty.as_deref().is_some_and(|t| RENDER_TYPE.is_match(t));
-            let callback = handler && !tracked && !render && !component && ty.as_deref().is_some_and(|t| part_of(t) == Part::Fn);
-            let pure = !callback && !render && !component && ty.as_deref().is_some_and(|t| part_of(t) == Part::Fn);
-            props.push(JsProp { name: fname, optional, ty, catches, component, render, callback, pure, carried });
-            // a newline separates fields too, as in TypeScript
-            c.ws(false);
-            if !c.eat(";") && !c.eat(",") && c.peek() != '\n' {
-                c.ws(true);
-                c.expect("}")?;
-                break;
-            }
-        }
-        c.ws(true);
-    }
-    c.expect(")")?;
-    let mut fails = vec![];
-    let mut content = None;
-    let (mut uses, mut provides) = (vec![], vec![]);
-    let mut outlet = false;
-    loop {
-        c.ws(false);
-        if c.keyword("outlet") {
-            // MO-11p: it renders, where it is written, what nests under its component
-            outlet = true;
-            continue;
-        }
-        if c.keyword("trusted") {
-            // MO-8j: a row taken on trust where nothing verifies it
-            let l = c.line();
-            c.trusted.push(l);
-            continue;
-        }
-        if c.keyword("uses") {
-            // MO-12b
-            c.ws(false);
-            uses.extend(context_names(c)?);
-            continue;
-        }
-        if c.keyword("provides") {
-            // MO-12c
-            c.ws(false);
-            provides.extend(context_names(c)?);
-            continue;
-        }
-        if c.keyword("fails") {
-            c.ws(false);
-            c.expect("(")?;
-            fails = parse_classes(c)?.unwrap_or_else(|| vec!["Error".to_string()]);
-            c.ws(true);
-            c.expect(")")?;
-            continue;
-        }
-        if c.keyword("shape") {
-            c.ws(false);
-            c.expect("(")?;
-            let t0 = c.i;
-            while !c.eof() && c.peek() != ')' {
-                c.bump();
-            }
-            let t = c.src[t0..c.i].to_string();
-            c.expect(")")?;
-            match crate::signature::content_shape_of(Some(&t)) {
-                Ok(sh) => content = Some(sh),
-                Err(e) => return c.fail(&e),
-            }
-            continue;
-        }
-        break;
-    }
-    Ok(JsDecl::Comp { name, line, props, fails, content, uses, provides, outlet })
-}
-/// MO-12: `(router, theme)` — contexts the same declaration file declares.
-fn context_names(c: &mut Cursor) -> R<Vec<String>> {
-    c.expect("(")?;
-    let mut out = vec![];
-    loop {
-        c.ws(true);
-        if c.eat(")") {
-            return Ok(out);
-        }
-        out.push(c.ident_or("a context name")?);
-        c.ws(true);
-        if !c.eat(",") {
-            c.ws(true);
-            c.expect(")")?;
-            return Ok(out);
-        }
-    }
-}
-pub fn parse_declarations(src: &str) -> R<Vec<JsDecl>> {
-    parse_declaration_rows(src).map(|r| r.0)
-}
-/// MO-8j: a declaration file's rows as the parser reads them — each declaration, the line its row starts on, and the lines
-/// where a row says `trusted` — for strict declarations (TY-7), which hash and trust rows by the parser, not by a text search.
-pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usize>)> {
-    let mut c = Cursor::new(src);
-    let mut out = vec![];
-    let mut starts = vec![];
-    loop {
-        c.ws(true);
-        if c.eof() {
-            return Ok((out, starts, c.trusted));
-        }
-        let line = c.line();
-        starts.push(line);
-        if !c.keyword("export") {
-            return c.fail("a declaration file declares exports: `export pure fn …`, `export fn …`, `export component …`, `export error …`, `export type …`");
-        }
-        c.ws(true);
-        if c.starts_with("type") || c.starts_with("interface") {
-            let t0 = c.i;
-            let alias = c.keyword("type");
-            if !alias { c.keyword("interface"); }
-            c.ws(true);
-            let name = c.ident_or("type name")?;
-            c.ws(true);
-            let generic = type_params(&mut c).is_some();
-            c.ws(true);
-            let bare = alias && !generic && !c.starts_with("=") && !c.starts_with("{");
-            if c.eat("=") {
-                c.ws(true);
-                parse_type(&mut c, false, true)?;
-            } else if c.starts_with("{") {
-                let mut depth = 0;
-                loop {
-                    if c.peek() == '{' {
-                        depth += 1;
-                    }
-                    if c.peek() == '}' {
-                        depth -= 1;
-                    }
-                    c.bump();
-                    if c.eof() || depth == 0 {
-                        break;
-                    }
-                }
-            }
-            let text = if bare {
-                format!("type {name}")
-            } else {
-                c.src[t0..c.i].to_string()
-            };
-            out.push(JsDecl::Type { name, line, text });
-            continue;
-        }
-        if c.keyword("error") {
-            c.ws(true);
-            let name = c.ident_or("error class name")?;
-            c.ws(false);
-            let mut fields = vec![];
-            if c.eat("(") {
-                let t0 = c.i;
-                let mut depth = 1;
-                while !c.eof() && depth > 0 {
-                    let ch = c.peek();
-                    if "([{<".contains(ch) {
-                        depth += 1;
-                    } else if ")]}>".contains(ch) {
-                        depth -= 1;
-                    }
-                    c.i += ch.len_utf8();
-                }
-                // SV-5a: an optional field keeps its `?` (`code?`): an instance may come without it
-                fields = split_top(&c.src[t0..c.i - 1], ",").iter().map(|f| f.split(':').next().unwrap_or("").chars().filter(|ch| !ch.is_whitespace()).collect::<String>()).filter(|f| !f.is_empty() && f != "?").collect();
-            }
-            out.push(JsDecl::Error { name, line, fields });
-            continue;
-        }
-        if c.keyword("const") {
-            // MO-8g
-            c.ws(true);
-            let name = c.ident_or("const name")?;
-            c.ws(false);
-            let ty = if c.eat(":") {
-                c.ws(true);
-                Some(parse_type(&mut c, false, true)?)
-            } else {
-                None
-            };
-            out.push(JsDecl::Value { name, line, ty });
-            continue;
-        }
-        if c.keyword("context") {
-            // MO-12a
-            c.ws(true);
-            let name = c.ident_or("context name")?;
-            out.push(JsDecl::Context { name, line });
-            continue;
-        }
-        if c.keyword("component") {
-            out.push(parse_js_component(&mut c, line)?);
-            continue;
-        }
-        let side = if c.keyword("server") {
-            Some(Side::Server)
-        } else if c.keyword("client") {
-            Some(Side::Client)
-        } else {
-            None
-        };
-        c.ws(true);
-        let pure = c.keyword("pure");
-        c.ws(true);
-        if !c.keyword("fn") {
-            return c.fail("fn");
-        }
-        c.ws(true);
-        let name = c.ident_or("fn name")?;
-        c.ws(true);
-        let tparams = type_params(&mut c); // MO-8d: `fn f<const S extends string>(…)`, TypeScript's, for TY
-        c.ws(true);
-        c.expect("(")?;
-        c.ws(true);
-        let mut params = vec![];
-        let mut ptypes = vec![];
-        let mut refs = vec![];
-        let mut sigs = vec![];
-        let mut opts = vec![];
-        let mut draft_args: Vec<usize> = vec![];
-        let mut overlay = false;
-        while !c.starts_with(")") {
-            // Unlike ...items, a final ... supplies no parameter of its own.
-            if c.starts_with("...") && c.src[c.i + 3..].trim_start().starts_with(')') {
-                if tparams.is_some() || params.iter().any(|p: &String| p.starts_with("...")) {
-                    return c.fail("an overlay takes its generics and rest parameter from TypeScript");
-                }
-                c.eat("...");
-                c.ws(true);
-                overlay = true;
-                break;
-            }
-            let r = c.keyword("ref"); // MO-10a: a ref parameter takes an accessor
-            if r {
-                c.ws(true);
-            }
-            refs.push(r);
-            // MO-10h: a `signal` parameter takes a Solid signal, made of the value passed (a parameter named signal stays a name)
-            let sv = c.i;
-            let mut g = !r && c.keyword("signal");
-            if g {
-                c.ws(true);
-                if !(c.peek().is_ascii_alphabetic() || c.peek() == '_' || c.peek() == '$') {
-                    c.i = sv;
-                    g = false;
-                }
-            }
-            sigs.push(g);
-            // MO-10i (2026-11-22): `draft list: T[]` — a parameter the fn changes in place, now, and does not keep: a draft
-            // is given to it as it is (a parameter named draft stays a name)
-            if !r && !g {
-                let sd = c.i;
-                if c.keyword("draft") {
-                    c.ws(true);
-                    if c.peek().is_ascii_alphabetic() || c.peek() == '_' || c.peek() == '$' {
-                        draft_args.push(refs.len() - 1);
-                    } else {
-                        c.i = sd;
-                    }
-                }
-            }
-            let rest = !r && !g && c.eat("..."); // MO-8h: a rest parameter, `...items: T[]`
-            let n = c.ident_or("param")?;
-            params.push(if rest { format!("...{}", n) } else { n });
-            c.ws(false);
-            opts.push(c.eat("?")); // MO-8e: a caller may leave it out
-            c.ws(false);
-            ptypes.push(if c.peek() == ':' {
-                c.bump();
-                c.ws(true);
-                Some(parse_type(&mut c, false, true)?)
-            } else {
-                None
-            });
-            c.ws(true);
-            if !c.eat(",") {
-                break;
-            }
-            c.ws(true);
-        }
-        c.expect(")")?;
-        if pure && !draft_args.is_empty() {
-            return c.fail(&format!("{}: a fn that changes what it is given (`draft {}`) is not `pure` (MO-10i)", name, params[draft_args[0]]));
-        }
-        let save = c.i;
-        c.ws(false);
-        let mut ret = None;
-        let mut shape = None;
-        let mut held = vec![];
-        if c.peek() == ':' {
-            c.bump();
-            c.ws(true);
-            let line0 = c.rest().split('\n').next().unwrap_or("").to_string();
-            let t = code_of(&line0).to_string(); // words in a `// comment` are not rows
-            let m = masked(&t); // nor words in a string literal or inside brackets (`: "trusted"`, `: { trusted: boolean }`)
-            let r1 = REJECTS.find(&m).map(|x| x.end() - "rejects(".len());
-            let r2 = INSTANTIATES.find(&m).map(|x| x.start() + if m[x.start()..].starts_with("instantiates") { 0 } else { 1 });
-            let r3 = CTX_WORD.find(&m).map(|x| x.start() + if ["uses(", "provides(", "nests(", "renders", "carries", "under(", "trusted", "forwards", "joins(", "methods("].iter().any(|w| m[x.start()..].starts_with(w)) { 0 } else { 1 }); // MO-12
-            let r = [r1, r2, r3].into_iter().flatten().min();
-            let head = match r {
-                Some(at) => &t[..at],
-                None => &t[..],
-            };
-            if OLD_HOLDS.is_match(head) {
-                return c.fail("`holds` on a field is now `pending`, the row `.rx` reads it with (MO-8i)");
-            }
-            let head = js_trim(head).to_string();
-            let (head, h) = field_rows(&head); // MO-10f
-            held = h;
-            if STRAY_ROW_WORD.is_match(&masked_strings(&head)) {
-                return c.fail("`pending` and `fails(…)` are written on a field of a result that is a record, `{ data: pending fails(Error) T }` (MO-10f): the read of that field is what holds or fails. A tuple's part that holds is an accessor, `ref T`; a result that may be absent, or one inside another type, has no field the checker could follow");
-            }
-            let head = if let Some(t) = head.strip_prefix("setup").filter(|t| t.starts_with(char::is_whitespace)) {
-                let t = js_trim(t);
-                if !pure || part_of(t) != Part::Fn {
-                    return c.fail("setup requires a pure declaration returning a function");
-                }
-                shape = Some(Shape::Part(Part::Setup));
-                t.to_string()
-            } else { head };
-            if shape.is_none() && !head.is_empty() {
-                shape = Some(shape_of(&head)); // MO-10b: `ref T` is an accessor, read as T
-            }
-            let stripped = REF_WORD.replace_all(&head, "").to_string();
-            ret = if stripped.is_empty() { None } else { Some(stripped) };
-            c.i += r.unwrap_or(line0.len());
-        } else {
-            c.i = save;
-        }
-        c.ws(false);
-        let mut rejects = None;
-        if c.keyword("rejects") {
-            c.ws(true);
-            c.expect("(")?;
-            rejects = Some(parse_classes(&mut c)?.unwrap_or_else(|| vec!["Error".to_string()]));
-            c.ws(true);
-            c.expect(")")?;
-        }
-        let (mut written, mut uses, mut provides, mut nests, mut renders) = (false, vec![], vec![], None, false);
-        let mut renders_root = false;
-        let mut carries: Vec<String> = vec![];
-        let mut carrier = false;
-        let mut under: Option<(String, String)> = None;
-        let mut forwards = false;
-        let mut methods: Vec<String> = vec![];
-        let mut joins: Option<String> = None;
-        loop {
-            // MO-12b: `instantiates`, `uses(…)`, `provides(…)`, in any order
-            c.ws(false);
-            if c.keyword("instantiates") {
-                written = true;
-                continue;
-            }
-            if c.keyword("forwards") {
-                // MO-11g: inside a factory's arguments, it hands the components it is given on to the factory
-                forwards = true;
-                continue;
-            }
-            if c.keyword("methods") {
-                // E-10 (RFC 14, bounded): the methods of its instance that make a value once from what they are given
-                c.ws(false);
-                c.expect("(")?;
-                loop {
-                    c.ws(true);
-                    methods.push(c.ident_or("methods(name, …): the methods of the instance it makes")?);
-                    c.ws(true);
-                    if !c.eat(",") {
-                        break;
-                    }
-                }
-                c.expect(")")?;
-                continue;
-            }
-            if c.keyword("joins") {
-                // MO-11i: the projection joins this field's literal paths with its parents'
-                c.ws(false);
-                c.expect("(")?;
-                c.ws(true);
-                joins = Some(c.ident_or("joins(path): the field of a nested record whose literal paths join with its parents'")?);
-                c.ws(true);
-                c.expect(")")?;
-                continue;
-            }
-            if c.keyword("trusted") {
-                // MO-8j: a row taken on trust where nothing verifies it (rx-tsc --strict, TY-7)
-                let l = c.line();
-                c.trusted.push(l);
-                continue;
-            }
-            // MO-11r: one placement vocabulary — `renders` (here), `renders(root, ctx…)`, `renders(later)`; `nests(…)` for the tree
-            if c.keyword("carries") {
-                return c.fail("`carries` is now `renders(later)`: the components travel in the result and a JS component's prop declared `renders` renders them (MO-11r)");
-            }
-            if c.keyword("under") {
-                return c.fail("`under(parent in component)` is now `nests(component under parent)`, beside `renders(later)` (MO-11r)");
-            }
-            if c.keyword("renders") {
-                c.ws(false);
-                if c.peek() != '(' {
-                    // MO-11l: here, where its result is bound
-                    renders = true;
-                    continue;
-                }
-                c.i += 1;
-                c.ws(true);
-                if c.keyword("later") {
-                    // MO-11o: the components travel in its result
-                    c.ws(true);
-                    c.expect(")")?;
-                    carrier = true;
-                    continue;
-                }
-                if !c.keyword("root") {
-                    return c.fail("renders(root, …) or renders(later): where the library renders the components it is given (MO-11r)");
-                }
-                // MO-11n: renders(root)
-                renders = true;
-                c.ws(true);
-                while c.eat(",") {
-                    // MO-11n: the contexts it carries into its root; it reads them where it is called
-                    c.ws(true);
-                    let n = c.ident_or("renders(root, ctx): a context the library carries into its root")?;
-                    carries.push(n.clone());
-                    uses.push(n);
-                    c.ws(true);
-                }
-                c.expect(")")?;
-                renders_root = true;
-                continue;
-            }
-            if c.keyword("uses") {
-                c.ws(false);
-                uses.extend(context_names(&mut c)?);
-                continue;
-            }
-            if c.keyword("provides") {
-                c.ws(false);
-                provides.extend(context_names(&mut c)?);
-                continue;
-            }
-            if c.keyword("nests") {
-                c.ws(false);
-                c.expect("(")?;
-                c.ws(true);
-                let first = c.ident_or("nests(children in component) or nests(component under parent): a field of the record (MO-11r)")?;
-                c.ws(true);
-                if c.keyword("in") {
-                    // MO-11i: a children field
-                    c.ws(true);
-                    let inside = c.ident_or("nests(children in component): the field that holds the component")?;
-                    c.ws(true);
-                    c.expect(")")?;
-                    nests = Some((first, inside));
-                    continue;
-                }
-                if c.keyword("under") {
-                    // MO-11p: a parent link
-                    c.ws(true);
-                    let parent = c.ident_or("nests(component under parent): the field that names the parent value")?;
-                    c.ws(true);
-                    c.expect(")")?;
-                    under = Some((parent, first));
-                    continue;
-                }
-                return c.fail("nests(children in component) or nests(component under parent) (MO-11r)");
-            }
-            break;
-        }
-        // MO-10i (2026-11-22): a result with a function part that hands out drafts is state the call made: a primitive
-        let makes_drafts = !draft_parts(ret.as_deref()).is_empty();
-        let instantiates = written || shape == Some(Shape::Part(Part::Setup)) || refs.iter().any(|x| *x) || sigs.iter().any(|x| *x) || carrier || shape.as_ref().is_some_and(|s| s.has_ref() || *s == Shape::Comp) || !uses.is_empty() || !held.is_empty() || renders || makes_drafts; // MO-10a; MO-11f: a component handed back; MO-12b: a context read needs the caller's owner
-        if nests.is_some() && shape != Some(Shape::Comp) {
-            return c.fail(&format!("nests(…) on fn {}: only a fn that hands back a Component renders what it is given (MO-11i)", name));
-        }
-        if let (Some(j), None) = (&joins, &nests) {
-            return c.fail(&format!("joins({}) on fn {}: it joins paths through the tree nests(children in component) describes: add that (MO-11i)", j, name));
-        }
-        if let (Some((parent, inside)), false) = (&under, carrier) {
-            return c.fail(&format!("nests({} under {}) on fn {}: it places what the result carries, which is rendered later — add renders(later) (MO-11r)", inside, parent, name));
-        }
-        if !provides.is_empty() && shape != Some(Shape::Comp) {
-            return c.fail(&format!("provides(…) on fn {}: only a fn that hands back a Component provides a context, to what it renders (MO-12c)", name));
-        }
-        let shape = shape.unwrap_or(Shape::Part(Part::Value));
-        // MO-10j: `tracked` goes before a function type; the callbacks are found before the word is taken out
-        for t in ptypes.iter().flatten().chain(ret.iter()) {
-            if tracked_misplaced(t) {
-                return c.fail(&format!("`tracked` on fn {}: it goes before a function type, one the library calls inside a computation (MO-10j)", name));
-            }
-        }
-        for t in ptypes.iter().flatten().chain(ret.iter()) {
-            if handler_misplaced(t) {
-                return c.fail(&format!("`handler` on fn {}: it goes before a function type, one the library calls later, outside any computation (MO-10g)", name));
-            }
-        }
-        let cbs = callbacks(&ptypes);
-        // MO-10i: callbacks whose parameters are a library's drafts, by position; the word is the .d.rx's, not TypeScript's
-        let drafts: Vec<(usize, Vec<usize>)> = ptypes.iter().enumerate().filter_map(|(i, t)| { let ds = draft_params(t.as_deref()); (!ds.is_empty()).then_some((i, ds)) }).collect();
-        let part_drafts = draft_parts(ret.as_deref());
-        let ptypes: Vec<Option<String>> = ptypes.into_iter().map(|t| t.map(|t| strip_handler(&strip_tracked(&strip_draft(&t))))).collect();
-        let ret = ret.map(|t| strip_handler(&strip_tracked(&strip_draft(&t))));
-        out.push(JsDecl::Fn { name, pure, overlay, params, rejects, line, side, ptypes, ret, refs, shape, instantiates, uses, provides, tparams, nests, joins, forwards, held, cbs, opts, renders, renders_root, carries, sigs, carrier, under, drafts, part_drafts, methods, draft_args });
-    }
-}
-/// A declaration line without its `// comment` (not a `//` inside a string literal type).
-/// `t` with every byte inside a string literal, or inside brackets (`()`, `[]`, `{}`, `<>`), replaced by `_`: the same
-/// byte offsets, with only the row's top level left to search for row words.
-fn masked(t: &str) -> String {
-    let b = t.as_bytes();
-    let mut out = b.to_vec();
-    let (mut q, mut depth) = (0u8, 0i32);
-    let mut i = 0;
-    while i < b.len() {
-        let ch = b[i];
-        if q != 0 {
-            out[i] = b'_';
-            if ch == b'\\' && i + 1 < b.len() {
-                out[i + 1] = b'_';
-                i += 1;
-            } else if ch == q {
-                q = 0;
-            }
-        } else if ch == b'"' || ch == b'\'' || ch == b'`' {
-            q = ch;
-            out[i] = b'_';
-        } else if matches!(ch, b'(' | b'[' | b'{' | b'<') {
-            if depth > 0 {
-                out[i] = b'_';
-            }
-            depth += 1;
-        } else if matches!(ch, b')' | b']' | b'}') || (ch == b'>' && (i == 0 || b[i - 1] != b'=')) {
-            depth = (depth - 1).max(0);
-            if depth > 0 {
-                out[i] = b'_';
-            }
-        } else if depth > 0 {
-            out[i] = b'_';
-        }
-        i += 1;
-    }
-    String::from_utf8(out).unwrap_or_else(|_| t.to_string())
-}
-
-/// A type text with what its string literals hold blanked, so a word inside one is not read as a row.
-fn masked_strings(t: &str) -> String {
-    let b = t.as_bytes();
-    let mut out = b.to_vec();
-    let mut q = 0u8;
-    let mut i = 0;
-    while i < b.len() {
-        let ch = b[i];
-        if q != 0 {
-            out[i] = b'_';
-            if ch == b'\\' && i + 1 < b.len() {
-                out[i + 1] = b'_';
-                i += 1;
-            } else if ch == q {
-                q = 0;
-            }
-        } else if ch == b'"' || ch == b'\'' || ch == b'`' {
-            q = ch;
-            out[i] = b'_';
-        }
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-fn code_of(line: &str) -> &str {
-    let b = line.as_bytes();
-    let mut q = 0u8;
-    let mut i = 0;
-    while i < b.len() {
-        let ch = b[i];
-        if q != 0 {
-            if ch == b'\\' {
-                i += 1;
-            } else if ch == q {
-                q = 0;
-            }
-        } else if ch == b'"' || ch == b'\'' || ch == b'`' {
-            q = ch;
-        } else if ch == b'/' && b.get(i + 1) == Some(&b'/') {
-            return &line[..i];
-        }
-        i += 1;
-    }
-    line
-}
-/// MO-10g: where a declared fn takes callbacks, by parameter: the whole parameter (`(true, [])`), or the fields of a record
-/// parameter whose types are functions (`(false, ["onSuccess"])`); `None` where it takes none. Empty when it takes none at all.
-fn callbacks(ptypes: &[Option<String>]) -> Vec<Option<(bool, Vec<String>)>> {
-    let out: Vec<Option<(bool, Vec<String>)>> = ptypes
-        .iter()
-        .map(|t| {
-            let t = t.as_deref()?;
-            if is_handler(t) {
-                return Some((true, vec![]));
-            }
-            if t.starts_with('{') && t.ends_with('}') && t.len() >= 2 {
-                let fs: Vec<String> = split_top(&t[1..t.len() - 1], ",;")
-                    .iter()
-                    .filter_map(|f| {
-                        let i = f.find(':')?;
-                        is_handler(js_trim(&f[i + 1..])).then(|| {
-                            let k = js_trim(&f[..i]);
-                            field_name(k)
-                        })
-                    })
-                    .collect();
-                return if fs.is_empty() { None } else { Some((false, fs)) };
-            }
-            None
-        })
-        .collect();
-    if out.iter().any(|x| x.is_some()) {
-        out
-    } else {
-        vec![]
-    }
-}
-/// MO-10f: a result's field rows, `{ data: pending fails(Error) T }` — taken out of the type text, by field; the row words
-/// are `.rx`'s own (CN-4a), so a field reads as an `.rx` value with those rows would (MO-8i).
-pub(crate) fn field_rows(t: &str) -> (String, Vec<(String, bool, Vec<String>)>) {
-    // a record type, field by field, nested records too; each field's rows are kept by its path (`result.data`)
-    fn walk(x: &str, prefix: &str, held: &mut Vec<(String, bool, Vec<String>)>) -> String {
-        if !(x.starts_with('{') && x.ends_with('}') && x.len() >= 2) {
-            return x.to_string();
-        }
-        let fs: Vec<String> = split_top(&x[1..x.len() - 1], ",;")
-            .iter()
-            .map(|f| {
-                let Some(i) = f.find(':') else { return f.clone() };
-                let key = js_trim(&f[..i]).to_string();
-                let mut rest = js_trim(&f[i + 1..]).to_string();
-                let (mut holds, mut fails, mut any) = (false, vec![], false);
-                while let Some(m) = ROW_WORD.captures(&rest) {
-                    any = true;
-                    if &m[1] == "pending" {
-                        holds = true;
-                    } else {
-                        fails = m[2].split('|').map(|y| y.trim().to_string()).filter(|y| !y.is_empty()).collect();
-                    }
-                    rest = rest[m[0].len()..].to_string();
-                }
-                let path = format!("{}{}", prefix, field_name(&key));
-                if any {
-                    held.push((path.clone(), holds, fails));
-                }
-                format!("{}: {}", key, walk(&rest, &format!("{}.", path), held))
-            })
-            .collect();
-        format!("{{ {} }}", fs.join("; "))
-    }
-    if !ANY_ROW_WORD.is_match(t) {
-        return (t.to_string(), vec![]); // no rows: the type text is kept as written
-    }
-    let mut held = vec![];
-    let text = walk(t, "", &mut held);
-    if held.is_empty() {
-        (t.to_string(), held)
-    } else {
-        (text, held)
-    }
-}
-/// MO-8d: a declaration's type parameters, `<const S extends string>`, as text (TypeScript's: the checker reads none of it).
-fn type_params(c: &mut Cursor) -> Option<String> {
-    if c.peek() != '<' {
-        return None;
-    }
-    let t0 = c.i;
-    let mut depth = 0;
-    loop {
-        let ch = c.peek();
-        if ch == '<' {
-            depth += 1;
-        } else if ch == '>' && !c.src[..c.i].ends_with('=') {
-            depth -= 1;
-        }
-        c.bump();
-        if c.eof() || depth == 0 {
-            break;
-        }
-    }
-    Some(c.src[t0..c.i].to_string())
-}
-
-fn params_typed(c: &mut Cursor) -> R<(Vec<String>, Vec<Option<String>>)> {
-    let mut params = vec![];
-    let mut ptypes = vec![];
-    while !c.starts_with(")") {
-        params.push(c.ident_or("param")?);
-        ptypes.push(opt_type(c, false)?);
-        c.ws(true);
-        if !c.eat(",") {
-            break;
-        }
-        c.ws(true);
-    }
-    Ok((params, ptypes))
 }
 
 /// RG-4b, 07 §5: a destructuring pattern, `{ a, b: c, d = 1, e: { f }, ...rest }` or `[a, , b, ...rest]`.
@@ -2262,6 +169,9 @@ fn pat_default(c: &mut Cursor) -> R<Option<Expr>> {
     Ok(None)
 }
 fn parse_pattern(c: &mut Cursor) -> R<Pat> {
+    nested(c, parse_pattern0)
+}
+fn parse_pattern0(c: &mut Cursor) -> R<Pat> {
     c.ws(true);
     if c.eat("{") {
         let mut props = vec![];
@@ -2336,7 +246,7 @@ fn expand_pattern(pat: &Pat, base: Expr, out: &mut Vec<(String, Expr, usize, Spa
     let syn = |k: ExprKind| Expr::new(k, Span::NONE);
     let dfl = |v: Expr, d: &Option<Expr>| match d {
         Some(d) => syn(ExprKind::If {
-            c: Box::new(syn(ExprKind::Bin { op: "==".into(), l: Box::new(v.clone()), r: Box::new(syn(ExprKind::Lit(Lit::Undefined))) })),
+            c: Box::new(syn(ExprKind::Bin { op: "===".into(), l: Box::new(v.clone()), r: Box::new(syn(ExprKind::Lit(Lit::Undefined))) })),
             t: Box::new(d.clone()),
             f: Box::new(v),
         }),
@@ -2438,38 +348,236 @@ fn parse_destructuring_decl(c: &mut Cursor) -> R<Vec<Decl>> {
     if !is_path(&base) {
         c.temps += 1;
         let t = format!("$${}", c.temps);
-        out.push(Decl::Eq { name: t.clone(), e: base, line, span: Span::new(start, c.i), deferred: false, key: None, ty: None, exported: false });
+        out.push(Decl::Eq { name: t.clone(), e: base, line, span: Span::new(start, c.i), deferred: false, key: None, ty: None, exported: false, per_row: None });
         base = Expr::new(ExprKind::Id(t), Span::NONE);
     }
     let mut names = vec![];
     expand_pattern(&pat, base, &mut names, false);
     for (name, e, line, span) in names {
-        out.push(Decl::Eq { name, e, line, span, deferred: false, key: None, ty: None, exported: false });
+        out.push(Decl::Eq { name, e, line, span, deferred: false, key: None, ty: None, exported: false, per_row: None });
     }
     Ok(out)
 }
 /// One declaration, or the several a destructuring declares.
 fn parse_decls1(c: &mut Cursor) -> R<Vec<Decl>> {
     c.ws(true);
+    let start = c.i;
+    // 07 §2: `const x = e` is `x = e`
+    if c.keyword("const") {
+        c.ws(true);
+        if destructuring_ahead(c) {
+            return parse_destructuring_decl(c);
+        }
+        c.i = start;
+    }
     if destructuring_ahead(c) {
         return parse_destructuring_decl(c);
     }
-    Ok(vec![parse_decl(c)?])
+    let d = parse_decl(c)?;
+    match c.row_fn.take() {
+        // RG-2d: the row's fn, then the equation that maps it
+        Some(mut f) => {
+            f.set_span(d.span());
+            Ok(vec![f, d])
+        }
+        None => Ok(vec![d]),
+    }
+}
+/// RG-2d: `x = for y in xs { Decl*; e }` — each element of xs gets a row region, as a `for` row of a view does (RG-2a),
+/// and x is the list of the rows' values. Written out as a fn of one value parameter that declares the row (`x·row`), and
+/// an equation that instantiates it once per element (`per_row`; its argument `x·item` is the element). `·` is no RX
+/// identifier character, so neither name can be written.
+fn parse_rows(c: &mut Cursor, name: String, line: usize, ty: Option<String>) -> R<Decl> {
+    c.keyword("for");
+    c.ws(true);
+    let y = c.ident_or("for name")?;
+    c.ws(true);
+    if !c.keyword("in") {
+        return c.fail("in");
+    }
+    c.ws(true);
+    let xs = parse_expr(c)?;
+    c.ws(true);
+    c.expect("{")?;
+    let mut decls = vec![];
+    loop {
+        c.ws(true);
+        if !looks_like_decl(c) {
+            break;
+        }
+        decls.extend(parse_decls1(c)?);
+        c.ws(true);
+        c.eat(";");
+    }
+    c.ws(true);
+    if c.starts_with("}") {
+        return c.fail("the row's value after its declarations (`for y in xs { … ; value }`)");
+    }
+    let tail = parse_expr(c)?;
+    c.ws(true);
+    c.expect("}")?;
+    let (fname, elem) = (format!("{name}·row"), format!("{name}·item"));
+    let at = |k| Expr { k, span: Span::NONE };
+    let e = at(ExprKind::Call { f: Box::new(at(ExprKind::Id(fname.clone()))), args: vec![at(ExprKind::Id(elem.clone()))], targs: None, opt: false });
+    let param = Param { name: y, r#ref: false, rest: false, optional: false, ty: None };
+    c.row_fn = Some(Decl::Fn { name: fname, tparams: None, params: vec![param], overloads: vec![], decls, tail, line, span: Span::NONE, ret: None, exported: false, row: true });
+    Ok(Decl::Eq { name, e, line, span: Span::NONE, deferred: false, key: None, ty, exported: false, per_row: Some(Box::new(PerRow { elem, xs })) })
 }
 
 fn parse_decl(c: &mut Cursor) -> R<Decl> {
     c.ws(true);
     let start = c.i;
-    let mut d = parse_decl_at(c)?;
+    let (scope, was) = (c.scope.len(), (c.values, c.arm));
+    // what a declaration computes is a value (07 §5b); its own bodies of statements say otherwise (`parse_body`)
+    (c.values, c.arm) = (true, false);
+    let d = parse_decl_at(c);
+    (c.values, c.arm) = was;
+    c.scope.truncate(scope);
+    let mut d = d?;
     d.set_span(Span::new(start, c.i));
+    if let Some(name) = d.name() {
+        if matches!(d, Decl::Source { .. }) { c.sources.insert(name.to_string()); }
+        c.scope.push(name.to_string());
+    }
     Ok(d)
 }
+// Overloads are type-only. Exactly one implementation determines the
+// runtime calling convention and the reactive summary for every signature.
+/// G7: `(A | B)` after `rejects`, the classes named.
+fn class_list(c: &mut Cursor) -> R<Vec<String>> {
+    c.ws(true);
+    if c.starts_with("{") { return c.fail("`rejects` names what the action hands on, `rejects(NotFound | Offline)`: `rejects(Error)` is every failure"); }
+    c.expect("(")?;
+    let mut out = vec![];
+    loop {
+        c.ws(true);
+        out.push(c.ident_or("an error class")?);
+        c.ws(true);
+        if c.eat(")") { return Ok(out); }
+        c.expect("|")?;
+    }
+}
+
+fn parse_fn(c: &mut Cursor, line: usize, exported: bool) -> R<Decl> {
+    let mut header_line = line;
+    let mut expected = None;
+    let mut overloads = vec![];
+    c.ws(true);
+    loop {
+        let start = c.i;
+        let name = c.ident_or("fn name")?;
+        if expected.as_ref().is_some_and(|n| n != &name) {
+            return c.fail("overload signatures must immediately precede the same function");
+        }
+        c.ws(true);
+        let tparams = type_params(c);
+        c.ws(true);
+        c.expect("(")?;
+        c.ws(true);
+        let mut params = vec![];
+        let mut refs = vec![];
+        while !c.starts_with(")") {
+            let ref_at = c.i;
+            let r = c.keyword("ref");
+            c.ws(true);
+            if r { refs.push((ref_at - start, c.i - start)); }
+            let rest = c.eat("...");
+            c.ws(true);
+            let pname = c.ident_or("param")?;
+            c.ws(false);
+            let optional = c.eat("?");
+            if rest && (r || optional) { return c.fail("a non-optional value rest parameter"); }
+            if !rest && !optional && params.last().is_some_and(|p: &Param| p.optional) {
+                return c.fail("an optional parameter after an optional parameter");
+            }
+            let ty = opt_type(c, false)?;
+            c.scope.push(pname.clone());
+            params.push(Param { name: pname, r#ref: r, rest, optional, ty });
+            c.ws(true);
+            if rest || !c.eat(",") {
+                break;
+            }
+            c.ws(true);
+        }
+        c.expect(")")?;
+        let ret = opt_type(c, true)?;
+        let end = c.i;
+        c.ws(true);
+        if !c.starts_with("=>") && !c.starts_with("{") {
+            if ret.is_none() || params.iter().any(|p| p.ty.is_none()) {
+                return c.fail("an overload requires typed parameters and a return type");
+            }
+            // OV-1 (2026-12-13): an overload states types only. `ref` repeats the implementation's (checked below); the
+            // contract words are the implementation's alone, as the checker and the printed signature read only it.
+            if params.iter().any(|p| p.ty.as_deref().is_some_and(|t| !ty::ranges(t, &ty::MARKS).is_empty())) {
+                return c.fail("contract words (`key`, `keyed`, `tracked`, `handler`) on the implementation's parameters only, not an overload's");
+            }
+            overloads.push(Overload { line: header_line, header: c.src[start..end].trim_end().to_owned(), refs: std::mem::take(&mut refs), params: params.iter().map(|p| (p.r#ref, p.rest)).collect() });
+            expected = Some(name);
+            c.eat(";");
+            c.ws(true);
+            header_line = c.line();
+            if c.keyword("export") != exported { return c.fail("the same export visibility on every overload"); }
+            c.ws(true);
+            if !c.keyword("fn") { return c.fail("a function implementation after the overload signatures"); }
+            c.ws(true);
+            continue;
+        }
+        // OV-1: every overload takes `ref` and rest where the implementation does, at each position it has (TypeScript
+        // checks the rest of the agreement, TS2394), so the one calling convention is the implementation's.
+        // The implementation's rest gathers values, so an overload may take those positions as value parameters, or as
+        // a rest (2026-12-14: solid-primitives' `update(object, keys, setter)` over `update(object, ...args)`).
+        let rest_at = params.iter().position(|p| p.rest);
+        let fits = |i: usize, r: bool, rest: bool| {
+            let p = match rest_at { Some(at) if i >= at => params.get(at), _ => params.get(i) };
+            match p { Some(p) if p.rest => !r, Some(p) => r == p.r#ref && !rest, None => false }
+        };
+        for o in &overloads {
+            if !o.params.iter().enumerate().all(|(i, (r, rest))| fits(i, *r, *rest)) {
+                return c.fail("an overload with `ref` and rest parameters where its implementation has them");
+            }
+        }
+        if c.eat("=>") {
+            c.ws(true);
+            let tail = parse_expr(c)?;
+            return Ok(Decl::Fn { name, tparams, params, overloads, decls: vec![], tail, line, span: Span::NONE, ret, exported, row: false });
+        }
+        c.expect("{")?;
+        let mut decls = vec![];
+        loop {
+            c.ws(true);
+            if !looks_like_decl(c) {
+                break;
+            }
+            decls.extend(parse_decls1(c)?);
+            c.ws(true);
+            c.eat(";");
+        }
+        c.ws(true);
+        // 07 §5b: `if (…) { return … }` and what follows it, or a `let`: the rest of the body is a value written as statements
+        let tail = if c.rest().strip_prefix("if").is_some_and(|s| s.trim_start().starts_with('(')) || matches!(c.peek_ident().as_deref(), Some("let")) {
+            parse_fn_value(c)?
+        } else {
+            c.keyword("return");
+            c.ws(true);
+            let tail = parse_expr(c)?;
+            c.ws(true);
+            c.eat(";");
+            tail
+        };
+        c.ws(true);
+        c.expect("}")?;
+        return Ok(Decl::Fn { name, tparams, params, overloads, decls, tail, line, span: Span::NONE, ret, exported, row: false });
+    }
+}
+
 fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
     let line = c.line();
     let reexport = c.keyword("export");
     c.ws(true);
     let named = c.starts_with("{") || c.rest().strip_prefix("type").is_some_and(|s| s.trim_start().starts_with('{'));
     if reexport && !named {
+        if c.keyword("fn") { return parse_fn(c, line, true); }
         if c.keyword("default") {
             c.ws(true);
             let mut d = parse_decl(c)?;
@@ -2500,11 +608,11 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             if from.ends_with(".rx") {
                 return c.fail(&format!("import \"{}\": an .rx module is imported for what it exports, `import {{ … }} from \"{}\"`", from, from));
             }
-            return Ok(Decl::Import { reexport: false, type_only: false, names: vec![], from, pure: false, side: None, line, span: Span::NONE, fails: None, resolved: None, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None });
+            return Ok(Decl::Import { reexport: false, type_only: false, names: vec![], from, pure: false, side: None, line, span: Span::NONE, fails: None, resolved: None, declared: None, declared_key: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None });
         }
         let type_only = c.rest().strip_prefix("type").is_some_and(|s| s.trim_start().starts_with('{')) && c.keyword("type");
         c.ws(true);
-        let side = if IMPORT_SIDE.is_match(c.rest()) {
+        let side = if (c.starts_with("server") || c.starts_with("client")) && IMPORT_SIDE.is_match(c.rest()) {
             if c.keyword("server") {
                 Some(Side::Server)
             } else {
@@ -2522,15 +630,18 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             c.ws(true);
             while !c.starts_with("}") {
                 let name = c.ident_or("import name")?;
+                let name_span = Span::new(c.i - name.len(), c.i);
+                let mut alias_span = name_span;
                 c.ws(true);
                 let mut alias = name.clone();
                 if c.keyword("as") {
                     c.ws(true);
                     alias = c.ident_or("alias")?;
+                    alias_span = Span::new(c.i - alias.len(), c.i);
                     c.ws(true);
                 }
                 if !reexport && !type_only { c.imported.insert(alias.clone()); }
-                names.push(ImportName { name, alias });
+                names.push(ImportName { name, alias, name_span, alias_span });
                 if !c.eat(",") {
                     break;
                 }
@@ -2540,7 +651,8 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         } else {
             let name = c.ident_or("import name")?;
             c.imported.insert(name.clone());
-            names.push(ImportName { name: "default".into(), alias: name });
+            let alias_span = Span::new(c.i - name.len(), c.i);
+            names.push(ImportName { name: "default".into(), alias: name, name_span: alias_span, alias_span });
         }
         c.ws(true);
         if !c.keyword("from") {
@@ -2553,7 +665,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         };
         let save = c.i;
         c.ws(false);
-        let mk = |fails| Decl::Import { reexport, type_only, names, from, pure, side, line, span: Span::NONE, fails, resolved: None, declared: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None };
+        let mk = |fails| Decl::Import { reexport, type_only, names, from, pure, side, line, span: Span::NONE, fails, resolved: None, declared: None, declared_key: None, declared_errors: None, declared_error_fields: None, declared_pure: None, declared_side: None };
         if !type_only && !reexport && c.keyword("fails") {
             c.ws(true);
             let fails = parse_classes(c)?.unwrap_or_else(|| vec!["Error".to_string()]);
@@ -2562,7 +674,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.i = save;
         return Ok(mk(None));
     }
-    if ERROR_DECL.is_match(c.rest()) {
+    if c.starts_with("error") && ERROR_DECL.is_match(c.rest()) {
         c.keyword("error");
         c.ws(true);
         let name = c.ident_or("error class name")?;
@@ -2592,7 +704,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.i = save;
         return Ok(Decl::Error { name, params, ptypes, msg: None, line, span: Span::NONE, exported: false });
     }
-    if TYPE_DECL.is_match(c.rest()) {
+    if (c.starts_with("type") || c.starts_with("interface")) && TYPE_DECL.is_match(c.rest()) {
         let t0 = c.i;
         let _ = c.keyword("type") || c.keyword("interface");
         c.ws(true);
@@ -2623,7 +735,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         let name = c.ident_or("source name")?;
         let (ty, mut key) = split_key(opt_type(c, false)?);
         c.ws(true);
-        if SOURCE_KEY.is_match(c.rest()) {
+        if c.starts_with("key") && SOURCE_KEY.is_match(c.rest()) {
             c.keyword("key");
             c.ws(true);
             key = Some(c.ident_or("key name")?);
@@ -2641,6 +753,8 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
     }
     if c.keyword("effect") {
         c.ws(true);
+        let changes = c.keyword("changes");
+        c.ws(true);
         c.expect("(")?;
         c.ws(true);
         let mut inputs = vec![];
@@ -2654,8 +768,11 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         }
         c.expect(")")?;
         c.ws(true);
-        let body = parse_block(c)?;
-        return Ok(Decl::Effect { inputs, body, line, span: Span::NONE });
+        let body = parse_body(c)?;
+        if changes && inputs.is_empty() {
+            return c.fail("effect changes requires at least one input");
+        }
+        return Ok(Decl::Effect { changes, inputs, body, line, span: Span::NONE });
     }
     if c.keyword("deferred") {
         c.ws(true);
@@ -2665,7 +782,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.expect("=")?;
         c.ws(true);
         let e = parse_expr(c)?;
-        return Ok(Decl::Eq { name, e, line, span: Span::NONE, deferred: true, key: None, ty, exported: false });
+        return Ok(Decl::Eq { name, e, line, span: Span::NONE, deferred: true, key: None, ty, exported: false, per_row: None });
     }
     if c.keyword("action") {
         c.ws(true);
@@ -2689,10 +806,14 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         }
         c.expect(")")?;
         c.ws(true);
-        let body = parse_block(c)?;
-        return Ok(Decl::Action { name, params, ptypes, optional_from, body, line, span: Span::NONE, exported: false });
+        // G7 (2026-12-13): `rejects(A | B)` — the failures the action hands to its caller's promise (R-f-6)
+        let rejects = if c.keyword("rejects") { Some(class_list(c)?) } else { None };
+        c.ws(true);
+        c.scope.extend(params.iter().cloned());
+        let body = parse_body(c)?;
+        return Ok(Decl::Action { name, params, ptypes, optional_from, rejects, body, line, span: Span::NONE, exported: false });
     }
-    if SERVER_DECL.is_match(c.rest()) {
+    if c.starts_with("server") && SERVER_DECL.is_match(c.rest()) {
         c.keyword("server");
         c.ws(true);
         if c.keyword("action") {
@@ -2708,7 +829,8 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         c.expect(")")?;
         let ret = opt_type(c, true)?;
         c.ws(true);
-        let body = parse_block(c)?;
+        c.scope.extend(params.iter().cloned());
+        let body = parse_body(c)?;
         return Ok(Decl::Server { name, params, ptypes, ret, body, line, span: Span::NONE, exported: false });
     }
     if c.keyword("context") {
@@ -2722,7 +844,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
             c.ws(true);
             source = c.keyword("source");
             c.ws(true);
-            ty = Some(parse_type(c, false, false)?);
+            ty = Some(parse_type(c, false, true)?);
         }
         let save = c.i;
         c.ws(false);
@@ -2744,62 +866,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         let e = parse_expr(c)?;
         return Ok(Decl::Provide { name, e, line, span: Span::NONE });
     }
-    if c.keyword("fn") {
-        c.ws(true);
-        let name = c.ident_or("fn name")?;
-        c.ws(true);
-        let tparams = type_params(c);
-        c.ws(true);
-        c.expect("(")?;
-        c.ws(true);
-        let mut params = vec![];
-        while !c.starts_with(")") {
-            let r = c.keyword("ref");
-            c.ws(true);
-            let rest = c.eat("...");
-            c.ws(true);
-            let pname = c.ident_or("param")?;
-            c.ws(false);
-            let optional = c.eat("?");
-            if rest && (r || optional) { return c.fail("a non-optional value rest parameter"); }
-            if !rest && !optional && params.last().is_some_and(|p: &Param| p.optional) {
-                return c.fail("an optional parameter after an optional parameter");
-            }
-            let ty = opt_type(c, false)?;
-            params.push(Param { name: pname, r#ref: r, rest, optional, ty });
-            c.ws(true);
-            if rest || !c.eat(",") {
-                break;
-            }
-            c.ws(true);
-        }
-        c.expect(")")?;
-        let ret = opt_type(c, true)?;
-        c.ws(true);
-        if c.eat("=>") {
-            c.ws(true);
-            let tail = parse_expr(c)?;
-            return Ok(Decl::Fn { name, tparams, params, decls: vec![], tail, line, span: Span::NONE, ret, exported: false });
-        }
-        c.expect("{")?;
-        let mut decls = vec![];
-        loop {
-            c.ws(true);
-            if !looks_like_decl(c) {
-                break;
-            }
-            decls.extend(parse_decls1(c)?);
-            c.ws(true);
-            c.eat(";");
-        }
-        c.ws(true);
-        c.keyword("return");
-        c.ws(true);
-        let tail = parse_expr(c)?;
-        c.ws(true);
-        c.expect("}")?;
-        return Ok(Decl::Fn { name, tparams, params, decls, tail, line, span: Span::NONE, ret, exported: false });
-    }
+    if c.keyword("fn") { return parse_fn(c, line, false); }
     if c.keyword("component") {
         c.ws(true);
         let name = c.ident_or("component name")?;
@@ -2821,12 +888,22 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         if let Some(sig) = &sig {
             let mut names = vec![];
             expand_pattern(sig, Expr::new(ExprKind::Id(props.clone()), Span::NONE), &mut names, false);
-            let pre: Vec<Decl> = names.into_iter().map(|(name, e, line, span)| Decl::Eq { name, e, line, span, deferred: false, key: None, ty: None, exported: false }).collect();
+            let pre: Vec<Decl> = names.into_iter().map(|(name, e, line, span)| Decl::Eq { name, e, line, span, deferred: false, key: None, ty: None, exported: false, per_row: None }).collect();
             decls.splice(0..0, pre);
         }
         return Ok(Decl::Component { name, tparams, props, decls, view, line, span: Span::NONE, props_type, no_props, exported: false, is_default: false });
     }
     let save = c.i;
+    if c.keyword("const") {
+        let at = c.i;
+        c.ws(true);
+        // `const [n, setN] = useState(0)`: the habit is named, not read
+        if JS_APIS.captures(c.rest().split('\n').next().unwrap_or("")).is_some_and(|m| !c.imported.contains(&m[1])) {
+            c.i = save;
+            return c.fail("declaration");
+        }
+        if c.i == at { return c.fail("a name after `const`"); }
+    }
     let name = c.ident();
     c.ws(false);
     let mut key = None;
@@ -2838,7 +915,7 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
         key = k;
         c.ws(false);
     }
-    if plain && EQ_KEY.is_match(c.rest()) {
+    if plain && c.starts_with("key") && EQ_KEY.is_match(c.rest()) {
         c.keyword("key");
         c.ws(true);
         key = Some(c.ident_or("key name")?);
@@ -2847,20 +924,54 @@ fn parse_decl_at(c: &mut Cursor) -> R<Decl> {
     if plain && c.peek() == '=' && c.peek_at(1) != '=' && c.peek_at(1) != '>' {
         c.bump();
         c.ws(true);
+        if c.rest().strip_prefix("for").is_some_and(|s| s.starts_with(char::is_whitespace)) && ROWS_AHEAD.is_match(c.rest()) {
+            if key.is_some() {
+                return c.fail("a row list (`x = for y in xs { … }`) keeps its rows by element: no `key` on it (key the list it maps, ST-4)");
+            }
+            return parse_rows(c, name.unwrap(), line, ty);
+        }
         let e = parse_expr(c)?;
-        return Ok(Decl::Eq { name: name.unwrap(), e, line, span: Span::NONE, deferred: false, key, ty, exported: false });
+        return Ok(Decl::Eq { name: name.unwrap(), e, line, span: Span::NONE, deferred: false, key, ty, exported: false, per_row: None });
     }
     c.i = save;
     if c.peek_ident().is_some() && WRITE_AHEAD.is_match(c.rest()) {
         return c.fail("W-2: write in reactive scope (no statement position)");
     }
+    if matches!(c.peek_ident().as_deref(), Some("let" | "var")) {
+        return c.fail("an equation is written `LIMIT = 3` or `const LIMIT = 3`; a value that changes is `source LIMIT := 3`");
+    }
     c.fail("declaration")
 }
 
+/// One level deeper for what `f` parses (`Cursor::enter`).
+fn nested<T>(c: &mut Cursor, f: impl FnOnce(&mut Cursor) -> R<T>) -> R<T> {
+    c.enter()?;
+    let r = f(c);
+    c.depth -= 1;
+    r
+}
+/// A chain's links are levels of what it builds: what `f` entered is taken back as it ends.
+fn chain<T>(c: &mut Cursor, f: impl FnOnce(&mut Cursor) -> R<T>) -> R<T> {
+    let base = c.depth;
+    let r = f(c);
+    c.depth = base;
+    r
+}
 pub fn parse_block(c: &mut Cursor) -> R<Vec<Stmt>> {
+    nested(c, parse_block0)
+}
+fn parse_block0(c: &mut Cursor) -> R<Vec<Stmt>> {
     c.ws(true);
     c.expect("{")?;
     c.ws(true);
+    let scope = c.scope.len();
+    let out = parse_block_stmts(c);
+    c.scope.truncate(scope);
+    let out = out?;
+    c.expect("}")?;
+    Ok(out)
+}
+fn parse_block_stmts(c: &mut Cursor) -> R<Vec<Stmt>> {
     let mut out = vec![];
     while !c.starts_with("}") {
         let start = c.i;
@@ -2873,8 +984,60 @@ pub fn parse_block(c: &mut Cursor) -> R<Vec<Stmt>> {
         // the unexpected token. Let declaration recovery resynchronize.
         if c.i == start { return c.fail("statement or closing brace"); }
     }
-    c.expect("}")?;
     Ok(out)
+}
+/// The body of an action, an effect, a server function: statements that run, not a value (07 §5b), its locals settled.
+fn parse_body(c: &mut Cursor) -> R<Vec<Stmt>> {
+    let was = (std::mem::replace(&mut c.values, false), std::mem::take(&mut c.assigns), std::mem::take(&mut c.consts));
+    let body = parse_block(c).and_then(|mut ss| match settle(c, &mut ss)?.first() {
+        Some((_, at)) => assignment(c, *at),
+        None => Ok(ss),
+    });
+    (c.values, c.assigns, c.consts) = was;
+    body
+}
+/// `x = e` where nothing is assigned: the write or the `let` it stands for.
+fn assignment<T>(c: &mut Cursor, at: usize) -> R<T> {
+    c.i = at;
+    c.fail("expected ':='")
+}
+/// 07 §5a: the assignments of a body to its own `let`s (locals.rs); what it assigns that is no local of it.
+fn settle(c: &mut Cursor, ss: &mut Vec<Stmt>) -> R<Vec<(String, usize)>> {
+    locals::settle(ss, &c.consts, &c.assigns).or_else(|bad| {
+        let (at, why) = match bad {
+            Bad::Const(x, at) => (at, format!("`{x}` is bound once: declare it `let {x} = …` in this body to assign it")),
+            Bad::Fn(x, at) => (at, format!("`{x}` is assigned a function: a local that changes holds data. Choose the function where it is bound, `let {x} = c ? f : g`")),
+            Bad::Many(at) => (at, "this body assigns its locals more than 24 times: compute a part of it in a `fn`".to_string()),
+        };
+        c.i = at;
+        c.refuse("ASSIGNMENT", &why)
+    })
+}
+/// 07 §5b: the rest of a fn's body, from its first `if (…)` or `let`: statements that only compute and answer a value.
+fn parse_fn_value(c: &mut Cursor) -> R<Expr> {
+    let start = c.i;
+    let was = (std::mem::take(&mut c.assigns), std::mem::take(&mut c.consts), c.scope.len());
+    let ss = parse_block_stmts(c);
+    let out = ss.and_then(|mut ss| { let steps = settle(c, &mut ss)?; value(c, &ss, true, steps) });
+    (c.assigns, c.consts) = (was.0, was.1);
+    c.scope.truncate(was.2);
+    match out? {
+        Some(e) => Ok(e),
+        None => {
+            c.i = start;
+            c.refuse("PARSE", "a fn computes a value: `x = e`, `const`, `if (…) { return … }` and a `return` (or a last expression) on every way through. For a loop use `map`, `filter` or `reduce`, and for a value that depends on a test `x = c ? a : b`; assigning a `let` again, a write and an `await` belong in an action")
+        }
+    }
+}
+/// What `ss` computes, if it does only that. `steps`: the names it gives with `x = e`, none of which may be bound around it.
+fn value(c: &mut Cursor, ss: &[Stmt], tail: bool, steps: Vec<(String, usize)>) -> R<Option<Expr>> {
+    if let Some((_, at)) = steps.iter().find(|(n, _)| c.scope.contains(n)) { return assignment(c, *at); }
+    let depth = c.depth;
+    for _ in 0..locals::steps(ss) { c.enter()?; }
+    c.depth = depth;
+    let e = locals::value_of(ss, tail);
+    if e.is_some() { c.steps.extend(steps); }
+    Ok(e)
 }
 
 pub fn parse_stmts(src: &str) -> R<Vec<Stmt>> {
@@ -2888,7 +1051,10 @@ pub fn parse_stmts(src: &str) -> R<Vec<Stmt>> {
         c.eat(";");
         c.ws(true);
     }
-    Ok(out)
+    match settle(&mut c, &mut out)?.first() {
+        Some((_, at)) => { let at = *at; assignment(&mut c, at) }
+        None => Ok(out),
+    }
 }
 
 fn parse_path(c: &mut Cursor) -> R<Vec<PathSeg>> {
@@ -2909,6 +1075,9 @@ fn parse_path(c: &mut Cursor) -> R<Vec<PathSeg>> {
 }
 
 fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
+    nested(c, parse_stmt0)
+}
+fn parse_stmt0(c: &mut Cursor) -> R<Stmt> {
     c.ws(true);
     let start = c.i;
     if c.keyword("guess") {
@@ -2931,9 +1100,11 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
     }
     if c.keyword("action") {
         c.ws(true);
-        return Ok(st(start, StmtKind::Action(parse_block(c)?), c));
+        return Ok(st(start, StmtKind::Action(parse_body(c)?), c));
     }
-    if c.keyword("let") || c.keyword("const") {
+    let constant = c.keyword("const");
+    if constant || c.keyword("let") {
+        if constant { c.consts.insert(start); }
         c.ws(true);
         if c.peek() == '{' || c.peek() == '[' {
             // 07 §5: a destructuring local — each name a snapshot, as in JS
@@ -2952,7 +1123,9 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
             let mut names = vec![];
             expand_pattern(&pat, base, &mut names, true);
             for (name, e, _, span) in names {
-                out.push(Stmt { k: StmtKind::Let { name, e, ty: None }, span, line: st_line(start, c) });
+                if constant { c.consts.insert(span.start as usize); }
+                c.scope.push(name.clone());
+                out.push(Stmt { k: StmtKind::Let { name, e, ty: None }, to: None, span, line: st_line(start, c) });
             }
             if out.is_empty() {
                 return c.fail("a destructuring that binds nothing");
@@ -2967,6 +1140,7 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
         c.expect("=")?;
         c.ws(true);
         let e = parse_expr(c)?;
+        c.scope.push(name.clone());
         return Ok(st(start, StmtKind::Let { name, e, ty }, c));
     }
     if c.keyword("try") {
@@ -3011,7 +1185,16 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
         if c.peek() == '}' || c.peek() == ';' || c.peek() == '\n' || c.eof() {
             return Ok(st(start, StmtKind::Return(None), c));
         }
-        return Ok(st(start, StmtKind::Return(Some(parse_expr(c)?)), c));
+        let e = parse_expr(c)?;
+        // 07 §5: `return await e` (with its `catch` too) is the `let` that waits, then the return of what it holds
+        if matches!(&e.k, ExprKind::Await { .. }) || matches!(&e.k, ExprKind::Catch { e, .. } if matches!(e.k, ExprKind::Await { .. })) {
+            c.temps += 1;
+            let t = format!("$${}", c.temps);
+            let end = st(start, StmtKind::Return(Some(Expr::new(ExprKind::Id(t.clone()), Span::NONE))), c);
+            c.pending.push(end);
+            return Ok(st(start, StmtKind::Let { name: t, e, ty: None }, c));
+        }
+        return Ok(st(start, StmtKind::Return(Some(e)), c));
     }
     if c.keyword("if") {
         c.ws(true);
@@ -3049,7 +1232,9 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
         c.ws(true);
         c.expect(")")?;
         c.ws(true);
+        c.scope.push(name.clone());
         let body = parse_block(c)?;
+        c.scope.pop();
         return Ok(st(start, StmtKind::For { name, e, body }, c));
     }
     // write?  target := expr
@@ -3070,6 +1255,14 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
                 let e = parse_expr(c)?;
                 return Ok(st(start, StmtKind::Write { target: Target { name: n, path, ctx: Some(ctx) }, e }, c));
             }
+            // 07 §5a: a local assigned again, or a step of a value; `settle` says which
+            if path.is_empty() && !ctx && c.peek() == '=' && !matches!(c.peek_at(1), '=' | '>') {
+                c.assigns.insert(start, c.i);
+                c.bump();
+                c.ws(true);
+                let e = parse_expr(c)?;
+                return Ok(Stmt { to: Some(n.into()), ..st(start, StmtKind::Expr(e), c) });
+            }
         }
     }
     c.i = save;
@@ -3079,15 +1272,20 @@ fn parse_stmt(c: &mut Cursor) -> R<Stmt> {
 // ---- expressions ----
 /// An expression, with any trailing `catch (x: A | B) => alt` (R-f-4).
 pub fn parse_expr(c: &mut Cursor) -> R<Expr> {
+    chain(c, parse_expr0)
+}
+fn parse_expr0(c: &mut Cursor) -> R<Expr> {
     let mut e = parse_expr_no_catch(c)?;
     let start = e.span.start as usize;
     loop {
         let save = c.i;
         c.ws(true);
+        let clause = c.i;
         if !c.keyword("catch") {
             c.i = save;
             return Ok(e);
         }
+        c.enter()?;
         c.ws(true);
         let mut name = None;
         let mut classes = None;
@@ -3105,6 +1303,22 @@ pub fn parse_expr(c: &mut Cursor) -> R<Expr> {
         c.expect("=>")?;
         c.ws(true);
         let alt = parse_expr_no_catch(c)?;
+        // Keep the enclosing declaration available to the editor. A lost
+        // component would otherwise give a second error at every use site.
+        if c.starts_with("->") && matches!(e.k, ExprKind::Await { init: None, .. }) {
+            let (at, line) = (c.i, c.line());
+            c.i += 2;
+            c.ws(true);
+            let seed = parse_unary(c)?;
+            let (head, initial, handler) = (c.src[start..clause].trim(), c.src[at..c.i].trim(), c.src[clause..at].trim());
+            let example = if c.src[start..c.i].contains(['\n', '`']) || c.src[start..c.i].chars().count() > 160 {
+                "await load(id) -> initial catch => fallback".to_string()
+            } else { format!("{head} {initial} {handler}") };
+            let error = ParseError(format!("line {line}: the initial value goes before `catch`. Write `{example}`"), Some(at), None, "PARSE");
+            if !c.recover { return Err(error); }
+            c.errors.push(error);
+            if let ExprKind::Await { init, .. } = &mut e.k { *init = Some(Box::new(seed)); }
+        }
         e = Expr::new(ExprKind::Catch { e: Box::new(e), name, classes, alt: Box::new(alt) }, Span::new(start, c.i));
     }
 }
@@ -3133,6 +1347,9 @@ fn draft_ahead(c: &Cursor) -> bool {
 }
 
 fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
+    nested(c, parse_expr_no_catch0)
+}
+fn parse_expr_no_catch0(c: &mut Cursor) -> R<Expr> {
     c.ws(true);
     let start = c.i;
     if draft_ahead(c) {
@@ -3144,7 +1361,7 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
         c.ws(true);
         c.expect(")")?;
         c.ws(true);
-        let body = parse_block(c)?;
+        let body = parse_body(c)?;
         return Ok(ex(start, ExprKind::Draft { seed: Box::new(seed), body }, c));
     }
     {
@@ -3153,11 +1370,16 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
         let mut params = vec![];
         let mut ptypes: Vec<Option<String>> = vec![];
         let mut ok = false;
+        let mut rest = false;
+        let mut optional_from = None;
+        let mut ret = None;
+        let (arm, scope) = (c.arm, c.scope.len());
         if c.peek() == '(' {
             c.bump();
             c.ws(true);
             ok = true;
             while !c.starts_with(")") {
+                rest = c.eat("...");
                 match c.ident() {
                     Some(id) => params.push(id),
                     None => {
@@ -3166,6 +1388,13 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
                     }
                 }
                 c.ws(true);
+                if !rest && c.eat("?") {
+                    optional_from.get_or_insert(params.len() - 1);
+                    c.ws(true);
+                } else if !rest && optional_from.is_some() {
+                    ok = false;
+                    break;
+                }
                 // 07 §3: `(v: string) => …`, the type is TypeScript's
                 if c.starts_with(":") && !c.starts_with(":=") {
                     // `:=` is a write, not a type; a type that does not parse is not an arrow's parameter
@@ -3182,13 +1411,21 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
                 } else {
                     ptypes.push(None);
                 }
-                if !c.eat(",") {
+                if rest || !c.eat(",") {
                     break;
                 }
                 c.ws(true);
             }
             if ok && c.eat(")") {
                 c.ws(false);
+                // `(x: T): U => e`, the answer's type
+                if c.peek() == ':' && c.peek_at(1) != '=' {
+                    let at = c.i;
+                    c.bump();
+                    c.ws(true);
+                    ret = parse_type(c, true, false).ok().filter(|_| c.starts_with("=>"));
+                    if ret.is_none() { c.i = at; }
+                }
                 ok = c.starts_with("=>");
             } else {
                 ok = false;
@@ -3203,17 +1440,15 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
         if ok {
             c.expect("=>")?;
             c.ws(true);
-            if c.peek() == '{' {
-                let at = c.i;
-                if let Ok(stmts) = parse_block(c) {
-                    if stmts.iter().any(|st| !matches!(&st.k, StmtKind::Expr(Expr { k: ExprKind::Id(_), .. }))) {
-                        return Ok(ex(start, ExprKind::Fn { params, body: Box::new(Expr::made(ExprKind::Lit(Lit::Undefined))), stmts: Some(stmts), ptypes: ptypes.clone() }, c));
-                    }
-                }
-                c.i = at;
+            c.scope.extend(params.iter().cloned());
+            let f = parse_arrow_body(c);
+            c.scope.truncate(scope);
+            // `c ? (a) : b => e`: the arrow is `b => e`, unless the conditional's own `:` follows
+            let whole = ret.is_none() || !arm || { let at = c.i; c.ws(true); let more = c.peek() == ':'; c.i = at; more };
+            if whole {
+                let (body, stmts) = f?;
+                return Ok(ex(start, ExprKind::Fn { params, rest, optional_from, body: Box::new(body), stmts, ptypes, ret }, c));
             }
-            let body = parse_expr(c)?;
-            return Ok(ex(start, ExprKind::Fn { params, body: Box::new(body), stmts: None, ptypes }, c));
         }
         c.i = save;
     }
@@ -3235,17 +1470,30 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
         c.expect("=>")?;
         c.ws(true);
         let body = parse_expr(c)?;
-        return Ok(ex(start, ExprKind::Fn { ptypes: vec![None; params.len()], params, body: Box::new(body), stmts: None }, c));
+        return Ok(ex(start, ExprKind::Fn { rest: false, optional_from: None, ptypes: vec![None; params.len()], params, body: Box::new(body), stmts: None, ret: None }, c));
     }
     let cond = parse_bin(c, 0)?;
     c.ws(false);
+    if c.starts_with("as") && AS_TYPE.is_match(c.rest()) {
+        // An editor keeps the expression and the surrounding declaration
+        // so a cast inside a helper does not unbind it at all its callers.
+        let e = ParseError(format!("line {}: Give the binding or function result a checked type in place of an `as` cast. For example, write `items: string[] = []` or `fn make(): Row => …`", c.line()), Some(c.i), None, "PARSE");
+        if !c.recover { return Err(e); }
+        c.errors.push(e);
+        c.i += 2;
+        c.ws(true);
+        parse_type(c, false, true)?;
+    }
     if c.starts_with(":=") {
         return c.fail("W-2: write in reactive scope (no statement position)");
     }
     if c.peek() == '?' && c.peek_at(1) != '.' {
         c.bump();
         c.ws(true);
-        let t = parse_expr_no_catch(c)?;
+        let arm = std::mem::replace(&mut c.arm, true);
+        let t = parse_expr_no_catch(c);
+        c.arm = arm;
+        let t = t?;
         c.ws(true);
         c.expect(":")?;
         c.ws(true);
@@ -3255,29 +1503,85 @@ fn parse_expr_no_catch(c: &mut Cursor) -> R<Expr> {
     Ok(cond)
 }
 
+/// An arrow's body, after its `=>`: an expression, or a block. A block is the value it computes where only a value can be
+/// (07 §5b), and wherever it names its steps as a fn does (`x = e`, then the result); else statements that run.
+fn parse_arrow_body(c: &mut Cursor) -> R<(Expr, Option<Vec<Stmt>>)> {
+    let was = (std::mem::take(&mut c.assigns), std::mem::take(&mut c.consts), std::mem::replace(&mut c.arm, false));
+    let out = parse_arrow_body0(c, was.2);
+    (c.assigns, c.consts, c.arm) = was;
+    out
+}
+fn parse_arrow_body0(c: &mut Cursor, arm: bool) -> R<(Expr, Option<Vec<Stmt>>)> {
+    if c.peek() == '{' {
+        let (at, noted) = (c.i, c.steps.len());
+        let mut block = None;
+        match parse_block(c) {
+            // refused for its depth, or for what it assigns: no other reading of it is any better
+            Err(e) if e.3 == "NESTING_TOO_DEEP" || !c.assigns.is_empty() => return Err(e),
+            Err(e) => block = Some(e),
+            Ok(mut stmts) if stmts.iter().any(|st| st.to.is_some() || !matches!(&st.k, StmtKind::Expr(Expr { k: ExprKind::Id(_), .. }))) => {
+                let steps = settle(c, &mut stmts)?;
+                let named = steps.first().map(|s| s.1);
+                if c.values || named.is_some() {
+                    if let Some(e) = value(c, &stmts, named.is_some(), steps)? { return Ok((e, None)); }
+                }
+                if let Some(at) = named { return assignment(c, at); }
+                return Ok((Expr::made(ExprKind::Lit(Lit::Undefined)), Some(stmts)));
+            }
+            _ => {}
+        }
+        c.steps.truncate(noted);
+        c.assigns.clear();
+        c.i = at;
+        c.arm = arm;
+        // neither reads: the reading that went further says what is wrong
+        return parse_expr(c).map(|e| (e, None)).map_err(|e| match block { Some(b) if b.1 > e.1 => b, _ => e });
+    }
+    c.arm = arm;
+    Ok((parse_expr(c)?, None))
+}
+
 const LEVELS: &[&[&str]] = &[&["??"], &["||"], &["&&"], &["===", "!==", "==", "!="], &["<=", ">=", "<", ">"], &["+", "-"], &["*", "/", "%"]];
 fn parse_bin(c: &mut Cursor, lvl: usize) -> R<Expr> {
     if lvl >= LEVELS.len() {
         return parse_unary(c);
     }
-    let mut l = parse_bin(c, lvl + 1)?;
+    let l = parse_bin(c, lvl + 1)?;
+    chain(c, |c| parse_bin_links(c, lvl, l))
+}
+fn nothing(e: &Expr) -> bool { matches!(e.k, ExprKind::Lit(Lit::Null | Lit::Undefined)) }
+fn parse_bin_links(c: &mut Cursor, lvl: usize, mut l: Expr) -> R<Expr> {
     let start = l.span.start as usize;
     loop {
         c.ws(false);
+        // Look past a line break once per operand. A leading minus can
+        // start a new expression, and '<' often starts the component view.
+        if lvl + 1 == LEVELS.len() && c.peek() == '\n' {
+            let end = c.i;
+            c.ws(true);
+            let more = (c.peek() == '?' && c.peek_at(1) != '.') ||
+                LEVELS.iter().flat_map(|ops| *ops).any(|op| !matches!(*op, "-" | "<") && c.starts_with(op));
+            if !more { c.i = end; }
+        }
         let op = LEVELS[lvl].iter().find(|o| c.starts_with(o) && !(**o == "-" && c.peek_at(1) == '>'));
         let Some(op) = op else { return Ok(l) };
         c.i += op.len();
         c.ws(true);
+        c.enter()?;
         let r = parse_bin(c, lvl + 1)?;
+        // 02 E-6a: `===` is `==`, but against a written `null` or `undefined`, where `==` is true of both, as in JS
         let op = match *op {
-            "===" => "==",
-            "!==" => "!=",
+            "===" if !nothing(&l) && !nothing(&r) => "==",
+            "!==" if !nothing(&l) && !nothing(&r) => "!=",
             o => o,
         };
         l = Expr::new(ExprKind::Bin { op: op.to_string(), l: Box::new(l), r: Box::new(r) }, Span::new(start, c.i));
     }
 }
 fn parse_unary(c: &mut Cursor) -> R<Expr> {
+    nested(c, parse_unary0)
+}
+fn parse_unary0(c: &mut Cursor) -> R<Expr> {
     c.ws(true);
     let start = c.i;
     if c.eat("!") {
@@ -3286,6 +1590,9 @@ fn parse_unary(c: &mut Cursor) -> R<Expr> {
     if c.peek() == '-' && c.peek_at(1) != '>' {
         c.bump();
         return Ok(ex(start, ExprKind::Un { op: "-".into(), e: Box::new(parse_unary(c)?) }, c));
+    }
+    if c.keyword("typeof") {
+        return Ok(ex(start, ExprKind::Un { op: "typeof".into(), e: Box::new(parse_unary(c)?) }, c));
     }
     if c.keyword("pre") {
         c.ws(true);
@@ -3304,7 +1611,14 @@ fn parse_unary(c: &mut Cursor) -> R<Expr> {
     if c.keyword("await") {
         let stream = c.eat("*");
         c.ws(true);
-        let e = parse_unary(c)?;
+        let mut e = parse_unary(c)?;
+        if let ExprKind::Call { f, args, .. } = &mut e.k {
+            if let (ExprKind::Member { o, p, .. }, [asks]) = (&f.k, args.as_slice()) {
+                if p == "all" && matches!(&o.k, ExprKind::Id(n) if n == "Promise") && !c.imported.contains("Promise") && asks_together(asks).is_some() {
+                    f.k = ExprKind::Id(PROMISE_ALL.into());
+                }
+            }
+        }
         c.ws(false);
         if c.eat("->") {
             c.ws(true);
@@ -3334,16 +1648,35 @@ fn parse_unary(c: &mut Cursor) -> R<Expr> {
 }
 fn parse_item(c: &mut Cursor) -> R<Expr> {
     let start = c.i;
-    if !c.eat("...") { return parse_expr(c); }
+    if !c.eat("...") { return inside(c, parse_expr); }
     c.ws(true);
-    Ok(ex(start, ExprKind::Spread(Box::new(parse_expr(c)?)), c))
+    let e = inside(c, parse_expr)?;
+    Ok(ex(start, ExprKind::Spread(Box::new(e)), c))
 }
 
+/// Inside brackets, where no `:` of a conditional outside them can follow.
+fn inside<T>(c: &mut Cursor, f: impl FnOnce(&mut Cursor) -> R<T>) -> R<T> {
+    let arm = std::mem::replace(&mut c.arm, false);
+    let r = f(c);
+    c.arm = arm;
+    r
+}
 fn parse_postfix(c: &mut Cursor) -> R<Expr> {
+    chain(c, parse_postfix0)
+}
+fn parse_postfix0(c: &mut Cursor) -> R<Expr> {
+    // A grouped primary keeps its inner span. A longer chain needs both
+    // parentheses in its span (for example, a copy fix on `(a || b).f()`).
+    c.ws(true);
+    let start = c.i;
     let mut e = parse_primary(c)?;
-    let start = e.span.start as usize;
     let mut targs: Option<String> = None;
     loop {
+        // A leading member access can only continue its receiver. Keep
+        // '(' and '[' on the next line available to start a new statement.
+        let end = c.i;
+        c.ws(true);
+        if !c.starts_with("?.") && !(c.peek() == '.' && c.peek_at(1) != '.') { c.i = end; }
         let opt = c.starts_with("?.(") || c.starts_with("?.<");
         if opt {
             c.i += 2;
@@ -3352,6 +1685,9 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
                 c.i += len;
                 targs = Some(text);
             }
+        }
+        if opt || c.starts_with("?.") || c.starts_with(".") || c.peek() == '[' || c.peek() == '(' {
+            c.enter()?;
         }
         if !opt && c.eat("?.") {
             if c.peek() == '[' {
@@ -3404,10 +1740,60 @@ fn parse_postfix(c: &mut Cursor) -> R<Expr> {
         }
     }
 }
+/// A quoted string or template's cooked escape (07 §3).
+fn string_escape(c: &mut Cursor, out: &mut String) -> R<()> {
+    fn hex(c: &mut Cursor, count: usize) -> R<u32> {
+        let Some(digits) = c.rest().get(..count).filter(|s| s.bytes().all(|b| b.is_ascii_hexdigit())) else {
+            return c.fail("expected hex digits in string escape");
+        };
+        c.i += count;
+        Ok(u32::from_str_radix(digits, 16).unwrap())
+    }
+    c.bump(); // backslash
+    if c.eof() { return c.fail("unterminated string escape"); }
+    let ch = c.peek();
+    c.bump();
+    out.push(match ch {
+        'n' => '\n',
+        'r' => '\r',
+        't' => '\t',
+        'b' => '\x08',
+        'f' => '\x0c',
+        'v' => '\x0b',
+        '\r' => { c.eat("\n"); return Ok(()); }
+        '\n' | '\u{2028}' | '\u{2029}' => return Ok(()),
+        'x' => char::from_u32(hex(c, 2)?).unwrap(),
+        'u' => {
+            let cp = if c.eat("{") {
+                let start = c.i;
+                while c.peek().is_ascii_hexdigit() { c.bump(); }
+                if c.i == start { return c.fail("expected hex digits in string escape"); }
+                let digits = &c.src[start..c.i];
+                c.expect("}")?;
+                let digits = digits.trim_start_matches('0');
+                if digits.is_empty() { 0 } else { u32::from_str_radix(digits, 16).unwrap_or(u32::MAX) }
+            } else {
+                let high = hex(c, 4)?;
+                if (0xd800..=0xdbff).contains(&high) && c.eat("\\u") {
+                    let low = hex(c, 4)?;
+                    if !(0xdc00..=0xdfff).contains(&low) { return c.fail("invalid Unicode scalar in string escape"); }
+                    0x10000 + ((high - 0xd800) << 10) + low - 0xdc00
+                } else { high }
+            };
+            let Some(scalar) = char::from_u32(cp) else { return c.fail("invalid Unicode scalar in string escape"); };
+            scalar
+        }
+        '0' if !c.peek().is_ascii_digit() => '\0',
+        '0'..='9' => return c.fail("legacy numeric string escape"),
+        _ => ch,
+    });
+    Ok(())
+}
+
 fn parse_primary(c: &mut Cursor) -> R<Expr> {
     c.ws(true);
     let start = c.i;
-    if STYLE.is_match(c.rest()) {
+    if c.starts_with("<style") && STYLE.is_match(c.rest()) {
         let line = c.line();
         c.i += "<style".len();
         c.ws(true);
@@ -3415,11 +1801,11 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
             return c.fail("CSS-5: a class map is `<style>…</style>`, with no attributes");
         }
         let Some(end) = c.rest().find("</style>") else { return c.fail("expected </style>") };
-        let css = c.rest()[..end].to_string();
+        let css = sheet_text(&c.rest()[..end]);
         c.i += end + "</style>".len();
         return Ok(ex(start, ExprKind::StyleMap { css, line }, c));
     }
-    if SERVER_FN_EXPR.is_match(c.rest()) {
+    if c.starts_with("server") && SERVER_FN_EXPR.is_match(c.rest()) {
         c.keyword("server");
         c.ws(true);
         c.keyword("fn");
@@ -3430,7 +1816,7 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         c.expect(")")?;
         let ret = opt_type(c, true)?;
         c.ws(true);
-        let body = parse_block(c)?;
+        let body = parse_body(c)?;
         return Ok(ex(start, ExprKind::ServerFn { params, ptypes, ret, body }, c));
     }
     let ch = c.peek();
@@ -3451,12 +1837,14 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
                 continue;
             }
             if c.peek() == '\\' {
+                string_escape(c, &mut s)?;
+            } else if c.eat("\r") {
+                c.eat("\n");
+                s.push('\n');
+            } else {
+                s.push(c.peek());
                 c.bump();
             }
-            if !c.eof() {
-                s.push(c.peek());
-            }
-            c.bump();
         }
         c.expect("`")?;
         if !s.is_empty() || parts.is_empty() {
@@ -3469,24 +1857,23 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         let mut s = String::new();
         while !c.eof() && c.peek() != ch {
             if c.peek() == '\\' {
+                string_escape(c, &mut s)?;
+            } else {
+                s.push(c.peek());
                 c.bump();
             }
-            if !c.eof() {
-                s.push(c.peek());
-            }
-            c.bump();
         }
         c.expect(&ch.to_string())?;
         return Ok(ex(start, ExprKind::Lit(Lit::Str(s)), c));
     }
-    if let Some(m) = NUMBER.find(c.rest()) {
+    if let Some(m) = (!ch.is_ascii() || ch.is_ascii_digit()).then(|| NUMBER.find(c.rest())).flatten() {
         let text = m.as_str().to_string();
         c.i += text.len();
         return Ok(ex(start, ExprKind::Lit(Lit::Num(text.replace('_', "").parse::<f64>().unwrap_or(f64::NAN))), c));
     }
     if c.eat("(") {
         c.ws(true);
-        let e = parse_expr(c)?;
+        let e = inside(c, parse_expr)?;
         c.ws(true);
         c.expect(")")?;
         return Ok(e);
@@ -3519,6 +1906,35 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
                 c.ws(true);
                 continue;
             }
+            if c.eat("[") {
+                // 02 E-13: a field keyed by a value, `[K]: e` — K a name, or a path of one; the checker holds it to an import
+                const WHAT: &str = "a computed key: a name, or a path of one (`[K]`, `[ns.K]`)";
+                c.ws(true);
+                let p0 = c.i;
+                let Some(first) = c.ident() else { return c.fail(WHAT) };
+                let mut path = first.clone();
+                let mut key_e = Expr::new(ExprKind::Id(first.clone()), Span::new(p0, p0 + first.len()));
+                while c.starts_with(".") {
+                    c.i += 1;
+                    let Some(p) = c.ident() else { return c.fail(WHAT) };
+                    path.push('.');
+                    path.push_str(&p);
+                    key_e = Expr::new(ExprKind::Member { o: Box::new(key_e), p, opt: false }, Span::new(p0, c.i));
+                }
+                c.ws(true);
+                c.expect("]")?;
+                c.ws(true);
+                c.expect(":")?;
+                c.ws(true);
+                let v = parse_expr(c)?;
+                fields.push(Field::Kv { key: format!("[{path}]"), v, computed: Some(Box::new(key_e)) });
+                c.ws(true);
+                if !c.eat(",") {
+                    break;
+                }
+                c.ws(true);
+                continue;
+            }
             let k0 = c.i;
             let key = match c.ident() {
                 Some(k) => k,
@@ -3536,10 +1952,10 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
             c.ws(true);
             if c.eat(":") {
                 c.ws(true);
-                let v = parse_expr(c)?;
-                fields.push(Field::Kv { key, v });
+                let v = inside(c, parse_expr)?;
+                fields.push(Field::Kv { key, v, computed: None });
             } else {
-                fields.push(Field::Kv { v: Expr::new(ExprKind::Id(key.clone()), Span::new(k0, k0 + key.len())), key });
+                fields.push(Field::Kv { v: Expr::new(ExprKind::Id(key.clone()), Span::new(k0, k0 + key.len())), key, computed: None });
             }
             c.ws(true);
             if !c.eat(",") {
@@ -3569,12 +1985,59 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
     if let Some(id) = c.ident() {
         return Ok(ex(start, ExprKind::Id(id), c));
     }
+    if c.peek() == '/' {
+        match parse_regex(c) {
+            Err(_) if c.recover => c.i = start,
+            e => return e,
+        }
+    }
     if c.recover {
         // a missing expression; what follows (on its own line) is the next declaration's
         c.note("expression");
         return Ok(ex(start, ExprKind::Id(String::new()), c));
     }
     c.fail("expression")
+}
+
+/// CSS-5: a sheet written in braces and backquotes, as a JSX file has to, is the text between them.
+fn sheet_text(css: &str) -> String {
+    let inner = css.trim().strip_prefix('{').and_then(|x| x.strip_suffix('}')).map(str::trim).and_then(|x| x.strip_prefix('`')).and_then(|x| x.strip_suffix('`'));
+    match inner {
+        Some(t) if !t.contains(['`', '\\']) && !t.contains("${") => {
+            // the lines stay where they are
+            let at = css.find('`').unwrap() + 1;
+            css[..at].chars().map(|x| if x == '\n' { '\n' } else { ' ' }).chain(t.chars()).collect()
+        }
+        _ => css.to_string(),
+    }
+}
+/// 07 §3: `/…/flags`. One with `g` or `y` keeps its place between calls (`lastIndex`), so it is written where a string
+/// method is given it, and no name ever holds it.
+fn parse_regex(c: &mut Cursor) -> R<Expr> {
+    const TAKES: [&str; 6] = ["match", "matchAll", "replace", "replaceAll", "search", "split"];
+    let start = c.i;
+    c.bump();
+    let mut class = false;
+    while !c.eof() && !matches!(c.peek(), '\n' | '\r') && (class || c.peek() != '/') {
+        match c.peek() { '\\' => c.bump(), '[' => class = true, ']' => class = false, _ => {} }
+        if !c.eof() { c.bump(); }
+    }
+    c.expect("/")?;
+    let flags = c.i;
+    while c.peek().is_ascii_alphabetic() { c.bump(); }
+    let stateful = c.src[flags..c.i].contains(['g', 'y']);
+    let given = c.src[..start].trim_end().strip_suffix('(').is_some_and(|b| TAKES.iter().any(|m| b.strip_suffix(m).is_some_and(|o| o.ends_with('.'))));
+    if stateful && !given {
+        let at = c.i;
+        c.i = start;
+        let shown = c.src[start..at].to_string();
+        let refused = c.refuse("REGEX_STATE", &format!("{shown} remembers where it stopped (`g`, `y`), so the same test answers differently the next time: write it where it is used, `text.replaceAll({shown}, …)` (or `match`, `matchAll`, `replace`, `search`, `split`), or drop the flag to test a string"));
+        match refused {
+            Err(e) if c.recover => { c.errors.push(e); c.i = at; }
+            r => return r,
+        }
+    }
+    Ok(ex(start, ExprKind::Lit(Lit::Regex(c.src[start..c.i].to_string())), c))
 }
 
 // ---- markup ----
@@ -3589,6 +2052,9 @@ enum Close {
 }
 
 fn parse_markup(c: &mut Cursor, close: Close) -> R<Vec<Markup>> {
+    nested(c, |c| parse_markup0(c, close))
+}
+fn parse_markup0(c: &mut Cursor, close: Close) -> R<Vec<Markup>> {
     let mut out: Vec<Markup> = vec![];
     let in_element = matches!(close, Close::Tag(_));
     let close_text = match &close {
@@ -3685,6 +2151,14 @@ fn parse_markup(c: &mut Cursor, close: Close) -> R<Vec<Markup>> {
                     return c.fail("expected a declaration or markup");
                 }
                 continue;
+            }
+            if matches!(close, Close::Brace) && out.is_empty() {
+                if let Some(call) = BARE_CALL.captures(&s) {
+                    c.i = s0;
+                    if hint(c.src, s0, "").is_some() { return c.fail("expected a declaration or markup"); }
+                    let name = &call[1];
+                    return c.refuse("PARSE", &format!("A component starts with declarations. Bind a result with `x = {name}(…)`. For a subscription that returns a cleanup, use `effect () {{ return {name}(…) }}`"));
+                }
             }
             if s.contains(":=") {
                 return c.fail("W-2: write in reactive scope (no statement position)");
@@ -3885,6 +2359,7 @@ fn looks_like_decl(c: &mut Cursor) -> bool {
         || c.starts_with("effect")
         || c.starts_with("fn ")
         || c.starts_with("component ")
+        || c.starts_with("const ")
         || c.starts_with("deferred ")
         || c.starts_with("action ")
         || c.starts_with("provide ")
@@ -3893,8 +2368,8 @@ fn looks_like_decl(c: &mut Cursor) -> bool {
         || c.starts_with("export ")
         || c.starts_with("type ")
         || c.starts_with("interface ")
-        || ERROR_DECL.is_match(c.rest())
-        || SERVER_DECL.is_match(c.rest())
+        || c.starts_with("error") && ERROR_DECL.is_match(c.rest())
+        || c.starts_with("server") && SERVER_DECL.is_match(c.rest())
         || {
             let id = c.ident();
             c.ws(false);
@@ -3903,7 +2378,7 @@ fn looks_like_decl(c: &mut Cursor) -> bool {
                     if c.peek() == ':' && c.peek_at(1) != '=' {
                         true
                     } else {
-                        (c.peek() == '=' && c.peek_at(1) != '=') || EQ_KEY.is_match(c.rest())
+                        (c.peek() == '=' && c.peek_at(1) != '=') || c.starts_with("key") && EQ_KEY.is_match(c.rest())
                     }
                 }
                 _ => false,
@@ -3913,6 +2388,7 @@ fn looks_like_decl(c: &mut Cursor) -> bool {
     r
 }
 fn parse_element(c: &mut Cursor) -> R<Markup> {
+    let start = c.i;
     c.expect("<")?;
     let mk = |kind| Markup { kind, line: None, span: Span::NONE };
     if c.eat(">") {
@@ -3920,25 +2396,38 @@ fn parse_element(c: &mut Cursor) -> R<Markup> {
         return Ok(mk(MarkupKind::El { tag: String::new(), attrs: vec![], children }));
     }
     let Some(tag) = c.tag_name() else { return c.fail("tag") };
-    if tag == "style" {
-        c.ws(true);
-        if !c.eat(">") {
-            return c.fail(if c.rest().starts_with("ref") {
-                "CSS-5: a class map is a declaration, `styles = <style>…</style>` — TSRX's `<style ref={styles}>` assigns into a variable, and a name here is bound once, by its declaration"
-            } else {
-                "CSS-1: a <style> takes no attributes: `<style>…</style>`"
-            });
-        }
+    // CSS-1a: a `<style>` written with attributes is the HTML element, parsed as any element is
+    let after_tag = c.i;
+    c.ws(true);
+    let sheet = tag == "style" && c.eat(">");
+    if tag == "style" && !sheet && c.rest().starts_with("ref") {
+        return c.fail("CSS-5: a class map is a declaration, `styles = <style>…</style>` — TSRX's `<style ref={styles}>` assigns into a variable, and a name here is bound once, by its declaration");
+    }
+    if !sheet {
+        c.i = after_tag;
+    }
+    if sheet {
         let Some(end) = c.rest().find("</style>") else { return c.fail("expected </style>") };
-        let css = c.rest()[..end].to_string();
+        let css = sheet_text(&c.rest()[..end]);
         c.i += end + "</style>".len();
         return Ok(mk(MarkupKind::Style(css)));
     }
     let mut attrs = vec![];
+    // RG-2e: `key={e}` on a component is no prop: the component is the one row of a list of `e`
+    let (line, component) = (c.line(), tag.starts_with(|x: char| x.is_ascii_uppercase()));
+    let mut key: Option<(Expr, Span)> = None;
+    let made = |key: Option<(Expr, Span)>, el: MarkupKind, end: usize| match key {
+        Some((e, at)) => {
+            let body = vec![Markup { kind: el, line: Some(line), span: Span::new(start, end) }];
+            let xs = Expr::new(ExprKind::Arr(vec![e]), at);
+            mk(MarkupKind::Mfor { name: KEY_ROW.into(), xs, decls: vec![], body })
+        }
+        None => mk(el),
+    };
     loop {
         c.ws(true);
         if c.eat("/>") {
-            return Ok(mk(MarkupKind::El { tag, attrs, children: vec![] }));
+            return Ok(made(key, MarkupKind::El { tag, attrs, children: vec![] }, c.i));
         }
         if c.eat(">") {
             break;
@@ -3963,6 +2452,21 @@ fn parse_element(c: &mut Cursor) -> R<Markup> {
         let Some(name) = c.tag_name() else { return c.fail("attr") };
         let span = Span::new(a0, c.i);
         c.ws(false);
+        if component && name == "key" {
+            if key.is_some() { return c.fail("RG-2e: one `key` on a component"); }
+            if !c.eat("=") { return c.fail("RG-2e: `key` on a component is the identity it lives by: write `key={id}`"); }
+            c.ws(true);
+            let v0 = c.i;
+            let e = if c.eat("{") {
+                c.ws(true);
+                let e = parse_expr(c)?;
+                c.ws(true);
+                c.expect("}")?;
+                e
+            } else { parse_primary(c)? };
+            key = Some((e, Span::new(v0, c.i)));
+            continue;
+        }
         if !c.eat("=") {
             attrs.push(Attr { name, e: Expr::new(ExprKind::Lit(Lit::Bool(true)), span), span });
             continue;
@@ -3970,8 +2474,11 @@ fn parse_element(c: &mut Cursor) -> R<Markup> {
         c.ws(true);
         if c.eat("{") {
             c.ws(true);
-            let e = parse_expr(c)?;
-            attrs.push(Attr { name, e, span });
+            // a block given to a component or an event runs; elsewhere in markup it is the value it computes (07 §5b)
+            let was = std::mem::replace(&mut c.values, !component && !name.starts_with("on") && name != "ref");
+            let e = parse_expr(c);
+            c.values = was;
+            attrs.push(Attr { name, e: e?, span });
             c.ws(true);
             c.expect("}")?;
         } else {
@@ -3980,7 +2487,7 @@ fn parse_element(c: &mut Cursor) -> R<Markup> {
         }
     }
     let children = parse_markup(c, Close::Tag(tag.clone()))?;
-    Ok(mk(MarkupKind::El { tag, attrs, children }))
+    Ok(made(key, MarkupKind::El { tag, attrs, children }, c.i))
 }
 
 #[cfg(test)]
@@ -3989,6 +2496,166 @@ mod recovering {
 
     fn names(p: &Program) -> Vec<String> {
         p.decls.iter().filter_map(|d| d.name().map(|n| n.to_string())).collect()
+    }
+
+    #[test]
+    fn module_entry_errors_agree_in_the_editor() {
+        let src = "source n := 1\n\n<p>{n}</p>";
+        let (p, errors) = parse_program_recovering(src);
+        assert!(errors.is_empty());
+        assert_eq!(p.legacy_view, Some(true));
+        for editor in [false, true] {
+            let params = serde_json::json!({"editor":editor, "file":"main.rx", "overlays":{"main.rx":src}});
+            let result = crate::serve::analyze(&params, &|_| None);
+            let d = &result["diagnostics"][0];
+            assert_eq!(d["code"], "TOP_LEVEL_MARKUP", "{result}");
+            assert_eq!(d["line"], 3);
+            assert!(d["message"].as_str().unwrap().contains("export default component"));
+        }
+        let src = "export default component One() {}\nexport default component Two() {}";
+        let (_, errors) = parse_program_recovering(src);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].0, parse_program(src).unwrap_err().0);
+    }
+
+    #[test]
+    fn a_leading_operator_continues_only_an_unfinished_expression() {
+        for op in ["??", "||", "&&", "==", "===", "!=", "!==", "<=", ">=", ">", "+", "*", "/", "%"] {
+            let src = format!("x = a // why\r\n  {op} b\ny = c");
+            assert_eq!(names(&parse_program(&src).unwrap()), ["x", "y"], "{op}");
+        }
+        let src = "component App() {\n  ok = a\n    && b\n    ? 1 : 0\n  <p>{ok}</p>\n}";
+        assert!(parse_program(src).is_ok());
+        assert_eq!(parse_stmts("n\n-n").unwrap().len(), 2);
+        assert!(parse_program("x = 1\n-2").is_err());
+        assert!(parse_program("x = a\n?.b").is_ok());
+    }
+
+    #[test]
+    fn a_chain_continues_without_eating_the_next_declaration() {
+        let src = "export fn leaders(xs: number[]) => xs // ranks\r\n  .filter(b => xs.every(o => o <= b))\n  .map(b => b * 2)\n  .join(\", \")\ny = a\n  ?.x\n  ?.()\n  ?.[0]\nz = y";
+        assert_eq!(names(&parse_program(src).unwrap()), ["leaders", "y", "z"]);
+        assert_eq!(parse_stmts("f()\n[g()]\n(h())").unwrap().len(), 3);
+        assert!(parse_program("x = a;\n.b").is_err());
+    }
+
+    #[test]
+    fn a_misplaced_initial_value_keeps_the_component_for_the_editor() {
+        let src = "component Row() {\n x = await get(id) catch (e) => -1 -> 0\n <p>{x}</p>\n}\ny = 1";
+        let err = parse_program(src).unwrap_err();
+        assert_eq!(err.1, src.find("->"));
+        assert!(err.0.contains("Write `await get(id) -> 0 catch (e) => -1`"), "{err:?}");
+        let (p, errors) = parse_program_recovering(src);
+        assert_eq!(names(&p), ["Row", "y"]);
+        assert_eq!(errors.len(), 1);
+        assert!(parse_program("x = await get(id) -> 0 catch => -1").is_ok());
+        assert!(parse_program("x = await get(id) catch => await other(id) -> 0").is_ok());
+    }
+
+    #[test]
+    fn diagnostics_at_unicode_line_endings() {
+        for suffix in ["é", "値", "🌱", "e\u{301}", "終  \n"] {
+            let input = format!("source label := \"{suffix}");
+            let failure = parse_program(&input).unwrap_err();
+            assert_eq!(failure.1, Some(input.len()));
+            assert_eq!(failure.3, "PARSE");
+            let (_, errors) = parse_program_recovering(&input);
+            assert!(!errors.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_write_to_a_prefix_operator_explains_the_conflict() {
+        for name in ["latest", "peek", "pre", "await", "use", "throw"] {
+            let src = format!("source {name} := 0\naction change() {{ {name} := 1 }}");
+            let err = parse_program(&src).unwrap_err();
+            assert!(err.0.contains(&format!("{name}Value")), "{err}");
+        }
+        assert!(parse_program("source latestValue := 0\naction change() { latestValue := 1 }").is_ok());
+        assert!(parse_program("source state := { latest: 0 }\naction change() { state.latest := 1 }").is_ok());
+    }
+
+    #[test]
+    fn optional_arrow_arguments_precede_the_rest() {
+        assert!(parse_program("f = (x: number, y?: string, ...more: string[]) => y").is_ok());
+        assert!(parse_program("f = (x?: number, y: string) => y").is_err());
+        assert!(parse_program("f = (...xs?: number[]) => xs").is_err());
+        assert!(parse_program("v = (x ? y : z)").is_ok());
+    }
+
+    #[test]
+    fn arrow_rest_is_last_and_keeps_its_type() {
+        for body in ["items.length", "{ return items.length }"] {
+            let p = parse_program(&format!("f = (first: number, ...items: string[]) => {body}")).unwrap();
+            let Decl::Eq { e, .. } = &p.decls[0] else { panic!() };
+            let ExprKind::Fn { params, ptypes, rest: true, .. } = &e.k else { panic!() };
+            assert_eq!(params, &["first", "items"]);
+            assert_eq!(ptypes[1].as_deref(), Some("string[]"));
+        }
+        for invalid in ["(...xs, y)", "(...xs,)", "(...)", "(...xs, ...ys)"] {
+            assert!(parse_program(&format!("f = {invalid} => xs")).is_err());
+        }
+    }
+
+    #[test]
+    fn unfinished_handler_stops_at_eof() {
+        let src = "export default component App() {\n  <button onClick={() => { c";
+        let (_, errs) = parse_program_recovering(src);
+        assert!(!errs.is_empty());
+    }
+
+    #[test]
+    fn string_and_template_control_escapes() {
+        let p = parse_program(r#"a = "\n\r\t\b\f\v\0\\n\""
+b = `\n\t\${literal}`"#).unwrap();
+        let Decl::Eq { e, .. } = &p.decls[0] else { panic!() };
+        assert!(matches!(&e.k, ExprKind::Lit(Lit::Str(s)) if s == "\n\r\t\x08\x0c\x0b\0\\n\""));
+        let Decl::Eq { e, .. } = &p.decls[1] else { panic!() };
+        assert!(matches!(&e.k, ExprKind::Tpl(parts) if matches!(&parts[..], [TplPart::Str(s)] if s == "\n\t${literal}")));
+    }
+
+    #[test]
+    fn type_delimiters_ignore_quoted_punctuation() {
+        for tag in [r#""α>β""#, r#""a<b""#, "'🙂]'", r#""x\">""#, "`a,;|}`", "'a) => b'"] {
+            let field = format!("tag: {tag}");
+            let fields = format!("{field}; close(): void");
+            assert_eq!(split_top(&fields, ",;"), [field, "close(): void".to_string()]);
+            let ty = format!("Promise<{{ {fields} }}>");
+            assert_eq!(closes_at(&ty, 7), Some(ty.len() - 1));
+        }
+    }
+
+    #[test]
+    fn callback_aliases_project_without_contract_words() {
+        assert_eq!(ty::plain("type Listener = handler () => void"), "type Listener = () => void");
+        assert_eq!(ty::plain("type Read<T> = tracked (x: T) => T"), "type Read<T> = (x: T) => T");
+        let literal = r#"type Example = { handler: "α = handler ()"; tracked: "x = tracked Y" }"#;
+        assert_eq!(ty::plain(literal), literal);
+    }
+
+    #[test]
+    fn record_members_split_at_line_breaks() {
+        // R-g: one member a line, no separators; a type that goes on across a break stays one member
+        let body = "\n  push: (path: string) => void\n  back(): void\n  status:\n    | \"idle\"\n    | \"busy\"\n  build: (to: string) =>\n    string\n  nested: {\n    a: A\n    b: B\n  }\n";
+        assert_eq!(split_top(body, ",;"), ["push: (path: string) => void", "back(): void", "status:\n    | \"idle\"\n    | \"busy\"", "build: (to: string) =>\n    string", "nested: {\n    a: A\n    b: B\n  }"]);
+        // only a member list splits at a break: a union or a tuple does not
+        assert_eq!(split_top("A\n| B", "|").len(), 2);
+        assert_eq!(split_top("[A,\n B]", ",").len(), 1);
+    }
+
+    #[test]
+    fn context_function_types_stop_before_the_default() {
+        let program = parse_program("context read: (value: boolean) => boolean = value => value\ncontext change: (value: boolean) => void").unwrap();
+        assert_eq!(program.decls.len(), 2);
+    }
+
+    #[test]
+    fn typeof_binds_to_member_before_comparison() {
+        let p = parse_program(r#"a = typeof value.field === "number"
+b = typeofValue"#).unwrap();
+        let Decl::Eq { e, .. } = &p.decls[0] else { panic!() };
+        let ExprKind::Bin { l, .. } = &e.k else { panic!() };
+        assert!(matches!(&l.k, ExprKind::Un { op, e } if op == "typeof" && matches!(e.k, ExprKind::Member { .. })));
     }
 
     #[test]
@@ -4037,10 +2704,10 @@ mod recovering {
             // R4: a `}` in a string inside a substitution does not end it
             "`x${\"}\"}`", "`x${'}'}`", "`x${`}`}`", "`x${\"{\"}`", "{ k: `x${\"}\"}` }", "\"}\"",
         ] {
-            assert!(looks_like_types(t), "{t} is a type list");
+            assert!(ty::type_args(t), "{t} is a type list");
         }
         for t in ["b[c+1]", "b && c", "b ? c : d", "b + c", "b - c", "b * c", "b(c)", "b = c", "b, c + 1", "!b", "b.c(d)", "b[c]()", "b[0] + 1", "{ a }", "b c", "", "typeof f(x)", "(b, c)", "b == c", "{ a: 1 b: 2 }", "`x${c+1}`", "`x${c(1)}`", "-\"1\"", "-'1'", "-`1`", "import(1)", "`x${\"}\" + 1}`", "`x${\"}\"`"] {
-            assert!(!looks_like_types(t), "{t} is not");
+            assert!(!ty::type_args(t), "{t} is not");
         }
     }
     #[test]

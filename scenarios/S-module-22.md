@@ -279,6 +279,52 @@ export default component App() {
 }
 ```
 
+A wrapper that gives the provider its props unchanged forwards the
+same rendered fields, including the context supplied by the provider.
+
+```rx
+-- accept
+import { createRootRoute, createRoute, createRouter, RouterProvider, Outlet, useParams } from "./tsr.js"
+component Root() { <main><Outlet /></main> }
+component Person() {
+  params = useParams({ from: "/people/$id" })
+  <h1>{params.id}</h1>
+}
+rootRoute = createRootRoute({ component: Root })
+personRoute = createRoute({ getParentRoute: () => rootRoute, path: "/people/$id", component: Person })
+router = createRouter({ routeTree: rootRoute.addChildren([personRoute]) })
+component Shell(props: { router: any; title: string }) {
+  <header>{props.title}</header>
+  <RouterProvider {...props} />
+}
+export default component App() {
+  <Shell router={router} title="People" />
+}
+```
+
+Forwarding with a spread preserves the same failure check.
+
+```rx
+-- reject: UNHANDLED_FAILURE
+import pure { fetchPerson } from "./people.js"
+import { createRootRoute, createRoute, createRouter, RouterProvider, Outlet, useParams } from "./tsr.js"
+component Root() { <main><Outlet /></main> }
+component Person() {
+  params = useParams({ from: "/people/$id" })
+  person = await fetchPerson(params.id)
+  <h1>{person.name}</h1>
+}
+rootRoute = createRootRoute({ component: Root })
+personRoute = createRoute({ getParentRoute: () => rootRoute, path: "/people/$id", component: Person })
+router = createRouter({ routeTree: rootRoute.addChildren([personRoute]) })
+component Shell(props: { router: any }) {
+  <RouterProvider {...props} />
+}
+export default component App() {
+  <Shell router={router} />
+}
+```
+
 And what `Shell` is given must be a value whose components can be named
 where it is applied: a source cannot.
 
@@ -296,8 +342,24 @@ export default component App() {
 }
 ```
 
-A prop that reaches the provider any other way than as it is read
-(`props.router`) — through a local name, a record — is still one the
+The same restriction applies to a spread through two wrappers.
+
+```rx
+-- reject: RENDERS_ESCAPES
+import { createRootRoute, createRouter, RouterProvider, Outlet } from "./tsr.js"
+component Root() { <main><Outlet /></main> }
+rootRoute = createRootRoute({ component: Root })
+source current: any := createRouter({ routeTree: rootRoute })
+component Inner(props: { router: any }) { <RouterProvider {...props} /> }
+component Shell(props: { router: any }) {
+  <Inner {...props} />
+}
+export default component App() {
+  <Shell router={current} />
+}
+```
+
+A prop that reaches the provider through an intermediate computation — through a local name, a record — is still one the
 checker cannot name:
 
 ```rx
@@ -336,5 +398,139 @@ component Shell() {
 export default component App() {
   provide routerCtx = router
   <Shell />
+}
+```
+
+
+The protected use of a route tree does not cover a second render of
+that tree elsewhere. A spread supplies the same field as a named prop.
+When fields overlap, the last field in source order wins.
+
+```rx
+-- reject: UNHANDLED_FAILURE
+import { createRootRoute, createRouter, RouterProvider } from "./tsr.js"
+import { fetchPerson, NotFound } from "./people.js"
+component Page() {
+  person = await fetchPerson("1")
+  loading fallback { <p>loading</p> } { <p>{person.name}</p> }
+}
+root = createRootRoute({ component: Page })
+bad = createRouter({ routeTree: root })
+empty = createRootRoute({})
+good = createRouter({ routeTree: empty })
+opts = { router: bad }
+export default component App() {
+  errored fallback(e: NotFound) { <p>{e.message}</p> } {
+    <RouterProvider router={bad} />
+  }
+  <RouterProvider {...opts} />
+}
+```
+
+```rx
+-- reject: UNHANDLED_FAILURE
+import { createRootRoute, createRouter, RouterProvider } from "./tsr.js"
+import { fetchPerson, NotFound } from "./people.js"
+component Page() {
+  person = await fetchPerson("1")
+  loading fallback { <p>loading</p> } { <p>{person.name}</p> }
+}
+root = createRootRoute({ component: Page })
+bad = createRouter({ routeTree: root })
+empty = createRootRoute({})
+good = createRouter({ routeTree: empty })
+opts = { router: bad }
+export default component App() {
+  errored fallback(e: NotFound) { <p>{e.message}</p> } {
+    <RouterProvider router={bad} />
+  }
+  <RouterProvider {...{router: bad}} />
+}
+```
+
+```rx
+-- reject: UNHANDLED_FAILURE
+import { createRootRoute, createRouter, RouterProvider } from "./tsr.js"
+import { fetchPerson, NotFound } from "./people.js"
+component Page() {
+  person = await fetchPerson("1")
+  loading fallback { <p>loading</p> } { <p>{person.name}</p> }
+}
+root = createRootRoute({ component: Page })
+bad = createRouter({ routeTree: root })
+empty = createRootRoute({})
+good = createRouter({ routeTree: empty })
+opts = { router: bad }
+export default component App() {
+  errored fallback(e: NotFound) { <p>{e.message}</p> } {
+    <RouterProvider router={bad} />
+  }
+  <RouterProvider router={good} {...opts} />
+}
+```
+
+```rx
+-- accept
+import { createRootRoute, createRouter, RouterProvider } from "./tsr.js"
+import { fetchPerson, NotFound } from "./people.js"
+component Page() {
+  person = await fetchPerson("1")
+  loading fallback { <p>loading</p> } { <p>{person.name}</p> }
+}
+root = createRootRoute({ component: Page })
+bad = createRouter({ routeTree: root })
+empty = createRootRoute({})
+good = createRouter({ routeTree: empty })
+opts = { router: bad }
+export default component App() {
+  errored fallback(e: NotFound) { <p>{e.message}</p> } {
+    <RouterProvider router={bad} />
+  }
+  <RouterProvider {...opts} router={good} />
+}
+```
+
+```rx
+-- accept
+import { createRootRoute, createRouter, RouterProvider } from "./tsr.js"
+import { fetchPerson, NotFound } from "./people.js"
+component Page() {
+  person = await fetchPerson("1")
+  loading fallback { <p>loading</p> } { <p>{person.name}</p> }
+}
+root = createRootRoute({ component: Page })
+bad = createRouter({ routeTree: root })
+empty = createRootRoute({})
+good = createRouter({ routeTree: empty })
+opts = { router: bad }
+export default component App() {
+  errored fallback(e: NotFound) { <p>{e.message}</p> } {
+    <RouterProvider router={bad} />
+  }
+  <RouterProvider {...{router: good, unrelated: bad}} />
+}
+```
+
+A rest binding forwards fields it keeps.
+
+```rx
+-- reject: UNHANDLED_FAILURE
+import pure { fetchPerson } from "./people.js"
+import { createRootRoute, createRoute, createRouter, RouterProvider, Outlet, useParams } from "./tsr.js"
+component Root() { <main><Outlet /></main> }
+component Person() {
+  params = useParams({ from: "/people/$id" })
+  person = await fetchPerson(params.id)
+  <h1>{person.name}</h1>
+}
+rootRoute = createRootRoute({ component: Root })
+personRoute = createRoute({ getParentRoute: () => rootRoute, path: "/people/$id", component: Person })
+router = createRouter({ routeTree: rootRoute.addChildren([personRoute]) })
+component Shell(props: { router: any; title?: string }) {
+  { title, ...rest } = props
+  <RouterProvider {...rest} />
+}
+export default component App() {
+  <Shell router={router} />
 }
 ```

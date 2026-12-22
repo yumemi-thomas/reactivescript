@@ -1,0 +1,8 @@
+// accepted: a command returning a promise, called while the view computes (it runs on every recomputation)
+import { useThing } from "./thing.js"
+export default component App() {
+  source name := "a"
+  thing = useThing()
+  sent = thing.run(name)
+  <p>{name}</p>
+}

@@ -1,0 +1,23 @@
+setup timer                    1/1/0 1/1/0 0/1/1
+setup wrap                     1/1/0 1/1/0 0/1/1
+setup pair                     1/1/0 1/1/0 0/1/1
+view Auto                      1/1/0 1/1/0 0/1/1
+eff bound.on                   1/1/0 1/2/1 0/2/2
+hand bound.on                  DISPOSER_DROPPED
+eff box().bus.on               1/1/0 1/2/1 0/2/2
+hand box().bus.on              DISPOSER_DROPPED
+hand listen drop               CATCH_NOT_ON_AWAIT
+hand listen stmt               0/0/0 h1/1/0 1/1/0 1/1/0
+hand await listen              0/0/0 h1/1/0 1/1/0 1/1/0
+hand let s = await listen()    0/0/0 h1/1/0 1/1/0 1/1/0
+hand s = await listen; s()     0/0/0 h0/1/1 0/1/1 0/1/1
+eff listen()                   1/1/0 2/2/0 2/2/0
+eff timer()                    INSTANTIATION_NOT_BOUND
+eff let t = timer()            INSTANTIATION_NOT_BOUND
+eff wrap()                     INSTANTIATION_NOT_BOUND
+hand timer()                   INSTANTIATION_NOT_BOUND
+hand let t = timer(); t()      INSTANTIATION_NOT_BOUND
+setup timer early release      1/1/0 h0/1/1 0/1/1 0/1/1
+setup pair early               1/1/0 h0/1/1 0/1/1 0/1/1
+eff forEach timer              INSTANTIATION_NOT_BOUND
+setup timer unbound            INSTANTIATION_NOT_BOUND

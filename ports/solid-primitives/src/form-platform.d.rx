@@ -1,0 +1,8 @@
+export pure fn formData(entries: unknown[][]): FormData
+export pure fn has(object: object, key: string): boolean
+export pure fn fieldsOf(fields: import("./contracts/form/index.js").FieldsConfig, timing: string, submitted: () => boolean, create: Function): Record<string, import("./form-platform.js").Field> instantiates
+export pure fn validation(validators: unknown[], initial: unknown, value: Function, firstError: Function, status: Function): object instantiates
+export pure fn formRules<T>(values: () => T): { add: (...args: never[]) => void } instantiates
+export pure fn inputs(fields: object): Function instantiates
+export pure fn submitRef(submit: handler () => Promise<void>): (element: HTMLFormElement) => void instantiates
+export fn resetListener(element: HTMLElement, callback: handler () => void): VoidFunction | undefined

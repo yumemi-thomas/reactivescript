@@ -1,0 +1,15 @@
+// the intended form: awaited inside the action's try
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  action submit() {
+    try {
+      await save("a")
+      note := "saved"
+    } catch (e) {
+      note := e.message
+    }
+  }
+  <button onClick={() => { submit() }}>save</button>
+  <p>{note}</p>
+}

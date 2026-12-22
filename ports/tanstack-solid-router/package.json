@@ -1,0 +1,79 @@
+{
+  "name": "@rx-ports/tanstack-solid-router",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "rx-projection": "./dist/index.d.ts",
+      "types": "./dist/index.abi.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    },
+    "./ssr/server": {
+      "reactivescript": "./dist/ssr/server.d.rx",
+      "rx-projection": "./dist/ssr/server.d.ts",
+      "types": "./dist/ssr/server.abi.d.ts",
+      "browser": "./dist/browser/ssr/server.js",
+      "node": "./dist/server/ssr/server.js",
+      "default": "./dist/browser/ssr/server.js"
+    },
+    "./ssr/client": {
+      "reactivescript": "./dist/ssr/client.d.rx",
+      "rx-projection": "./dist/ssr/client.d.ts",
+      "types": "./dist/ssr/client.abi.d.ts",
+      "browser": "./dist/browser/ssr/client.js",
+      "node": "./dist/server/ssr/client.js",
+      "default": "./dist/browser/ssr/client.js"
+    },
+    "./api": {
+      "types": "./dist/api.d.ts",
+      "browser": "./dist/browser/api.js",
+      "node": "./dist/server/api.js",
+      "default": "./dist/browser/api.js"
+    }
+  },
+  "scripts": {
+    "build": "node ../../compiler/build-lib.mjs",
+    "test:upstream": "node test/link.mjs && node upstream.mjs",
+    "test:native": "node test/native.mjs",
+    "test:asset": "vitest run --config test/asset/vitest.config.mjs",
+    "test": "node test/link.mjs && node upstream.mjs && node test/native.mjs && node test/instances.mjs && npm run test:asset && node test/split.mjs && node test/catch-boundary.mjs",
+    "test:catch": "node test/catch-boundary.mjs",
+    "test:split": "node test/link.mjs && node test/split.mjs"
+  },
+  "dependencies": {
+    "@solid-primitives/refs": "1.1.0",
+    "@solidjs/meta": "0.29.4",
+    "@tanstack/history": "1.162.5",
+    "@tanstack/router-core": "1.171.39",
+    "isbot": "5.1.28",
+    "seroval": "1.9.3"
+  },
+  "peerDependencies": {
+    "@reactivescript/runtime": "0.3.1",
+    "@solidjs/signals": "2.0.6",
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
+  },
+  "devDependencies": {
+    "@solid-devtools/logger": "0.9.11",
+    "@solidjs/testing-library": "0.8.10",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@testing-library/jest-dom": "7.0.1",
+    "@types/jsdom": "28.0.0",
+    "combinate": "1.1.11",
+    "jsdom": "25.0.1",
+    "vite": "8.3.8",
+    "vitest": "5.0.4",
+    "zod": "4.5.4"
+  }
+}

@@ -1,0 +1,6 @@
+import { createServerPlugin } from "../relay"
+import type { RelayOptions } from "../relay"
+type Payload = import("../../contracts/analytics/types.js").AnyPayload
+
+export fn createSolidStartRelayPlugin(send: (payload: Payload) => Promise<unknown>, options?: RelayOptions) =>
+  createServerPlugin(send, { name: "solidstart", ...options })

@@ -1,0 +1,15 @@
+import { query, descriptor } from "./permission-platform.js"
+
+type Request = PermissionDescriptor | PermissionName | "microphone" | "camera"
+type State = PermissionState | "unknown"
+
+// Firefox can reject queries for media devices. Only observe requests that
+// the application itself makes, and only for the requested media kind.
+fn media(name: Request) => name === "camera" ? "video" : name === "microphone" ? "audio" : undefined
+fn fallback(name: Request, error: string) => error === "TypeError" ? media(name) : undefined
+export fn createPermission(name: Request) {
+  source state: State := "unknown"
+  action update(next: State) { state := next }
+  listener = query(descriptor(name), (error: string) => fallback(name, error), update)
+  state
+}

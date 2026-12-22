@@ -1,0 +1,67 @@
+import { ToggleGroup, ToggleGroupItem, Accordion, AccordionItem, AccordionHeader, AccordionTrigger, AccordionContent } from "@rx-ports/kobalte"
+
+export component Collections() {
+  source title := "first-header"
+  source visible := true
+  source values: string[] := ["first"]
+  source n := 0
+  source entry: string | null := null
+  source changes: string[] := []
+  source additional := false
+  source groupDisabled := false
+  <button id="before-group" type="button">Before</button>
+  <ToggleGroup id="pets" defaultValue="dog" disabled={groupDisabled}
+    onChange={next => { changes := xs => [...xs, next ?? "null"] }}>
+    <ToggleGroupItem value="cat">Cat</ToggleGroupItem>
+    <ToggleGroupItem value="dragon" disabled>Dragon</ToggleGroupItem>
+    {if additional { <ToggleGroupItem value="hamster">Hamster</ToggleGroupItem> }}
+    <ToggleGroupItem value="dog">Dog</ToggleGroupItem>
+  </ToggleGroup>
+  <button id="add" type="button" onClick={() => { additional := !additional }}>Add or remove</button>
+  <button id="lock" type="button" onClick={() => { groupDisabled := !groupDisabled }}>Lock</button>
+  <ToggleGroup id="multiple" multiple orientation="vertical" defaultValue={["a"]}
+      onChange={next => { changes := xs => [...xs, next.join("-")] }}>
+    <ToggleGroupItem value="a">A</ToggleGroupItem>
+    <ToggleGroupItem value="b">B</ToggleGroupItem>
+    <ToggleGroupItem value="c">C</ToggleGroupItem>
+  </ToggleGroup>
+  <ToggleGroup id="rtl" dir="rtl" value={entry} onChange={next => { entry := next }}>
+    <ToggleGroupItem value="left">Left</ToggleGroupItem>
+    <ToggleGroupItem value="middle">Middle</ToggleGroupItem>
+    <ToggleGroupItem value="right">Right</ToggleGroupItem>
+  </ToggleGroup>
+  <ToggleGroup id="immutable" value={null} onChange={next => { changes := xs => [...xs, next ?? "null"] }}>
+    <ToggleGroupItem value="fixed">Cannot change</ToggleGroupItem>
+  </ToggleGroup>
+  <span id="changes">{changes.join(",")}</span>
+  <Accordion id="faq" as="section" shouldFocusWrap={false} value={values}
+    onChange={next => { values := next; n := n + 1 }}>
+    <AccordionItem value="first" id="first">
+      <AccordionHeader as="h2">
+        {if visible { <AccordionTrigger id={title}>First</AccordionTrigger> }}
+      </AccordionHeader>
+      <AccordionContent id="answer" style={{ width: "90px", height: "26px" }}>Answer</AccordionContent>
+    </AccordionItem>
+    <AccordionItem value="off" disabled forceMount>
+      <AccordionHeader><AccordionTrigger>Unavailable</AccordionTrigger></AccordionHeader>
+      <AccordionContent>Hidden</AccordionContent>
+    </AccordionItem>
+    <AccordionItem value="last" id="last">
+      <AccordionHeader><AccordionTrigger>Last</AccordionTrigger></AccordionHeader>
+      <AccordionContent>Second answer</AccordionContent>
+    </AccordionItem>
+  </Accordion>
+  <button id="rename" onClick={() => { title := "new-title" }}>Rename</button>
+  <button id="hide" onClick={() => { visible := !visible }}>Hide trigger</button>
+  <span id="count">{n}</span>
+  <Accordion id="many" multiple defaultValue={["first"]}>
+    <AccordionItem value="first">
+      <AccordionTrigger>One</AccordionTrigger>
+      <AccordionContent>One answer</AccordionContent>
+    </AccordionItem>
+    <AccordionItem value="second">
+      <AccordionTrigger>Two</AccordionTrigger>
+      <AccordionContent>Two answer</AccordionContent>
+    </AccordionItem>
+  </Accordion>
+}

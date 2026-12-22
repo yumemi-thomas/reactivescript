@@ -1,0 +1,8 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before advice  unkeyed (p36)                                     ok | advice DRAFT_IDENTITY@13
+before quiet   key={cur.id}                                      ok 
+before quiet   for id in [cur.id]                                ok | advice DRAFT_IDENTITY@13
+before quiet   for id in [cur.id], nested div                    ok | advice DRAFT_IDENTITY@13
+before advice  for k in [cur] (a record: one object)             ok | advice DRAFT_IDENTITY@13
+before advice  for id in [cur.id] around another entity          ok | advice DRAFT_IDENTITY@13
+before advice  for id in [n] (an equation of the id: not followed, conservative) ok | advice DRAFT_IDENTITY@13

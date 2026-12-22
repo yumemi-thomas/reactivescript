@@ -1,0 +1,8 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after advice  unkeyed (p36)                                      ok | advice DRAFT_IDENTITY@13
+after quiet   key={cur.id}                                       ok 
+after quiet   for id in [cur.id]                                 ok 
+after quiet   for id in [cur.id], nested div                     ok 
+after advice  for k in [cur] (a record: one object)              ok | advice DRAFT_IDENTITY@13
+after advice  for id in [cur.id] around another entity           ok | advice DRAFT_IDENTITY@13
+after advice  for id in [n] (an equation of the id: not followed, conservative) ok | advice DRAFT_IDENTITY@13

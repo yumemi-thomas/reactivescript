@@ -1,0 +1,134 @@
+// The router's hooks (useRouter.tsx, useRouterState.tsx, useMatch.tsx, useParams.tsx, useSearch.tsx,
+// useLoaderData.tsx, useLoaderDeps.tsx, useRouteContext.ts, useLocation.tsx, useCanGoBack.ts, Matches.tsx's
+// useMatches family) at @tanstack/solid-router 2.0.0-rc.12. Each reads the router's stores through `read`, a
+// tracked Solid read, so a reader follows exactly the stores it reads.
+import { contextRouter, contextRouterUnless, nearestRouteId, nearestMatch, read, invariantFailed } from "./api.js"
+import { replaceEqualDeep } from "@tanstack/router-core"
+import type { AnyRouter, RegisteredRouter, ThrowConstraint, ThrowOrOptional, UseParamsResult, UseSearchResult, UseLoaderDataResult, UseLoaderDepsResult, UseRouteContextOptions, UseRouteContextResult } from "@tanstack/router-core"
+import type { UseRouterStateOptions, UseRouterStateResult } from "./upstream/useRouterState.js"
+import type { UseMatchOptions, UseMatchResult } from "./upstream/useMatch.js"
+import type { UseParamsOptions } from "./upstream/useParams.js"
+import type { UseSearchOptions } from "./upstream/useSearch.js"
+import type { UseLoaderDataOptions } from "./upstream/useLoaderData.js"
+import type { UseLoaderDepsOptions } from "./upstream/useLoaderDeps.js"
+import type { UseLocationBaseOptions, UseLocationResult } from "./upstream/useLocation.js"
+import type { UseMatchesBaseOptions, UseMatchesResult } from "./upstream/Matches.js"
+
+// Each hook states upstream's signature (its declarations at the pin) as an overload (OV-1), with the result an RX
+// instantiating fn's call has: the value, which JavaScript reads through the accessor the module ABI answers.
+
+export fn useRouter<TRouter extends AnyRouter = RegisteredRouter>(opts?: { warn?: boolean }): TRouter
+export fn useRouter(opts?: { warn?: boolean }) {
+  router = contextRouter(opts?.warn ?? true)
+  router
+}
+
+// A selection keeps its previous value's identity where nothing in it changed (router-core's structural sharing).
+fn share(prev: any, next: any): any => prev === undefined ? next : replaceEqualDeep(prev, next)
+
+export fn useRouterState<TRouter extends AnyRouter = RegisteredRouter, TSelected = unknown>(ref opts?: UseRouterStateOptions<TRouter, TSelected>): UseRouterStateResult<TRouter, TSelected>
+export fn useRouterState(ref opts?: { router?: any; select?: (state: any) => any }): any {
+  // read only where no router is given, so a call that gives one needs no <RouterProvider> (MO-12e: the signature says
+  // `uses(router unless opts.router)`)
+  fromContext = contextRouterUnless(peek(opts?.router))
+  router = opts?.router ?? fromContext
+  state = read(router.stores.__store)
+  selected = opts?.select ? share(pre selected -> undefined, opts.select(state)) : state
+  selected
+}
+
+export fn useMatch<TRouter extends AnyRouter = RegisteredRouter, const TFrom extends string | undefined = undefined, TStrict extends boolean = true, TThrow extends boolean = true, TSelected = unknown>(ref opts: UseMatchOptions<TRouter, TFrom, TStrict, ThrowConstraint<TStrict, TThrow>, TSelected>): ThrowOrOptional<UseMatchResult<TRouter, TFrom, TStrict, TSelected>, TThrow>
+export fn useMatch(ref opts: { from?: string; strict?: boolean; shouldThrow?: boolean; select?: (match: any) => any }): any {
+  m = matchOf(opts)
+  m
+}
+
+// useMatch, called by the hooks below with options its public signature does not type (upstream casts them)
+fn matchOf(ref opts: { from?: string; strict?: boolean; shouldThrow?: boolean; select?: (match: any) => any }): any {
+  router = contextRouter(true)
+  match = opts.from ? read(router.stores.getMatchStore(opts.from)) : nearestMatch()
+  missing = match === undefined && (opts.shouldThrow ?? true)
+  selected = match === undefined ? undefined : share(pre selected -> undefined, opts.select ? opts.select(match) : match)
+  // upstream throws from an effect, so the nearest error boundary takes the missing match whether or not it is read
+  effect (missing, opts.from) {
+    if ($0) { invariantFailed($1 ? `Could not find an active match from "${$1}"` : "Could not find a nearest match!") }
+  }
+  selected
+}
+
+fn selected(select: ((value: any) => any) | undefined, value: any): any => select ? select(value) : value
+
+export fn useParams<TRouter extends AnyRouter = RegisteredRouter, const TFrom extends string | undefined = undefined, TStrict extends boolean = true, TThrow extends boolean = true, TSelected = unknown>(ref opts: UseParamsOptions<TRouter, TFrom, TStrict, ThrowConstraint<TStrict, TThrow>, TSelected>): ThrowOrOptional<UseParamsResult<TRouter, TFrom, TStrict, TSelected>, TThrow>
+export fn useParams(ref opts: { from?: string; strict?: boolean; shouldThrow?: boolean; select?: (params: any) => any }): any {
+  m = matchOf({ from: opts.from, strict: opts.strict, shouldThrow: opts.shouldThrow,
+    select: (match) => selected(opts.select, opts.strict === false ? match.params : match._strictParams) })
+  m
+}
+
+export fn useSearch<TRouter extends AnyRouter = RegisteredRouter, const TFrom extends string | undefined = undefined, TStrict extends boolean = true, TThrow extends boolean = true, TSelected = unknown>(ref opts: UseSearchOptions<TRouter, TFrom, TStrict, ThrowConstraint<TStrict, TThrow>, TSelected>): ThrowOrOptional<UseSearchResult<TRouter, TFrom, TStrict, TSelected>, TThrow>
+export fn useSearch(ref opts: { from?: string; strict?: boolean; shouldThrow?: boolean; select?: (search: any) => any }): any {
+  m = matchOf({ from: opts.from, strict: opts.strict, shouldThrow: opts.shouldThrow, select: (match) => selected(opts.select, match.search) })
+  m
+}
+
+export fn useLoaderData<TRouter extends AnyRouter = RegisteredRouter, const TFrom extends string | undefined = undefined, TStrict extends boolean = true, TSelected = unknown>(ref opts: UseLoaderDataOptions<TRouter, TFrom, TStrict, TSelected>): UseLoaderDataResult<TRouter, TFrom, TStrict, TSelected>
+export fn useLoaderData(ref opts: { from?: string; strict?: boolean; select?: (data: any) => any }): any {
+  m = matchOf({ from: opts.from, strict: opts.strict, select: (match) => selected(opts.select, match.loaderData) })
+  m
+}
+
+export fn useLoaderDeps<TRouter extends AnyRouter = RegisteredRouter, const TFrom extends string | undefined = undefined, TSelected = unknown>(ref opts: UseLoaderDepsOptions<TRouter, TFrom, TSelected>): UseLoaderDepsResult<TRouter, TFrom, TSelected>
+export fn useLoaderDeps(ref opts: { from?: string; strict?: boolean; shouldThrow?: boolean; select?: (deps: any) => any }): any {
+  m = matchOf({ from: opts.from, strict: opts.strict, shouldThrow: opts.shouldThrow, select: (match) => selected(opts.select, match.loaderDeps) })
+  m
+}
+
+export fn useRouteContext<TRouter extends AnyRouter = RegisteredRouter, const TFrom extends string | undefined = undefined, TStrict extends boolean = true, TSelected = unknown>(ref opts: UseRouteContextOptions<TRouter, TFrom, TStrict, TSelected>): UseRouteContextResult<TRouter, TFrom, TStrict, TSelected>
+export fn useRouteContext(ref opts: { from?: string; strict?: boolean; shouldThrow?: boolean; select?: (context: any) => any }): any {
+  m = matchOf({ from: opts.from, strict: opts.strict, shouldThrow: opts.shouldThrow, select: (match) => selected(opts.select, match.context) })
+  m
+}
+
+export fn useLocation<TRouter extends AnyRouter = RegisteredRouter, TSelected = unknown>(ref opts?: UseLocationBaseOptions<TRouter, TSelected>): UseLocationResult<TRouter, TSelected>
+export fn useLocation(ref opts?: { select?: (location: any) => any }): any {
+  router = contextRouter(true)
+  location = read(router.stores.location)
+  chosen = opts?.select ? share(pre chosen -> undefined, opts.select(location)) : location
+  chosen
+}
+
+export fn useCanGoBack(): boolean {
+  router = contextRouter(true)
+  can = read(router.stores.location).state.__TSR_index !== 0
+  can
+}
+
+export fn useMatches<TRouter extends AnyRouter = RegisteredRouter, TSelected = unknown>(ref opts?: UseMatchesBaseOptions<TRouter, TSelected>): UseMatchesResult<TRouter, TSelected>
+export fn useMatches(ref opts?: { select?: (matches: any[]) => any }): any {
+  m = matchesOf(opts)
+  m
+}
+
+fn matchesOf(ref opts?: { select?: (matches: any[]) => any }): any {
+  router = contextRouter(true)
+  matches = read(router.stores.matches)
+  chosen = share(pre chosen -> undefined, selected(opts?.select, matches))
+  chosen
+}
+
+fn before(matches: any[], routeId: string | undefined): any[] => matches.slice(0, matches.findIndex((d) => d.routeId === routeId))
+fn after(matches: any[], routeId: string | undefined): any[] => matches.slice(matches.findIndex((d) => d.routeId === routeId) + 1)
+
+export fn useParentMatches<TRouter extends AnyRouter = RegisteredRouter, TSelected = unknown>(ref opts?: UseMatchesBaseOptions<TRouter, TSelected>): UseMatchesResult<TRouter, TSelected>
+export fn useParentMatches(ref opts?: { select?: (matches: any[]) => any }): any {
+  routeId = nearestRouteId()
+  m = matchesOf({ select: (matches) => selected(opts?.select, before(matches, routeId)) })
+  m
+}
+
+export fn useChildMatches<TRouter extends AnyRouter = RegisteredRouter, TSelected = unknown>(ref opts?: UseMatchesBaseOptions<TRouter, TSelected>): UseMatchesResult<TRouter, TSelected>
+export fn useChildMatches(ref opts?: { select?: (matches: any[]) => any }): any {
+  routeId = nearestRouteId()
+  m = matchesOf({ select: (matches) => selected(opts?.select, after(matches, routeId)) })
+  m
+}

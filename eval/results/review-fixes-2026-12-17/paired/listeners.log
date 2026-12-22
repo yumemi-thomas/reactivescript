@@ -1,0 +1,13 @@
+@rx-ports/solid-primitives built 110 modules (1253 files)
+base [ { open: 1, closed: 0 }, { open: 1, closed: 0 } ]
+p01 [ { open: 1, closed: 0 }, { open: 1, closed: 0 } ]
+p01-copy [ { open: 1, closed: 0 }, { open: 1, closed: 0 } ]
+p02 [ { open: 1, closed: 0 }, { open: 1, closed: 0 } ]
+p03 refused
+p03-copy refused
+base flash timers armed, pending, fired [ 1, 0, 0 ]
+p12 flash timers armed, pending, fired [ 1, 0, 0 ]
+base { ticksAtUnmount: 0, ticksAfterUnmount: 0 }
+p40 { ticksAtUnmount: 1, ticksAfterUnmount: 0 }
+conditional { ticksAtUnmount: 1, ticksAfterUnmount: 0 }
+cleanup { ticksAtUnmount: 1, ticksAfterUnmount: 0 }

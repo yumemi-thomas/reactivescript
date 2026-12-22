@@ -1,0 +1,510 @@
+
+> @reactivescript/language-server@0.3.1 test
+> node test/run.js && node test/incremental.js && node test/tsc.js && node test/watch.js && node test/split.js && node test/declare.js && node test/evidence.js && node test/generate.js && node test/draft-policy.js && node test/verify.js && node test/overlay.js && node test/static.js && node test/package-binding.js && node test/lifecycle.js
+
+hover
+  ✓ a source's type: `cart` is Line[]
+{
+  jsonrpc: '2.0',
+  method: 'textDocument/publishDiagnostics',
+  params: {
+    uri: 'file:///Users/thomas/dev/reactivescript/tooling/rx-language-server/.test/shop/cart.rx',
+    diagnostics: [ [Object] ],
+    version: 1
+  }
+}
+  ✓ an equation's type: `subtotal` is number
+  ✓ a function: `qtyOf(id: number): number`
+go to definition
+textDocument.definition.linkSupport is not supported by the client but could be used by the server.
+  ✓ `products` goes to catalog.rx
+  ✓ `qtyOf` goes to its declaration on line 13
+references and rename
+  ✓ `count` is referenced in cart.rx and beyond
+completion while typing
+textDocument.completion.completionItem.insertReplaceSupport is not supported by the client but could be used by the server.
+  ✓ after `cart.`: array members (`reduce`, `length`)
+  ✓ in an expression: names in scope (`cart`, `count`, `qtyOf`)
+{
+  jsonrpc: '2.0',
+  method: 'textDocument/publishDiagnostics',
+  params: {
+    uri: 'file:///Users/thomas/dev/reactivescript/tooling/rx-language-server/.test/shop/cart.rx',
+    diagnostics: [ [Object], [Object] ],
+    version: 2
+  }
+}
+  ✓ action advice is informational and points to the guess
+  ✓ a plain write clears the advice
+  ✓ a write before the `await` of a declared action gets advice on the write
+  ✓ `onFlush` clears it
+diagnostics
+  ✓ a half-typed line is a parse error on that line (07)
+  ✓ a type error (`string := 42`) is TypeScript's, on the `42`
+  ✓ an undeclared name is the crate's diagnostic, with its rule
+views
+  ✓ a component's tag hovers as its function (`<Row>`)
+  ✓ `<Row>` goes to ui.rx
+  ✓ a prop hovers with its type (`product: Product`)
+  ✓ in markup, after `props.product.`: Product's fields
+  ✓ an attribute hovers as Solid's JSX type
+reactive semantics
+  ✓ action hover keeps the type and explains the invocation restriction
+  ✓ component hover names required contexts
+  ✓ local state has ownership information
+  ✓ definition follows a barrel to the installed .d.rx
+  ✓ the package action is rejected in the view
+  ✓ an unsaved change in another file updates the reactive hover
+  ✓ the unchanged view loses the stale action diagnostic
+  ✓ the diagnostic traces the barrel and package
+[volar-service-typescript] The language client lacks support for the command/edit properties in the resolve code action. Therefore, the code action resolve is pre-calculated.
+textDocument.codeAction.disabledSupport is not supported by the client but could be used by the server.
+  ✓ fix wraps only the offending call, preserving UTF-16 offsets
+  ✓ applying the quick fix clears the error
+  ✓ two handlers on one line underline only their own calls after an emoji
+  ✓ a multiline barrel points to the alias token
+  ✓ a fix excludes the neighboring handler with the same diagnostic code
+  ✓ identical calls on one line are two diagnostics at their own ranges
+  ✓ identical call 1: one fix, paired with its own diagnostic
+  ✓ identical call 2: one fix, paired with its own diagnostic
+  ✓ fixing the second call leaves the first one's diagnostic, still paired with a fix
+  ✓ fixing the first call too clears both
+  ✓ a misspelled installed export is underlined on its own line
+  ✓ the package fix retains the existing local alias
+  ✓ the repaired import resolves without a caller edit
+
+41 pass, 0 fail
+✓ editing a dependency updates an unchanged importer through its barrel
+✓ private edits stop at a stable signature, unsaved effects propagate, cold checks agree
+✓ compiler exposes semantic sites and traces to original declarations
+✓ new private lines and unrelated exports refresh locations without invalidating callers
+✓ a dependency past the analysis limit is refused in its importer, incrementally as cold
+✓ a conditional handler reports the error without proposing a partial rewrite
+✓ changing a JS declaration updates an unchanged client
+✓ creating and removing a higher-priority file invalidates resolution
+✓ package exports redirect the checker and definition together
+✓ navigation follows installed signature origins and tracks line moves
+✓ advice survives cache hits and updates when a declaration or dependency changes
+✓ the snapshot check distinguishes sibling properties and clears on an input edit
+✓ named method edits invalidate an unchanged async wrapper and barrel consumer
+✓ recursive generic edits invalidate an unchanged async wrapper and barrel consumer
+✓ editing a bound argument invalidates an unchanged barrel consumer
+✓ package scope changes and platform blocks update diagnostics and declaration lookup
+✓ import fixes follow current exports on cache hits and omit ambiguous matches
+✓ standalone files retain diagnostics with no writable project cache
+  ✓ the shop passes
+  ✓ a type error fails, on the .rx line
+  ✓ a parse error fails (no projection, so TypeScript alone would pass it)
+  ✓ a prop typed "status: pending review" takes "status: pending review"
+  ✓ ...and not "status: review"
+  ✓ a prop typed "x: fails(Error) y" takes "x: fails(Error) y"
+  ✓ ...and not "x: y"
+  ✓ a checker error fails, with its rule
+  ✓ a .d.rx that disagrees with its module's types fails, on the declaration's line (TY-6)
+  ✓ a comment with an apostrophe inside a record type is no part of it: the declaration agrees (TY-6)
+  ✓ ...and a real disagreement after such a comment is still a mismatch
+  ✓ a .d.rx pinned to a version range the installed package is outside fails (MO-8f)
+  ✓ a pin the installed package satisfies passes
+  ✓ a range's comparators all hold, as npm's: >=1.0.0 <2.0.0 refuses typescript 6 (MO-8f)
+  ✓ a range npm cannot read is reported, not taken to hold
+  ✓ prereleases compare as npm's: 2.0.0-rc.10 satisfies >=2.0.0-rc.2, not ^2.0.0
+  ✓ a .d.rx the tsconfig names, with no .rx module beside it, is checked too (TY-6)
+  ✓ strict: a row nothing verified is refused (UNVERIFIED_ROW)
+  ✓ strict: a tsconfig named with -p sets it, run from another folder (UNVERIFIED_ROW)
+  ✓ ...and -p naming its folder
+  ✓ strict: set in a tsconfig this one extends (UNVERIFIED_ROW)
+  ✓ ...and the tsconfig's own setting overrides its base's
+  ✓ strict: a row marked trusted passes
+  ✓ rx-types: a JS-only package and a typed one, declared by the project, pass (MO-8k)
+  ✓ rx-types: a package with no types of its own is typed by its rx-types declaration (TS2345 on the .rx)
+  ✓ rx-types: a declaration that disagrees with the package's own types fails, on its line (TY-6)
+  ✓ a .mjs and a .cjs module typed by the .d.rx beside them pass (no TS7016: lib.d.mts, old.d.cts, TY-4b)
+  ✓ ...and are typed by it (TS2345 on the .rx, for each)
+  ✓ old.cjs.d.rx and view.jsx.d.rx declare ./old.cjs and ./view.jsx (no TS7016)
+  ✓ ...and type them (TS2345 on the .rx, for each)
+  ✓ old.cjs.d.rx wins over old.d.rx beside it
+  ✓ the boundary check and rx-verify pair them alike (old.cjs.d.rx ↔ old.cjs, view.jsx.d.rx ↔ view.jsx, old.d.rx declares nothing then)
+  ✓ a module's declaration names are the crate's, in its order (declaration_names)
+  ✓ with no declaration, ./calc.tsx is io: called in reactive scope it is refused (R-io-4)
+  ✓ calc.d.rx declares ./calc.tsx for the checker, as it does for the tooling
+  ✓ calc.tsx.d.rx, the file's whole name, wins over calc.d.rx for both
+  ✓ two .rx modules that import each other: per module, the write fails
+  ✓ ...and two that import each other with nothing else wrong fail per module too (MODULE_CYCLE on each, at its import)
+  ✓ ...and --rx-whole-program checks them too, from a cycle's root (no entry is imported by none)
+  ✓ an imported declaration in another folder is pinned (DECLARATION_VERSION, MO-8f)
+  ✓ ...held to strict mode (UNVERIFIED_ROW, MO-8j)
+  ✓ ...and checked against the types its import resolves to (DECLARATION_MISMATCH, TY-6)
+  ✓ an unimported declaration beside the entry is not checked (no UNVERIFIED_ROW, no DECLARATION_VERSION)
+  ✓ ...until the tsconfig names it, to audit it
+  ✓ the README's entry type-checks (the projection's default is the app's main)
+  ✓ so does the server's (`app.stream(main(app), sink)`)
+  ✓ the default is typed: mounting `main` uncalled fails
+  ✓ a .d.rx in include passes
+  ✓ strict: a compiler-printed signature the tsconfig names is not read as a JS declaration; the JS one beside it is still UNVERIFIED_ROW
+  ✓ control: a check that throws fails the run (exit 70, said: apart from tsc's own 2), never exit 0
+
+50 passed, 0 failed
+  ✓ fallback: one timer for every check
+  ✓ fallback: a tick runs at most perTick checks, in turn
+  ✓ fallback: a check that throws is said once, and kept
+  ✓ fallback: the timer stops when the last check is removed, and starts again for a new one
+  ✓ scan: a listing has every name, past 4000 (4020 beside 3 folders of 1000)
+  ✓ scan: a round over the tree is read a bounded part per call (several calls of at most 1000 names and a folder)
+  ✓ scan: zbad.rx, made untold beside 4020 names (and one in a subfolder), is found within two rounds (4 checks)
+  ✓ scan: removing its check stops the timer; nothing else is held
+  ✓ scan: a folder gone answers null, not a stale round
+  ✓ the first build of a clean program reports nothing (Found 0 errors)
+  ✓ a parse error made while watching is reported (no projection, so TypeScript alone passes it), and counted
+  ✓ ...and its fix clears it without a restart (Found 0 errors)
+  ✓ a checker error is reported with its rule, and counted
+  ✓ ...and stays while another module changes (main.rx itself unchanged)
+  ✓ a module added while watching is checked (its parse error reported)
+  ✓ ...and deleting it removes its report (Found 0 errors)
+  ✓ a .d.rx edited to disagree with its module's types is reported (TY-6), and counted
+  ✓ ...and its fix clears it
+  ✓ a declaration pinned outside the installed version is reported (MO-8f)
+  ✓ a module reached only by an import, clean, reports nothing
+  ✓ ...edited to fail to parse, is reported on its own file
+  ✓ ...and stays reported when only its importer changes (TypeScript reuses it unchanged)
+  ✓ ...and leaves when nothing imports it any more (the file itself still there)
+  ✓ a TypeScript error and a crate error together: both reported, tsc's count is their sum
+  ✓ ...and both fixed, Found 0 errors
+  ✓ TY-4b: a JS module typed by its .d.rx passes
+  ✓ ...the .d.rx (outside include) edited while watching: tsc rebuilds, with its new types (TS2345 on the .rx)
+  ✓ ...edited back: the error leaves (every edit, not only the first)
+  ✓ ...saved as an editor saves (a new file renamed over it)
+  ✓ ...back to numbers: 0 errors
+  ✓ ...kit.mjs.d.rx (strings) created over kit.d.rx (numbers): it takes over (TS2345)
+  ✓ ...and its edits are followed (back to 0)
+  ✓ ...and again (TS2345)
+  ✓ ...a real kit.d.mts (numbers) written over the stand-in: it wins (no TypeScript error; TY-6 holds kit.mjs.d.rx to it)
+  ✓ ...and its edits are followed (TS2345)
+  ✓ a JS module with no types and no .d.rx: untyped (no TypeScript error; io by default), as one-shot
+  ✓ ...its .d.rx created while watching types it at once (TS2345), as one-shot does
+  ✓ control: an unrelated .d.rx created changes nothing (TS2345 stays, nothing else)
+  ✓ ...deleted: untyped again (no TypeScript error), as one-shot
+  ✓ ...made again: TS2345 again
+  ✓ ...replaced by rename with passing types: 0 errors, as one-shot
+  ✓ ...deleted, then created by rename: TS2345, as one-shot
+  ✓ own types + trusted pure .d.rx, strict: 0 errors, as one-shot
+  ✓ ...the row made io while watching: the crate's checker reports it on main.rx (no TypeScript change), as one-shot
+  ✓ ...and back: 0 errors
+  ✓ strict: `trusted` dropped while watching: UNVERIFIED_ROW, as one-shot
+  ✓ strict: a record written beside it re-runs the report (still unverified: an empty record), as one-shot
+  ✓ TY-6: the .d.rx made to disagree with lib.d.ts: DECLARATION_MISMATCH, as one-shot
+  ✓ ...replaced by rename with the clean row: 0 errors
+  ✓ control: an unrelated file beside it starts no report
+  ✓ a record naming a local dependency re-runs the report, as one-shot
+  ✓ ...an edit to that dependency re-runs the report, as one-shot
+  ✓ ...an edit to lib.browser.mjs (its browser probe) re-runs the report, as one-shot
+  ✓ host.ts root importing main.rx: as one-shot
+  ✓ ...the own-typed lib's row made io (report only): main.rx still checked, as one-shot
+  ✓ ...and on the next report-only run too
+  ✓ ...then a tsc rebuild on host.ts alone: main.rx still checked, as one-shot
+  ✓ installed package: clean, as one-shot
+  ✓ ...its dist/index.d.rx gains drops(["onClick"]) while watching: REJECTION_DROPPED on main.rx, as one-shot
+  ✓ ...stays across a TypeScript rebuild of the app
+  ✓ ...the drop removed after that rebuild: cleared (0 errors), as one-shot
+  ✓ ...and added again: reported again
+  ✓ installed package over a JS declaration: clean, as one-shot
+  ✓ ...the JS package's declaration drops `handler`, then main.rx is edited: STALE_PACKAGE, as one-shot
+  ✓ ...the declaration says it again (a comment added): cleared, as one-shot
+  ✓ events lost: the first build is clean
+  ✓ events lost: a .d.rx edit is still found (the shared check), tsc rebuilds with its types (TS2345)
+  ✓ events lost: a module added in include's folder becomes a root (its parse error reported)
+  ✓ ...and its deletion is found too (only main.rx's error left)
+  ✓ events lost: a module added beside 4020 other names is found too (its parse error reported)
+  ✓ ...and its deletion
+
+71 passed, 0 failed
+  ✓ each value read without a run-time binding is reported (direct, through `export *` and `export * as ns` barrels, two barrels deep, namespace members, await import() and import =, an aliased re-export and its use), and nothing else
+  ✓ a transitive report names the file it reaches the split package through
+  ✓ the host file the tsconfig does not name, imported from an .rx module, is checked
+  ✓ a .js file TypeScript does not check (checkJs: false) and the valid forms are not reported
+  ✓ ...the same .js file under checkJs is (TS2339)
+  ✓ --verbatimModuleSyntax on the command line is the program's: the named value imports themselves (TS1485), an alias used only as a type included (verbatim keeps the import)
+  ✓ ...and without the flag, none of them
+  ✓ a value re-export of a split name is reported (TS1448), with no isolatedModules note when the command line sets it
+  ✓ ...and without it, said so
+  ✓ a program of valid consumers passes
+  ✓ an ordinary type error in a host file that reaches a split package is tsc's alone (not repeated as G9)
+  ✓ an unused named import of a split name in a checked .js file is reported (the ABI's explicit `export type { area }`), not in // @ts-nocheck JS, not in TypeScript (erased)
+  ✓ ...which Node indeed fails to link
+  ✓ ...and not when TypeScript does not check the file (checkJs: false)
+  ✓ ...under --verbatimModuleSyntax once (TypeScript's own TS1485), with the TypeScript file's imports now its too
+  ✓ a re-export under --verbatimModuleSyntax carries no isolatedModules note
+  ✓ --watch: the first build reports the split host errors (a TypeScript file's value read, a checked .js file's unused import)
+  ✓ --watch: after the fix, the rebuild reports none, without a restart
+
+18 passed, 0 failed
+  ✓ an Error subclass is an error
+  ✓ a DOM mount target retains its ShadowRoot alternative
+  ✓ an accessor parameter and result are ref
+  ✓ a replacement updater retains the return type that a void callback would discard
+  ✓ a tuple keeps its ref part and its setter (instantiates is inferred from the ref)
+  ✓ a plain result gets no store TODO
+  ✓ a hook instantiates, is io until a person writes `pure` (a TODO suggests it), with a TODO for its context
+  ✓ a component's JSX children are a View
+  ✓ a function-typed children prop is a render prop (MO-11k)
+  ✓ async functions returned directly and in tuples stay callable
+  ✓ a promise keeps the commands on a private result type
+  ✓ a promise callback stays callable and the generic result stays async
+  ✓ a nested callback retains its promise result
+  ✓ a callback parameter is a function type; an optional one keeps its `?` (MO-8e)
+  ✓ a function type is drafted pure, with `handler` suggested for one named like an event (MO-10g)
+  ✓ a component's on… prop is drafted pure too, with `handler` only suggested (MO-10g)
+  ✓ running: the exported context is named from its export
+  ✓ running: a hook that throws with no provider uses it
+  ✓ running: a provider that lets it run provides it
+  ✓ running: a hook that reads its context only when its result is read uses it too
+  ✓ running: a hook that throws under every context gets no invented one
+  ✓ running: a hook that never throws keeps a TODO, not a claim
+  ✓ a compound root is a component that provides its parts' context (MO-11q, by running)
+  ✓ its parts are dotted members that use it (MO-11q, by running)
+  ✓ the same part exported by its own name gets the same rows; a prop a .d.rx cannot name (`aria-label`) is left out
+  ✓ a value is declared a value (MO-8g)
+  ✓ a .jsx module runs compiled; its hook's context is named after the hook
+  ✓ --context names it
+  ✓ running: a hook that warns with no provider uses the context it warns about
+  ✓ the draft parses and passes rx-tsc against the module's own types (TY-6)
+  ✓ an untyped local JS module is drafted with full signatures, not overlays (no TypeScript declarations to overlay)
+  ✓ ...and rx-tsc accepts the program with it (no TS7016, no DECLARATION_MISMATCH)
+  ✓ control: an overlay row over the same untyped module is refused (DECLARATION_MISMATCH) and the import is untyped (TS7016)
+  ✓ redraft: the first draft covers what the app imports (track), not label
+  ✓ control: the app's new import against the stale draft is NOT_EXPORTED, naming `rx-declare ./api.js --out api.d.rx` and not the removal of the `//@ generated` line
+  ✓ redraft: running it again drafts label too, still a draft (`//@ generated`), and the refusal is gone
+  ✓ control: --app by the real path scopes the draft to what main.rx and pages/page.rx import (track, label; not unused)
+  ✓ --app naming the folder through a link scopes the draft alike
+  ✓ --app naming the entry through a link follows its import of pages/page.rx and keeps label
+  ✓ run from the linked folder with a linked entry, the draft is scoped alike
+  ✓ an exports pattern resolves (./* and the longer ./menu/*), as the crate's packageDeclaration does
+
+41 passed, 0 failed
+62 passed, 0 failed
+  ✓ follow extensionless imports and re-exports to their package
+  ✓ an unsaved entry named through a link imports what the editor holds, not the disk
+  ✓ a new unsaved file named through a link is read from the editor
+  ✓ without a declaration, the component is unknown, and the message names rx-types and rx-declare
+  ✓ RX_GENERATE=0 drafts nothing
+  ✓ missing and blocked native targets cannot acquire JS drafts
+  ✓ a draft holds the rows for the names the program imports, and its covers line names them
+  ✓ a new import the draft does not cover redrafts it at once, with the new row (no stale, incomplete draft is read)
+  ✓ ...and a program importing fewer names keeps it: names another program needs are not drafted away
+  ✓ a name the package does not export is covered once (the compiler reports it), not redrafted on every run
+  ✓ an import clause the scanner cannot read drafts the whole module (`//@ covers *`), never a guess at its names
+  ✓ ...which then covers any later import
+  ✓ a typed package is drafted into node_modules/.rx-types
+  ✓ a row the notation cannot say is left out, the rest kept
+  ✓ a package with no types is not drafted
+  ✓ an import for effect (a stylesheet) is not a package
+  ✓ the crate reads the generated declaration (MO-8k): the program checks
+  ✓ kept while the installed version stands
+  ✓ redraft a cached void updater when the host uses its replacement
+  ✓ redone when the package's types change at the same version
+  ✓ no trial or half-written file is left beside the draft
+  ✓ redone when a file the package's types re-export changes
+  ✓ and kept while they stand
+  ✓ an import that climbs out of its package gets no draft, and nothing is written outside .rx-types
+  ✓ redone when the installed version moves
+  ✓ a draft from an earlier drafting rule is redone, though the version stands
+  ✓ ...and the redrafted file is kept on the next run
+  ✓ an outdated draft that cannot be redone is removed: the import is undeclared again, not read with its old `pure`
+  ✓ ...as is a current one whose package's types are then gone: what it was drafted from changed
+  ✓ a project declaration (rx-types/) comes first: nothing is drafted
+  ✓ a specifier two siblings resolve to two installed copies is drafted for each (MO-8l)
+  ✓ ...and each is current on the next run
+  ✓ the Vite plugin drafts the declaration, then compiles against it
+  ✓ rx({ generate: false }) drafts nothing, and the import is unknown
+  ✓ RX_TYPECHECK=1 with no tsconfig.json fails the build (TY-1d)
+  ✓ a production build with no tsconfig.json only warns
+  ✓ a production build of a TypeScript project with no language server fails (TY-1d)
+  ✓ RX_TYPECHECK=0 builds without the check
+  ✓ a rebuild in the same process is type-checked again: an edit that breaks a type fails it, the fix builds (TY-1d)
+  ✓ a declaration that appears, or changes, re-checks the program in the same plugin, and is watched
+  ✓ by default a build checks per module: a peek of a prop is refused (E-5a)
+  ✓ rx({ wholeProgram: true }): nothing writes n, so the peek is accepted
+  ✓ ...unless a JS file imports show.rx with ?rx-lib: JS applies Show, so the peek is refused
+  ✓ ...however the import is spelled (more parameters, backticks, require, a .cts or .vue file)
+  ✓ ...and an import of the file that is not ?rx-lib is not a host
+  ✓ an aliased ?rx-lib import the plugin cannot resolve is not counted, and the build says so
+  ✓ with the alias Vite is given (rx({ alias })), @/show.rx is show.rx: the peek is refused (E-5a)
+  ✓ ...and with Vite's { find, replacement } form
+  ✓ context.resolve (Vite's resolver) names @/show.rx: the peek is refused, with no alias option
+  ✓ ...an import Vite does not resolve falls back to the alias option
+  ✓ another configuration resolving @ elsewhere does not decide this one's hosts (a resolution cache per plugin)
+  ✓ ...and without wholeProgram the resolver is not asked, and the compile stays synchronous
+  ✓ a project opened through a symlink: the host is still the module the checker sees, and the peek is refused
+  ✓ a host in a linked folder below the root is found: the peek is refused
+  ✓ ...and with Vite naming the real paths (context.resolve)
+  ✓ show.rx a file link, the host naming its target: the same module, refused
+  ✓ ...and through tsconfig.json's paths
+  ✓ the same plugin re-checks when a JS file starts, then stops, importing a module with ?rx-lib
+
+58 passed, 0 failed
+ok   rx-declare's local draft says it is a draft (`//@ generated ./api.js (rx-declare)`)
+ok   ...and counts the fn's undecided io as an open decision (a TODO naming track)
+ok   rxc check: refused by default (IO_IN_REACTIVE), naming the draft and the question
+ok   rx-tsc: refused by default
+ok   rx-tsc a second time (its analyses cached): the same refusal
+ok   rxc check --drafts=advice: accepted, the advice printed and counted on the result line
+ok   rxc check under package.json `drafts: "advice"`: accepted, naming that file
+ok   ...and --drafts=refuse overrides it
+ok   rx-tsc under `drafts: "advice"`: passes, every accepted refusal printed as a warning, and counted
+ok   rx-tsc --rx-strict: the draft's row is refused (UNDECIDED_ROW), and the accepted advice is an error
+ok   rx-verify --record writes a record (it checks that the export exists)
+ok   rx-tsc --rx-strict after the record: still refused (the review's bypass)
+ok   ...and under --rx-static (a static proof does not decide it either)
+ok   a draft's row marked `trusted`, its header kept: still refused
+ok   the header removed, its TODO left: the row the TODO names is refused under strict (UNDECIDED_ROW)
+ok   ...and not a draft any more: its io is a person's, refused without naming a draft
+ok   ...which `drafts: "advice"` does not reach (it covers drafts only)
+ok   decided (`pure fn`, no TODO, no header) and recorded: strict asks for what running could not check (UNVERIFIED_ROW)
+ok   ...and passes once a reviewer marks it `trusted` (no longer a draft, so the word counts)
+ok   a forged `//@ generated` line loosens nothing by default (IO_IN_REACTIVE)
+ok   ...and under strict it is refused, `trusted` or not (UNDECIDED_ROW)
+ok   a forged signature header on a consumed JS declaration: still checked (DECLARATION_MISMATCH)
+ok   a module signature the tsconfig names (signature grammar): not checked as a JS declaration
+ok   ...but a named JS declaration with the forged header is (DECLARATION_MISMATCH)
+ok   an installed package's MO-8l draft: written, and refused by default (IO_IN_REACTIVE naming it)
+ok   ...and its rows refused under strict (UNDECIDED_ROW)
+ok   ...a second run reads the current draft (kept, not redrafted) and refuses alike
+
+all passed
+  ✓ a hook that throws with no provider holds its uses(…)
+  ✓ a hook that does not is a mismatch
+  ✓ an export the module lacks is a mismatch
+  ✓ an error class is checked to be an Error subclass
+  ✓ a probe's fields: a held, failing field read as declared
+  ✓ a probe's failing arguments fail with the declared class
+  ✓ a field that holds without holds is a mismatch
+  ✓ a hook that reads its context only when used: the probe's run finds it
+  ✓ a probe whose run throws under its providers too is not evidence
+  ✓ a tuple's ref part is read as an accessor
+  ✓ a ref part that is not an accessor is a mismatch
+  ✓ pure: two calls answering alike is not contradicted, and not verified either
+  ✓ pure that answers differently is a mismatch
+  ✓ provides: a hook of the file runs under the component
+  ✓ a component that provides nothing is a mismatch
+  ✓ mismatches fail the run
+  ✓ args: a pure fn that copies before changing is not contradicted
+  ✓ args: a pure fn that sorts what it is given in place is a mismatch
+  ✓ args: a write into a field of a record argument is named by its parameter
+  ✓ args: a class instance is not watched (the fn's to change), so it is not contradicted
+  ✓ args: a draft fn that writes only its draft holds
+  ✓ args: a draft fn that also empties another parameter is a mismatch
+  ✓ placement: a child route renders inside its parent's component, at its outlet (nests … under, by a scene)
+  ✓ placement: renders(later) — the carried components render inside the component whose prop renders them
+  ✓ placement: a library that renders the child beside its parent is a mismatch
+  ✓ draft: a setter that hands its draft holds
+  ✓ draft: one that hands a copy is a mismatch
+  ✓ a compound part that fails alone and renders inside its root holds its uses(…) (MO-11q)
+  ✓ a part declared uses(…) that reads nothing is a mismatch
+  ✓ the root's provides(…) is checked through a part that uses it alone: it fails without it and renders under it
+  ✓ placement with no scene is not verified, and says so
+  ✓ strict: with no record, every row but the trusted one is refused
+  ✓ callback: called outside tracking holds, as a handler
+  ✓ callback: declared handler and called inside a computation is a mismatch (MO-10g)
+  ✓ callback: an unmarked function type is pure, which holds inside a computation too
+  ✓ callback: declared tracked and called inside a computation holds (MO-10j)
+  ✓ callback: a handler called synchronously during the call that hands it over is a mismatch (AC-1h)
+  ✓ callback: never called under the probe is unverified
+  ✓ --record writes the record beside the declaration
+  ✓ strict: a verified row passes; a mismatched or unverified one is refused, saying why
+  ✓ strict: a row edited since the record is not verified any more
+  ✓ keeps: a callback the library stores, undeclared, is a mismatch (O-4a)
+  ✓ keeps: declared, and held after the call, holds
+  ✓ keeps: a callback called and let go is not kept
+  ✓ keeps: a callback freed when its owner is disposed is not kept
+  ✓ keeps: a timer never cleared keeps it
+  ✓ keeps: a mismatch fails the run
+  ✓ instantiates: an instance with nothing outliving the owner holds
+  ✓ instantiates: a timer and a listener cleaned up with the owner hold
+  ✓ instantiates: a one-shot timer that has fired holds nothing
+  ✓ instantiates: one answer shared by every caller holds (MO-10a asks for the region, not a new object)
+  ✓ instantiates: an interval never cleared is a mismatch
+  ✓ instantiates: a listener never removed is a mismatch
+  ✓ instantiates: a global written is a mismatch
+  ✓ instantiates: an answer the module caches holds (no registration outlives the owner)
+  ✓ instantiates: one that needs arguments no probe gives is not run
+  ✓ instantiates: an answer that is a cleanup function is not credited by running the call (its later call is a claim too)
+  ✓ instantiates: a host that looks for window, absent in Node, is not credited
+  ✓ instantiates: a host that looks for ResizeObserver, absent in Node, is not credited
+  ✓ instantiates: a host that looks for navigator.vibrate, absent in Node, is not credited
+  ✓ instantiates: a host that looks for requestAnimationFrame, absent in Node, is not credited
+  ✓ instantiates: a leak still fails though the host also looked for a browser
+  ✓ instantiates: reading what Node's navigator has is not a lookup for a browser
+  ✓ instantiates: a module that looked for a browser feature as it loaded is not credited
+  ✓ instantiates: Node's globals are restored after the probe
+  ✓ strict: a return type that only mentions "trusted" is not trust
+  ✓ strict: recorded rows pass
+  ✓ strict: a comment is not part of the row
+  ✓ strict: a `//` inside a string literal is part of the row (an edit there loses the record)
+  ✓ strict: whitespace inside a string literal is part of the row ("a  b" to "a b" loses the record)
+  ✓ strict: whitespace outside string literals is not
+  ✓ strict: a row spans its lines (an edit on a props line loses the record)
+  ✓ strict: a record made with another probe does not count
+  ✓ strict: a record made against another version of the module does not count
+  ✓ a provides(…) on a row's later line is read: unverified, as on one line
+  ✓ ...and strict refuses it either way (no `ok` for a row with a claim nothing ran)
+  ✓ a claim nothing in rx-verify runs is unverified, and strict refuses the row
+  ✓ strict: a record from an older rx-verify does not count (its passes may be false)
+  ✓ provides(a, b): a hook that uses only a answers provides(a) alone; b is unverified
+  ✓ ...and strict refuses the row (no `ok` record for provides(a, b))
+  ✓ a component's handler prop it never calls: unverified, and strict refuses it
+  ✓ ...in a version-5 record
+  ✓ a hook declared uses(a, b) answers neither provides(a) nor provides(b)
+  ✓ a part that uses b alone and still fails under the component: provides(b) is a mismatch, not ok
+  ✓ a handler prop the component calls later holds
+  ✓ a handler prop it calls synchronously as it mounts is a mismatch (AC-1h)
+  ✓ a handler prop it calls inside a computation is a mismatch
+  ✓ a tracked prop it calls inside one holds; an unmarked one is pure however it is called
+  ✓ a prop callback fired before a component throws cannot verify its row
+  ✓ strict mode accepts successful rows without `trusted` and refuses mismatches
+  ✓ callback verification fails if an assertion after delivery throws
+  ✓ a callback fired before a mount failure is not evidence
+  ✓ nested callback evidence preserves receivers and checks every field
+  ✓ bounded parameters and tuples are checked, wildcard coverage stays open
+  ✓ a change inside a generic contract expires only its dependents
+  ✓ controls: a component that leaves the given value to its callback, and reads its default once, holds
+  ✓ controls: one that changes the given value itself is a mismatch
+  ✓ controls: one that follows a later default is a mismatch
+  ✓ controls: one that never calls the callback is not shown
+  ✓ controls: a row with no probe is unverified, not existence-checked
+  ✓ controls: a toggle that asks for the value it was given is not shown (the review's broken Good)
+  ✓ controls: strict accepts the verified row and refuses the others
+  ✓ controls: `trusted` takes the claim on review
+  ✓ rx-tsc strict, controls: the working toggle recorded holds
+  ✓ rx-tsc --rx-strict: the recorded working toggle passes
+  ✓ rx-tsc --rx-strict: Good's JS edited into the broken toggle, the record is stale and refused
+  ✓ rx-verify --record on the broken toggle: inconclusive, not verified
+  ✓ rx-tsc --rx-strict: the broken toggle recorded afresh is still refused
+  ✓ rx-tsc --rx-strict: restored and recorded, it passes again
+
+109 passed, 0 failed
+✓ an overlay preserves generics, both overloads and a ref result
+✓ an async command returned by a factory stays callable and preserves its answer
+✓ generated promise payloads preserve method effects and generic results
+✓ async callback drafts preserve the callback and inferred promise result at the call site
+✓ rx-declare leaves ordinary types to TypeScript and flags incompatible overloads
+✓ static verification never loads JS, never records evidence and requires real types
+✓ audit follows imports, distinguishes trust from evidence and expires records when types change
+✓ cross-file package overlays use installed types and version pins without package execution
+✓ recording one package copy does not verify a nested version
+✓ static CLI follows named forwarding and rechecks edits without loading hosts or probes
+✓ rejects contradictions and withholds incomplete purity and lifecycle proofs
+✓ probe failures win and transitive local, probe and package edits expire records
+✓ ESM URLs track the source behind queries, fragments and encoded paths
+✓ imports from linked files resolve beside the real module for proofs and records
+✓ purity follows local constants and reports environment reads at the actual helper
+✓ package fixture records follow source-only factories and local CommonJS file resolution
+✓ saved evidence follows recursive named types without expiring unrelated rows
+✓ static purity checks guard branches and plain data without trusting property reads or spreads
+✓ the realm's exact intrinsics count as pure only on declared primitive arguments and where the module leaves their names alone
+✓ constants, global functions, closures and Array.from count only where each part is shown pure
+✓ named promises, disposers and callbacks cannot pass on export shape alone
+✓ named package forwarding follows current ESM bindings and rejects ambiguous resolution
+generated lifecycle verification passed
+reactive subscription and observer verification passed
+async settlement and resource verification passed
+manual lifecycle exercises require actual delivery and completed calls
+instantiation probes credit only the call they run

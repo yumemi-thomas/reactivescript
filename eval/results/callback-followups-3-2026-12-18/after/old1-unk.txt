@@ -1,0 +1,9 @@
+ok   local direct $1()                                            rust ["EFFECT_WRITES_OWN_SOURCE"] 63ms ref ["EFFECT_WRITES_OWN_SOURCE"] 152ms
+ok   import direct $1()                                           rust ["EFFECT_WRITES_OWN_SOURCE"] 91ms ref ["EFFECT_WRITES_OWN_SOURCE"] 63ms
+ok   local reachAll($1)                                           rust ["EFFECT_WRITES_OWN_SOURCE"] 44ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   import reachAll($1)                                          rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   local reach($1)                                              rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import reach($1)                                             rust ["EFFECT_WRITES_OWN_SOURCE"] 99ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local $1.k()                                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 35ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import $1.k()                                                rust ["EFFECT_WRITES_OWN_SOURCE"] 16ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+0 bad of 8

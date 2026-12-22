@@ -1,0 +1,81 @@
+✓ runs as meant: callback: a row's action that catches
+✓ runs as meant: callback: a row's action, caught by the component
+✓ runs as meant: callback: a prop given to a helper that handles it
+✓ runs as meant: callback: an action that catches, put in a context
+✓ runs as meant: callback: a JS component's prop typed as a promise
+✓ runs as meant: callback: a field the callee handles
+✓ runs as meant: callback: a field the callee handles, from a module
+✓ runs as meant: callback: a field the callee hands to one that handles it
+✓ runs as meant: callback: a record a JS declaration says handles it
+✓ runs as meant: callback: a mapped record a callback gives to what handles it
+✓ runs as meant: callback: a helper that calls itself
+✓ runs as meant: list: a callback that reads the item only
+✓ runs as meant: list: a callback that reads the whole list
+✓ runs as meant: list: a local closure that fills a list
+✓ runs as meant: list: a copy a fn of the module makes
+✓ runs as meant: list: a list filled over an await
+✓ runs as meant: list: a JS object's own sort
+✓ runs as meant: list: a copy of a JS object's own filter
+✓ runs as meant: update: read by latest
+✓ runs as meant: update: a guard
+✓ runs as meant: update: a log
+✓ runs as meant: update: a message of the value before
+✓ runs as meant: update: another field
+0 faults shown, 23 valid programs run as meant, 55 refused and not run, 0 failed
+✓ refused (RESULT_AS_VALUE): the result answered by an inherited method, read by a child
+✓ refused (RESULT_AS_VALUE): …by toJSON
+✓ refused (RESULT_AS_VALUE): …by a key in brackets
+✓ refused (RESULT_AS_VALUE): …by a computed key, called
+✓ refused (RESULT_AS_VALUE): …through another name for the result
+✓ unchecked, that read throws where it is read (what the server's render did)
+✓ accepted: a field that neither holds nor fails, passed to a child
+✓ …and the server renders it
+✓ accepted: a declared function field, called from a handler
+✓ …and the server renders it
+✓ refused (LIST_NOT_OWN): rows a forEach callback pushes to a list outside it
+✓ accepted: rows a forEach callback hands to a JS module that keeps them
+✓ …and what left the callback is read after the library took its draft back: {"n":0}
+✓ accepted: the draft's iterator
+✓ …and what left the callback is read after the library took its draft back: [{"n":0}]
+✓ refused (LIST_NOT_OWN): an iterator pushed to a list outside the callback
+✓ accepted: an iterator held in a local, stepped later
+✓ …and what left the callback is read after the library took its draft back: {"n":0}
+✓ accepted: what map and find answer
+✓ …and what left the callback is read after the library took its draft back: [[{"n":0}],{"n":0}]
+✓ accepted: a loop that adds to the list it loops over visits what was there when it started
+✓ …and what left the callback is read after the library took its draft back: [{"n":1},{"n":7}]
+✓ accepted: a loop over the draft writes it (the safe form)
+✓ …and what left the callback is read after the library took its draft back: [{"n":5}]
+✓ accepted: a callback of the draft's own method writes its rows
+✓ …and what left the callback is read after the library took its draft back: [{"n":9}]
+✓ refused (DRAFT_ESCAPES): a function made elsewhere, given to a draft's forEach
+✓ refused (DRAFT_ESCAPES): a method of the draft that is not plain data's
+✓ refused (DRAFT_ESCAPES): a bound method of the draft
+✓ refused (DRAFT_ESCAPES): a closure in a forEach callback that names the row later
+✓ unchecked, a row kept by a forEach callback is a revoked proxy
+✓ accepted: a JS fn whose parameter is not `draft`, given a read of the draft
+✓ …changing what it was lent is an error in a development build, and says which word is missing
+✓ refused (RENDERS_ESCAPES): the table sent up through a callback kept in a record
+✓ refused (RENDERS_ESCAPES): …kept in a record that has a name
+✓ refused (RENDERS_ESCAPES): …kept in an array
+✓ refused (RENDERS_ESCAPES): …through a method the declaration does not name, given a row
+✓ unchecked, the parent receives the table itself
+✓ accepted: the table's method called from a handler a child is given; a declared scalar field and a declared method's argument
+✓ …mounted: the child shows the table's scalars
+✓ …and they follow the table
+✓ …with no console errors
+✓ refused (SNAPSHOT_KEPT): a closure kept in a record, read under a kept peek
+✓ refused (SNAPSHOT_ARGUMENT): …given to a value parameter
+✓ refused (SNAPSHOT_ARGUMENT): …kept in an array
+✓ refused (SNAPSHOT_ARGUMENT): …read out of an array written where it is called (a record's formatter)
+✓ refused (SNAPSHOT_ARGUMENT): …through a closure that returns it
+✓ refused (SNAPSHOT_KEPT): …a record reached through another name
+✓ refused (SNAPSHOT_ARGUMENT): a method of the instance its declaration does not name, in a record's closure
+✓ accepted: the same closure read live; a declared method; a literal's own slot; another field of the record
+✓ …mounted
+✓ …the live read follows the source (a kept peek of it would have shown 0 for ever); what was made once is as it was
+✓ accepted: a router rendered at its provider, its pages at the root's outlet under the root's boundaries
+✓ accepted: the same router given to the provider through the app's own component (a prop given on)
+✓ refused (UNHANDLED_FAILURE): …and a page that can fail with no boundary at the outlet is still refused through it
+
+55 passed, 0 failed

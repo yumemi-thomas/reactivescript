@@ -1,0 +1,74 @@
+// AlertDialog has Dialog's slots and a narrower set of options. See packages/solid/src/alert-dialog.tsx.
+import type { Native } from "./part.rx"
+import { alertDialog, makeAlertDialogController, makeConfirm, sharedConfirm } from "./core.js"
+import { Owner } from "./host.js"
+import { Popup, Hint, register, targetOf } from "./popup-host.js"
+import type {
+  AlertDialogProps, AlertDialogTriggerProps, DialogContentProps, DialogBackdropProps,
+  DialogTitleProps, DialogDescriptionProps, DialogCloseProps, DialogShortcutProps
+} from "./parts.js"
+import { usePrimitive } from "./part.rx"
+import { PopupButton, PopupBackdrop, PopupContent, PopupTitle, PopupDescription, PopupClose, PopupShortcut } from "./popup.rx"
+
+context root: Popup
+context nearest: Owner | null = null
+context hint: Hint
+
+export fn createAlertDialogController<Payload = unknown, Result = string>() {
+  controller = makeAlertDialogController<Payload, Result>()
+  controller
+}
+
+export confirm = sharedConfirm
+
+export fn createConfirm<Payload = import("@ui-sdk/core/alert-dialog").ConfirmOptions>(
+  options?: { overlays?: import("@ui-sdk/core/overlays").Overlays }
+) {
+  ask = makeConfirm<Payload>(options)
+  ask
+}
+
+export component AlertDialog(props: AlertDialogProps) {
+  { open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, dismissible, onDismissAttempt, persistentElements, pendingAnnouncement, controller, debug } = props
+  options = { open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange,
+    dismissible, onDismissAttempt, persistentElements, pendingAnnouncement, controller, debug }
+  owner = usePrimitive(alertDialog, options)
+  effect (controller, owner) { return register($0, $1) }
+  provide root = { owner, container: props.container }
+  provide nearest = owner
+  provide hint = { owner }
+  {props.children}
+}
+
+export component AlertDialogTrigger(props: Native<AlertDialogTriggerProps>) {
+  { controller, shortcut, ...rest } = props
+  parent = use nearest
+  target = targetOf(controller) ?? parent
+  provide hint = { owner: parent ?? target, shortcut }
+  <PopupButton target={target} user={rest} shortcut={shortcut} children={props.children} />
+}
+
+export component AlertDialogContent<Payload = unknown>(props: Native<DialogContentProps<Payload>>) {
+  <PopupContent popup={use root} user={props} />
+}
+
+export component AlertDialogBackdrop(props: Native<DialogBackdropProps>) {
+  <PopupBackdrop popup={use root} user={props} />
+}
+
+export component AlertDialogTitle(props: Native<DialogTitleProps>) {
+  <PopupTitle owner={(use root).owner} user={props} />
+}
+
+export component AlertDialogDescription(props: Native<DialogDescriptionProps>) {
+  <PopupDescription owner={(use root).owner} user={props} />
+}
+
+export component AlertDialogClose(props: Native<DialogCloseProps>) {
+  <PopupClose owner={(use root).owner} user={props} />
+}
+
+export component AlertDialogShortcut(props: Native<DialogShortcutProps>) {
+  <PopupShortcut hint={use hint} user={props} />
+}
+

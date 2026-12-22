@@ -1,0 +1,39 @@
+/Users/thomas/dev/reactivescript/ports/.fixes-rfBcUq
+✓ retain-3-false refused before it runs: REGION_ESCAPE | rx-tsc --rx-strict exit 1
+✓ retain-5-false refused before it runs: REGION_ESCAPE | rx-tsc --rx-strict exit 1
+✓ retain-8-false refused before it runs: REGION_ESCAPE | rx-tsc --rx-strict exit 1
+✓ feedback-invoke(bump) refused before it runs: EFFECT_WRITES_OWN_SOURCE | rx-tsc --rx-strict exit 1
+✓ feedback-invoke(() => { bump() }) refused before it runs: EFFECT_WRITES_OWN_SOURCE | rx-tsc --rx-strict exit 1
+✓ feedback-[bump].forEach(f => { f() }) refused before it runs: EFFECT_WRITES_OWN_SOURCE | rx-tsc --rx-strict exit 1
+✓ feedback-pass(invoke)(bump) refused before it runs: EFFECT_WRITES_OWN_SOURCE | rx-tsc --rx-strict exit 1
+✓ retain-3-true production ["keepcloseread0live","keepcloseread0live","closeread0disposed","closeread9disposed"]
+✓ retain-3-true development ["keepcloseread0live","keepcloseread0live","closeread0disposed","closeread9disposed"]
+✓ retain-5-true production ["keepcloseread0live","keepcloseread0live","closeread0disposed","closeread9disposed"]
+✓ retain-5-true development ["keepcloseread0live","keepcloseread0live","closeread0disposed","closeread9disposed"]
+✓ retain-8-true production ["keepcloseread0live","keepcloseread0live","closeread0disposed","closeread9disposed"]
+✓ retain-8-true development ["keepcloseread0live","keepcloseread0live","closeread0disposed","closeread9disposed"]
+✓ immediate pack({send:call},() => n) production ["keepcloseread0live","keepcloseread0live","closeread0disposed"]
+✓ immediate pack({send:call},() => n) development ["keepcloseread0live","keepcloseread0live","closeread0disposed"]
+✓ immediate [call].forEach(f => { f(() => n) }) production ["keepcloseread0live","keepcloseread0live","closeread0disposed"]
+✓ immediate [call].forEach(f => { f(() => n) }) development ["keepcloseread0live","keepcloseread0live","closeread0disposed"]
+✓ no-feedback-ignore(bump) production ["0"]
+✓ no-feedback-ignore(bump) development ["0"]
+✓ no-feedback-stash(bump) production ["0"]
+✓ no-feedback-stash(bump) development ["0"]
+✓ no-feedback-invoke(() => {}) production ["0"]
+✓ no-feedback-invoke(() => {}) development ["0"]
+{
+  mode: 'development',
+  errors: [],
+  before: [ 'previous1 / 3next\nmountedhide', 1 ],
+  next: [ 'previous2 / 3next\nmountedhide', 1 ],
+  hide: [ 'previous2 / 3next\nhide', 0 ]
+}
+{
+  mode: 'production',
+  errors: [],
+  before: [ 'previous1 / 3next\nmountedhide', 1 ],
+  next: [ 'previous2 / 3next\nmountedhide', 1 ],
+  hide: [ 'previous2 / 3next\nhide', 0 ]
+}
+✓ all 67 programs, 5 isolated layouts, the swaps and the browser runs as expected

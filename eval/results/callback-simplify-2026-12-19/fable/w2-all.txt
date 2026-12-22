@@ -1,0 +1,85 @@
+BAD  A1 unsafe hofAns(identity, bump): o(f)() runs f  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+BAD  A2 unsafe hofAns(thunk maker, bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   A3 safe hofAns(const maker, bump)  | want ok | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+BAD  A4 unsafe hofLet(identity, bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+BAD  A5 unsafe hofInv(identity, bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   A6 unsafe hofFn(identity, bump)() — the answer called by the caller  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   A7 unsafe hofFn(identity, bump)() inline  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   A8 safe hofFn(identity, bump) not called  | want ok | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+BAD  A9 unsafe hofAns(ident fn, bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+BAD  A10 unsafe hofWAns(identity): o(bump)()  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+BAD  A11 unsafe hofWAns(ident fn)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   A12 safe hofWAns(const maker)  | want ok | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   A13 unsafe hofCurry(x => y => y(), 0, bump)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  A14 safe hofCurry(x => y => 0, 0, bump)  | want ok | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   A15 unsafe hofCurry(identity, invoke, bump): a(b)(c) = invoke(bump)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  P1 unsafe hof3 rest parameter  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   P2 unsafe hof3 third parameter  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   P3 safe hof3 first parameter called (it is 0)  | want ok | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+BAD  P4 unsafe hof default parameter aliases the first  | want W | local: rust PARSE ref THROW main.rx: line 37: expected ')' near ', h = g) => h(), bum' | src: rust PARSE ref THROW main.rx: line 3: expected ')' near ', h = g) => h(), bum' | barrel: rust PARSE ref THROW main.rx: line 3: expected ')' near ', h = g) => h(), bum' | pkg: rust PARSE ref THROW main.rx: line 3: expected ')' near ', h = g) => h(), bum'
+ok   P5 unsafe hof rest  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   P6 unsafe hof rest forEach  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   R1 unsafe hofRec(r => r.k(), bump)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   R2 unsafe hofArr(xs => xs[0](), bump)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  R3 unsafe hofThunk(t => t()(), bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   R4 unsafe hofWRec(r => r.k())  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  R5 unsafe hofWThunk(t => t()())  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   C1 unsafe hofAlias(invoke, bump)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  C2 unsafe hofChoice(invoke, bump, true)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   C3 unsafe hofList(invoke, bump)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   C4 unsafe hofInner(invoke, bump)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  C5 unsafe hofClos(invoke, bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   C6 unsafe hofRet(invoke, bump)()  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   C7 safe hofRet(invoke, bump) not called  | want ok | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   C8 unsafe hofSwap(invoke... f(o)): bump is the callee  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G1 unsafe hof(mk(), bump): a returned closure calls it  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G2 unsafe hof(let of mk())  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G3 unsafe hof(record field invoke)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G4 unsafe hof(list item)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G5 unsafe hof(closure → invoke(g))  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G6 unsafe hof(closure aliasing)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G7 unsafe hof(closure list forEach)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G8 unsafe hof(closure .call)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G9 unsafe hof(closure optional call)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G10 unsafe hof(closure → hof(invoke, g))  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  G11 safe hof(closure → hof(ignore, g))  | want ok | local: rust W ref W | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   G12 unsafe hof(ident(invoke), bump)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  G13 unsafe hof.call(null, invoke, bump)  | want W | local: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER | src: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER | barrel: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER | pkg: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER
+BAD  G14 unsafe hof.bind(null, invoke)(bump)  | want W | local: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER | src: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER | barrel: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER | pkg: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER
+ok   G15 unsafe hof(invoke ?? ignore, bump)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   G16 unsafe nested choice  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  G17 unsafe (0, invoke) comma  | want W | local: rust PARSE ref THROW main.rx: line 37: expected ')' near ', invoke), bump) } }' | src: rust PARSE ref THROW main.rx: line 3: expected ')' near ', invoke), bump) } }' | barrel: rust PARSE ref THROW main.rx: line 3: expected ')' near ', invoke), bump) } }' | pkg: rust PARSE ref THROW main.rx: line 3: expected ')' near ', invoke), bump) } }'
+ok   G18 unsafe hof(closure → Promise? no: sync array map)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   H1 unsafe hofGiveInvoke(g => g(bump))  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  H2 safe hofGiveIgnore(g => g(bump))  | want ok | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   H3 safe hofW((g) => keep(g))  | want ok | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   H4 unsafe hofW((g) => hof(invoke, g))  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  H5 safe hofW((g) => hof(ignore, g))  | want ok | local: rust W ref W | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust ok ref ok
+ok   H6 unsafe hofW(ident(invoke))  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+ok   H7 unsafe hofW(mk())  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  H8 safe hofW(mkIgnore())  | want ok | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+BAD  H9 safe hof(mkIgnore(), bump)  | want ok | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust W ref W
+22 bad
+BAD  B1 unsafe viaClos(bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B2 unsafe viaClos2(bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B3 unsafe viaClos3(bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B4 unsafe viaChoice(bump, true)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B5 unsafe viaChoiceLet(bump, true)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B6 unsafe viaChoiceName(bump, true)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B7 unsafe hofChoice(invoke, bump, true)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B8 unsafe hofChoiceName(invoke, bump, true)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B9 unsafe hofClos(invoke, bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B10 unsafe hofClosB(invoke, bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B11 unsafe local closure rest  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B13 unsafe hof(rest closure)  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B14 unsafe hofIdx(g => [g], bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B15 unsafe hofKey(g => ({k: g}), bump)  | want W | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  B16 safe hofKey(g => ({k: () => 0}), bump)  | want ok | local: rust ok ref ok | src: rust ok ref ok | barrel: rust ok ref ok | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  S1 unsafe hof(stash, bump) then the effect calls the source  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  S2 unsafe stash(bump) directly then call  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  S3 unsafe hof(stash, bump) then run()  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  S4 unsafe stash(bump); run()  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  S5 unsafe hof(stashBox, bump); $1.k()  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  S6 safe hof(stash, () => 0); $1()  | want ok | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+BAD  S7 unsafe hofStore(ident, bump) then call  | want W | local: rust W ref W | src: rust W ref W | barrel: rust W ref W | pkg: rust BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes( ref BUILD t-leaf: build/t-leaf/src/index.d.rx:11: written sources: export action run() writes(
+22 bad

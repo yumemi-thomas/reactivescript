@@ -1,0 +1,118 @@
+// Kobalte form-control and createFormControlField. The native a11y peer
+// handles live registration. Effects do not run on the server, so supply
+// Kobalte's deterministic ID fallbacks for no-script form associations.
+import { Dynamic } from "@solidjs/web"
+import { createIsMounted } from "@rx-ports/solid-primitives/lifecycle"
+import { createFormControl as makeForm, createFormControlInput, FormControlContext, useFormControl } from "@rx-ports/solid-primitives/a11y"
+import type { FormControlContextValue, CreateFormControlProps } from "@rx-ports/solid-primitives/a11y"
+import { combineStyle } from "./dom.js"
+import type { BoxProps } from "./elements"
+
+export type FormProps = {
+  name?: string
+  required?: boolean
+  readOnly?: boolean
+  disabled?: boolean
+  validationState?: "valid" | "invalid"
+}
+export type ForceProps = BoxProps & { forceMount?: boolean }
+type Id = string | undefined
+export fn joinIds(parts: Id[]) => parts.filter(part => !!part).join(" ") || undefined
+
+fn initialIds(ctx: FormControlContextValue, mounted: () => boolean): FormControlContextValue => ({
+  ...ctx,
+  labelId: () => mounted() ? ctx.labelId() : ctx.generateId("label"),
+  fieldId: () => mounted() ? ctx.fieldId() : ctx.generateId("input"),
+  descriptionId: () => mounted() ? ctx.descriptionId() : ctx.generateId("description"),
+  errorMessageId: () => mounted() ? ctx.errorMessageId() : ctx.validationState() === "invalid" ? ctx.generateId("error-message") : undefined,
+  getAriaLabelledBy: (fieldId, text, by) => mounted() ? ctx.getAriaLabelledBy(fieldId, text, by) : joinIds([by, ctx.generateId("label"), text !== undefined ? fieldId : undefined]),
+  getAriaDescribedBy: by => mounted() ? ctx.getAriaDescribedBy(by) : joinIds([ctx.generateId("description"), ctx.validationState() === "invalid" ? ctx.generateId("error-message") : undefined, by])
+})
+
+export fn createFormControl(props: CreateFormControlProps) {
+  ctx = makeForm(props)
+  // Use the same IDs through hydration, then follow live field registration.
+  mounted = createIsMounted()
+  { formControlContext: initialIds(ctx, () => mounted) }
+}
+
+export component FormControlProvider(props: { value: FormControlContextValue; children?: View }) {
+  provide FormControlContext = props.value
+  {props.children}
+}
+
+export fn createFieldGroup(ref id: string, ref props: FormProps) {
+  control = createFormControl({
+    id: () => id, name: () => props.name ?? id,
+    required: () => props.required, readOnly: () => props.readOnly,
+    disabled: () => props.disabled, validationState: () => props.validationState
+  })
+  control.formControlContext
+}
+
+export component FormLabel(props: BoxProps) {
+  ctx = useFormControl()
+  { as: tag = "label", id, ...rest } = props
+  name = id ?? ctx.generateId("label")
+  effect (name) { return ctx.registerLabel($0) }
+  <Dynamic component={tag} id={name} for={tag === "label" ? ctx.fieldId() : undefined} {...ctx.dataset()} {...rest} />
+}
+
+export component FormDescription(props: BoxProps) {
+  ctx = useFormControl()
+  { as: tag = "div", id, ...rest } = props
+  name = id ?? ctx.generateId("description")
+  effect (name) { return ctx.registerDescription($0) }
+  <Dynamic component={tag} id={name} {...ctx.dataset()} {...rest} />
+}
+
+export component FormErrorMessage(props: ForceProps) {
+  ctx = useFormControl()
+  { as: tag = "div", id, forceMount, ...rest } = props
+  name = id ?? ctx.generateId("error-message")
+  invalid = ctx.validationState() === "invalid"
+  effect (invalid, name) { if ($0) { return ctx.registerErrorMessage($1) } }
+  {if forceMount || invalid {
+    <Dynamic component={tag} id={name} role="alert" {...ctx.dataset()} {...rest} />
+  }}
+}
+
+export type FieldProps = {
+  id?: string
+  as?: keyof HTMLElementTagNameMap
+  "aria-label"?: string
+  "aria-labelledby"?: string
+  "aria-describedby"?: string
+}
+
+fn ariaFlag(value: boolean | undefined): "true" | undefined => value ? "true" : undefined
+
+export fn createField(ref name: string, ref props: FieldProps) {
+  form = useFormControl()
+  field = createFormControlInput({ id: () => name })
+  label = props["aria-label"]
+  attributes = {
+    id: field.fieldProps.id(),
+    name: form.name(),
+    required: form.isRequired(),
+    disabled: form.isDisabled(),
+    readonly: form.isReadOnly(),
+    "aria-invalid": ariaFlag(form.validationState() === "invalid"),
+    "aria-required": ariaFlag(form.isRequired()),
+    "aria-disabled": ariaFlag(form.isDisabled()),
+    "aria-readonly": ariaFlag(form.isReadOnly()),
+    ...form.dataset()
+  }
+  associations = {
+    "aria-label": label,
+    "aria-labelledby": form.getAriaLabelledBy(name, label, props["aria-labelledby"]),
+    "aria-describedby": form.getAriaDescribedBy(props["aria-describedby"])
+  }
+  { attributes, associations }
+}
+
+export fn hiddenStyle(style?: import("@solidjs/web").JSX.CSSProperties | string) => combineStyle({
+    border: "0", clip: "rect(0 0 0 0)", "clip-path": "inset(50%)", height: "1px",
+    margin: "0 -1px -1px 0", overflow: "hidden", padding: "0", position: "absolute",
+    width: "1px", "white-space": "nowrap"
+  }, style)

@@ -1,0 +1,6 @@
+// The Solid adapter delegates this whole subpath to Core.
+import { sdkCropImage } from "../utilities.js"
+
+export cropImage = sdkCropImage
+
+export type { CropImageOptions, ImageCrop, ImageRotation, ImageSource } from "@ui-sdk/core/image"

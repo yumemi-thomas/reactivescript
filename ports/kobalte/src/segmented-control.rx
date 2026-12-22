@@ -1,0 +1,80 @@
+// Kobalte SegmentedControl. The native radio group owns selection, form
+// reset and focus. The additional context ties the indicator to the DOM.
+import { Dynamic } from "@solidjs/web"
+import { createResizeObserver } from "@rx-ports/solid-primitives/resize-observer"
+import { setRef, combineStyle, frame, cancelFrame } from "./dom.js"
+import type { BoxProps } from "./elements"
+import type { Orientation } from "./selection"
+import { RadioGroup, RadioGroupItem, radioGroup } from "./radio-group"
+import type { RadioGroupProps, RadioGroupItemProps } from "./radio-group"
+
+export context segmentedControl: {
+  root: HTMLElement | undefined
+  selectedItem: HTMLElement | undefined
+  orientation: Orientation
+  setSelectedItem: (element: HTMLElement) => void
+  remove: (element: HTMLElement) => void
+}
+
+export component SegmentedControl(props: RadioGroupProps) {
+  { ref: userRef, orientation = "horizontal", defaultValue, ...rest } = props
+  source root: HTMLElement | undefined := undefined
+  source selectedItem: HTMLElement | undefined := undefined
+  action attach(el: HTMLElement) { root := el; setRef(userRef, el) }
+  action setSelectedItem(el: HTMLElement) { selectedItem := el }
+  // A previous item's cleanup can follow the next item's registration
+  // in the same batch. Compare against the latest queued value.
+  action remove(el: HTMLElement) { selectedItem := current => current === el ? undefined : current }
+  provide segmentedControl = { root, orientation, selectedItem, setSelectedItem, remove }
+  <RadioGroup ref={attach} orientation={orientation} defaultValue={defaultValue ?? props.value} {...rest} />
+}
+
+export component SegmentedControlItem(props: RadioGroupItemProps) {
+  p = use segmentedControl
+  group = use radioGroup
+  { ref: userRef, ...rest } = props
+  source element: HTMLElement | undefined := undefined
+  action attach(el: HTMLElement) { element := el; setRef(userRef, el) }
+  effect (element, group.selected === props.value) {
+    if ($0 && $1) {
+      p.setSelectedItem($0)
+      return () => { p.remove($0) }
+    }
+  }
+  <RadioGroupItem ref={attach} {...rest} />
+}
+
+export component SegmentedControlIndicator(props: BoxProps) {
+  p = use segmentedControl
+  { as: tag = "div", style, ...rest } = props
+  source dimensions: import("@solidjs/web").JSX.CSSProperties := {}
+  source revision := 0
+  source resizing := false
+  action measure() {
+    if (p.root && p.selectedItem) {
+      let root = p.root.getBoundingClientRect()
+      let item = p.selectedItem.getBoundingClientRect()
+      let x = item.left - root.left
+      let y = item.top - root.top
+      dimensions := {
+        width: item.width + "px", height: item.height + "px",
+        transform: "translate(" + x + "px, " + y + "px)"
+      }
+    } else { dimensions := {} }
+  }
+  action resize() { revision := n => n + 1 }
+  action settled() { resizing := false }
+  effect (p.root, p.selectedItem, p.orientation) { measure() }
+  observer = createResizeObserver(() => p.root, resize)
+  effect (revision) {
+    if ($0) {
+      resizing := true
+      measure()
+      let token = frame(settled)
+      return () => { cancelFrame(token) }
+    }
+  }
+  css = combineStyle({ ...dimensions, "transition-duration": resizing ? "0ms" : undefined }, style)
+  <Dynamic component={tag} role="presentation" style={css}
+    data-resizing={resizing} data-orientation={p.orientation} {...rest} />
+}

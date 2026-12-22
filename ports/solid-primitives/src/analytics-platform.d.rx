@@ -1,0 +1,8 @@
+export pure fn provider(make: Function): { Provider: Function; read: () => { page: (...args: never[]) => void; track: (...args: never[]) => void; identify: (...args: never[]) => void; use: (...args: never[]) => void; reset: (...args: never[]) => void; drain: (...args: never[]) => void } } instantiates
+export fn locationInfo(): object
+export fn timestamp(): number
+export fn interval(callback: handler () => void, delay: number): VoidFunction
+export pure fn inflight(): { add: (...args: never[]) => void; drain: (...args: never[]) => void } instantiates
+export pure fn initialize(items: import("./contracts/analytics/index.js").AnalyticsPlugin[], add: handler (plugin: import("./contracts/analytics/index.js").AnalyticsPlugin) => void): void instantiates
+export fn collect<T>(count: number, take: () => T | undefined): T[]
+export fn flag(): { raised: () => boolean; raise: () => void }

@@ -1,0 +1,22 @@
+
+> bounds
+> node --experimental-strip-types bounds.ts
+
+ok   copies 14 deep: accepted, largest signature 0.2 KB, crate 29 ms, ref 45 ms
+FAIL records 64 deep: accepted, largest signature 8.3 KB, crate 294 ms, ref 852 ms
+  crate 294 ms > 200 ms
+ok   two modules: a dropped command: REJECTION_DROPPED, largest signature 0.3 KB, crate 13 ms, ref 19 ms
+ok   two modules: a shared list changed: MUTATION_IN_PLACE, largest signature 0.3 KB, crate 10 ms, ref 6 ms
+ok   two modules: a copy: accepted, largest signature 0.3 KB, crate 8 ms, ref 3 ms
+ok   read in place, keys as printed: REJECTION_DROPPED, largest signature 0.3 KB, crate 13 ms, ref 7 ms
+ok   read in place, keys reordered: REJECTION_DROPPED, largest signature 0.3 KB, crate 18 ms, ref 4 ms
+ok   read in place, keys reordered: the list: MUTATION_IN_PLACE, largest signature 0.3 KB, crate 8 ms, ref 2 ms
+ok   callback: closures 40 deep: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 300 ms, ref 328 ms
+ok   callback: an fn's closures 40 deep: EFFECT_WRITES_OWN_SOURCE, largest signature 0.6 KB, crate 247 ms, ref 262 ms
+ok   callback: a chain of 130 actions: EFFECT_WRITES_OWN_SOURCE, largest signature 4.8 KB, crate 117 ms, ref 424 ms
+ok   callback: fields 48 deep: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 15 ms, ref 9 ms
+ok   callback: 64 member aliases: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 47 ms, ref 41 ms
+ok   callback: 64 closure aliases: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 12 ms, ref 17 ms
+ok   callback: one of 400 fields: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 13 ms, ref 13 ms
+ok   callback: fields 48 deep, never called: accepted, largest signature 0.5 KB, crate 8 ms, ref 3 ms
+15/16 bounds cases

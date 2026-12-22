@@ -1,0 +1,5 @@
+// (2026-12-15, second review) the JS constant reached through a field of a literal: the same array, refused
+import { roles } from "./list.js"
+export default component App() {
+  <p>{({ roles: roles }).roles.reverse().join(", ")}</p>
+}

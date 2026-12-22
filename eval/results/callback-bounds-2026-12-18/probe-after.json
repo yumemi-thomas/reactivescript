@@ -1,0 +1,4590 @@
+[
+ {
+  "id": "local A-feedback apply-nest 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 64
+ },
+ {
+  "id": "import A-feedback apply-nest 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 43,
+  "refMs": 27
+ },
+ {
+  "id": "local A-control apply-nest 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 26
+ },
+ {
+  "id": "import A-control apply-nest 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 5
+ },
+ {
+  "id": "local B-feedback fn-nest 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 17
+ },
+ {
+  "id": "import B-feedback fn-nest 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 7
+ },
+ {
+  "id": "local B-control fn-nest-ignored 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 6
+ },
+ {
+  "id": "import B-control fn-nest-ignored 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 8
+ },
+ {
+  "id": "local B2-feedback action-nest 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 17,
+  "refMs": 6
+ },
+ {
+  "id": "import B2-feedback action-nest 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 8
+ },
+ {
+  "id": "local C-feedback closure-chain 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 7
+ },
+ {
+  "id": "import C-feedback closure-chain 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 12
+ },
+ {
+  "id": "local C-control closure-chain-ignored 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 5
+ },
+ {
+  "id": "import C-control closure-chain-ignored 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 24,
+  "refMs": 42
+ },
+ {
+  "id": "local G2-feedback member-alias-chain 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 10
+ },
+ {
+  "id": "import G2-feedback member-alias-chain 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 9
+ },
+ {
+  "id": "local D-feedback field-depth 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 5
+ },
+ {
+  "id": "import D-feedback field-depth 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 6
+ },
+ {
+  "id": "local D-control field-depth-ignored 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 5
+ },
+ {
+  "id": "import D-control field-depth-ignored 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 3
+ },
+ {
+  "id": "local E-feedback item-depth 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 8,
+  "refMs": 4
+ },
+ {
+  "id": "import E-feedback item-depth 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 4
+ },
+ {
+  "id": "local F-retain receiver-depth 1",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 9
+ },
+ {
+  "id": "import F-retain receiver-depth 1",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 6
+ },
+ {
+  "id": "local F-control receiver-depth capture-free 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 12
+ },
+ {
+  "id": "import F-control receiver-depth capture-free 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 6
+ },
+ {
+  "id": "local G-feedback alias-chain 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 6
+ },
+ {
+  "id": "import G-feedback alias-chain 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 4
+ },
+ {
+  "id": "local G-retain alias-chain 1",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 6
+ },
+ {
+  "id": "import G-retain alias-chain 1",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 7
+ },
+ {
+  "id": "local H-feedback fn-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 30,
+  "refMs": 57
+ },
+ {
+  "id": "import H-feedback fn-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 26,
+  "refMs": 39
+ },
+ {
+  "id": "local A-feedback apply-nest 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 6
+ },
+ {
+  "id": "import A-feedback apply-nest 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 5
+ },
+ {
+  "id": "local A-control apply-nest 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 9
+ },
+ {
+  "id": "import A-control apply-nest 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 6
+ },
+ {
+  "id": "local B-feedback fn-nest 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 15
+ },
+ {
+  "id": "import B-feedback fn-nest 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 18
+ },
+ {
+  "id": "local B-control fn-nest-ignored 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 5
+ },
+ {
+  "id": "import B-control fn-nest-ignored 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 10
+ },
+ {
+  "id": "local B2-feedback action-nest 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 6
+ },
+ {
+  "id": "import B2-feedback action-nest 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 8
+ },
+ {
+  "id": "local C-feedback closure-chain 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 5
+ },
+ {
+  "id": "import C-feedback closure-chain 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 6
+ },
+ {
+  "id": "local C-control closure-chain-ignored 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 8,
+  "refMs": 6
+ },
+ {
+  "id": "import C-control closure-chain-ignored 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 3
+ },
+ {
+  "id": "local G2-feedback member-alias-chain 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "import G2-feedback member-alias-chain 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 21,
+  "refMs": 4
+ },
+ {
+  "id": "local D-feedback field-depth 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 3
+ },
+ {
+  "id": "import D-feedback field-depth 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 27,
+  "refMs": 4
+ },
+ {
+  "id": "local D-control field-depth-ignored 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 26
+ },
+ {
+  "id": "import D-control field-depth-ignored 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 6
+ },
+ {
+  "id": "local E-feedback item-depth 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "import E-feedback item-depth 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 4
+ },
+ {
+  "id": "local F-retain receiver-depth 3",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 6
+ },
+ {
+  "id": "import F-retain receiver-depth 3",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 8
+ },
+ {
+  "id": "local F-control receiver-depth capture-free 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 5
+ },
+ {
+  "id": "import F-control receiver-depth capture-free 3",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "local G-feedback alias-chain 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 5
+ },
+ {
+  "id": "import G-feedback alias-chain 3",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 4
+ },
+ {
+  "id": "local G-retain alias-chain 3",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 18
+ },
+ {
+  "id": "import G-retain alias-chain 3",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 17
+ },
+ {
+  "id": "local H-feedback fn-chain 24",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 759,
+  "refMs": 454
+ },
+ {
+  "id": "import H-feedback fn-chain 24",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 566,
+  "refMs": 322
+ },
+ {
+  "id": "local A-feedback apply-nest 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 34,
+  "refMs": 5
+ },
+ {
+  "id": "import A-feedback apply-nest 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 5
+ },
+ {
+  "id": "local A-control apply-nest 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 26,
+  "refMs": 8
+ },
+ {
+  "id": "import A-control apply-nest 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 4
+ },
+ {
+  "id": "local B-feedback fn-nest 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 17,
+  "refMs": 13
+ },
+ {
+  "id": "import B-feedback fn-nest 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 25,
+  "refMs": 18
+ },
+ {
+  "id": "local B-control fn-nest-ignored 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 41,
+  "refMs": 5
+ },
+ {
+  "id": "import B-control fn-nest-ignored 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 30,
+  "refMs": 5
+ },
+ {
+  "id": "local B2-feedback action-nest 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 5
+ },
+ {
+  "id": "import B2-feedback action-nest 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 29,
+  "refMs": 5
+ },
+ {
+  "id": "local C-feedback closure-chain 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 9
+ },
+ {
+  "id": "import C-feedback closure-chain 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 5
+ },
+ {
+  "id": "local C-control closure-chain-ignored 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 7
+ },
+ {
+  "id": "import C-control closure-chain-ignored 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 4
+ },
+ {
+  "id": "local G2-feedback member-alias-chain 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 3
+ },
+ {
+  "id": "import G2-feedback member-alias-chain 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "local D-feedback field-depth 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 4
+ },
+ {
+  "id": "import D-feedback field-depth 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 4
+ },
+ {
+  "id": "local D-control field-depth-ignored 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 25
+ },
+ {
+  "id": "import D-control field-depth-ignored 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 3
+ },
+ {
+  "id": "local E-feedback item-depth 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 5
+ },
+ {
+  "id": "import E-feedback item-depth 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 5
+ },
+ {
+  "id": "local F-retain receiver-depth 4",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 31,
+  "refMs": 4
+ },
+ {
+  "id": "import F-retain receiver-depth 4",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 4
+ },
+ {
+  "id": "local F-control receiver-depth capture-free 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "import F-control receiver-depth capture-free 4",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 6
+ },
+ {
+  "id": "local G-feedback alias-chain 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 4
+ },
+ {
+  "id": "import G-feedback alias-chain 4",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 4
+ },
+ {
+  "id": "local G-retain alias-chain 4",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 5
+ },
+ {
+  "id": "import G-retain alias-chain 4",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "local H-feedback fn-chain 32",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 2283,
+  "refMs": 1142
+ },
+ {
+  "id": "import H-feedback fn-chain 32",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 2587,
+  "refMs": 1380
+ },
+ {
+  "id": "local A-feedback apply-nest 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 85,
+  "refMs": 6
+ },
+ {
+  "id": "import A-feedback apply-nest 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 4
+ },
+ {
+  "id": "local A-control apply-nest 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 6
+ },
+ {
+  "id": "import A-control apply-nest 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 4
+ },
+ {
+  "id": "local B-feedback fn-nest 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 21,
+  "refMs": 9
+ },
+ {
+  "id": "import B-feedback fn-nest 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 36,
+  "refMs": 6
+ },
+ {
+  "id": "local B-control fn-nest-ignored 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 6
+ },
+ {
+  "id": "import B-control fn-nest-ignored 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 6
+ },
+ {
+  "id": "local B2-feedback action-nest 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 6
+ },
+ {
+  "id": "import B2-feedback action-nest 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 21,
+  "refMs": 6
+ },
+ {
+  "id": "local C-feedback closure-chain 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 7
+ },
+ {
+  "id": "import C-feedback closure-chain 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 23,
+  "refMs": 11
+ },
+ {
+  "id": "local C-control closure-chain-ignored 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 48,
+  "refMs": 10
+ },
+ {
+  "id": "import C-control closure-chain-ignored 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 22,
+  "refMs": 5
+ },
+ {
+  "id": "local G2-feedback member-alias-chain 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 4
+ },
+ {
+  "id": "import G2-feedback member-alias-chain 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 25,
+  "refMs": 3
+ },
+ {
+  "id": "local D-feedback field-depth 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 3
+ },
+ {
+  "id": "import D-feedback field-depth 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 4
+ },
+ {
+  "id": "local D-control field-depth-ignored 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 3
+ },
+ {
+  "id": "import D-control field-depth-ignored 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 3
+ },
+ {
+  "id": "local E-feedback item-depth 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 2
+ },
+ {
+  "id": "import E-feedback item-depth 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 4
+ },
+ {
+  "id": "local F-retain receiver-depth 5",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 6
+ },
+ {
+  "id": "import F-retain receiver-depth 5",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 17,
+  "refMs": 8
+ },
+ {
+  "id": "local F-control receiver-depth capture-free 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 3
+ },
+ {
+  "id": "import F-control receiver-depth capture-free 5",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "local G-feedback alias-chain 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 3
+ },
+ {
+  "id": "import G-feedback alias-chain 5",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 3
+ },
+ {
+  "id": "local G-retain alias-chain 5",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 5
+ },
+ {
+  "id": "import G-retain alias-chain 5",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 5
+ },
+ {
+  "id": "local A-feedback apply-nest 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 22,
+  "refMs": 10
+ },
+ {
+  "id": "import A-feedback apply-nest 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 24,
+  "refMs": 7
+ },
+ {
+  "id": "local A-control apply-nest 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 8
+ },
+ {
+  "id": "import A-control apply-nest 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 7
+ },
+ {
+  "id": "local B-feedback fn-nest 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 31,
+  "refMs": 37
+ },
+ {
+  "id": "import B-feedback fn-nest 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 21,
+  "refMs": 15
+ },
+ {
+  "id": "local B-control fn-nest-ignored 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 8
+ },
+ {
+  "id": "import B-control fn-nest-ignored 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 7
+ },
+ {
+  "id": "local B2-feedback action-nest 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 40,
+  "refMs": 8
+ },
+ {
+  "id": "import B2-feedback action-nest 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 8
+ },
+ {
+  "id": "local C-feedback closure-chain 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 42,
+  "refMs": 14
+ },
+ {
+  "id": "import C-feedback closure-chain 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 22,
+  "refMs": 26
+ },
+ {
+  "id": "local C-control closure-chain-ignored 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 17,
+  "refMs": 7
+ },
+ {
+  "id": "import C-control closure-chain-ignored 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 6
+ },
+ {
+  "id": "local G2-feedback member-alias-chain 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 30
+ },
+ {
+  "id": "import G2-feedback member-alias-chain 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 4
+ },
+ {
+  "id": "local D-feedback field-depth 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 23,
+  "refMs": 3
+ },
+ {
+  "id": "import D-feedback field-depth 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 4
+ },
+ {
+  "id": "local D-control field-depth-ignored 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 2
+ },
+ {
+  "id": "import D-control field-depth-ignored 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 3
+ },
+ {
+  "id": "local E-feedback item-depth 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 7
+ },
+ {
+  "id": "import E-feedback item-depth 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 3
+ },
+ {
+  "id": "local F-retain receiver-depth 7",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 21,
+  "refMs": 5
+ },
+ {
+  "id": "import F-retain receiver-depth 7",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 4
+ },
+ {
+  "id": "local F-control receiver-depth capture-free 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 4
+ },
+ {
+  "id": "import F-control receiver-depth capture-free 7",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 4
+ },
+ {
+  "id": "local G-feedback alias-chain 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 4
+ },
+ {
+  "id": "import G-feedback alias-chain 7",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 3
+ },
+ {
+  "id": "local G-retain alias-chain 7",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 7
+ },
+ {
+  "id": "import G-retain alias-chain 7",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "local A-feedback apply-nest 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 32,
+  "refMs": 10
+ },
+ {
+  "id": "import A-feedback apply-nest 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 7
+ },
+ {
+  "id": "local A-control apply-nest 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 22,
+  "refMs": 28
+ },
+ {
+  "id": "import A-control apply-nest 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 17,
+  "refMs": 8
+ },
+ {
+  "id": "local B-feedback fn-nest 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 31,
+  "refMs": 15
+ },
+ {
+  "id": "import B-feedback fn-nest 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 18
+ },
+ {
+  "id": "local B-control fn-nest-ignored 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 28,
+  "refMs": 11
+ },
+ {
+  "id": "import B-control fn-nest-ignored 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 31,
+  "refMs": 7
+ },
+ {
+  "id": "local B2-feedback action-nest 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 28,
+  "refMs": 7
+ },
+ {
+  "id": "import B2-feedback action-nest 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 13
+ },
+ {
+  "id": "local C-feedback closure-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 38,
+  "refMs": 29
+ },
+ {
+  "id": "import C-feedback closure-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 31,
+  "refMs": 43
+ },
+ {
+  "id": "local C-control closure-chain-ignored 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 41,
+  "refMs": 8
+ },
+ {
+  "id": "import C-control closure-chain-ignored 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 6
+ },
+ {
+  "id": "local G2-feedback member-alias-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 25,
+  "refMs": 5
+ },
+ {
+  "id": "import G2-feedback member-alias-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 9
+ },
+ {
+  "id": "local D-feedback field-depth 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 21,
+  "refMs": 4
+ },
+ {
+  "id": "import D-feedback field-depth 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 16
+ },
+ {
+  "id": "local D-control field-depth-ignored 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 10
+ },
+ {
+  "id": "import D-control field-depth-ignored 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 3
+ },
+ {
+  "id": "local E-feedback item-depth 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 23,
+  "refMs": 3
+ },
+ {
+  "id": "import E-feedback item-depth 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 4
+ },
+ {
+  "id": "local F-retain receiver-depth 8",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 5
+ },
+ {
+  "id": "import F-retain receiver-depth 8",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "local F-control receiver-depth capture-free 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "import F-control receiver-depth capture-free 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 4
+ },
+ {
+  "id": "local G-feedback alias-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 24,
+  "refMs": 4
+ },
+ {
+  "id": "import G-feedback alias-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 5
+ },
+ {
+  "id": "local G-retain alias-chain 8",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 29,
+  "refMs": 4
+ },
+ {
+  "id": "import G-retain alias-chain 8",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 5
+ },
+ {
+  "id": "local A-feedback apply-nest 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 25
+ },
+ {
+  "id": "import A-feedback apply-nest 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 10
+ },
+ {
+  "id": "local A-control apply-nest 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 21,
+  "refMs": 9
+ },
+ {
+  "id": "import A-control apply-nest 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 8
+ },
+ {
+  "id": "local B-feedback fn-nest 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 30,
+  "refMs": 36
+ },
+ {
+  "id": "import B-feedback fn-nest 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 22,
+  "refMs": 16
+ },
+ {
+  "id": "local B-control fn-nest-ignored 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 38,
+  "refMs": 28
+ },
+ {
+  "id": "import B-control fn-nest-ignored 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 22,
+  "refMs": 8
+ },
+ {
+  "id": "local B2-feedback action-nest 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 11
+ },
+ {
+  "id": "import B2-feedback action-nest 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 50
+ },
+ {
+  "id": "local C-feedback closure-chain 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 34,
+  "refMs": 44
+ },
+ {
+  "id": "import C-feedback closure-chain 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 33,
+  "refMs": 51
+ },
+ {
+  "id": "local C-control closure-chain-ignored 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 9
+ },
+ {
+  "id": "import C-control closure-chain-ignored 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 31,
+  "refMs": 9
+ },
+ {
+  "id": "local G2-feedback member-alias-chain 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 5
+ },
+ {
+  "id": "import G2-feedback member-alias-chain 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 22,
+  "refMs": 5
+ },
+ {
+  "id": "local D-feedback field-depth 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 5
+ },
+ {
+  "id": "import D-feedback field-depth 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 4
+ },
+ {
+  "id": "local D-control field-depth-ignored 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 26,
+  "refMs": 2
+ },
+ {
+  "id": "import D-control field-depth-ignored 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 24,
+  "refMs": 3
+ },
+ {
+  "id": "local E-feedback item-depth 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 3
+ },
+ {
+  "id": "import E-feedback item-depth 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 3
+ },
+ {
+  "id": "local F-retain receiver-depth 9",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 4
+ },
+ {
+  "id": "import F-retain receiver-depth 9",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "local F-control receiver-depth capture-free 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 5
+ },
+ {
+  "id": "import F-control receiver-depth capture-free 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 5
+ },
+ {
+  "id": "local G-feedback alias-chain 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 30,
+  "refMs": 3
+ },
+ {
+  "id": "import G-feedback alias-chain 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "local G-retain alias-chain 9",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 5
+ },
+ {
+  "id": "import G-retain alias-chain 9",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 4
+ },
+ {
+  "id": "local A-feedback apply-nest 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 26,
+  "refMs": 21
+ },
+ {
+  "id": "import A-feedback apply-nest 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 23,
+  "refMs": 14
+ },
+ {
+  "id": "local A-control apply-nest 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 35,
+  "refMs": 16
+ },
+ {
+  "id": "import A-control apply-nest 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 25,
+  "refMs": 31
+ },
+ {
+  "id": "local B-feedback fn-nest 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 48,
+  "refMs": 27
+ },
+ {
+  "id": "import B-feedback fn-nest 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 39,
+  "refMs": 61
+ },
+ {
+  "id": "local B-control fn-nest-ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 26,
+  "refMs": 16
+ },
+ {
+  "id": "import B-control fn-nest-ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 50,
+  "refMs": 14
+ },
+ {
+  "id": "local B2-feedback action-nest 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 24,
+  "refMs": 17
+ },
+ {
+  "id": "import B2-feedback action-nest 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 25,
+  "refMs": 20
+ },
+ {
+  "id": "local C-feedback closure-chain 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 83,
+  "refMs": 52
+ },
+ {
+  "id": "import C-feedback closure-chain 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 70,
+  "refMs": 66
+ },
+ {
+  "id": "local C-control closure-chain-ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 47,
+  "refMs": 17
+ },
+ {
+  "id": "import C-control closure-chain-ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 24,
+  "refMs": 17
+ },
+ {
+  "id": "local G2-feedback member-alias-chain 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 34,
+  "refMs": 6
+ },
+ {
+  "id": "import G2-feedback member-alias-chain 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 21,
+  "refMs": 7
+ },
+ {
+  "id": "local D-feedback field-depth 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "import D-feedback field-depth 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 3
+ },
+ {
+  "id": "local D-control field-depth-ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 2
+ },
+ {
+  "id": "import D-control field-depth-ignored 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 3
+ },
+ {
+  "id": "local E-feedback item-depth 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 4
+ },
+ {
+  "id": "import E-feedback item-depth 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 3
+ },
+ {
+  "id": "local F-retain receiver-depth 12",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "import F-retain receiver-depth 12",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 17,
+  "refMs": 5
+ },
+ {
+  "id": "local F-control receiver-depth capture-free 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 5
+ },
+ {
+  "id": "import F-control receiver-depth capture-free 12",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "local G-feedback alias-chain 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "import G-feedback alias-chain 12",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "local G-retain alias-chain 12",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 5
+ },
+ {
+  "id": "import G-retain alias-chain 12",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 4
+ },
+ {
+  "id": "local A-feedback apply-nest 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 47,
+  "refMs": 50
+ },
+ {
+  "id": "import A-feedback apply-nest 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 56,
+  "refMs": 39
+ },
+ {
+  "id": "local A-control apply-nest 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 56,
+  "refMs": 143
+ },
+ {
+  "id": "import A-control apply-nest 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 81,
+  "refMs": 40
+ },
+ {
+  "id": "local B-feedback fn-nest 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 91,
+  "refMs": 81
+ },
+ {
+  "id": "import B-feedback fn-nest 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 91,
+  "refMs": 88
+ },
+ {
+  "id": "local B-control fn-nest-ignored 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 49,
+  "refMs": 35
+ },
+ {
+  "id": "import B-control fn-nest-ignored 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 61,
+  "refMs": 183
+ },
+ {
+  "id": "local B2-feedback action-nest 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 99,
+  "refMs": 104
+ },
+ {
+  "id": "import B2-feedback action-nest 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 97,
+  "refMs": 39
+ },
+ {
+  "id": "local C-feedback closure-chain 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 613,
+  "refMs": 403
+ },
+ {
+  "id": "import C-feedback closure-chain 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 839,
+  "refMs": 484
+ },
+ {
+  "id": "local C-control closure-chain-ignored 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 98,
+  "refMs": 170
+ },
+ {
+  "id": "import C-control closure-chain-ignored 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 76,
+  "refMs": 108
+ },
+ {
+  "id": "local G2-feedback member-alias-chain 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 39,
+  "refMs": 9
+ },
+ {
+  "id": "import G2-feedback member-alias-chain 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 8
+ },
+ {
+  "id": "local D-feedback field-depth 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 5
+ },
+ {
+  "id": "import D-feedback field-depth 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 4
+ },
+ {
+  "id": "local D-control field-depth-ignored 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 40,
+  "refMs": 7
+ },
+ {
+  "id": "import D-control field-depth-ignored 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 3
+ },
+ {
+  "id": "local E-feedback item-depth 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 3
+ },
+ {
+  "id": "import E-feedback item-depth 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 4
+ },
+ {
+  "id": "local F-retain receiver-depth 20",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "import F-retain receiver-depth 20",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 5
+ },
+ {
+  "id": "local F-control receiver-depth capture-free 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 5
+ },
+ {
+  "id": "import F-control receiver-depth capture-free 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 7
+ },
+ {
+  "id": "local G-feedback alias-chain 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 5
+ },
+ {
+  "id": "import G-feedback alias-chain 20",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 27,
+  "refMs": 10
+ },
+ {
+  "id": "local G-retain alias-chain 20",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 41,
+  "refMs": 5
+ },
+ {
+  "id": "import G-retain alias-chain 20",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 13,
+  "refMs": 14
+ },
+ {
+  "id": "local H2-feedback action-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 14
+ },
+ {
+  "id": "import H2-feedback action-chain 8",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 9
+ },
+ {
+  "id": "local H2-control action-chain-ignored 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 27,
+  "refMs": 38
+ },
+ {
+  "id": "import H2-control action-chain-ignored 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 3
+ },
+ {
+  "id": "local H2-feedback action-chain 60",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 36,
+  "refMs": 308
+ },
+ {
+  "id": "import H2-feedback action-chain 60",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 61,
+  "refMs": 265
+ },
+ {
+  "id": "local H2-control action-chain-ignored 60",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 27,
+  "refMs": 17
+ },
+ {
+  "id": "import H2-control action-chain-ignored 60",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 30,
+  "refMs": 20
+ },
+ {
+  "id": "local H2-feedback action-chain 63",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 37,
+  "refMs": 261
+ },
+ {
+  "id": "import H2-feedback action-chain 63",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 54,
+  "refMs": 436
+ },
+ {
+  "id": "local H2-control action-chain-ignored 63",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 25,
+  "refMs": 9
+ },
+ {
+  "id": "import H2-control action-chain-ignored 63",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 25
+ },
+ {
+  "id": "local H2-feedback action-chain 64",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 37,
+  "refMs": 276
+ },
+ {
+  "id": "import H2-feedback action-chain 64",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 50,
+  "refMs": 256
+ },
+ {
+  "id": "local H2-control action-chain-ignored 64",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 33,
+  "refMs": 12
+ },
+ {
+  "id": "import H2-control action-chain-ignored 64",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 16
+ },
+ {
+  "id": "local H2-feedback action-chain 65",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 44,
+  "refMs": 240
+ },
+ {
+  "id": "import H2-feedback action-chain 65",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 78,
+  "refMs": 361
+ },
+ {
+  "id": "local H2-control action-chain-ignored 65",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 28
+ },
+ {
+  "id": "import H2-control action-chain-ignored 65",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 18,
+  "refMs": 13
+ },
+ {
+  "id": "local H2-feedback action-chain 66",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 40,
+  "refMs": 226
+ },
+ {
+  "id": "import H2-feedback action-chain 66",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 44,
+  "refMs": 365
+ },
+ {
+  "id": "local H2-control action-chain-ignored 66",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 35
+ },
+ {
+  "id": "import H2-control action-chain-ignored 66",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 29,
+  "refMs": 12
+ },
+ {
+  "id": "local H2-feedback action-chain 70",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 41,
+  "refMs": 263
+ },
+ {
+  "id": "import H2-feedback action-chain 70",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 46,
+  "refMs": 252
+ },
+ {
+  "id": "local H2-control action-chain-ignored 70",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 41,
+  "refMs": 12
+ },
+ {
+  "id": "import H2-control action-chain-ignored 70",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 27,
+  "refMs": 12
+ },
+ {
+  "id": "local H2-feedback action-chain 130",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 110,
+  "refMs": 791
+ },
+ {
+  "id": "import H2-feedback action-chain 130",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 141,
+  "refMs": 1459
+ },
+ {
+  "id": "local H2-control action-chain-ignored 130",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 27,
+  "refMs": 24
+ },
+ {
+  "id": "import H2-control action-chain-ignored 130",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 82,
+  "refMs": 36
+ },
+ {
+  "id": "local H2-feedback action-chain 400",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 2213,
+  "refMs": 10338
+ },
+ {
+  "id": "import H2-feedback action-chain 400",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 1936,
+  "refMs": 10029
+ },
+ {
+  "id": "local H2-control action-chain-ignored 400",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 127,
+  "refMs": 89
+ },
+ {
+  "id": "import H2-control action-chain-ignored 400",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 136,
+  "refMs": 133
+ },
+ {
+  "id": "local I-feedback closure-alias-chain 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 6
+ },
+ {
+  "id": "import I-feedback closure-alias-chain 1",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 3
+ },
+ {
+  "id": "local I-feedback closure-alias-chain 15",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 7
+ },
+ {
+  "id": "import I-feedback closure-alias-chain 15",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 7
+ },
+ {
+  "id": "local I-feedback closure-alias-chain 16",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 25,
+  "refMs": 5
+ },
+ {
+  "id": "import I-feedback closure-alias-chain 16",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 30,
+  "refMs": 6
+ },
+ {
+  "id": "local I-feedback closure-alias-chain 17",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 22,
+  "refMs": 7
+ },
+ {
+  "id": "import I-feedback closure-alias-chain 17",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 92,
+  "refMs": 8
+ },
+ {
+  "id": "local I-feedback closure-alias-chain 30",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 7
+ },
+ {
+  "id": "import I-feedback closure-alias-chain 30",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 28,
+  "refMs": 6
+ },
+ {
+  "id": "local J-feedback equation closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 5
+ },
+ {
+  "id": "import J-feedback equation closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 24,
+  "refMs": 6
+ },
+ {
+  "id": "local J-feedback equation closure via pass",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 16,
+  "refMs": 10
+ },
+ {
+  "id": "import J-feedback equation closure via pass",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 4
+ },
+ {
+  "id": "local J-control equation closure ignores",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 3
+ },
+ {
+  "id": "import J-control equation closure ignores",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 3
+ },
+ {
+  "id": "local J-feedback component equation closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 6
+ },
+ {
+  "id": "import J-feedback component equation closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 5
+ },
+ {
+  "id": "local K-retain prop-alias-chain 1",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 11,
+  "refMs": 12
+ },
+ {
+  "id": "import K-retain prop-alias-chain 1",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 7
+ },
+ {
+  "id": "local K-control capture-free prop-alias-chain 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 10,
+  "refMs": 13
+ },
+ {
+  "id": "import K-control capture-free prop-alias-chain 1",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 13
+ },
+ {
+  "id": "local K-retain prop-alias-chain 8",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 12,
+  "refMs": 18
+ },
+ {
+  "id": "import K-retain prop-alias-chain 8",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 17
+ },
+ {
+  "id": "local K-control capture-free prop-alias-chain 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 21
+ },
+ {
+  "id": "import K-control capture-free prop-alias-chain 8",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 15,
+  "refMs": 21
+ },
+ {
+  "id": "local K-retain prop-alias-chain 9",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 17,
+  "refMs": 17
+ },
+ {
+  "id": "import K-retain prop-alias-chain 9",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 28,
+  "refMs": 19
+ },
+ {
+  "id": "local K-control capture-free prop-alias-chain 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 22,
+  "refMs": 15
+ },
+ {
+  "id": "import K-control capture-free prop-alias-chain 9",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 19,
+  "refMs": 14
+ },
+ {
+  "id": "local K-retain prop-alias-chain 20",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 30
+ },
+ {
+  "id": "import K-retain prop-alias-chain 20",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rust": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 25
+ },
+ {
+  "id": "local K-control capture-free prop-alias-chain 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 14,
+  "refMs": 30
+ },
+ {
+  "id": "import K-control capture-free prop-alias-chain 20",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 20,
+  "refMs": 32
+ },
+ {
+  "id": "local R-returned nested 1: apply(() => defer(bump)())",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "ok": false,
+  "rustMs": 15,
+  "refMs": 6
+ },
+ {
+  "id": "import R-returned nested 1: apply(() => defer(bump)())",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "ok": false,
+  "rustMs": 21,
+  "refMs": 3
+ },
+ {
+  "id": "local R-returned nested 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "ok": false,
+  "rustMs": 27,
+  "refMs": 35
+ },
+ {
+  "id": "import R-returned nested 9",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "ok": false,
+  "rustMs": 19,
+  "refMs": 21
+ },
+ {
+  "id": "local R-returned defer(bump)()",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "ok": false,
+  "rustMs": 8,
+  "refMs": 4
+ },
+ {
+  "id": "import R-returned defer(bump)()",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "ok": false,
+  "rustMs": 9,
+  "refMs": 4
+ },
+ {
+  "id": "local R-returned let d = defer(bump); d()",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "ok": false,
+  "rustMs": 11,
+  "refMs": 6
+ },
+ {
+  "id": "import R-returned let d = defer(bump); d()",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rust": [],
+  "ref": [],
+  "ok": false,
+  "rustMs": 12,
+  "refMs": 4
+ },
+ {
+  "id": "local R-control let d = defer(bump)",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 8,
+  "refMs": 3
+ },
+ {
+  "id": "import R-control let d = defer(bump)",
+  "want": [],
+  "rust": [],
+  "ref": [],
+  "ok": true,
+  "rustMs": 9,
+  "refMs": 3
+ }
+]

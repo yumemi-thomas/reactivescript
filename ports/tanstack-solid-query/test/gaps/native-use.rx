@@ -1,0 +1,13 @@
+// G3/G4 through a barrel: a key that misses props.id is reported; a writing onDone is accepted (proven handler).
+import { useIt, useSave } from "./native-barrel.rx"
+import { fetchIt } from "./api.js"
+component B(props: { id: number }) {
+  r = useIt({ queryKey: ["b"], queryFn: () => fetchIt(props.id) })
+  <p>{r.data}</p>
+}
+export default component App() {
+  source saved := 0
+  m = useSave({ save: (v: number) => fetchIt(v), onDone: (s: string) => { saved := saved + 1 } })
+  <button onClick={() => { m.run(1) }}>{saved}</button>
+  {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <B id={1} /> }} }}
+}

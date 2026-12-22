@@ -1,0 +1,9 @@
+export {
+  ScrollArea, ScrollAreaContent, ScrollAreaCorner, ScrollAreaScrollToEnd, ScrollAreaScrollbar,
+  ScrollAreaThumb, ScrollAreaViewport, createScrollAreaController
+} from "../scroll-area"
+export type {
+  ScrollAreaController, ScrollAreaOptions, ScrollAreaPrimitive, ScrollAreaScrollOptions,
+  ScrollAreaScrollToEndState, ScrollAreaScrollbarProps, ScrollAreaScrollbarState, ScrollAreaState,
+  ScrollAreaThumbState, ScrollAreaType
+} from "@ui-sdk/core/scroll-area"

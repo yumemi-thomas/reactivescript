@@ -1,0 +1,98 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "types": "74753f550df2",
+    "module keyboard-platform.js": "7e29c91f689db2d8",
+    "probe": "none",
+    "fixture": "4aa092969b8aab51",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency singleton-owner.js": "9c3834eb10852235",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency rootless-platform.js": "7050696b7f296808"
+  },
+  "rows": {
+    "9f748567b080700e": {
+      "line": 10,
+      "status": "ok",
+      "what": "bindDown: delivery outside tracking, cancellation and disposal"
+    },
+    "a0374b454fa42be7": {
+      "line": 6,
+      "status": "unverified",
+      "what": "rawKey: the export not checked by running; rawKey: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "cc5eec7bd65e689c": {
+      "line": 7,
+      "status": "unverified",
+      "what": "target: the export not checked by running; target: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "aed060b8af287746": {
+      "line": 8,
+      "status": "unverified",
+      "what": "flag: the export not checked by running; flag: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "07bf0f99b753e709": {
+      "line": 9,
+      "status": "unverified",
+      "what": "ownDocument: the export not checked by running; ownDocument: pure not checked by running: give it in a probe, or mark the row `trusted`; ownDocument: callback accessor (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "52ae43e3426a2dd9": {
+      "line": 11,
+      "status": "unverified",
+      "what": "intercept: the export not checked by running; intercept: callback handler (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "50deddf55dbf4aeb": {
+      "line": 12,
+      "status": "unverified",
+      "what": "prevent: the export not checked by running"
+    },
+    "12eb2fc066902370": {
+      "line": 13,
+      "status": "unverified",
+      "what": "eventStream: the export not checked by running; eventStream: its result's fields (ref, pending, fails) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a9752d1b2800d0a2": {
+      "line": 14,
+      "status": "unverified",
+      "what": "keyStream: the export not checked by running; keyStream: its result's fields (ref, pending, fails) not checked by running: give it in a probe, or mark the row `trusted`; keyStream: callback advance (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "c5152b122849918f": {
+      "line": 15,
+      "status": "unverified",
+      "what": "singleStream: the export not checked by running; singleStream: its result's fields (ref, pending, fails) not checked by running: give it in a probe, or mark the row `trusted`; singleStream: callback select (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "05fbe28b31790a91": {
+      "line": 16,
+      "status": "unverified",
+      "what": "sequenceStream: the export not checked by running; sequenceStream: its result's fields (ref, pending, fails) not checked by running: give it in a probe, or mark the row `trusted`; sequenceStream: callback append (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "00c2d0dfe2cb9372": {
+      "line": 23,
+      "status": "unverified",
+      "what": "stringKeys: the export not checked by running; stringKeys: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a170a62280bcb863": {
+      "line": 24,
+      "status": "unverified",
+      "what": "ordered: the export not checked by running; ordered: callback step (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; ordered: callback callback (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "be2e9776f7a6f3a9": {
+      "line": 25,
+      "status": "unverified",
+      "what": "registry: the export not checked by running"
+    },
+    "ddf2f729596cbe4e": {
+      "line": 26,
+      "status": "unverified",
+      "what": "bindings: the export not checked by running; bindings: pure not checked by running: give it in a probe, or mark the row `trusted`; bindings: callback input (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "6ee4c702cb28557f": {
+      "line": 27,
+      "status": "unverified",
+      "what": "bindMany: the export not checked by running"
+    }
+  }
+}

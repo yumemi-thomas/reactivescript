@@ -1,0 +1,139 @@
+/*
+ * Portions of this file are based on code from Kobalte.
+ * MIT Licensed, Copyright (c) 2022 Kobalte contributors.
+ *
+ * Credits to the Kobalte team:
+ * https://github.com/kobaltedev/kobalte/blob/main/packages/core/src/form-control/
+ *
+ * Which itself is based on code from react-spectrum by Adobe.
+ * Apache License Version 2.0, Copyright 2020 Adobe.
+ *
+ * Credits to the React Spectrum team:
+ * https://github.com/adobe/react-spectrum/blob/70e7caf1946c423bc9aa9cb0e50dbdbe953d239b/packages/@react-aria/label/src/useField.ts
+ */
+import type { Maybe, Registration } from "./a11y-platform.js"
+import { access, matchMedia, registration, regions, required, subscribe, unique } from "./a11y-platform.js"
+
+type Validation = "valid" | "invalid" | undefined
+export type CreateFormControlProps = {
+  id?: Maybe<string>
+  name?: Maybe<string>
+  validationState?: Maybe<Validation>
+  required?: Maybe<boolean | undefined>
+  disabled?: Maybe<boolean | undefined>
+  readOnly?: Maybe<boolean | undefined>
+}
+export type CreateFormControlInputProps = {
+  id?: Maybe<string>
+  "aria-label"?: Maybe<string>
+  "aria-labelledby"?: Maybe<string>
+  "aria-describedby"?: Maybe<string>
+}
+export type FormControlDataSet = {
+  "data-valid": string | undefined
+  "data-invalid": string | undefined
+  "data-required": string | undefined
+  "data-disabled": string | undefined
+  "data-readonly": string | undefined
+}
+type Id = string | undefined
+type Register = (id: string) => VoidFunction
+export type FormControlContextValue = {
+  name: () => string
+  dataset: () => FormControlDataSet
+  validationState: () => Validation
+  isRequired: () => boolean | undefined
+  isDisabled: () => boolean | undefined
+  isReadOnly: () => boolean | undefined
+  labelId: () => Id
+  fieldId: () => Id
+  descriptionId: () => Id
+  errorMessageId: () => Id
+  getAriaLabelledBy: (id: Id, label: Id, labelledBy: Id) => Id
+  getAriaDescribedBy: (describedBy: Id) => Id
+  generateId: (part: string) => string
+  registerLabel: Register
+  registerField: Register
+  registerDescription: Register
+  registerErrorMessage: Register
+}
+
+export context FormControlContext: FormControlContextValue | undefined = undefined
+export fn useFormControl() {
+  ctx = required(use FormControlContext)
+  ctx
+}
+
+fn dataset(props: CreateFormControlProps): FormControlDataSet => {
+  "data-valid": access(props.validationState) === "valid" ? "" : undefined,
+  "data-invalid": access(props.validationState) === "invalid" ? "" : undefined,
+  "data-required": access(props.required) ? "" : undefined,
+  "data-disabled": access(props.disabled) ? "" : undefined,
+  "data-readonly": access(props.readOnly) ? "" : undefined
+}
+fn combine(ids: Id[]): Id => ids.filter(x => !!x).join(" ") || undefined
+fn labels(current: Id, field: Id, label: Id, by: Id): Id =>
+  combine([by, current, (current !== undefined || by !== undefined) && label !== undefined ? field : undefined])
+fn control(props: CreateFormControlProps, id: () => string, label: Registration, field: Registration, description: Registration, error: Registration): FormControlContextValue => {
+  name: () => access(props.name) ?? id(),
+  dataset: () => dataset(props),
+  validationState: () => access(props.validationState),
+  isRequired: () => access(props.required),
+  isDisabled: () => access(props.disabled),
+  isReadOnly: () => access(props.readOnly),
+  labelId: label.id,
+  fieldId: field.id,
+  descriptionId: description.id,
+  errorMessageId: error.id,
+  getAriaLabelledBy: (fieldId, text, by) => labels(label.id(), fieldId, text, by),
+  getAriaDescribedBy: (by) => combine([description.id(), error.id(), by]),
+  generateId: part => id() + "-" + part,
+  registerLabel: label.register,
+  registerField: field.register,
+  registerDescription: description.register,
+  registerErrorMessage: error.register
+}
+
+export fn createFormControl(props: CreateFormControlProps) {
+  defaultId = unique("form-control-")
+  label = registration()
+  field = registration()
+  description = registration()
+  error = registration()
+  ctx = control(props, () => access(props.id) ?? defaultId, label, field, description, error)
+  ctx
+}
+
+export fn createFormControlInput(props?: CreateFormControlInputProps) {
+  ctx = useFormControl()
+  id = access(props?.id) ?? ctx.generateId("field")
+  effect (id) { return ctx.registerField($0) }
+  { fieldProps: {
+    id: () => id,
+    ariaLabel: () => access(props?.["aria-label"]),
+    ariaLabelledBy: () => ctx.getAriaLabelledBy(id, access(props?.["aria-label"]), access(props?.["aria-labelledby"])),
+    ariaDescribedBy: () => ctx.getAriaDescribedBy(access(props?.["aria-describedby"]))
+  } }
+}
+
+export type AnnouncePoliteness = "polite" | "assertive"
+export type Announce = (message: string, politeness?: AnnouncePoliteness) => void
+fn hiddenStyle(): string =>
+  "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;"
+export fn makeAnnounce() {
+  pair = regions(hiddenStyle(), 50, false)
+  pair
+}
+export fn createAnnounce() {
+  pair = regions(hiddenStyle(), 50, true)
+  announce = pair[0]
+  announce
+}
+
+export fn createReducedMotion() {
+  query = matchMedia("(prefers-reduced-motion: reduce)")
+  source reduced := peek(query?.matches) ?? false
+  action changed(matches: boolean) { reduced := matches }
+  listening = subscribe(query, changed)
+  reduced
+}

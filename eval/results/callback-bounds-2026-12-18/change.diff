@@ -1,0 +1,856 @@
+--- before/compiler/src/check/runs.rs
++++ after/compiler/src/check/runs.rs
+@@ -56,8 +56,12 @@
+     later_calls: HashSet<*const Expr>,
+     /// AC-1h: statement-bodied arrows whose call holds the caller's writes
+     awaiting_arrows: HashSet<*const Expr>,
+-    /// C-3 (2026-12-17): a statement-bodied arrow's parameter positions it calls before its call ends
++    /// C-3 (2026-12-17): a statement-bodied arrow's parameter positions it calls before its call ends; 2026-12-18: an
++    /// expression closure's too (it was read where called, 8 levels deep, and its value carried nothing)
+     arrow_invokes: HashMap<usize, Vec<usize>>,
++    /// C-3 (2026-12-18): the expression closures `invoked_params` summarized; another (none is expected) is taken to call
++    /// each of its parameters
++    summarized: HashSet<usize>,
+     /// the props whose answer a component shows at once, by component
+     sync_results: HashSet<(RId, String)>,
+     /// D-7: the callbacks one JS host is given together (one JS component's handlers, one JS call's callbacks)
+@@ -88,7 +92,8 @@
+     pub(super) fn one_host(&mut self, given: Vec<(*const Expr, EId)>) {
+         if !given.is_empty() { self.host_groups.push(given); }
+     }
+-    /// C-3 (2026-12-17): a statement-bodied arrow's parameters it calls before its call ends.
++    /// C-3 (2026-12-17): a statement-bodied arrow's (2026-12-18: or an expression closure's) parameters it calls before its
++    /// call ends.
+     pub(super) fn invoked_by(&self, arrow: &Expr) -> &[usize] {
+         self.arrow_invokes.get(&(arrow as *const Expr as usize)).map_or(&[], Vec::as_slice)
+     }
+@@ -831,57 +836,62 @@
+     /// C-3 (2026-12-17): the argument positions a call of `f` calls before it ends: a callee's own (`invokes`: its body's,
+     /// through aliases and the summaries of what answers it, or its module's signature), `onFlush`/`onSettled`'s, and a
+     /// list method's callback.
+-    fn invoked_positions(&self, f: &'a Expr, at: EId, depth: usize) -> BTreeSet<usize> {
+-        let mut invoked: BTreeSet<usize> = self.invokes_of(f, at, depth);
++    fn invoked_positions(&self, f: &'a Expr, at: EId) -> BTreeSet<usize> {
++        let mut invoked: BTreeSet<usize> = self.invokes_of(f, at);
+         if matches!(&f.k, ExprKind::Id(n) if matches!(n.as_str(), "onFlush" | "onSettled") && self.lookup(at, n).is_none())
+             || method_callee(f).is_some_and(|(_, k)| DRAFT_CALLBACKS.contains(&k.as_str())) {
+             invoked.insert(0);
+         }
+         invoked
+     }
+-    /// C-3 (2026-12-17): what calling a function value calls of its parameters: a closure written here or named (its body),
+-    /// or what its value says (an action's, an import's signature, an alias, what a call answers).
+-    fn invokes_of(&self, f: &'a Expr, at: EId, depth: usize) -> BTreeSet<usize> {
+-        if let Some((g, genv)) = self.syms.closure_of(f, at) {
+-            if let ExprKind::Fn { stmts: None, body, .. } = &g.k {
+-                let mut out = BTreeSet::new();
+-                if depth < 8 { self.invoked_in(Keeper::L(g as *const Expr as usize), Sub::E(body), genv, &mut out, depth + 1); }
+-                return out;
++    /// C-3: what calling a function value calls of its parameters: a closure written here or named (its summary, which
++    /// `invoked_params` computes with every other callable's), or what its value says (an action's, an import's
++    /// signature, an alias, what a call answers). 2026-12-18: an expression closure is no longer read where it is called,
++    /// 8 levels deep at most; past them a callback it calls was not seen.
++    fn invokes_of(&self, f: &'a Expr, at: EId) -> BTreeSet<usize> {
++        if let Some((g, _)) = self.syms.closure_of(f, at) {
++            if let ExprKind::Fn { stmts: None, params, .. } = &g.k {
++                if !self.runs.summarized.contains(&(g as *const Expr as usize)) { return (0..params.len()).collect(); }
+             }
+             return self.runs.invoked_by(g).iter().copied().collect();
+         }
+         self.value(f, at).invokes.into_iter().collect()
+     }
+-    /// C-3 (2026-12-17): the parameters of `owner` that the run of `body` calls before it ends: directly, through a field or
+-    /// an alias, handed to a callee at a position it calls (or inside a closure handed there), or as the items of a list
+-    /// whose method's callback calls its item. A closure the run only makes or hands on is not entered.
+-    fn invoked_in(&self, owner: Keeper, body: Sub<'a>, at: EId, out: &mut BTreeSet<usize>, depth: usize) {
++    /// C-3 (2026-12-17): the parameters of `owner` that the run of its body calls before it ends: directly, through a field
++    /// or an alias, handed to a callee at a position it calls (or inside a closure handed there), or as the items of a list
++    /// whose method's callback calls its item. A closure the run only makes or hands on is not entered. 2026-12-18: the
++    /// closures handed on are a work list, each entered once (it was a recursion 8 deep).
++    fn invoked_in(&self, owner: Keeper, roots: &[(Sub<'a>, EId)], out: &mut BTreeSet<usize>) {
+         let mine = |c: &Self, x: &Expr, env: EId| c.syms.relay_parameter(x, env).filter(|(k, _)| *k == owner).map(|(_, i)| i);
+-        body.visit(&mut |n| {
+-            let Node::E(Expr { k: ExprKind::Call { f, args, .. }, .. }) = n else { return !matches!(n, Node::E(Expr { k: ExprKind::Fn { .. }, .. })) };
+-            let env = self.walk.own_env(f, at);
+-            out.extend(mine(self, f, env));
+-            for j in self.invoked_positions(f, env, depth + 1) {
+-                let Some(a) = args.get(j) else { continue };
+-                let a = match &a.k { ExprKind::Spread(x) => &**x, _ => a };
+-                self.parts(a, env, &mut |x, xenv| {
+-                    out.extend(mine(self, x, xenv));
+-                    if depth < 8 {
++        let mut work: Vec<(Sub<'a>, EId)> = roots.to_vec();
++        let mut entered: HashSet<*const Expr> = HashSet::new();
++        while let Some((body, at)) = work.pop() {
++            body.visit(&mut |n| {
++                let Node::E(Expr { k: ExprKind::Call { f, args, .. }, .. }) = n else { return !matches!(n, Node::E(Expr { k: ExprKind::Fn { .. }, .. })) };
++                let env = self.walk.own_env(f, at);
++                out.extend(mine(self, f, env));
++                for j in self.invoked_positions(f, env) {
++                    let Some(a) = args.get(j) else { continue };
++                    let a = match &a.k { ExprKind::Spread(x) => &**x, _ => a };
++                    self.parts(a, env, &mut |x, xenv| {
++                        out.extend(mine(self, x, xenv));
+                         if let Some((g, genv)) = self.syms.closure_of(x, xenv) {
+                             let ExprKind::Fn { body, stmts, .. } = &g.k else { return };
+-                            match stmts { Some(ss) => self.invoked_in(owner, Sub::S(ss), genv, out, depth + 1), None => self.invoked_in(owner, Sub::E(body), genv, out, depth + 1) }
++                            if entered.insert(g as *const Expr) {
++                                work.push((match stmts { Some(ss) => Sub::S(ss), None => Sub::E(body) }, genv));
++                            }
+                         }
+-                    }
+-                });
+-            }
+-            // a list method's callback that calls its item (or the list) calls each item
+-            if let Some((o, _)) = method_callee(f).filter(|(_, k)| DRAFT_CALLBACKS.contains(&k.as_str())) {
+-                if args.first().is_some_and(|cb| !self.invokes_of(cb, env, depth + 1).is_empty()) {
+-                    self.parts(o, env, &mut |x, xenv| out.extend(mine(self, x, xenv)));
++                    });
+                 }
+-            }
+-            true
+-        });
++                // a list method's callback that calls its item (or the list) calls each item
++                if let Some((o, _)) = method_callee(f).filter(|(_, k)| DRAFT_CALLBACKS.contains(&k.as_str())) {
++                    if args.first().is_some_and(|cb| !self.invokes_of(cb, env).is_empty()) {
++                        self.parts(o, env, &mut |x, xenv| out.extend(mine(self, x, xenv)));
++                    }
++                }
++                true
++            });
++        }
+     }
+     /// The parts of what a record or list written here holds, each with its scope; anything else is itself.
+     fn parts(&self, e: &'a Expr, env: EId, f: &mut dyn FnMut(&'a Expr, EId)) {
+@@ -895,79 +905,167 @@
+             _ => f(e, env),
+         }
+     }
+-    /// C-3 (2026-12-17): each action's, statement-bodied arrow's and `.rx` fn's `invokes`, to a fixpoint.
++    /// C-3 (2026-12-17): each action's, statement-bodied arrow's and `.rx` fn's `invokes`, to a fixpoint; 2026-12-18: each
++    /// expression closure's too.
++    ///
++    /// The summaries only grow (each round's is joined to the last), and each is a set of its owner's parameter
++    /// positions, so the fixpoint is reached in at most one round more than there are parameters: that bound replaced 64
++    /// rounds, past which (a chain of 65 actions) a callback was taken as not called. The callables are visited callees
++    /// first (the names each one's body reads), so a chain of any length settles in one round and one to confirm it. Were
++    /// the bound reached anyway, every summary would be every position: never "calls nothing" for want of rounds.
+     fn invoked_params(&mut self, runs: &[LostRun]) {
+-        let fns: Vec<(SId, &'a [Decl], &'a Expr, EId)> = (0..self.syms.len()).filter_map(|s| {
++        type Callable<'b> = (Keeper, Vec<(Sub<'b>, EId)>);
++        let mut nodes: Vec<Callable<'a>> = vec![];
++        let mut index: HashMap<Keeper, usize> = HashMap::new();
++        // a callable met twice (none is expected) is the union of its bodies
++        let mut add = |nodes: &mut Vec<Callable<'a>>, k: Keeper, roots: Vec<(Sub<'a>, EId)>| match index.entry(k) {
++            std::collections::hash_map::Entry::Vacant(v) => { v.insert(nodes.len()); nodes.push((k, roots)); }
++            std::collections::hash_map::Entry::Occupied(o) => nodes[*o.get()].1.extend(roots),
++        };
++        for s in 0..self.syms.len() {
+             let sy = &self.syms[s];
+-            if sy.kind != SymKind::Fn || sy.from_module.is_some() || sy.imported.is_some() { return None; }
+-            let (Some((tail, env)), Some(Decl::Fn { decls, .. })) = (sy.fn_tail, sy.fn_decl) else { return None };
+-            Some((s, decls.as_slice(), tail, env))
++            if sy.kind != SymKind::Fn || sy.from_module.is_some() || sy.imported.is_some() { continue; }
++            let (Some((tail, env)), Some(Decl::Fn { decls, .. })) = (sy.fn_tail, sy.fn_decl) else { continue };
++            add(&mut nodes, Keeper::S(s), vec![(Sub::D(decls.as_slice()), env), (Sub::E(tail), env)]);
++        }
++        for (i, (_, scope, _, me, arrow)) in runs.iter().enumerate() {
++            let owner = match (me, arrow) { (Some(s), _) => Keeper::S(*s), (None, Some(f)) => Keeper::L(*f as usize), _ => continue };
++            add(&mut nodes, owner, vec![(Sub::S(self.runs.bodies[i].stmts), *scope)]);
++        }
++        let closures: Vec<(&'a Expr, &'a Expr, EId)> = self.walk.nodes().filter_map(|&(e, env, _)| match &e.k {
++            ExprKind::Fn { stmts: None, body, .. } => Some((e, &**body, env)),
++            _ => None,
+         }).collect();
+-        for _ in 0..64 {
+-            let mut changed = false;
+-            for &(s, decls, tail, env) in &fns {
+-                let mut out = BTreeSet::new();
+-                self.invoked_in(Keeper::S(s), Sub::D(decls), env, &mut out, 0);
+-                self.invoked_in(Keeper::S(s), Sub::E(tail), env, &mut out, 0);
+-                let out: Vec<usize> = out.into_iter().collect();
+-                if self.syms[s].sig_invokes != out { self.syms.edit(s).sig_invokes = out; changed = true; }
+-            }
+-            for (i, (_, scope, _, me, arrow)) in runs.iter().enumerate() {
+-                let owner = match (me, arrow) { (Some(s), _) => Keeper::S(*s), (None, Some(f)) => Keeper::L(*f as usize), _ => continue };
+-                let mut out = BTreeSet::new();
+-                self.invoked_in(owner, Sub::S(self.runs.bodies[i].stmts), *scope, &mut out, 0);
+-                let out: Vec<usize> = out.into_iter().collect();
+-                let slot = match owner { Keeper::S(s) => &mut self.syms.edit(s).sig_invokes, Keeper::L(f) => self.runs.arrow_invokes.entry(f).or_default() };
+-                if *slot != out { *slot = out; changed = true; }
+-            }
+-            if !changed { break; }
++        for (e, body, env) in closures {
++            self.runs.summarized.insert(e as *const Expr as usize);
++            add(&mut nodes, Keeper::L(e as *const Expr as usize), vec![(Sub::E(body), env)]);
++        }
++        // the positions each owner's parameters take, for the bound and the fallback
++        let mut arity: HashMap<Keeper, usize> = HashMap::new();
++        for s in 0..self.syms.len() {
++            if let Some((k, ix)) = self.syms.parameter_origin(s) { let a = arity.entry(k).or_default(); *a = (*a).max(ix + 1); }
++        }
++        // callees first: what each body names (a fn, an action, a closure, through aliases), depth first
++        let deps: Vec<Vec<usize>> = nodes.iter().map(|(_, roots)| {
++            let mut out: Vec<usize> = vec![];
++            for &(body, at) in roots {
++                body.visit(&mut |n| {
++                    let Node::E(e) = n else { return true };
++                    let env = self.walk.own_env(e, at);
++                    let k = match &e.k {
++                        ExprKind::Fn { .. } => Some(Keeper::L(e as *const Expr as usize)),
++                        ExprKind::Id(name) => match self.lookup(env, name.as_str()) {
++                            Some(s) if index.contains_key(&Keeper::S(s)) => Some(Keeper::S(s)),
++                            Some(_) => self.syms.closure_of(e, env).map(|(g, _)| Keeper::L(g as *const Expr as usize)),
++                            None => None,
++                        },
++                        _ => None,
++                    };
++                    if let Some(&j) = k.as_ref().and_then(|k| index.get(k)) { if !out.contains(&j) { out.push(j); } }
++                    true
++                });
++            }
++            out
++        }).collect();
++        let mut order: Vec<usize> = Vec::with_capacity(nodes.len());
++        let mut state = vec![0u8; nodes.len()];
++        for start in 0..nodes.len() {
++            if state[start] != 0 { continue; }
++            state[start] = 1;
++            let mut stack = vec![(start, 0usize)];
++            while let Some((v, i)) = stack.last_mut() {
++                if let Some(&w) = deps[*v].get(*i) {
++                    *i += 1;
++                    if state[w] == 0 { state[w] = 1; stack.push((w, 0)); }
++                } else {
++                    state[*v] = 2;
++                    order.push(*v);
++                    stack.pop();
++                }
++            }
+         }
++        let bound = 1 + nodes.iter().map(|(k, _)| arity.get(k).copied().unwrap_or(0)).sum::<usize>();
++        let mut settled = false;
++        for _ in 0..=bound {
++            let mut changed = false;
++            for &i in &order {
++                let (owner, roots) = &nodes[i];
++                let mut out = BTreeSet::new();
++                self.invoked_in(*owner, roots, &mut out);
++                let slot = match owner { Keeper::S(s) => &mut self.syms.edit(*s).sig_invokes, Keeper::L(f) => self.runs.arrow_invokes.entry(*f).or_default() };
++                let before = slot.len();
++                for j in out { if !slot.contains(&j) { slot.push(j); } }
++                if slot.len() != before { slot.sort_unstable(); changed = true; }
++            }
++            if !changed { settled = true; break; }
++        }
++        if !settled {
++            for (owner, _) in &nodes {
++                let all: Vec<usize> = (0..arity.get(owner).copied().unwrap_or(0)).collect();
++                match owner { Keeper::S(s) => self.syms.edit(*s).sig_invokes = all, Keeper::L(f) => { self.runs.arrow_invokes.insert(*f, all); } }
++            }
++        }
+     }
+     /// What calling `f` runs and writes: itself, and each argument it calls during the call (never a later handler), and
+-    /// the items a list method's callback calls.
++    /// the items a list method's callback calls. 2026-12-18: the expression closures called on the way are a work list
++    /// (it was a recursion that stopped 8 closures deep, missing what the ninth wrote).
+     #[allow(clippy::too_many_arguments)]
+-    fn follow(&self, f: &'a Expr, args: &[&'a Expr], at: EId, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>, depth: usize) {
+-        let invoked = self.invoked_positions(f, at, 0);
+-        self.launch(f, at, cx, keys, calls, depth);
+-        for x in invoked.into_iter().filter_map(|ix| args.get(ix)) { self.launch_parts(x, self.walk.own_env(x, at), cx, keys, calls, depth); }
++    fn follow(&self, f: &'a Expr, args: &[&'a Expr], at: EId, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>) {
++        let mut work = vec![];
++        self.follow_one(f, args, at, cx, keys, calls, &mut work);
++        self.drain(work, cx, keys, calls);
++    }
++    /// A function that is called, with what it calls in turn (`follow`).
++    fn launch(&self, x: &'a Expr, at: EId, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>) {
++        let mut work = vec![];
++        self.launch_one(x, at, cx, keys, calls, &mut work);
++        self.drain(work, cx, keys, calls);
++    }
++    /// The bodies of the expression closures called: each call there is followed in turn. Each closure is entered once.
++    fn drain(&self, mut work: Vec<(&'a Expr, EId)>, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>) {
++        let mut entered: HashSet<*const Expr> = HashSet::new();
++        while let Some((body, at)) = work.pop() {
++            if !entered.insert(body as *const Expr) { continue; }
++            Sub::E(body).visit(&mut |n| {
++                if let Node::E(Expr { k: ExprKind::Call { f, args, .. }, .. }) = n { self.follow_one(f, &args.iter().collect::<Vec<_>>(), self.walk.own_env(f, at), cx, keys, calls, &mut work); }
++                !matches!(n, Node::E(Expr { k: ExprKind::Fn { .. }, .. }))
++            });
++        }
++    }
++    #[allow(clippy::too_many_arguments)]
++    fn follow_one(&self, f: &'a Expr, args: &[&'a Expr], at: EId, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>, work: &mut Vec<(&'a Expr, EId)>) {
++        let invoked = self.invoked_positions(f, at);
++        self.launch_one(f, at, cx, keys, calls, work);
++        for x in invoked.into_iter().filter_map(|ix| args.get(ix)) { self.launch_parts(x, self.walk.own_env(x, at), cx, keys, calls, work); }
+         if let Some((o, _)) = method_callee(f).filter(|(_, k)| DRAFT_CALLBACKS.contains(&k.as_str())) {
+-            if args.first().is_some_and(|cb| !self.invokes_of(cb, self.walk.own_env(cb, at), 0).is_empty()) {
+-                self.launch_parts(o, self.walk.own_env(o, at), cx, keys, calls, depth);
++            if args.first().is_some_and(|cb| !self.invokes_of(cb, self.walk.own_env(cb, at)).is_empty()) {
++                self.launch_parts(o, self.walk.own_env(o, at), cx, keys, calls, work);
+             }
+         }
+     }
+     /// What is called when what `x` holds may be: each function a record or list written here holds, and the functions held
+-    /// in the fields and items of anything else.
+-    fn launch_parts(&self, x: &'a Expr, at: EId, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>, depth: usize) {
++    /// in the fields and items of anything else, at any depth (2026-12-18: `Value::held`; it was four levels).
++    fn launch_parts(&self, x: &'a Expr, at: EId, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>, work: &mut Vec<(&'a Expr, EId)>) {
+         let x = match &x.k { ExprKind::Spread(v) => &**v, _ => x };
+         match &x.k {
+             ExprKind::Rec(fields) => for p in fields {
+-                match p { Field::Kv { v, .. } | Field::Spread(v) => self.launch_parts(v, at, cx, keys, calls, depth) }
++                match p { Field::Kv { v, .. } | Field::Spread(v) => self.launch_parts(v, at, cx, keys, calls, work) }
+             },
+-            ExprKind::Arr(items) => for p in items { self.launch_parts(p, at, cx, keys, calls, depth) },
++            ExprKind::Arr(items) => for p in items { self.launch_parts(p, at, cx, keys, calls, work) },
+             _ => {
+-                self.launch(x, at, cx, keys, calls, depth);
+-                let mut part = self.value(x, at);
+-                for _ in 0..4 {
+-                    part = part.select("*");
+-                    if part.empty() { break; }
+-                    keys.extend(part.writes.iter().cloned());
+-                    calls.extend(part.local.iter().filter_map(|a| match a { Keeper::S(id) => cx.actions.get(id), Keeper::L(id) => cx.arrows.get(id) }));
+-                }
++                self.launch_one(x, at, cx, keys, calls, work);
++                let held = self.value(x, at).held();
++                keys.extend(held.writes.iter().cloned());
++                calls.extend(held.local.iter().filter_map(|a| match a { Keeper::S(id) => cx.actions.get(id), Keeper::L(id) => cx.arrows.get(id) }));
+             }
+         }
+     }
+     /// A function that is called. A closure of one expression has no run of its own: what that expression calls runs.
+-    fn launch(&self, x: &'a Expr, at: EId, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>, depth: usize) {
++    fn launch_one(&self, x: &'a Expr, at: EId, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>, work: &mut Vec<(&'a Expr, EId)>) {
+         let v = self.value(x, at);
+         keys.extend(v.writes);
+         calls.extend(v.local.iter().filter_map(|a| match a { Keeper::S(id) => cx.actions.get(id), Keeper::L(id) => cx.arrows.get(id) }));
+-        let ExprKind::Fn { stmts: None, body, .. } = &x.k else { return };
+-        if depth >= 8 { return; }
+-        Sub::E(body).visit(&mut |n| {
+-            if let Node::E(Expr { k: ExprKind::Call { f, args, .. }, .. }) = n { self.follow(f, &args.iter().collect::<Vec<_>>(), self.walk.own_env(f, at), cx, keys, calls, depth + 1); }
+-            !matches!(n, Node::E(Expr { k: ExprKind::Fn { .. }, .. }))
+-        });
++        if let ExprKind::Fn { stmts: None, body, .. } = &x.k { work.push((body, at)); }
+     }
+     pub(super) fn lost_updates(&mut self, published: &HashMap<SId, String>) {
+         let runs = std::mem::take(&mut self.runs.all);
+@@ -989,11 +1087,11 @@
+                 if let Some(key) = src(self, *scope, &w.name).and_then(|s| published.get(&s)) { effects[i].insert(key.clone()); }
+             }
+             // SAFETY: closures, calls and their arguments are the checked program's.
+-            for c in &facts.called { self.launch(unsafe { &**c }, *scope, &cx, &mut effects[i], &mut edges[i], 0); }
++            for c in &facts.called { self.launch(unsafe { &**c }, *scope, &cx, &mut effects[i], &mut edges[i]); }
+             for call in &facts.calls {
+                 let args: Vec<&Expr> = call.args.iter().map(|a| unsafe { &**a }).collect();
+                 let f = unsafe { &*call.f };
+-                self.follow(f, &args, self.walk.own_env(f, *scope), &cx, &mut effects[i], &mut edges[i], 0);
++                self.follow(f, &args, self.walk.own_env(f, *scope), &cx, &mut effects[i], &mut edges[i]);
+             }
+         }
+         for (&s, &i) in &action_run {
+@@ -1011,7 +1109,7 @@
+             // Its cleanup runs when the inputs change, before the next apply: what it writes of them changes them again.
+             for e in cleanups(self.runs.bodies[i].stmts) {
+                 let (mut stack, mut seen, mut keys, mut wrote) = (vec![], HashSet::new(), BTreeSet::new(), HashSet::new());
+-                self.launch(e, self.walk.own_env(e, runs[i].1), &cx, &mut keys, &mut stack, 0);
++                self.launch(e, self.walk.own_env(e, runs[i].1), &cx, &mut keys, &mut stack);
+                 while let Some(j) = stack.pop() {
+                     if !seen.insert(j) { continue; }
+                     keys.extend(effects[j].iter().cloned());
+--- before/compiler/src/check/stores.rs
++++ after/compiler/src/check/stores.rs
+@@ -445,12 +445,10 @@
+             ExprKind::Arr(items) => items.iter().flat_map(|x| self.receiver_kept(x, env, p)).collect(),
+             _ => {
+                 let mut ts = self.kept_at(&self.callee(e, env), p, false);
+-                let (mut part, depth) = (self.value(e, env), self.made_depth(e, env));
+-                for _ in 0..4 {
+-                    part = part.select("*");
+-                    if part.empty() { break; }
+-                    ts.extend(self.kept_at(&self.made(part.clone(), depth), p, false));
+-                }
++                // 2026-12-18: every part, at any depth (`Value::each_held`), each with its own lifetime; it was the first
++                // four levels, each level's parts joined
++                let depth = self.made_depth(e, env);
++                self.value(e, env).each_held(&mut |part| ts.extend(self.kept_at(&self.made(part, depth), p, false)));
+                 ts
+             }
+         }
+@@ -761,7 +759,7 @@
+ }
+ impl<'a> Names<'a> {
+     /// O-4a: a stored parameter stands for whatever its callers pass; the mark records where it is kept.
+-    fn parameter_origin(&self, s: SId) -> Option<(Keeper, usize)> {
++    pub(super) fn parameter_origin(&self, s: SId) -> Option<(Keeper, usize)> {
+         let ix = self[s].param_ix?;
+         let keeper = match (self[s].param_of, self[s].of_fn) {
+             (Some(f), _) => Keeper::S(f),
+@@ -818,7 +816,9 @@
+                     return Callee::Keeper(Keeper::L(v as *const Expr as usize));
+                 }
+                 // a name bound to a prop's field (`component C({ onSave })`, `f = props.onSave`): that prop
+-                if sy.kind == SymKind::Eq && hops < 8 {
++                // 2026-12-18: a chain of names is as long as the names there are (it was 8 steps: `a9 = a8`, …, `a1 =
++                // props.onSave` was no prop); only a cycle reaches the bound
++                if sy.kind == SymKind::Eq && hops <= self.len() {
+                     if let Some((x @ Expr { k: ExprKind::Member { .. } | ExprKind::Id(_), .. }, scope)) = sy.expr {
+                         return match self.callee_named(x, scope, hops + 1) {
+                             c @ Callee::Prop(..) => c,
+@@ -884,27 +884,31 @@
+     /// o.send`): what its caller passes there is what is called. A part stands for the whole parameter: where the owner is
+     /// called, every function the argument holds is taken as the one called (`parts`).
+     pub(super) fn relay_parameter(&self, f: &Expr, env: EId) -> Option<(Keeper, usize)> {
++        // 2026-12-18: each name once (it was 16 steps; a longer chain of `let m = o.k` was no relay at all)
+         let (mut f, mut env) = self.relay_alias(f, env);
+-        for _ in 0..16 {
++        let mut seen = HashSet::new();
++        loop {
+             let root = match &f.k { ExprKind::Id(n) => n.as_str(), _ => field_path(f)?.0 };
+             let id = self.lookup(env, root)?;
+             if let Some(o) = self.parameter_origin(id) { return Some(o); }
+             let s = &self[id];
+-            if !matches!(s.kind, SymKind::Eq | SymKind::Value) || s.param_ix.is_some() { return None; }
++            if !matches!(s.kind, SymKind::Eq | SymKind::Value) || s.param_ix.is_some() || !seen.insert(id) { return None; }
+             let (next, scope) = s.expr.or(s.val)?;
+             if !matches!(next.k, ExprKind::Id(_) | ExprKind::Member { .. } | ExprKind::Index { .. }) { return None; }
+             (f, env) = self.relay_alias(next, scope);
+         }
+-        None
+     }
+     /// A closure written here, or the one a name is bound to (through aliases).
+     pub(super) fn closure_of(&self, mut f: &'a Expr, mut env: EId) -> Option<(&'a Expr, EId)> {
+-        for _ in 0..16 {
++        // 2026-12-18: each name once (it was 16 steps)
++        let mut seen = HashSet::new();
++        loop {
+             match &f.k {
+                 ExprKind::Fn { .. } => return Some((f, env)),
+                 ExprKind::Id(n) => {
+-                    let s = &self[self.lookup(env, n)?];
+-                    if s.param_ix.is_some() { return None; }
++                    let id = self.lookup(env, n)?;
++                    let s = &self[id];
++                    if s.param_ix.is_some() || !seen.insert(id) { return None; }
+                     (f, env) = match s.val {
+                         Some(v) => v,
+                         None if matches!(s.kind, SymKind::Eq | SymKind::Value) => s.expr?,
+@@ -914,7 +918,6 @@
+                 _ => return None,
+             }
+         }
+-        None
+     }
+ }
+ impl Regions {
+--- before/compiler/src/value.rs
++++ after/compiler/src/value.rs
+@@ -226,6 +226,27 @@
+     fn nodes_cut(&self, k: usize) -> usize {
+         if k == 0 { 1 + usize::from(!self.fields.is_empty()) } else { 1 + self.fields.iter().map(|(_, f)| f.nodes_cut(k - 1)).sum::<usize>() }
+     }
++    /// O-4b, C-3 (2026-12-18): what a value's fields and items hold, at any depth, joined: each function that calling a
++    /// part of it may call. The tree is already bounded (`LOCAL_NODES`, `MAX_NODES`), so this reads it whole; it replaced
++    /// four `select("*")` steps, past which a callback five levels down was not seen. `opaque` is kept, as `select` keeps it.
++    pub fn held(&self) -> Value {
++        let mut out = Self::below(self.fields.clone());
++        out.opaque |= self.opaque;
++        out
++    }
++    /// `held`, one part at a time: each node below this one, its own facts without its fields, `opaque` where it or a
++    /// node above it is (as `select` passes it down). A keeper's lifetime is then its own, never the shortest of
++    /// unrelated parts beside it.
++    pub fn each_held(&self, f: &mut dyn FnMut(Value)) {
++        let mut stack: Vec<(Value, bool)> = self.fields.iter().rev().map(|(_, c)| (c.clone(), self.opaque)).collect();
++        while let Some((mut node, above)) = stack.pop() {
++            let fields = std::mem::take(&mut node.fields);
++            node.opaque |= above;
++            let opaque = node.opaque;
++            if !node.empty() { f(node); }
++            stack.extend(fields.into_iter().rev().map(|(_, c)| (c, opaque)));
++        }
++    }
+     /// What the fields hold, at any depth, joined (each node's own facts, its fields taken apart: no subtree is copied).
+     fn below(fields: Vec<(String, Value)>) -> Value {
+         let mut acc = Value::default();
+--- before/compiler/src/signature.rs
++++ after/compiler/src/signature.rs
+@@ -437,8 +437,10 @@
+ }
+ 
+ /// Version 4 retains first load, forwarding, cleanup and write contracts; 5 (2026-12-17) the arguments an action calls
+-/// before its call ends (`invokes`), and relays through a parameter's field: an older signature is silent on both.
+-pub(crate) const VERSION: &str = "5";
++/// before its call ends (`invokes`), and relays through a parameter's field: an older signature is silent on both; 6
++/// (2026-12-18) `invokes` on a closure in a value row (`export apply = (f) => f()`, a record's field, a fn's result): a
++/// version 5 signature is silent on it, and would read as calling nothing.
++pub(crate) const VERSION: &str = "6";
+ 
+ fn print_with(sig: &ModSig, relative: &dyn Fn(&str) -> String) -> String {
+     let mut out = vec![format!("// {} — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature={VERSION}", sig.file.split('/').last().unwrap_or(""))];
+--- before/ref/src/check.ts
++++ after/ref/src/check.ts
+@@ -4657,36 +4657,46 @@
+     const effects = new Map<Run, Set<string>>(), edges = new Map<Run, Run[]>();
+     this.invokedParams();
+     // What calling \`f\` runs and writes: itself, each argument it calls during the call (never a later handler), and the
+-    // items a list method's callback calls.
+-    const follow = (f: Expr, args: Expr[], at: Env, keys: Set<string>, calls: Run[], depth = 0): void => {
+-      const invoked = this.invokedPositions(f, at, 0), method = methodCallee(f);
+-      launch(f, at, keys, calls, depth);
+-      for (const ix of [...invoked].sort((a, b) => a - b)) if (args[ix]) launchParts(args[ix], this.ownEnv(args[ix], at), keys, calls, depth);
+-      if (method && DRAFT_CALLBACKS.has(method.p) && args.length && this.invokesOf(args[0], this.ownEnv(args[0], at), 0).size) launchParts(method.o, this.ownEnv(method.o, at), keys, calls, depth);
++    // items a list method's callback calls. 2026-12-18: the expression closures called on the way are a work list (it was a
++    // recursion that stopped 8 closures deep, missing what the ninth wrote).
++    type Work = [Expr, Env][];
++    const followOne = (f: Expr, args: Expr[], at: Env, keys: Set<string>, calls: Run[], work: Work): void => {
++      const invoked = this.invokedPositions(f, at), method = methodCallee(f);
++      launchOne(f, at, keys, calls, work);
++      for (const ix of [...invoked].sort((a, b) => a - b)) if (args[ix]) launchParts(args[ix], this.ownEnv(args[ix], at), keys, calls, work);
++      if (method && DRAFT_CALLBACKS.has(method.p) && args.length && this.invokesOf(args[0], this.ownEnv(args[0], at)).size) launchParts(method.o, this.ownEnv(method.o, at), keys, calls, work);
+     };
+     // What is called when what \`x\` holds may be: each function a record or list written here holds, and the functions held in
+-    // the fields and items of anything else.
+-    const launchParts = (x: Expr, at: Env, keys: Set<string>, calls: Run[], depth: number): void => {
++    // the fields and items of anything else, at any depth (2026-12-18: \`V.held\`; it was four levels).
++    const launchParts = (x: Expr, at: Env, keys: Set<string>, calls: Run[], work: Work): void => {
+       if (x.k === "spread") x = x.e;
+-      if (x.k === "rec") { for (const p of x.fields) launchParts("spread" in p ? p.spread : p.v, at, keys, calls, depth); return; }
+-      if (x.k === "arr") { for (const p of x.items) launchParts(p, at, keys, calls, depth); return; }
+-      launch(x, at, keys, calls, depth);
+-      let part = this.value(x, at);
+-      for (let i = 0; i < 4; i++) {
+-        part = V.select(part, "*");
+-        if (V.empty(part)) break;
+-        for (const key of part.writes ?? []) keys.add(key);
+-        for (const id of part.local ?? []) { const called = byId.get(id); if (called) calls.push(called); }
+-      }
++      if (x.k === "rec") { for (const p of x.fields) launchParts("spread" in p ? p.spread : p.v, at, keys, calls, work); return; }
++      if (x.k === "arr") { for (const p of x.items) launchParts(p, at, keys, calls, work); return; }
++      launchOne(x, at, keys, calls, work);
++      const part = V.held(this.value(x, at));
++      for (const key of part.writes ?? []) keys.add(key);
++      for (const id of part.local ?? []) { const called = byId.get(id); if (called) calls.push(called); }
+     };
+     // A closure of one expression has no run of its own: what that expression calls runs.
+-    const launch = (x: Expr, at: Env, keys: Set<string>, calls: Run[], depth = 0): void => {
++    const launchOne = (x: Expr, at: Env, keys: Set<string>, calls: Run[], work: Work): void => {
+       const v = this.value(x, at);
+       for (const key of v.writes ?? []) keys.add(key);
+       for (const id of v.local ?? []) { const called = byId.get(id); if (called) calls.push(called); }
+-      const go = (e: Expr): void => { if (e.k === "fn") return; if (e.k === "call") follow(e.f, e.args, this.ownEnv(e.f, at), keys, calls, depth + 1); subExprs(e).forEach(go); };
+-      if (x.k === "fn" && !x.stmts && depth < 8) go(x.body);
++      if (x.k === "fn" && !x.stmts) work.push([x.body, at]);
+     };
++    // The bodies of the expression closures called: each call there is followed in turn. Each closure is entered once.
++    const drain = (work: Work, keys: Set<string>, calls: Run[]): void => {
++      const entered = new Set<Expr>();
++      while (work.length) {
++        const [body, at] = work.pop()!;
++        if (entered.has(body)) continue;
++        entered.add(body);
++        const go = (e: Expr): void => { if (e.k === "fn") return; if (e.k === "call") followOne(e.f, e.args, this.ownEnv(e.f, at), keys, calls, work); subExprs(e).forEach(go); };
++        go(body);
++      }
++    };
++    const follow = (f: Expr, args: Expr[], at: Env, keys: Set<string>, calls: Run[]): void => { const work: Work = []; followOne(f, args, at, keys, calls, work); drain(work, keys, calls); };
++    const launch = (x: Expr, at: Env, keys: Set<string>, calls: Run[]): void => { const work: Work = []; launchOne(x, at, keys, calls, work); drain(work, keys, calls); };
+     for (const [i, r] of this.runs.entries()) {
+       const keys = new Set<string>(), calls: Run[] = [];
+       effects.set(r, keys); edges.set(r, calls);
+@@ -5819,15 +5829,13 @@
+     if (e.k === "rec") { for (const x of e.fields) for (const t of this.receiverKept("spread" in x ? x.spread : x.v, env, p)) out.add(t); return out; }
+     if (e.k === "arr") { for (const x of e.items) for (const t of this.receiverKept(x, env, p)) out.add(t); return out; }
+     for (const t of this.keptAt(this.callee(e, env), p, false)) out.add(t);
+-    let part = this.value(e, env); const depth = this.madeDepth(e, env);
+-    for (let i = 0; i < 4; i++) {
+-      part = V.select(part, "*");
+-      if (V.empty(part)) break;
+-      for (const t of this.keptAt(this.made(part, depth), p, false)) out.add(t);
+-    }
++    // 2026-12-18: every part, at any depth (\`V.eachHeld\`), each with its own lifetime; it was the first four levels, each
++    // level's parts joined
++    const depth = this.madeDepth(e, env);
++    V.eachHeld(this.value(e, env), part => { for (const t of this.keptAt(this.made(part, depth), p, false)) out.add(t); });
+     return out;
+   }
+-  private calleeNamed(f: Expr, env: Env, hops = 0): Callee {
++  private calleeNamed(f: Expr, env: Env, seen = new Set<Sym>()): Callee {
+     if (f.k === "fn") return { keeper: f };
+     if (f.k === "id") {
+       const s = env.lookup(f.name); if (!s) return null;
+@@ -5836,8 +5844,9 @@
+       if (s.val?.e.k === "fn") return { keeper: s.val.e };
+       // a name bound to a prop's field (`component C({ onSave })`, `f = props.onSave`): that prop. 2026-12-18: each name
+       // once (it was 8 steps: \`a9 = a8\`, …, \`a1 = props.onSave\` was no prop)
+-      if (s.kind === "eq" && hops < 8 && s.expr && s.env && (s.expr.k === "member" || s.expr.k === "id")) {
+-        const c = this.calleeNamed(s.expr, s.env, hops + 1);
++      if (s.kind === "eq" && !seen.has(s) && s.expr && s.env && (s.expr.k === "member" || s.expr.k === "id")) {
++        seen.add(s);
++        const c = this.calleeNamed(s.expr, s.env, seen);
+         return c && "prop" in c ? c : null;
+       }
+       return null;
+@@ -5923,29 +5932,30 @@
+    *  o.send\`): what its caller passes there is what is called. A part stands for the whole parameter: where the owner is
+    *  called, every function the argument holds is taken as the one called (\`parts\`). */
+   private relayParameter(f: Expr, env: Env): { keeper: Keeper; ix: number } | undefined {
++    // 2026-12-18: each name once (it was 16 steps; a longer chain of \`let m = o.k\` was no relay at all)
+     [f, env] = this.relayAlias(f, env);
+-    for (let i = 0; i < 16; i++) {
++    for (const seen = new Set<Sym>(); ;) {
+       const root = f.k === "id" ? f.name : fieldPath(f)?.root; if (root === undefined) return undefined;
+       const s = env.lookup(root); if (!s) return undefined;
+       const o = this.parameterOrigin(s); if (o) return o;
+-      if ((s.kind !== "eq" && s.kind !== "value") || s.paramIx !== undefined) return undefined;
++      if ((s.kind !== "eq" && s.kind !== "value") || s.paramIx !== undefined || seen.has(s)) return undefined;
++      seen.add(s);
+       const next = s.expr && s.env ? { e: s.expr, env: s.env } : s.val; if (!next) return undefined;
+       if (next.e.k !== "id" && next.e.k !== "member" && next.e.k !== "index") return undefined;
+       [f, env] = this.relayAlias(next.e, next.env);
+     }
+-    return undefined;
+   }
+   /** A closure written here, or the one a name is bound to (through aliases; 2026-12-18: each name once, it was 16 steps). */
+   private closureOf(f: Expr, env: Env): { e: Extract<Expr, { k: "fn" }>; env: Env } | undefined {
+-    for (let i = 0; i < 16; i++) {
++    for (const seen = new Set<Sym>(); ;) {
+       if (f.k === "fn") return { e: f, env };
+       if (f.k !== "id") return undefined;
+-      const s = env.lookup(f.name); if (!s || s.paramIx !== undefined) return undefined;
++      const s = env.lookup(f.name); if (!s || s.paramIx !== undefined || seen.has(s)) return undefined;
++      seen.add(s);
+       const next = s.val ?? ((s.kind === "eq" || s.kind === "value") && s.expr && s.env ? { e: s.expr, env: s.env } : undefined);
+       if (!next) return undefined;
+       f = next.e; env = next.env;
+     }
+-    return undefined;
+   }
+   /** The parts of what a record or list written here holds, each with its scope; anything else is itself. */
+   private parts(e: Expr, env: Env, f: (x: Expr, env: Env) => void): void {
+@@ -5956,71 +5966,123 @@
+   /** C-3 (2026-12-17): the argument positions a call of \`f\` calls before it ends: a callee's own (\`invokes\`: its body's,
+    *  through aliases and the summaries of what answers it, or its module's signature), \`onFlush\`/\`onSettled\`'s, and a list
+    *  method's callback. */
+-  private invokedPositions(f: Expr, at: Env, depth: number): Set<number> {
+-    const invoked = this.invokesOf(f, at, depth), method = methodCallee(f);
++  private invokedPositions(f: Expr, at: Env): Set<number> {
++    const invoked = this.invokesOf(f, at), method = methodCallee(f);
+     if (f.k === "id" && (f.name === "onFlush" || f.name === "onSettled") && !at.lookup(f.name) || method && DRAFT_CALLBACKS.has(method.p)) invoked.add(0);
+     return invoked;
+   }
+-  /** C-3 (2026-12-17): what calling a function value calls of its parameters: a closure written here or named (its body), or
+-   *  what its value says (an action's, an import's signature, an alias, what a call answers). */
+-  private invokesOf(f: Expr, at: Env, depth: number): Set<number> {
++  /** C-3: what calling a function value calls of its parameters: a closure written here or named (its summary, which
++   *  \`invokedParams\` computes with every other callable's), or what its value says (an action's, an import's signature, an
++   *  alias, what a call answers). 2026-12-18: an expression closure is no longer read where it is called, 8 levels deep at
++   *  most; past them a callback it calls was not seen. */
++  private invokesOf(f: Expr, at: Env): Set<number> {
+     const c = this.closureOf(f, at);
+     if (c) {
+-      if (c.e.stmts) return new Set(this.arrowInvokes.get(c.e) ?? []);
+-      const out = new Set<number>();
+-      if (depth < 8) this.invokedIn(c.e, [c.e.body], c.env, out, depth + 1);
+-      return out;
++      if (!c.e.stmts && !this.summarized.has(c.e)) return new Set(c.e.params.map((_, i) => i));
++      return new Set(this.arrowInvokes.get(c.e) ?? []);
+     }
+     return new Set(this.value(f, at).invokes ?? []);
+   }
+-  /** C-3 (2026-12-17): the parameters of \`owner\` that the run of \`body\` calls before it ends: directly, through a field or an
+-   *  alias, handed to a callee at a position it calls (or inside a closure handed there), or as the items of a list whose
+-   *  method's callback calls its item. A closure the run only makes or hands on is not entered. */
+-  private invokedIn(owner: Keeper, body: (Expr | Stmt)[], at: Env, out: Set<number>, depth: number): void {
++  /** C-3 (2026-12-17): the parameters of \`owner\` that the run of its body calls before it ends: directly, through a field or
++   *  an alias, handed to a callee at a position it calls (or inside a closure handed there), or as the items of a list whose
++   *  method's callback calls its item. A closure the run only makes or hands on is not entered. 2026-12-18: the closures
++   *  handed on are a work list, each entered once (it was a recursion 8 deep). */
++  private invokedIn(owner: Keeper, roots: [(Expr | Stmt)[], Env][], out: Set<number>): void {
+     const mine = (x: Expr, env: Env) => { const o = this.relayParameter(x, env); if (o && o.keeper === owner) out.add(o.ix); };
+-    const go = (n: Expr | Stmt): void => {
+-      if (n.k === "fn") return;
+-      if (n.k === "call") {
+-        const env = this.ownEnv(n.f, at);
+-        mine(n.f, env);
+-        for (const j of this.invokedPositions(n.f, env, depth + 1)) {
+-          const a0 = n.args[j]; if (!a0) continue;
+-          this.parts(a0.k === "spread" ? a0.e : a0, env, (x, xenv) => {
+-            mine(x, xenv);
+-            if (depth < 8) { const c = this.closureOf(x, xenv); if (c) this.invokedIn(owner, c.e.stmts ?? [c.e.body], c.env, out, depth + 1); }
+-          });
++    const work = [...roots], entered = new Set<Expr>();
++    while (work.length) {
++      const [body, at] = work.pop()!;
++      const go = (n: Expr | Stmt): void => {
++        if (n.k === "fn") return;
++        if (n.k === "call") {
++          const env = this.ownEnv(n.f, at);
++          mine(n.f, env);
++          for (const j of this.invokedPositions(n.f, env)) {
++            const a0 = n.args[j]; if (!a0) continue;
++            this.parts(a0.k === "spread" ? a0.e : a0, env, (x, xenv) => {
++              mine(x, xenv);
++              const c = this.closureOf(x, xenv);
++              if (c && !entered.has(c.e)) { entered.add(c.e); work.push([c.e.stmts ?? [c.e.body], c.env]); }
++            });
++          }
++          const m = methodCallee(n.f);
++          if (m && DRAFT_CALLBACKS.has(m.p) && n.args.length && this.invokesOf(n.args[0], env).size) this.parts(m.o, env, mine);
+         }
+-        const m = methodCallee(n.f);
+-        if (m && DRAFT_CALLBACKS.has(m.p) && n.args.length && this.invokesOf(n.args[0], env, depth + 1).size) this.parts(m.o, env, mine);
+-      }
+-      subExprs(n as Expr).forEach(go);
+-    };
+-    body.forEach(go);
++        subExprs(n as Expr).forEach(go);
++      };
++      body.forEach(go);
++    }
+   }
+-  /** C-3 (2026-12-17): each action's, statement-bodied arrow's and \`.rx\` fn's \`invokes\`, to a fixpoint. */
++  /** C-3 (2026-12-18): the expression closures \`invokedParams\` summarized; another (none is expected) is taken to call each of
++   *  its parameters. */
++  private summarized = new Set<Expr>();
++  /** C-3 (2026-12-17): each action's, statement-bodied arrow's and \`.rx\` fn's \`invokes\`, to a fixpoint; 2026-12-18: each
++   *  expression closure's too.
++   *
++   *  The summaries only grow (each round's is joined to the last), and each is a set of its owner's parameter positions, so
++   *  the fixpoint is reached in at most one round more than there are parameters: that bound replaced 64 rounds, past which
++   *  (a chain of 65 actions) a callback was taken as not called. The callables are visited callees first (the names each
++   *  one's body reads), so a chain of any length settles in one round and one to confirm it. Were the bound reached anyway,
++   *  every summary would be every position: never "calls nothing" for want of rounds. The crate's \`invoked_params\`. */
+   private invokedParams(): void {
+-    for (let round = 0; round < 64; round++) {
+-      let changed = false;
+-      for (const s of this.valueFns) {
+-        if (!s.fnTail || !s.fnEnv || !s.fnDecl) continue;
+-        const out = new Set<number>();
+-        this.invokedIn(s, s.fnDecl.decls as unknown as Expr[], s.fnEnv, out, 0); // declarations walk like statements (\`subExprs\` is shape-generic)
+-        this.invokedIn(s, [s.fnTail], s.fnEnv, out, 0);
+-        const sorted = [...out].sort((a, b) => a - b);
+-        if ((s.sigInvokes ?? []).join() !== sorted.join()) { s.sigInvokes = sorted; changed = true; }
+-      }
+-      for (const r of this.runs) {
+-        const owner: Keeper | undefined = r.self ?? r.fn; if (!owner) continue;
+-        const out = new Set<number>();
+-        this.invokedIn(owner, r.stmts, r.env, out, 0);
+-        const sorted = [...out].sort((a, b) => a - b);
+-        const was = r.self ? r.self.sigInvokes ?? [] : this.arrowInvokes.get(r.fn!) ?? [];
+-        if (was.join() === sorted.join()) continue;
+-        if (r.self) r.self.sigInvokes = sorted; else this.arrowInvokes.set(r.fn!, sorted);
+-        changed = true;
+-      }
+-      if (!changed) break;
++    type Callable = { owner: Keeper; roots: [(Expr | Stmt)[], Env][] };
++    const nodes: Callable[] = [], index = new Map<Keeper, number>();
++    // a callable met twice (none is expected) is the union of its bodies
++    const add = (owner: Keeper, roots: [(Expr | Stmt)[], Env][]) => { const i = index.get(owner); if (i !== undefined) nodes[i].roots.push(...roots); else { index.set(owner, nodes.length); nodes.push({ owner, roots }); } };
++    for (const s of this.valueFns) {
++      if (!s.fnTail || !s.fnEnv || !s.fnDecl) continue;
++      add(s, [[s.fnDecl.decls as unknown as Expr[], s.fnEnv], [[s.fnTail], s.fnEnv]]);   // declarations walk like statements (\`subExprs\` is shape-generic)
+     }
++    for (const r of this.runs) { const owner: Keeper | undefined = r.self ?? r.fn; if (owner) add(owner, [[r.stmts, r.env]]); }
++    for (const [e, { env }] of this.nodes) if (e.k === "fn" && !e.stmts) { this.summarized.add(e); add(e, [[[e.body], env]]); }
++    // the positions each owner's parameters take, for the bound and the fallback
++    const arity = new Map<Keeper, number>(), envs = new Set<Env>();
++    for (const { env } of this.nodes.values()) for (let x: Env | null = env; x && !envs.has(x); x = x.parent) envs.add(x);
++    for (const n of nodes) for (const [, env] of n.roots) for (let x: Env | null = env; x && !envs.has(x); x = x.parent) envs.add(x);
++    for (const x of envs) for (const s of x.vars.values()) { const o = this.parameterOrigin(s); if (o) arity.set(o.keeper, Math.max(arity.get(o.keeper) ?? 0, o.ix + 1)); }
++    // callees first: what each body names (a fn, an action, a closure, through aliases), depth first
++    const deps = nodes.map(({ roots }) => {
++      const out: number[] = [];
++      const note = (k: Keeper | undefined) => { const j = k && index.get(k); if (j !== undefined && !out.includes(j)) out.push(j); };
++      for (const [body, at] of roots) {
++        const go = (n: Expr | Stmt): void => {
++          if (n.k === "fn") note(n as Expr);
++          else if (n.k === "id") {
++            const env = this.ownEnv(n as Expr, at), s = env.lookup(n.name);
++            if (s) note(index.has(s) ? s : this.closureOf(n as Expr, env)?.e);
++          }
++          subExprs(n as Expr).forEach(go);
++        };
++        body.forEach(go);
++      }
++      return out;
++    });
++    const order: number[] = [], state = new Array<number>(nodes.length).fill(0);
++    for (let start = 0; start < nodes.length; start++) {
++      if (state[start]) continue;
++      state[start] = 1;
++      const stack: [number, number][] = [[start, 0]];
++      while (stack.length) {
++        const top = stack[stack.length - 1], w = deps[top[0]][top[1]];
++        if (w !== undefined) { top[1]++; if (!state[w]) { state[w] = 1; stack.push([w, 0]); } }
++        else { state[top[0]] = 2; order.push(top[0]); stack.pop(); }
++      }
++    }
++    const slot = (owner: Keeper): number[] => "kind" in owner ? owner.sigInvokes ?? [] : this.arrowInvokes.get(owner) ?? [];
++    const set = (owner: Keeper, to: number[]) => { if ("kind" in owner) owner.sigInvokes = to; else this.arrowInvokes.set(owner, to); };
++    const bound = 1 + nodes.reduce((n, { owner }) => n + (arity.get(owner) ?? 0), 0);
++    let settled = false;
++    for (let round = 0; round <= bound; round++) {
++      let changed = false;
++      for (const i of order) {
++        const { owner, roots } = nodes[i], out = new Set<number>();
++        this.invokedIn(owner, roots, out);
++        const was = slot(owner), more = [...out].filter(j => !was.includes(j));
++        if (more.length) { set(owner, [...was, ...more].sort((a, b) => a - b)); changed = true; }
++      }
++      if (!changed) { settled = true; break; }
++    }
++    if (!settled) for (const { owner } of nodes) set(owner, Array.from({ length: arity.get(owner) ?? 0 }, (_, i) => i));
+   }
+   /** O-4b: what a callee relays: a fn, action or closure of this module (what its body hands its parameters), or an import's
+    *  signature (`relays(...)`). */
+--- before/ref/src/value.ts
++++ after/ref/src/value.ts
+@@ -173,6 +173,28 @@
+   let acc: Value = {};
+   for (const [, c] of v.fields ?? []) { const { fields: _, ...own } = c; acc = join(acc, own); acc = join(acc, below(c)); }
+   return acc;
++}
++/** O-4b, C-3 (2026-12-18): what a value's fields and items hold, at any depth, joined: each function that calling a part of it
++ *  may call. The tree is already bounded (\`LOCAL_NODES\`, \`MAX_NODES\`), so this reads it whole; it replaced four
++ *  \`select("*")\` steps, past which a callback five levels down was not seen. \`opaque\` is kept, as \`select\` keeps it. The
++ *  crate's \`Value::held\`. */
++export function held(v: Value): Value {
++  const acc = below(v);
++  return v.opaque ? join(acc, { opaque: true }) : acc;
++}
++/** \`held\`, one part at a time: each node below this one, its own facts without its fields, \`opaque\` where it or a node
++ *  above it is. A keeper's lifetime is then its own, never the shortest of unrelated parts beside it. The crate's
++ *  \`Value::each_held\`. */
++export function eachHeld(v: Value, f: (part: Value) => void): void {
++  const stack: [Value, boolean][] = [...(v.fields ?? [])].reverse().map(([, c]) => [c, !!v.opaque]);
++  while (stack.length) {
++    const [node, above] = stack.pop()!;
++    const { fields, opaque: mine, ...own } = node;
++    const opaque = above || !!mine;
++    const part: Value = opaque ? { ...own, opaque: true } : own;
++    if (!empty(part)) f(part);
++    stack.push(...[...(fields ?? [])].reverse().map(([, c]): [Value, boolean] => [c, opaque]));
++  }
+ }
+ const ANY: string[] = ["*"];
+ function cut(v: Value, k: number): Value {
+--- before/ref/src/signature.ts
++++ after/ref/src/signature.ts
+@@ -135,8 +135,10 @@
+ }
+ 
+ /** Version 4 retains first load, forwarding, cleanup and write contracts; 5 (2026-12-17) the arguments an action calls before
+- *  its call ends (`invokes`), and relays through a parameter's field: an older signature is silent on both. */
+-export const VERSION = "5";
++ *  its call ends (`invokes`), and relays through a parameter's field: an older signature is silent on both; 6 (2026-12-18)
++ *  \`invokes\` on a closure in a value row (\`export apply = (f) => f()\`, a record's field, a fn's result): a version 5
++ *  signature is silent on it, and would read as calling nothing. */
++export const VERSION = "6";
+ 
+ export function printSignature(sig: ModSig): string {
+   const out = [`// ${sig.file.split("/").pop()} — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=${VERSION}`];

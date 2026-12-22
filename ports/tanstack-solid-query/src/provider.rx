@@ -1,0 +1,9 @@
+// QueryClientProvider (upstream QueryClientProvider.tsx at TanStack/query@8bd6698, MIT).
+// It mounts the client it is first given for its lifetime and provides the
+// current `client` prop to its children through QueryClientContext.
+import { ClientScope, mountClient } from "./context.js"
+
+export component QueryClientProvider(props: { client: import("./client.js").QueryClient; children?: View }) {
+  lifecycle = mountClient(peek(props.client))
+  <ClientScope client={props.client}>{props.children}</ClientScope>
+}

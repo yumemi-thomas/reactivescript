@@ -1,0 +1,1889 @@
+npm notice run compiled
+npm notice run node --experimental-strip-types --conditions=browser --conditions=development compile/run.ts
+PASS S-action-1
+  ✓ Frames instant 0: 2 items / / 0
+  ✓ Frames instant 1: 0 items / / 0
+  ✓ Frames instant 2: 2 items / failed: declined / 100
+  ✓ Variant: a panic ends the body — the held writes still commit instant 0: 2 items /
+  ✓ Variant: a panic ends the body — the held writes still commit instant 1: 0 items /
+  ✓ Variant: a panic ends the body — the held writes still commit instant 2: 2 items / placing
+  ✓ Variant: throw caught in a plain handler instant 1: boom
+PASS S-action-10
+  ✓ Frames instant 0: waitingopen
+  ✓ Frames instant 1: waitingopen
+  ✓ Frames instant 2: waiting
+  ✓ Frames instant 3: waiting
+  ✓ Frames instant 4: saved
+  ✓ Frames instant 5: savedopen
+  ✓ Frames instant 6: savedopen
+  ✓ Frames instant 7: saved
+  ✓ Frames instant 8: saved
+  ✓ Frames instant 9: failed
+PASS S-action-11
+  ✓ Frames instant 0: a 0
+  ✓ Frames instant 1: ab 0
+  ✓ Frames instant 2: ab 1
+  ✓ Frames instant 3: abc 1
+  ✓ Frames instant 4: abc 2
+  ✓ Frames instant 5: abcd 2
+  ✓ Frames instant 6: abcd 3
+  ✓ Frames instant 7: abcd 3
+PASS S-action-12
+  ✓ Frames instant 0: a 0 0
+  ✓ Frames instant 1: ab 0 0
+  ✓ Frames instant 2: ab 0 1
+  ✓ Frames instant 3: ab 1 1
+PASS S-action-2
+  ✓ Frames instant 0: Ann
+  ✓ Frames instant 1: Bob
+  ✓ Frames instant 2: Bob
+  ✓ Frames instant 3: Bob
+  ✓ Frames instant 4: Bob confirmed
+  ✓ Variant: the condition already holds instant 0: Ann
+  ✓ Variant: the condition already holds instant 1: Ann
+  ✓ Variant: the condition already holds instant 2: Ann confirmed
+PASS S-action-3
+  ✓ Frames instant 0: 0
+  ✓ Frames instant 1: 1
+  ✓ Frames instant 2: 2
+PASS S-action-4
+  ✓ Frames instant 0: 0
+  ✓ Frames instant 1: 0
+  ✓ Frames instant 2: 0
+  ✓ Frames instant 3: 0
+  ✓ Frames instant 4: 5
+PASS S-action-5
+  ✓ Frames instant 0: 2 items /
+  ✓ Frames instant 1: 0 items /
+  ✓ Frames instant 2: 0 items /
+  ✓ Frames instant 3: 2 items / failed: declined 402
+  ✓ Frames instant 4: 2 items / failed: declined 402
+  ✓ Frames instant 5: 2 items / remote: 7
+PASS S-action-6
+  ✓ Frames instant 0: armsaveotheridle
+  ✓ Frames instant 1: armsaveotheridle
+  ✓ Frames instant 2: armsaveotheridle
+  ✓ Frames instant 3: armsaveotherfailed
+PASS S-action-7
+  ✓ Frames instant 0: b ax!addsort
+  ✓ Frames instant 1: a b c ccx!addsort
+  ✓ Frames instant 2: cc c b ax!addsort
+PASS S-action-8
+  ✓ Frames instant 0: open
+  ✓ Frames instant 1: shut
+  ✓ Frames instant 3: open offline
+  ✓ Frames instant 5: shut
+  ✓ Frames instant 6: open B
+PASS S-action-9
+  ✓ Frames instant 0: open 0form
+  ✓ Frames instant 1: open 0form
+  ✓ Frames instant 2: shut 0form
+  ✓ Frames instant 3: open 0form
+  ✓ Frames instant 5: shut 0form
+  ✓ Frames instant 6: shut 0form
+  ✓ Frames instant 7: shut 0form
+  ✓ Frames instant 8: shut 1form
+PASS S-affects-keyed
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: 03 none
+  ✓ Frames instant 2: 53saving none
+  ✓ Frames instant 3: 53saving none
+  ✓ Frames instant 4: 53 none
+PASS S-ai-feed
+  ✓ Frames instant 0: rooms…send  [log(count, 0)]
+  ✓ Frames instant 1: general * random - send
+  ✓ Frames instant 2: general * random - ann: hello bob: hey send  [log(count, 2)]
+  ✓ Frames instant 3: general * random - ann: hello bob: hey hityping…send
+  ✓ Frames instant 4: general * random - ann: hello bob: hey me: hi sending…  [log(count, 3)]
+  ✓ Frames instant 5: general * random - ann: hello bob: hey me: hi sending…
+  ✓ Frames instant 6: general * random - ann: hello bob: hey me: hi send
+  ✓ Frames instant 7: general - random * loading…send
+  ✓ Frames instant 8: general - random * cat: yo send  [log(count, 1)]
+  ✓ Frames instant 9: general - random * cat: yo send
+  ✓ Variant: the send rejects — the guesses revert, the catch reports instant 0: rooms…send  [log(count, 0)]
+  ✓ Variant: the send rejects — the guesses revert, the catch reports instant 1: general * random - send
+  ✓ Variant: the send rejects — the guesses revert, the catch reports instant 2: general * random - ann: hello bob: hey send  [log(count, 2)]
+  ✓ Variant: the send rejects — the guesses revert, the catch reports instant 3: general * random - ann: hello bob: hey hityping…send
+  ✓ Variant: the send rejects — the guesses revert, the catch reports instant 4: general * random - ann: hello bob: hey me: hi sending…  [log(count, 3)]
+  ✓ Variant: the send rejects — the guesses revert, the catch reports instant 5: general * random - ann: hello bob: hey hityping…sendboom  [log(count, 2)]
+PASS S-ai-grid
+  ✓ Frames instant 0: 0 selectedname*ageLoading page 1…prevnext  [log(sel, 0)]
+  ✓ Frames instant 1: 0 selectedname*ageready[ ] ann (30)[ ] bob (25)Page 1 of 3 (5 rows)prevnext
+  ✓ Frames instant 2: 0 selectedname*ageready[ ] bob (25)Page 1 of 3 (5 rows)prevnext
+  ✓ Frames instant 3: 1 selectedname*ageready[x] bob (25)Page 1 of 3 (5 rows)prevnext  [log(sel, 1)]
+  ✓ Frames instant 4: 1 selectedname*ageready[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext
+  ✓ Frames instant 5: 1 selectednameage*updating[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext
+  ✓ Frames instant 6: 1 selectednameage*ready[x] bob (25)[ ] ann (30)Page 1 of 3 (5 rows)prevnext
+  ✓ Frames instant 7: 1 selectednameage*Loading page 2…prevnext
+  ✓ Frames instant 8: 1 selectednameage*ready[ ] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext
+  ✓ Frames instant 9: 2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext  [log(sel, 2)]
+  ✓ Frames instant 10: 2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 2 (5 rows)prevnext
+PASS S-ai-wizard
+  ✓ Frames instant 0: Step 1 of 3 (reached 1)next  [log(enter, 1)]
+  ✓ Frames instant 1: Step 1 of 3 (reached 1)name requirednext
+  ✓ Frames instant 2: Step 1 of 3 (reached 1)next
+  ✓ Frames instant 3: Step 2 of 3 (reached 2)email: (invalid)backnext  [log(leave, 1); log(enter, 2)]
+  ✓ Frames instant 4: Step 2 of 3 (reached 2)email: ann@x.io backnext
+  ✓ Frames instant 5: Step 3 of 3 (reached 3)Ann / ann@x.io / no planproagreebacksubmit  [log(leave, 2); log(enter, 3)]
+  ✓ Frames instant 6: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit
+  ✓ Frames instant 7: Step 2 of 3 (reached 3)email: ann@x.io backnext  [log(leave, 3); log(enter, 2)]
+  ✓ Frames instant 8: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreebacksubmit  [log(leave, 2); log(enter, 3)]
+  ✓ Frames instant 9: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit
+  ✓ Frames instant 10: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitsubmitting
+  ✓ Frames instant 11: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitfailed: boom
+  ✓ Variant: the submit resolves instant 0: Step 1 of 3 (reached 1)next  [log(enter, 1)]
+  ✓ Variant: the submit resolves instant 1: Step 1 of 3 (reached 1)name requirednext
+  ✓ Variant: the submit resolves instant 2: Step 1 of 3 (reached 1)next
+  ✓ Variant: the submit resolves instant 3: Step 2 of 3 (reached 2)email: (invalid)backnext  [log(leave, 1); log(enter, 2)]
+  ✓ Variant: the submit resolves instant 4: Step 2 of 3 (reached 2)email: ann@x.io backnext
+  ✓ Variant: the submit resolves instant 5: Step 3 of 3 (reached 3)Ann / ann@x.io / no planproagreebacksubmit  [log(leave, 2); log(enter, 3)]
+  ✓ Variant: the submit resolves instant 6: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit
+  ✓ Variant: the submit resolves instant 7: Step 2 of 3 (reached 3)email: ann@x.io backnext  [log(leave, 3); log(enter, 2)]
+  ✓ Variant: the submit resolves instant 8: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreebacksubmit  [log(leave, 2); log(enter, 3)]
+  ✓ Variant: the submit resolves instant 9: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit
+  ✓ Variant: the submit resolves instant 10: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitsubmitting
+  ✓ Variant: the submit resolves instant 11: Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitdone #42
+PASS S-ai2-search
+  ✓ Frames instant 0: pick a result
+  ✓ Frames instant 1: too short: a pick a result
+  ✓ Frames instant 2: searching… too short: a pick a result
+  ✓ Frames instant 3: 2 results for ap apple apricot pick a result
+  ✓ Frames instant 4: searching… 2 results for app apple apricot pick a result
+  ✓ Frames instant 5: 3 results for app apple applesauce apple pie pick a result
+  ✓ Frames instant 6: 3 results for app apple applesauce > apple pie loading…
+  ✓ Frames instant 7: 3 results for app apple applesauce > apple pie item 4 not found
+  ✓ Frames instant 8: 3 results for app apple > applesauce apple pie loading…
+  ✓ Frames instant 9: 3 results for app apple > applesauce apple pie failed: timeout retry
+  ✓ Frames instant 10: 3 results for app apple > applesauce apple pie failed: timeout retry
+  ✓ Frames instant 11: 3 results for app apple > applesauce apple pie applesauce stewed apples
+PASS S-ai2-settings
+  ✓ Frames instant 0: Settings [comfortable] Loading settings…
+  ✓ Frames instant 1: Settings [comfortable] Could not load settings: network down Retry
+  ✓ Frames instant 2: Settings [comfortable] Could not load settings: network down Retry
+  ✓ Frames instant 3: Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save
+  ✓ Frames instant 4: Saved: Ann · light · compact Profile [compact] Display name 0/20 Display name is required Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save
+  ✓ Frames instant 5: Saved: Ann · light · compact Profile [compact] Display name 27/20 Display name must be at most 20 characters, not 27 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save
+  ✓ Frames instant 6: Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save
+  ✓ Frames instant 7: Saved: Bea · dark · compact (saving…) Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save
+  ✓ Frames instant 8: Saved: Ann · light · compact Save failed: quota exceeded Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save
+  ✓ Frames instant 9: Saved: Ann · light · compact Save failed: quota exceeded Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save
+  ✓ Frames instant 11: Saved: Bea · dark · comfortable (saving…) Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save
+  ✓ Frames instant 12: Saved: Bea · dark · comfortable Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save
+PASS S-ai2-tracker
+  ✓ Frames instant 0: open closed loading open issues / select an issue
+  ✓ Frames instant 1: open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / select an issue
+  ✓ Frames instant 2: open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / loading #3 retry assign to guest
+  ✓ Frames instant 3: open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / detail error: issue #3 not found retry assign to guest
+  ✓ Frames instant 4: open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / detail error: issue #3 not found retry assign to guest
+  ✓ Frames instant 5: open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to guest
+  ✓ Frames instant 6: open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann
+  ✓ Frames instant 7: open closed #1 Login fails (unassigned) #3 Crash on save (ann) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann
+  ✓ Frames instant 8: open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann declined
+  ✓ Frames instant 9: open closed loading closed issues / #3 Crash on save stack trace attached retry assign to ann declined
+  ✓ Frames instant 10: open closed list error: timeout / #3 Crash on save stack trace attached retry assign to ann declined
+  ✓ Frames instant 11: open closed list error: timeout / loading #1 retry assign to ann
+PASS S-app-cart
+  ✓ Frames instant 0: Cart (0)Coupon Subtotal 0Total 0Checkout
+  ✓ Frames instant 1: Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout
+  ✓ Frames instant 2: Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout
+  ✓ Frames instant 3: Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout
+  ✓ Frames instant 4: Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout
+  ✓ Frames instant 5: Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout
+  ✓ Frames instant 6: Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…
+  ✓ Frames instant 7: Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined
+  ✓ Frames instant 8: Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined
+  ✓ Frames instant 9: Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…
+  ✓ Frames instant 10: Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed
+PASS S-app-factories
+  ✓ Frames instant 0: Search (0)Previous1NextReload
+  ✓ Frames instant 1: Search (0)Previous1NextReloadAnn
+  ✓ Frames instant 2: Search (0)Previous1NextReloadAnnAnnClose
+  ✓ Frames instant 3: Search (0)Previous1NextReloadAnn
+  ✓ Frames instant 4: Search (0)Previous1NextReloadAnn
+  ✓ Frames instant 5: Search (0)Previous2NextReloadBob
+  ✓ Frames instant 6: Search (0)Previous2NextReloadBob
+  ✓ Frames instant 7: Search (0)Previous2NextReloadBob
+  ✓ Frames instant 8: Search (1)Previous1NextReloadCy
+PASS S-app-notes
+  ✓ Frames instant 0: widesearching…
+  ✓ Frames instant 1: wideGroceries10-01Ideas10-20
+  ✓ Frames instant 2: widesearching…
+  ✓ Frames instant 3: wideIdeas10-20
+  ✓ Frames instant 4: backwideopening…
+  ✓ Frames instant 5: backwidesave
+  ✓ Frames instant 6: backwidea note needs a titlesave
+  ✓ Frames instant 7: backwidesave
+  ✓ Frames instant 8: backwidesave
+  ✓ Frames instant 10: backwidesomeone else saved first: rev 7save
+  ✓ Frames instant 11: wideIdeas10-20
+  ✓ Frames instant 12: narrowIdeas10-20
+PASS S-app-shop
+  ✓ Frames instant 0: Cart (0)Coupon Subtotal 0Total 0Checkout
+  ✓ Frames instant 1: Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout
+  ✓ Frames instant 2: Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout
+  ✓ Frames instant 3: Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout
+  ✓ Frames instant 4: Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout
+  ✓ Frames instant 5: Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout
+  ✓ Frames instant 6: Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…
+  ✓ Frames instant 7: Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined
+  ✓ Frames instant 8: Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined
+  ✓ Frames instant 9: Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…
+  ✓ Frames instant 10: Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed
+PASS S-app-signup
+  ✓ Frames instant 0: UsernameEmailPasswordSign up
+  ✓ Frames instant 2: UsernamerequiredEmailnot an emailPasswordat least 8 charactersSign up
+  ✓ Frames instant 3: Usernameat least 3 charactersEmailnot an emailPasswordat least 8 charactersSign up
+  ✓ Frames instant 4: Usernamechecking…Emailnot an emailPasswordat least 8 charactersSign up
+  ✓ Frames instant 5: Usernamealready takenEmailnot an emailPasswordat least 8 charactersSign up
+  ✓ Frames instant 6: Usernamechecking…already takenEmailnot an emailPasswordat least 8 charactersSign up
+  ✓ Frames instant 7: UsernameEmailnot an emailPasswordat least 8 charactersSign up
+  ✓ Frames instant 8: UsernameEmailPasswordat least 8 charactersSign up
+  ✓ Frames instant 9: UsernameEmailPasswordSign up
+  ✓ Frames instant 10: UsernameEmailPasswordSign up
+  ✓ Frames instant 11: UsernameEmailPasswordSign upwelcome
+PASS S-app-todo
+  ✓ Frames instant 0: Add0 leftallopendone
+  ✓ Frames instant 1: Add0 leftallopendone
+  ✓ Frames instant 2: Addwrite spec×1 leftallopendone
+  ✓ Frames instant 3: Addwrite spec×1 leftallopendone
+  ✓ Frames instant 4: Addwrite spec×lex×2 leftallopendone
+  ✓ Frames instant 5: Addwrite spec×lex×1 leftallopendone
+  ✓ Frames instant 6: Addlex×1 leftallopendone
+  ✓ Frames instant 7: Add0 leftallopendone
+  ✓ Frames instant 8: Addwrite spec×0 leftallopendone
+PASS S-app-todos
+  ✓ Frames instant 0: loading…
+  ✓ Frames instant 1: milk×1 leftallactivedone
+  ✓ Frames instant 2: milk×eggs…×2 leftallactivedone
+  ✓ Frames instant 3: milk…×eggs…×1 leftallactivedoneclear done
+  ✓ Frames instant 4: milk…×eggs…×1 leftallactivedoneclear done
+  ✓ Frames instant 5: milk…×eggs…×1 leftallactivedoneclear done
+  ✓ Frames instant 6: milkretry toggle×eggs×2 leftallactivedone
+  ✓ Frames instant 7: milkretry toggle×1 leftallactivedone
+  ✓ Frames instant 8: milkretry toggle×1 leftallactivedone
+  ✓ Frames instant 9: milkretry toggle×eggsretry remove×2 leftallactivedone
+  ✓ Frames instant 10: 2 leftallactivedone
+PASS S-app-users
+  ✓ Frames instant 0: 0 usersNext page (1)
+  ✓ Frames instant 1: 2 users1Anna@x2Bobb@xNext page (1)
+  ✓ Frames instant 2: 2 users1a@x2Bobb@xNext page (1)
+  ✓ Frames instant 3: 2 users1Annea@x2Bobb@xNext page (1)
+  ✓ Frames instant 4: 2 users1Annea@x2Bobb@xNext page (1)
+  ✓ Frames instant 5: loading…1Annea@x2Bobb@xNext page (2)
+  ✓ Frames instant 6: 1 users3Cyc@xNext page (2)
+  ✓ Frames instant 7: loading…Searching…Next page (1)
+  ✓ Frames instant 8: 1 users3Cyc@xNext page (1)
+PASS S-await-1
+  ✓ Frames instant 0: …
+  ✓ Frames instant 1: …
+  ✓ Frames instant 2: a b -
+  ✓ Frames instant 3: a b -
+  ✓ Frames instant 4: a b - got none
+  ✓ Frames instant 5: a b - got none
+  ✓ Frames instant 6: a b c got none
+  ✓ Variant: a typed catch passes other classes to the `try` around it instant 0: 
+  ✓ Variant: a typed catch passes other classes to the `try` around it instant 1: 
+  ✓ Variant: a typed catch passes other classes to the `try` around it instant 2: failed: no
+PASS S-callback-1
+  ✓ Frames instant 0: 4/0
+  ✓ Frames instant 1: 6/4
+  ✓ Frames instant 2: 6/6
+PASS S-callback-2
+  ✓ Frames instant 0: 4,6/10
+  ✓ Frames instant 1: 4,6,8/18
+PASS S-callback-3
+  ✓ Frames instant 0: 0
+  ✓ Frames instant 1: 5
+PASS S-callback-4
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 7
+  ✓ Frames instant 2: 7
+  ✓ Frames instant 3: 0
+PASS S-callback-5
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 7
+  ✓ Frames instant 2: 7
+  ✓ Frames instant 3: 0
+PASS S-callback-6
+  ✓ Frames instant 0: 1
+PASS S-catch-snapshot
+  ✓ Frames instant 0: 0 seen 0
+  ✓ Frames instant 1: 2 seen 0
+  ✓ Frames instant 2: 2 seen 2
+  ✓ Frames instant 3: 2 seen 2
+  ✓ Frames instant 4: 2 seen 2
+  ✓ Frames instant 5: 2 seen 3
+  ✓ Frames instant 6: err seen 3
+  ✓ Frames instant 7: err seen -1
+PASS S-check-1
+  ✓ Frames instant 0: P41:02:01 2 0
+  ✓ Frames instant 1: P41:02:01 2 0
+  ✓ Frames instant 2: P41:02:01 2 1
+PASS S-check-2
+  ✓ Frames instant 0: 0 0  [log(0)]
+  ✓ Frames instant 2: 5 1  [log(5)]
+PASS S-check-3
+PASS S-context-1
+  ✓ Frames instant 0: light/blue dark/blue
+  ✓ Frames instant 1: light/blue dim/blue
+PASS S-context-2
+  ✓ Frames instant 0: lockedfree
+  ✓ Frames instant 1: busyfree
+PASS S-context-3
+  ✓ Frames instant 0: blue
+PASS S-core-1
+  ✓ Frames instant 0: 0 prev 0  [log(0)]
+  ✓ Frames instant 1: 2 prev 0  [log(2)]
+  ✓ Frames instant 2: 2 prev 0
+  ✓ Frames instant 3: 14 prev 2  [log(14)]
+  ✓ Frames instant 4: - prev 2
+  ✓ Frames instant 5: - prev 14  [log(16)]
+  ✓ Variant: no effect (`double` undemanded while `show` is false) instant 4: - prev 2
+  ✓ Variant: no effect (`double` undemanded while `show` is false) instant 5: - prev 14
+PASS S-destructuring
+  ✓ Frames instant 0: T m Ann 1 2 x z 01 2 X 1
+  ✓ Frames instant 1: T m Ann 3 1 x z 03 1 X 1
+  ✓ Frames instant 2: T m Ann 3 1 p r 13 1 P 3
+PASS S-effect-changes-1
+  ✓ Frames instant 0: 0x
+  ✓ Frames instant 1: 1x
+  ✓ Frames instant 2: 2x  [log(add bx)]
+  ✓ Frames instant 3: 3x
+  ✓ Frames instant 4: 3y  [log(drop bx); log(add by)]
+  ✓ Frames instant 5: closed  [log(drop by)]
+  ✓ Frames instant 6: 3y
+  ✓ Frames instant 7: 0y  [log(add ay)]
+PASS S-effect-changes-2
+  ✓ Frames instant 0: offline
+  ✓ Frames instant 1: 0
+  ✓ Frames instant 2: 1  [log(add 1)]
+  ✓ Frames instant 3: offline
+  ✓ Frames instant 4: 1  [log(drop 1); log(add 1)]
+PASS S-effect-cleanup-1
+  ✓ Frames instant 0: 0  [log(add a)]
+  ✓ Frames instant 1: 1
+  ✓ Frames instant 2: 2  [log(drop a); log(add b)]
+  ✓ Frames instant 3: 3
+  ✓ Frames instant 4: closed  [log(drop b)]
+PASS S-effect-cleanup-2
+  ✓ Frames instant 0: ready  [log(add ready)]
+  ✓ Frames instant 1: offline
+  ✓ Frames instant 2: ready  [log(drop ready); log(add ready)]
+PASS S-effect-receiver
+PASS S-effect-store-1
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: AC  [log(A,C)]
+  ✓ Frames instant 2: xC  [log(x,C)]
+  ✓ Frames instant 3: xC
+  ✓ Frames instant 4: BC  [log(B,C)]
+PASS S-effect-store-2
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: 3  [log([{"id":1},{"id":3},{"id":4}])]
+  ✓ Frames instant 2: 3
+  ✓ Frames instant 3: error
+  ✓ Frames instant 4: error
+  ✓ Frames instant 5: 2  [log([{"id":1},{"id":4}])]
+  ✓ Variant: the first answer fails instant 0: loading
+  ✓ Variant: the first answer fails instant 1: error
+  ✓ Variant: the first answer fails instant 2: error
+  ✓ Variant: the first answer fails instant 3: 2  [log([{"id":1},{"id":4}])]
+PASS S-factory-1
+  ✓ Frames instant 0: 1:2 10:20 1
+  ✓ Frames instant 1: 2:4 10:20 2
+  ✓ Frames instant 2: 2:4 11:22 2
+PASS S-factory-2
+  ✓ Frames instant 0: apple 1
+  ✓ Frames instant 1: pear 2
+  ✓ Frames instant 2: apple 2
+PASS S-factory-3
+  ✓ Frames instant 0: A closed  [log(mount)]
+  ✓ Frames instant 1: A open
+  ✓ Frames instant 2: B open
+  ✓ Frames instant 3: gone  [log(cleanup)]
+  ✓ Frames instant 4: B closed  [log(mount)]
+PASS S-factory-4
+  ✓ Frames instant 0: Load 7loading
+  ✓ Frames instant 1: Load 7Ann
+PASS S-fail-1
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: #1 Ann
+  ✓ Frames instant 2: #1 Ann
+  ✓ Frames instant 3: #2 (nobody)
+  ✓ Frames instant 4: #0 bad id 0
+  ✓ Frames instant 5: #3 bad id 0
+  ✓ Frames instant 6: down: offline
+  ✓ Frames instant 7: down: offline
+  ✓ Frames instant 8: #4 Dee
+  ✓ Variant: a boundary that lists `Error` takes everything instant 0: 
+  ✓ Variant: a boundary that lists `Error` takes everything instant 1: Ann
+  ✓ Variant: a boundary that lists `Error` takes everything instant 2: down: bad id 0
+PASS S-fail-2
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: xxxy
+  ✓ Frames instant 3: xxxy
+  ✓ Frames instant 4: unavailable-missing none
+  ✓ Frames instant 5: unavailable-missing none
+  ✓ Frames instant 6: unavailable-missing none
+  ✓ Frames instant 7: zzzq
+PASS S-fail-3
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: ok detail failed: timeout
+  ✓ Frames instant 2: crashed: corrupt input
+  ✓ Frames instant 3: fine detail failed: timeout
+PASS S-fail-4
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: list failed: downLoginb
+PASS S-fail-5
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 1:Ann:-
+  ✓ Frames instant 2: 1:Ann:kept
+  ✓ Frames instant 3: 1:Ann:kept
+  ✓ Frames instant 4: 2:Bo:kept
+  ✓ Frames instant 5: 2:Bo:kept
+  ✓ Frames instant 6: failed offline
+  ✓ Frames instant 7: failed offline
+  ✓ Frames instant 8: 4:Dee:kept
+  ✓ Frames instant 9: 4:Dee:kept
+  ✓ Frames instant 10: failed offline
+  ✓ Frames instant 11: failed offline
+  ✓ Frames instant 12: 5:Eve:-
+  ✓ Variant: remount on its key only while the fallback shows instant 0: 
+  ✓ Variant: remount on its key only while the fallback shows instant 1: 1:Ann:-
+  ✓ Variant: remount on its key only while the fallback shows instant 2: 1:Ann:kept
+  ✓ Variant: remount on its key only while the fallback shows instant 3: 1:Ann:kept
+  ✓ Variant: remount on its key only while the fallback shows instant 4: 2:Bo:kept
+  ✓ Variant: remount on its key only while the fallback shows instant 5: 2:Bo:kept
+  ✓ Variant: remount on its key only while the fallback shows instant 6: failed offline
+  ✓ Variant: remount on its key only while the fallback shows instant 7: failed offline
+  ✓ Variant: remount on its key only while the fallback shows instant 8: 4:Dee:-
+  ✓ Variant: a row per identity also resets healthy content instant 0: 
+  ✓ Variant: a row per identity also resets healthy content instant 1: 1:Ann:-
+  ✓ Variant: a row per identity also resets healthy content instant 2: 1:Ann:kept
+  ✓ Variant: a row per identity also resets healthy content instant 3: 1:Ann:kept
+  ✓ Variant: a row per identity also resets healthy content instant 4: 2:Bo:-
+  ✓ Variant: a row per identity also resets healthy content instant 5: 2:Bo:-
+  ✓ Variant: a row per identity also resets healthy content instant 6: failed offline
+  ✓ Variant: a row per identity also resets healthy content instant 7: failed offline
+  ✓ Variant: a row per identity also resets healthy content instant 8: 4:Dee:-
+PASS S-fail-6
+  ✓ Frames instant 0: ok 1
+  ✓ Frames instant 1: ok 2
+  ✓ Frames instant 2: failed 0  [log(fallback 9)]
+  ✓ Frames instant 3: failed 4
+  ✓ Frames instant 4: failed 4  [log(close 9); log(fallback 8)]
+  ✓ Frames instant 5: ok 3  [log(close 8)]
+  ✓ Frames instant 6: failed 0  [log(fallback 7)]
+PASS S-flush-1
+  ✓ Frames instant 0: menu:loading
+  ✓ Frames instant 1: menu:A
+  ✓ Frames instant 3: closed:A
+  ✓ Frames instant 4: closed:B
+  ✓ Variant: one run, one hold instant 0: menu:loading
+  ✓ Variant: one run, one hold instant 1: menu:A
+  ✓ Variant: one run, one hold instant 2: menu:A
+  ✓ Variant: one run, one hold instant 3: closed:B
+PASS S-flush-2
+  ✓ Frames instant 0: a::
+  ✓ Frames instant 1: a::
+  ✓ Frames instant 3: a:empty:
+  ✓ Frames instant 5: b::
+  ✓ Frames instant 7: a:taken:
+PASS S-guard-snapshot
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: 2probe
+  ✓ Frames instant 2: 2probe
+  ✓ Frames instant 3: failed
+PASS S-guess-equation-store
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: AB2
+  ✓ Frames instant 2: …B2
+  ✓ Frames instant 3: …B2
+  ✓ Frames instant 4: A2B2
+  ✓ Variant: the save fails instant 0: loading
+  ✓ Variant: the save fails instant 1: AB2
+  ✓ Variant: the save fails instant 2: …B2
+  ✓ Variant: the save fails instant 3: AB2
+PASS S-guess-equation
+  ✓ Frames instant 0: AnnrenameAnn ANNshout
+  ✓ Frames instant 1: BobrenameAnn ANNshout
+  ✓ Frames instant 2: BobrenameBob BOBshout
+  ✓ Frames instant 3: BobrenameBob ANN!shout
+  ✓ Frames instant 4: BobrenameBob BOBshout
+  ✓ Variant: the rename fails instant 0: AnnrenameAnn ANNshout
+  ✓ Variant: the rename fails instant 1: BobrenameAnn ANNshout
+  ✓ Variant: the rename fails instant 2: AnnrenameAnn ANNshout
+PASS S-guess-reask-refresh
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: Old
+  ✓ Frames instant 2: New
+  ✓ Frames instant 3: New
+  ✓ Frames instant 4: New
+  ✓ Frames instant 5: New
+  ✓ Frames instant 6: New
+  ✓ Variant: read by an effect alone instant 0: x
+  ✓ Variant: read by an effect alone instant 1: x  [log(Old)]
+  ✓ Variant: read by an effect alone instant 2: x  [log(New)]
+  ✓ Variant: read by an effect alone instant 3: x
+  ✓ Variant: read by an effect alone instant 4: x
+  ✓ Variant: read by an effect alone instant 5: x
+  ✓ Variant: read by an effect alone instant 6: x
+PASS S-guess-writable-1
+  ✓ Frames instant 0: Ann
+  ✓ Frames instant 1: Bob …
+  ✓ Frames instant 2: BOB
+  ✓ Variant: the save fails — the guesses revert instant 0: Ann
+  ✓ Variant: the save fails — the guesses revert instant 1: Bob …
+  ✓ Variant: the save fails — the guesses revert instant 2: Ann
+PASS S-guess-writable-2
+  ✓ Frames instant 0: AB
+  ✓ Frames instant 1: XB
+  ✓ Frames instant 2: YB
+  ✓ Frames instant 3: B
+  ✓ Frames instant 4: B
+  ✓ Variant: the save fails — the path guess reverts instant 0: AB
+  ✓ Variant: the save fails — the path guess reverts instant 1: XB
+  ✓ Variant: the save fails — the path guess reverts instant 2: AB
+  ✓ Variant: the delete fails — the row comes back instant 0: AB
+  ✓ Variant: the delete fails — the row comes back instant 1: XB
+  ✓ Variant: the delete fails — the row comes back instant 2: YB
+  ✓ Variant: the delete fails — the row comes back instant 3: B
+  ✓ Variant: the delete fails — the row comes back instant 4: YB
+PASS S-guess-writable-3
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: AB.
+  ✓ Frames instant 2: XB.
+  ✓ Frames instant 3: YB.
+  ✓ Frames instant 4: YB.
+  ✓ Frames instant 5: ZB.
+  ✓ Variant: the save fails — the guess reverts to the answer instant 0: loading
+  ✓ Variant: the save fails — the guess reverts to the answer instant 1: AB.
+  ✓ Variant: the save fails — the guess reverts to the answer instant 2: XB.
+  ✓ Variant: the save fails — the guess reverts to the answer instant 3: AB.
+PASS S-hold-1
+  ✓ Frames instant 0: sel:aloading
+  ✓ Frames instant 1: sel:aA false
+  ✓ Frames instant 2: sel:bA true
+  ✓ Frames instant 3: sel:bB false
+PASS S-hold-2
+  ✓ Frames instant 0: q1skel
+  ✓ Frames instant 1: q1skel
+  ✓ Frames instant 2: q1skel
+  ✓ Frames instant 3: q11 2 3
+  ✓ Frames instant 4: q21 2 3
+  ✓ Frames instant 5: q21 2 3
+  ✓ Frames instant 6: q21 2 3
+  ✓ Frames instant 7: q210 20 30
+  ✓ Variant: the audit panel takes its own skeleton with `on` instant 0: q1skelaskel
+  ✓ Variant: the audit panel takes its own skeleton with `on` instant 1: q1skelaskel
+  ✓ Variant: the audit panel takes its own skeleton with `on` instant 2: q11 2askel
+  ✓ Variant: the audit panel takes its own skeleton with `on` instant 3: q11 23
+  ✓ Variant: the audit panel takes its own skeleton with `on` instant 4: q21 23
+  ✓ Variant: the audit panel takes its own skeleton with `on` instant 5: q21 23
+  ✓ Variant: the audit panel takes its own skeleton with `on` instant 6: q210 20askel
+  ✓ Variant: the audit panel takes its own skeleton with `on` instant 7: q210 2030
+  ✓ Variant: audit lands first — its skeleton is never seen instant 0: q1skelaskel
+  ✓ Variant: audit lands first — its skeleton is never seen instant 1: q1skelaskel
+  ✓ Variant: audit lands first — its skeleton is never seen instant 2: q11 2askel
+  ✓ Variant: audit lands first — its skeleton is never seen instant 3: q11 23
+  ✓ Variant: audit lands first — its skeleton is never seen instant 4: q21 23
+  ✓ Variant: audit lands first — its skeleton is never seen instant 5: q21 23
+  ✓ Variant: audit lands first — its skeleton is never seen instant 6: q21 23
+  ✓ Variant: audit lands first — its skeleton is never seen instant 7: q210 2030
+PASS S-hold-3
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: A 0
+  ✓ Frames instant 2: A 0
+  ✓ Frames instant 3: A 1
+  ✓ Frames instant 4: B 1
+  ✓ Variant: superseded flight instant 0: 
+  ✓ Variant: superseded flight instant 1: A
+  ✓ Variant: superseded flight instant 2: A
+  ✓ Variant: superseded flight instant 3: A
+  ✓ Variant: superseded flight instant 4: A
+  ✓ Variant: superseded flight instant 5: C
+PASS S-hold-4
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: A pa
+  ✓ Frames instant 3: A pa
+  ✓ Frames instant 4: A pb
+  ✓ Frames instant 5: B pb
+PASS S-hold-5
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: failed
+  ✓ Frames instant 2: failed
+  ✓ Frames instant 3: B
+PASS S-hold-6
+  ✓ Frames instant 0: loading…
+  ✓ Frames instant 1: item 4 not found
+  ✓ Frames instant 2: loading…
+  ✓ Frames instant 3: pear
+PASS S-infer-1
+  ✓ Frames instant 0: no
+  ✓ Frames instant 1: yes
+  ✓ Frames instant 2: yes
+  ✓ Variant: the server declines instant 0: no
+  ✓ Variant: the server declines instant 1: yes
+  ✓ Variant: the server declines instant 2: no offline
+PASS S-infer-10
+  ✓ Frames instant 0: 0
+PASS S-infer-11
+  ✓ Frames instant 0: 0
+PASS S-infer-12
+PASS S-infer-13
+  ✓ Frames instant 0: … 1 0
+  ✓ Frames instant 1: a 1 0
+  ✓ Frames instant 2: a 1 0
+  ✓ Frames instant 3: a 1 0
+  ✓ Frames instant 4: a 1 0
+  ✓ Frames instant 5: c 3 0
+  ✓ Frames instant 6: c 3 1
+  ✓ Frames instant 7: c 3 2
+  ✓ Variant a callback whose result the component awaits instant 0: …
+  ✓ Variant a callback whose result the component awaits instant 1: a
+  ✓ Variant view read instant 0: … 1 0
+  ✓ Variant view read instant 1: a 1 0
+  ✓ Variant view read instant 2: a 1 0
+  ✓ Variant view read instant 3: a 1 0
+  ✓ Variant view read instant 4: a 1 0
+  ✓ Variant view read instant 5: c 3 0
+  ✓ Variant view read instant 6: c 3 1
+  ✓ Variant view read instant 7: c 3 2
+  ✓ Variant fn call instant 0: … 1 0
+  ✓ Variant fn call instant 1: a 1 0
+  ✓ Variant fn call instant 2: a 1 0
+  ✓ Variant fn call instant 3: a 1 0
+  ✓ Variant fn call instant 4: a 1 0
+  ✓ Variant fn call instant 5: c 3 0
+  ✓ Variant fn call instant 6: c 3 1
+  ✓ Variant fn call in the view instant 0: … 1 0
+  ✓ Variant fn call in the view instant 1: a 1 0
+  ✓ Variant fn call in the view instant 2: a 1 0
+  ✓ Variant fn call in the view instant 3: a 1 0
+  ✓ Variant fn call in the view instant 4: a 1 0
+  ✓ Variant fn call in the view instant 5: c 3 0
+  ✓ Variant fn call in the view instant 6: c 3 1
+  ✓ Variant fn call in a provision instant 0: … 1 0
+  ✓ Variant fn call in a provision instant 1: a 1 0
+  ✓ Variant fn call in a provision instant 2: a 1 0
+  ✓ Variant fn call in a provision instant 3: a 1 0
+  ✓ Variant fn call in a provision instant 4: a 1 0
+  ✓ Variant fn call in a provision instant 5: c 3 0
+  ✓ Variant fn call in a provision instant 6: c 3 1
+  ✓ Variant fn call in the view, stale rejection instant 0: … 1 0
+  ✓ Variant fn call in the view, stale rejection instant 1: a 1 0
+  ✓ Variant fn call in the view, stale rejection instant 2: a 1 0
+  ✓ Variant fn call in the view, stale rejection instant 3: a 1 0
+  ✓ Variant fn call in the view, stale rejection instant 4: a 1 0
+  ✓ Variant fn call in the view, stale rejection instant 5: err 3 0
+  ✓ Variant fn call in the view, failure under errored instant 0: … 1 0
+  ✓ Variant fn call in the view, failure under errored instant 1: a 1 0
+  ✓ Variant fn call in the view, failure under errored instant 2: a 1 0
+  ✓ Variant fn call in the view, failure under errored instant 3: a 1 0
+  ✓ Variant fn call in the view, failure under errored instant 4: a 1 0
+  ✓ Variant fn call in the view, failure under errored instant 5: err 3 0
+  ✓ Variant fn call in the view, nested beside a direct read instant 0: … 1 0
+  ✓ Variant fn call in the view, nested beside a direct read instant 1: 1:a! 1 0
+  ✓ Variant fn call in the view, nested beside a direct read instant 2: 1:a! 1 0
+  ✓ Variant fn call in the view, nested beside a direct read instant 3: 1:a! 1 1
+  ✓ Variant fn call in the view, nested beside a direct read instant 4: 1:a! 1 1
+  ✓ Variant fn call in the view, nested beside a direct read instant 5: 1:a! 1 1
+  ✓ Variant fn call in the view, nested beside a direct read instant 6: 3:c! 3 1
+  ✓ Variant fn call in the view, nested in another instant 0: … 1 0
+  ✓ Variant fn call in the view, nested in another instant 1: … 1 0
+  ✓ Variant fn call in the view, nested in another instant 2: A 1 0
+  ✓ Variant fn call in the view, nested in another instant 3: A 1 0
+  ✓ Variant fn call in the view, nested in another instant 4: A 1 0
+  ✓ Variant fn call in the view, nested in another instant 5: B 2 0
+  ✓ Variant fn call in the view, nested in another instant 6: B 2 1
+  ✓ Variant fn call in an attribute instant 0: … 1
+  ✓ Variant fn call in an attribute instant 1: 0 1
+  ✓ Variant fn call in an attribute instant 2: 0 1
+  ✓ Variant fn call in an attribute instant 3: 0 1
+  ✓ Variant fn call in an attribute instant 4: 0 1
+  ✓ Variant fn call in an attribute instant 5: 0 3
+  ✓ Variant fn call in an attribute instant 6: 1 3
+  ✓ Variant fn call in an if head, guarded instant 0: N 1 0
+  ✓ Variant fn call in an if head, guarded instant 1: N 1 0
+  ✓ Variant fn call in an if head, guarded instant 2: A 1 0
+  ✓ Variant fn call in an if head, guarded instant 3: A 1 0
+  ✓ Variant fn call in an if head, guarded instant 4: A 1 1
+  ✓ Variant fn call in an if head, guarded instant 5: N 2 1
+  ✓ Variant equation, call not its result instant 0: … 1 0
+  ✓ Variant equation, call not its result instant 1: a! 1 0
+  ✓ Variant equation, call not its result instant 2: a! 1 0
+  ✓ Variant equation, call not its result instant 3: a! 1 0
+  ✓ Variant equation, call not its result instant 4: a! 1 0
+  ✓ Variant equation, call not its result instant 5: c! 3 0
+  ✓ Variant sync fn call in the view instant 0: 2 1
+  ✓ Variant sync fn call in the view instant 1: 4 2
+  ✓ Variant sync fn call in the view instant 2: 6 3
+  ✓ Variant view read, stale rejection instant 0: … 1 0
+  ✓ Variant view read, stale rejection instant 1: a 1 0
+  ✓ Variant view read, stale rejection instant 2: a 1 0
+  ✓ Variant view read, stale rejection instant 3: a 1 0
+  ✓ Variant view read, stale rejection instant 4: a 1 0
+  ✓ Variant view read, stale rejection instant 5: c 3 0
+  ✓ Variant view read, current failure instant 0: … 1 0
+  ✓ Variant view read, current failure instant 1: a 1 0
+  ✓ Variant view read, current failure instant 2: a 1 0
+  ✓ Variant view read, current failure instant 3: a 1 0
+  ✓ Variant view read, current failure instant 4: a 1 0
+  ✓ Variant view read, current failure instant 5: err 3 0
+  ✓ Variant view read, answers out of order instant 0: … 1 0
+  ✓ Variant view read, answers out of order instant 1: a 1 0
+  ✓ Variant view read, answers out of order instant 2: a 1 0
+  ✓ Variant view read, answers out of order instant 3: a 1 0
+  ✓ Variant view read, answers out of order instant 4: c 3 0
+  ✓ Variant view read, answers out of order instant 5: c 3 0
+  ✓ Variant view read, independent work instant 0: … 1 0
+  ✓ Variant view read, independent work instant 1: a 1 0
+  ✓ Variant view read, independent work instant 2: a 1 0
+  ✓ Variant view read, independent work instant 3: a 1 0
+  ✓ Variant view read, independent work instant 4: a 1 1
+  ✓ Variant view read, independent work instant 5: a 1 1
+  ✓ Variant view read, independent work instant 6: a 1 2
+  ✓ Variant view read, independent work instant 7: c 3 2
+  ✓ Variant view read, later update instant 0: … 1 0
+  ✓ Variant view read, later update instant 1: a 1 0
+  ✓ Variant view read, later update instant 2: a 1 0
+  ✓ Variant view read, later update instant 3: a 1 0
+  ✓ Variant view read, later update instant 4: a 1 0
+  ✓ Variant view read, later update instant 5: c 3 0
+  ✓ Variant view read, later update instant 6: c 3 0
+  ✓ Variant view read, later update instant 7: d 4 0
+  ✓ Variant view read, later update instant 8: d 4 1
+  ✓ Variant view read beside a direct read instant 0: … 1 0
+  ✓ Variant view read beside a direct read instant 1: 1:a 1 0
+  ✓ Variant view read beside a direct read instant 2: 1:a 1 0
+  ✓ Variant view read beside a direct read instant 3: 1:a 1 0
+  ✓ Variant view read beside a direct read instant 4: 1:a 1 0
+  ✓ Variant view read beside a direct read instant 5: 3:c 3 0
+  ✓ Variant view read in an attribute instant 0: … 1
+  ✓ Variant view read in an attribute instant 1: 0 1
+  ✓ Variant view read in an attribute instant 2: 0 1
+  ✓ Variant view read in an attribute instant 3: 0 1
+  ✓ Variant view read in an attribute instant 4: 0 1
+  ✓ Variant view read in an attribute instant 5: 0 3
+  ✓ Variant view read in an attribute instant 6: 1 3
+  ✓ Variant view read in an if head instant 0: … 1 0
+  ✓ Variant view read in an if head instant 1: A 1 0
+  ✓ Variant view read in an if head instant 2: A 1 0
+  ✓ Variant view read in an if head instant 3: A 1 0
+  ✓ Variant view read in an if head instant 4: A 1 0
+  ✓ Variant view read in an if head instant 5: A 1 1
+  ✓ Variant view read in an if head instant 6: N 3 1
+  ✓ Variant view read through a prop instant 0: … 1 0
+  ✓ Variant view read through a prop instant 1: a 1 0
+  ✓ Variant view read through a prop instant 2: a 1 0
+  ✓ Variant view read through a prop instant 3: a 1 0
+  ✓ Variant view read through a prop instant 4: a 1 0
+  ✓ Variant view read through a prop instant 5: c 3 0
+  ✓ Variant equation, answers out of order instant 0: … 1 0
+  ✓ Variant equation, answers out of order instant 1: a 1 0
+  ✓ Variant equation, answers out of order instant 2: a 1 0
+  ✓ Variant equation, answers out of order instant 3: a 1 0
+  ✓ Variant equation, answers out of order instant 4: c 3 0
+  ✓ Variant equation, answers out of order instant 5: c 3 0
+  ✓ Variant equation, independent work instant 0: … 1 0
+  ✓ Variant equation, independent work instant 1: a 1 0
+  ✓ Variant equation, independent work instant 2: a 1 0
+  ✓ Variant equation, independent work instant 3: a 1 0
+  ✓ Variant equation, independent work instant 4: a 1 1
+  ✓ Variant equation, independent work instant 5: a 1 1
+  ✓ Variant equation, independent work instant 6: err 3 1
+PASS S-infer-14
+  ✓ Frames instant 0: … 1 0
+  ✓ Frames instant 1: a 1 0
+  ✓ Frames instant 2: a 1 0
+  ✓ Frames instant 3: a 1 0
+  ✓ Frames instant 4: a 1 0
+  ✓ Frames instant 5: c 3 0
+  ✓ Frames instant 6: c 3 1
+  ✓ Frames instant 7: c 3 2
+  ✓ Variant imported fn call in the view instant 0: … 1 0
+  ✓ Variant imported fn call in the view instant 1: a 1 0
+  ✓ Variant imported fn call in the view instant 2: a 1 0
+  ✓ Variant imported fn call in the view instant 3: a 1 0
+  ✓ Variant imported fn call in the view instant 4: a 1 0
+  ✓ Variant imported fn call in the view instant 5: err 3 0
+  ✓ Variant imported fn call in the view instant 6: err 3 1
+PASS S-infer-15
+  ✓ Frames instant 0: 0:
+  ✓ Frames instant 1: 0:a
+  ✓ Frames instant 2: 0:a/1
+  ✓ Frames instant 3: 0:a/1/2
+  ✓ Frames instant 4: 0:a/1/2
+  ✓ Frames instant 5: 2:a/1/2
+PASS S-infer-2
+  ✓ Frames instant 0: status:
+  ✓ Frames instant 2: status: saving
+  ✓ Frames instant 3: status: ok
+  ✓ Variant: held on purpose instant 0: status:
+  ✓ Variant: held on purpose instant 1: status:
+  ✓ Variant: held on purpose instant 2: status: ok
+PASS S-infer-3
+  ✓ Frames instant 0: no
+  ✓ Frames instant 1: yes
+  ✓ Frames instant 2: yes
+  ✓ Variant: the server declines instant 0: no
+  ✓ Variant: the server declines instant 1: yes
+  ✓ Variant: the server declines instant 2: no
+PASS S-infer-4
+  ✓ Frames instant 0: …
+  ✓ Frames instant 1: Ann
+  ✓ Frames instant 2: Ann updating
+  ✓ Frames instant 3: Ann updating
+  ✓ Frames instant 4: Ann2
+PASS S-infer-5
+  ✓ Frames instant 0: 0 0
+  ✓ Frames instant 1: 1 1
+PASS S-infer-6
+  ✓ Frames instant 0: log:
+  ✓ Frames instant 1: log:
+  ✓ Frames instant 2: log:
+  ✓ Frames instant 3: log: b
+  ✓ Frames instant 4: log: ba
+PASS S-infer-7
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: a
+  ✓ Frames instant 2: a/b…
+  ✓ Frames instant 3: a/B
+PASS S-infer-8
+  ✓ Frames instant 0: likes: 0 seq: 0 total: 0
+  ✓ Frames instant 1: likes: 0 seq: 0 total: 0
+  ✓ Frames instant 2: likes: 0 seq: 0 total: 0
+  ✓ Frames instant 3: likes: 0 seq: 0 total: 0
+  ✓ Frames instant 4: likes: 2 seq: 0 total: 0
+  ✓ Frames instant 5: likes: 2 seq: 0 total: 0
+  ✓ Frames instant 6: likes: 3 seq: 1 total: 0
+  ✓ Frames instant 7: likes: 3 seq: 1 total: 0
+  ✓ Frames instant 8: likes: 3 seq: 1 total: 10
+PASS S-infer-9
+  ✓ Frames instant 0: likes: 0 items: 0
+  ✓ Frames instant 1: likes: 0 items: 0
+  ✓ Frames instant 2: likes: 0 items: 0
+  ✓ Frames instant 3: likes: 0 items: 0
+  ✓ Frames instant 4: likes: 2 items: 0
+PASS S-keyed-refresh
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: A
+  ✓ Frames instant 2: A*
+  ✓ Frames instant 3: A*
+  ✓ Frames instant 4: B
+PASS S-latest-reask
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: 3 / 3
+  ✓ Frames instant 2: 2 / 2
+  ✓ Frames instant 3: 2 / 2
+  ✓ Frames instant 4: 2 / 2
+  ✓ Frames instant 5: 2 / 2
+  ✓ Frames instant 6: 2 / 2
+  ✓ Variant: the outside answer changes the truth instant 0: loading
+  ✓ Variant: the outside answer changes the truth instant 1: 3 / 3
+  ✓ Variant: the outside answer changes the truth instant 2: 2 / 2
+  ✓ Variant: the outside answer changes the truth instant 3: 2 / 2
+  ✓ Variant: the outside answer changes the truth instant 4: 2 / 2
+  ✓ Variant: the outside answer changes the truth instant 5: 2 / 2
+  ✓ Variant: the outside answer changes the truth instant 6: 3 / 3
+PASS S-module-1
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: #1 Ann Z
+  ✓ Frames instant 2: #0 nobody Z
+  ✓ Frames instant 3: #2 nobody Z
+  ✓ Frames instant 4: #2 ? Z
+PASS S-module-10
+PASS S-module-11
+PASS S-module-12
+PASS S-module-13
+PASS S-module-14
+PASS S-module-15
+PASS S-module-16
+PASS S-module-17
+PASS S-module-18
+PASS S-module-19
+PASS S-module-2
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: Ann
+  ✓ Frames instant 2: Ann
+  ✓ Frames instant 3: Ann offline
+  ✓ Frames instant 4: Ann offline
+  ✓ Frames instant 5: no such user offline
+  ✓ Frames instant 6: no such user offline
+  ✓ Frames instant 7: offline: no network
+PASS S-module-20
+PASS S-module-21
+PASS S-module-22
+PASS S-module-23
+PASS S-module-24
+PASS S-module-25
+PASS S-module-26
+PASS S-module-27
+PASS S-module-28
+PASS S-module-29
+PASS S-module-3
+PASS S-module-30
+PASS S-module-31
+PASS S-module-32
+PASS S-module-33
+PASS S-module-34
+  ✓ Frames instant 0: tea 0/0/0
+  ✓ Frames instant 1: coffee 1/1/1
+PASS S-module-35
+  ✓ Frames instant 0: Draft tea
+PASS S-module-36
+  ✓ Frames instant 0: Ada:missing
+PASS S-module-37
+PASS S-module-38
+  ✓ Frames instant 0: 2:12
+  ✓ Frames instant 1: 4:24
+PASS S-module-39
+  ✓ Frames instant 0: Save
+PASS S-module-4
+  ✓ Frames instant 0: off
+  ✓ Frames instant 1: ann!
+  ✓ Frames instant 2: bo!
+  ✓ Frames instant 3: bo!
+  ✓ Frames instant 4: off
+PASS S-module-40
+  ✓ Frames instant 0: xok group item 0 small
+  ✓ Frames instant 1: xok group item 1 small
+PASS S-module-41
+PASS S-module-42
+  ✓ Frames instant 0: one
+  ✓ Frames instant 1: two
+PASS S-module-43
+PASS S-module-44
+  ✓ Frames instant 0: items:innerouter-RED-innerempty
+  ✓ Frames instant 1: items:innerouter-BLUE-innerempty
+PASS S-module-45
+  ✓ Frames instant 0: 4LEAF
+PASS S-module-46
+  ✓ Frames instant 0: nothing
+  ✓ Frames instant 1: saved/polite/100
+  ✓ Frames instant 2: updated/assertive/250
+  ✓ Frames instant 3: nothing
+PASS S-module-47
+  ✓ Frames instant 0: OK
+PASS S-module-48
+  ✓ Frames instant 0: map!-ap
+  ✓ Frames instant 1: leaf!-eaf
+PASS S-module-49
+  ✓ Frames instant 0: :a/b:ax/y:a:done
+  ✓ Frames instant 1: :c/b:cx/y:c:done
+PASS S-module-5
+PASS S-module-50
+  ✓ Frames instant 0: Nexta
+  ✓ Frames instant 1: Nextb
+PASS S-module-51
+  ✓ Frames instant 0: item/plainchild/darkitem/plain
+  ✓ Frames instant 1: next/plainchild/darknext/plain
+PASS S-module-52
+  ✓ Frames instant 0: 11/12/23/20
+  ✓ Frames instant 1: 12/12/24/20
+  ✓ Frames instant 2: 13/12/25/20
+PASS S-module-53
+  ✓ Frames instant 0: outerinner
+  ✓ Frames instant 1: savedinner
+PASS S-module-54
+  ✓ Frames instant 0: 3:13:20/1/2/3:ok
+  ✓ Frames instant 1: 6:16:50/1/2/3:ok
+PASS S-module-55
+  ✓ Frames instant 0: a3
+PASS S-module-56
+PASS S-module-57
+PASS S-module-58
+PASS S-module-59
+PASS S-module-6
+PASS S-module-60
+  ✓ Frames instant 0: a1 a2 b3 !4 n
+PASS S-module-61
+PASS S-module-62
+  ✓ Frames instant 0: 10/3/10
+  ✓ Frames instant 1: 20/3/20
+PASS S-module-63
+PASS S-module-64
+PASS S-module-65
+PASS S-module-66
+PASS S-module-67
+PASS S-module-68
+PASS S-module-69
+PASS S-module-7
+PASS S-module-70
+PASS S-module-71
+PASS S-module-72
+PASS S-module-73
+PASS S-module-74
+PASS S-module-75
+PASS S-module-76
+PASS S-module-77
+PASS S-module-8
+PASS S-module-9
+PASS S-parse-hints
+  ✓ Frames instant 0: 0 0
+  ✓ Frames instant 1: 2 4
+PASS S-refresh-catch
+  ✓ Frames instant 0: againloading
+  ✓ Frames instant 1: againone
+  ✓ Frames instant 2: againone
+  ✓ Frames instant 3: againtwo
+  ✓ Frames instant 4: againtwo
+  ✓ Frames instant 5: againfailed
+  ✓ Frames instant 6: againfailed…
+  ✓ Frames instant 7: againfailed
+PASS S-region-1
+  ✓ Frames instant 0: 0
+  ✓ Frames instant 1: 3
+  ✓ Frames instant 2: closed
+  ✓ Frames instant 3: 0
+  ✓ Frames instant 4: 0
+PASS S-region-10
+  ✓ Frames instant 0: localchildchild0 0
+  ✓ Frames instant 1: localchildchild1 5
+PASS S-region-11
+  ✓ Frames instant 0: run0
+PASS S-region-12
+PASS S-region-13
+PASS S-region-14
+  ✓ Frames instant 0: 0
+PASS S-region-15
+  ✓ Frames instant 0: 10,20
+  ✓ Frames instant 1: 10,21
+  ✓ Frames instant 2: 21,30
+  ✓ Frames instant 3: 30,21
+  ✓ Frames instant 4: 10,30,21
+  ✓ Variant: rows that wait — the list waits for its rows instant 0: …
+  ✓ Variant: rows that wait — the list waits for its rows instant 1: …
+  ✓ Variant: rows that wait — the list waits for its rows instant 2: ann,bob
+  ✓ Variant: rows that wait — the list waits for its rows instant 3: ann,bob
+  ✓ Variant: rows that wait — the list waits for its rows instant 4: bob,cy
+PASS S-region-16
+  ✓ Frames instant 0: 1 10/ 10
+  ✓ Frames instant 1: 2 20/ 20
+PASS S-region-17
+  ✓ Frames instant 0: 1:10:0t1  [log(open 1)]
+  ✓ Frames instant 1: 1:15:0t1
+  ✓ Frames instant 2: 1:15:0t1
+  ✓ Frames instant 3: 2:20:0t2  [log(close 1); log(open 2)]
+  ✓ Frames instant 4: 2:20:0t2
+  ✓ Frames instant 5: 2:25:0t2
+  ✓ Frames instant 6: 2:25:0t2
+  ✓ Frames instant 7: 2:25:0t2
+  ✓ Frames instant 8: 2:25:1t2
+  ✓ Frames instant 9: 2:25:1t2
+  ✓ Frames instant 10: 1:10:0t1  [log(close 2); log(open 1)]
+  ✓ Frames instant 11: 1:10:0t1
+  ✓ Frames instant 12: gone  [log(close 1)]
+  ✓ Variant: without the row — state carries over instant 0: 1:10:0t1  [log(open 1)]
+  ✓ Variant: without the row — state carries over instant 1: 1:15:0t1
+  ✓ Variant: without the row — state carries over instant 2: 1:15:0t1
+  ✓ Variant: without the row — state carries over instant 3: 2:15:0t1  [log(close 1); log(open 2)]
+  ✓ Variant: without the row — state carries over instant 4: 2:15:1t1
+  ✓ Variant: a guess held when the identity changes instant 0: 1:0
+  ✓ Variant: a guess held when the identity changes instant 1: 1:100
+  ✓ Variant: a guess held when the identity changes instant 2: 2:0
+  ✓ Variant: a guess held when the identity changes instant 3: 2:0
+  ✓ Variant: a guess held when the identity changes instant 4: 2:100
+  ✓ Variant: a guess held when the identity changes instant 5: 2:1
+PASS S-region-18
+  ✓ Frames instant 0: 1:10:0t10  [log(open 1)]
+  ✓ Frames instant 1: 1:15:0t10
+  ✓ Frames instant 2: 1:15:0t10
+  ✓ Frames instant 3: 2:20:0t20  [log(close 1); log(open 2)]
+  ✓ Frames instant 4: 2:20:0t20
+  ✓ Frames instant 5: 2:25:0t20
+  ✓ Frames instant 6: 2:25:0t20
+  ✓ Frames instant 7: 2:25:0t21
+  ✓ Frames instant 8: 2:25:1t21
+  ✓ Frames instant 9: 2:25:1t21
+  ✓ Frames instant 10: 1:10:0t11  [log(close 2); log(open 1)]
+  ✓ Frames instant 11: 1:10:0t11
+  ✓ Frames instant 12: gone1  [log(close 1)]
+  ✓ Variant: a page that loads its own data instant 0: …  [log(open 1)]
+  ✓ Variant: a page that loads its own data instant 1: one
+  ✓ Variant: a page that loads its own data instant 2: one
+  ✓ Variant: a page that loads its own data instant 3: …  [log(close 1); log(open 2)]
+  ✓ Variant: a page that loads its own data instant 4: …
+  ✓ Variant: a page that loads its own data instant 5: two
+  ✓ Variant: the key is compared, not read instant 0: Ann0
+  ✓ Variant: the key is compared, not read instant 1: Ann5
+  ✓ Variant: the key is compared, not read instant 2: Anna5
+  ✓ Variant: the key is compared, not read instant 3: Anne5
+  ✓ Variant: the key is compared, not read instant 4: Bob0
+PASS S-region-19
+  ✓ Frames instant 0: …
+  ✓ Frames instant 1: a A0
+  ✓ Frames instant 2: a typed
+  ✓ Frames instant 3: …
+  ✓ Frames instant 4: b B0
+  ✓ Frames instant 5: b more
+  ✓ Frames instant 6: …
+  ✓ Variant: a key of unknown type, refused when it is read instant 0: …
+  ✓ Variant: a key of unknown type, refused when it is read instant 1: Ann 0
+  ✓ Variant: a key of unknown type, refused when it is read instant 2: Ann 1
+  ✓ Variant: a key of unknown type, refused when it is read instant 3: Ann 1
+  ✓ Variant: a key of unknown type, refused when it is read instant 4: bad key
+  ✓ Variant: a key of unknown type, refused when it is read instant 5: bad key
+  ✓ Variant: a key of unknown type, refused when it is read instant 6: Cy 0
+PASS S-region-2
+  ✓ Frames instant 0: a
+  ✓ Frames instant 1: b
+  ✓ Frames instant 2: c
+  ✓ Frames instant 3: none
+  ✓ Frames instant 4: d
+PASS S-region-3
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: a:0b:0c:0
+  ✓ Frames instant 2: c:0a:0b:0
+  ✓ Frames instant 3: c:0b:0
+  ✓ Frames instant 4: c:0b:0a:0
+  ✓ Frames instant 5: a:0a:0
+  ✓ Frames instant 6: A:0A:0
+PASS S-region-4
+  ✓ Frames instant 0: 0  [log(run 0)]
+  ✓ Frames instant 1: 1  [log(cleanup 1); log(run 1)]
+  ✓ Frames instant 2: 1
+  ✓ Frames instant 3: closed  [log(cleanup 1)]
+  ✓ Frames instant 4: 1  [log(run 1)]
+PASS S-region-5
+  ✓ Frames instant 0: a! hi
+  ✓ Frames instant 1: b! hi
+  ✓ Frames instant 2: 
+  ✓ Frames instant 3: b! hi
+PASS S-region-6
+  ✓ Frames instant 0: 2 11
+  ✓ Frames instant 1: 4 12
+  ✓ Frames instant 2: 4 17
+  ✓ Frames instant 3: 6 18
+PASS S-region-7
+  ✓ Frames instant 1: 2 invalid
+  ✓ Frames instant 3: a 2 invalid
+  ✓ Frames instant 5: ae 2 valid
+  ✓ Frames instant 7: a 1 valid
+  ✓ Frames instant 9: ae 2 valid
+PASS S-region-8
+  ✓ Frames instant 0: count 0
+  ✓ Frames instant 1: count 0 » loud dialog 0close
+  ✓ Frames instant 2: count 1 » loud dialog 1close
+  ✓ Frames instant 3: count 1
+PASS S-region-9
+  ✓ Frames instant 0: //nextok
+PASS S-remount-refresh
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: A
+  ✓ Frames instant 2: x
+  ✓ Frames instant 3: x
+  ✓ Frames instant 4: help
+  ✓ Frames instant 5: loading
+  ✓ Frames instant 6: B
+  ✓ Frames instant 7: x
+  ✓ Frames instant 8: x
+  ✓ Frames instant 9: C
+PASS S-seed-peek-setup-2
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: AnnAnnAnn
+  ✓ Frames instant 2: AnnAnnAnn
+  ✓ Frames instant 3: AnnAnnBo
+PASS S-seed-peek-setup-3
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: AnnAnnAnnAnnAnn
+  ✓ Frames instant 2: AnnAnnAnnAnnAnn
+  ✓ Frames instant 3: AnnAnnAnnAnnBo
+  ✓ Variant: the awaited value fails instant 0: loading
+  ✓ Variant: the awaited value fails instant 1: failed
+  ✓ Variant: the component goes before the value answers instant 0: loading
+  ✓ Variant: the component goes before the value answers instant 1: gone
+  ✓ Variant: the component goes before the value answers instant 2: gone
+  ✓ Variant: closures that read nothing pending when called instant 0: loading
+  ✓ Variant: closures that read nothing pending when called instant 1: BoAnn
+PASS S-seed-peek-setup-4
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: safe/true/Ann/Ann/Ann/AnnAnn
+  ✓ Frames instant 2: safe/true/Ann/Ann/Ann/AnnAnn
+  ✓ Frames instant 3: safe/true/Ann/Ann/Ann/AnnAnn
+  ✓ Frames instant 4: safe/true/Ann/Ann/Ann/AnnBo
+  ✓ Variant: the live arm runs once its value is there instant 0: loading
+  ✓ Variant: the live arm runs once its value is there instant 1: ran Ann
+  ✓ Variant: a closure that reads nothing pending, through the same shapes instant 0: loading
+  ✓ Variant: a closure that reads nothing pending, through the same shapes instant 1: fixedAnn
+PASS S-seed-peek-setup
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: AnnAnn
+  ✓ Frames instant 2: AnnAnn
+  ✓ Frames instant 3: AnnBo
+PASS S-seed-peek
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: AnnAnn
+  ✓ Frames instant 2: AnnAnn
+  ✓ Frames instant 3: AnnBo
+  ✓ Variant: the same component awaits instant 0: loading
+  ✓ Variant: the same component awaits instant 1: Ann
+PASS S-server-1
+  ✓ Frames instant 0: Profile loading user loading posts
+  ✓ Frames instant 1: Profile no user 7 loading posts
+  ✓ Frames instant 2: Profile no user 7 error: db password is hunter2
+PASS S-server-2
+  ✓ Frames instant 0: 0 +
+  ✓ Frames instant 1: 1 +
+PASS S-server-3
+  ✓ Frames instant 0: zone UTC measuring
+  ✓ Frames instant 1: zone UTC wide
+  ✓ Frames instant 2: zone Europe/Paris wide
+PASS S-server-4
+  ✓ Frames instant 0: AnnBo hi
+  ✓ Frames instant 1: AnnBoCy hi
+PASS S-settled-1
+  ✓ Frames instant 0: idle
+  ✓ Frames instant 1: idle
+  ✓ Frames instant 2: saved  [log(toast, saved)]
+  ✓ Variant: nothing held instant 0: idle
+  ✓ Variant: nothing held instant 1: x  [log(toast, x)]
+PASS S-settled-2
+  ✓ Frames instant 0: 0
+  ✓ Frames instant 1: 1  [log(ping, 1)]
+  ✓ Frames instant 2: 2
+  ✓ Frames instant 3: 3  [log(after, 3)]
+  ✓ Frames instant 4: 4
+PASS S-sf-1
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: Ann: 0 notes
+  ✓ Frames instant 2: Ann: 0 notes
+  ✓ Frames instant 3: Ann: 0 notes saved 2
+  ✓ Frames instant 4: Ann: 0 notes too long: 7
+  ✓ Frames instant 5: Ann: 0 notes too long: 7
+  ✓ Frames instant 6: Ann: 0 notes Internal Server Error
+  ✓ Frames instant 7: Ann: 0 notes Internal Server Error
+  ✓ Frames instant 8: error: no user 2
+PASS S-sf-2
+  ✓ Frames instant 0: …
+  ✓ Frames instant 1: Ann
+  ✓ Frames instant 2: Ann
+  ✓ Frames instant 3: Bo
+PASS S-snapshot-1
+  ✓ Frames instant 0: onetwo
+  ✓ Frames instant 1: onetwo
+  ✓ Frames instant 2: ONEtwo
+  ✓ Frames instant 3: ONEtwo
+  ✓ Frames instant 4: ONEtwo
+  ✓ Frames instant 5: ONEtwo Sone/a/1
+  ✓ Variant: a list and a row in locals instant 0: onetwo
+  ✓ Variant: a list and a row in locals instant 1: onetwo
+  ✓ Variant: a list and a row in locals instant 2: ONEtwo
+  ✓ Variant: a list and a row in locals instant 3: ONE
+  ✓ Variant: a list and a row in locals instant 4: ONE
+  ✓ Variant: a list and a row in locals instant 5: ONE Aone/a/1,two/b/2;one/a/1;2
+  ✓ Variant: a loop's row instant 0: onetwo
+  ✓ Variant: a loop's row instant 1: onetwo
+  ✓ Variant: a loop's row instant 2: oneTWO
+  ✓ Variant: a loop's row instant 3: oneTWO
+  ✓ Variant: a loop's row instant 4: oneTWO
+  ✓ Variant: a loop's row instant 5: oneTWO aone/a/1 btwo/b/2
+  ✓ Variant: closures, records and an inner action instant 0: one two
+  ✓ Variant: closures, records and an inner action instant 1: one two
+  ✓ Variant: closures, records and an inner action instant 2: one TWO
+  ✓ Variant: closures, records and an inner action instant 3: one! TWO!
+  ✓ Variant: closures, records and an inner action instant 4: one! TWO!
+  ✓ Variant: closures, records and an inner action instant 5: one! TWO! itwo otwo;one,two
+PASS S-snapshot-2
+  ✓ Frames instant 0: one two
+  ✓ Frames instant 1: one two
+  ✓ Frames instant 2: ONE two
+  ✓ Frames instant 3: ONE two aone
+  ✓ Frames instant 4: ONE two aone
+  ✓ Frames instant 5: 1 two aone
+  ✓ Frames instant 6: 1 two aone bONE
+  ✓ Variant: an inline action in the callback instant 0: one two
+  ✓ Variant: an inline action in the callback instant 1: one two
+  ✓ Variant: an inline action in the callback instant 2: ONE two
+  ✓ Variant: an inline action in the callback instant 3: ONE two aone
+  ✓ Variant: closures a callback makes instant 0: one two
+  ✓ Variant: closures a callback makes instant 1: one two
+  ✓ Variant: closures a callback makes instant 2: ONE two
+  ✓ Variant: closures a callback makes instant 3: ONE TWO
+  ✓ Variant: closures a callback makes instant 4: ONE TWO aoneonetwoonetwo
+  ✓ Variant: closures in a functional write, and one called where it stands instant 0: one two
+  ✓ Variant: closures in a functional write, and one called where it stands instant 1: one two
+  ✓ Variant: closures in a functional write, and one called where it stands instant 2: ONE two
+  ✓ Variant: closures in a functional write, and one called where it stands instant 3: ONE two .a.one.one.
+  ✓ Variant: a callback that reads now reads in place instant 0: one two
+  ✓ Variant: a callback that reads now reads in place instant 1: one TWO
+  ✓ Variant: a callback that reads now reads in place instant 2: one TWO
+  ✓ Variant: a callback that reads now reads in place instant 3: one TWO a11one,TWO*
+PASS S-snapshot-3
+  ✓ Frames instant 0: one two three
+  ✓ Frames instant 1: one two three
+  ✓ Frames instant 2: one TWO three
+  ✓ Frames instant 3: one three
+  ✓ Frames instant 4: one three
+  ✓ Frames instant 5: three
+  ✓ Variant: by identity, no row is found instant 0: one two three
+  ✓ Variant: by identity, no row is found instant 1: one two three
+  ✓ Variant: by identity, no row is found instant 2: one two three
+  ✓ Variant: by identity, no row is found instant 3: one TWO three
+  ✓ Variant: by identity, no row is found instant 4: one TWO three
+  ✓ Variant: by identity, no row is found instant 5: one TWO three
+  ✓ Variant: before the `await`, edited or not instant 0: 
+  ✓ Variant: before the `await`, edited or not instant 1: 
+  ✓ Variant: before the `await`, edited or not instant 2: a -1 false false 0 one
+  ✓ Variant: before the `await`, edited or not instant 3: a -1 false false 0 one
+  ✓ Variant: before the `await`, edited or not instant 4: a -1 false false 0 one
+  ✓ Variant: before the `await`, edited or not instant 5: b -1 false false 0 ONE
+  ✓ Variant: a kept record, written to a source instant 0: one two
+  ✓ Variant: a kept record, written to a source instant 1: one two
+  ✓ Variant: a kept record, written to a source instant 2: one two#
+  ✓ Variant: held whole, compared within instant 0: 
+  ✓ Variant: held whole, compared within instant 1: 
+  ✓ Variant: held whole, compared within instant 2: 
+  ✓ Variant: held whole, compared within instant 3: 1 1
+PASS S-solid-1
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: A spinner false
+  ✓ Frames instant 2: A comments-A false
+  ✓ Frames instant 3: A comments-A true
+  ✓ Frames instant 4: A comments-A true
+  ✓ Frames instant 5: B comments-B false
+PASS S-solid-10
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 0 Count 0
+  ✓ Frames instant 2: 0 Count 0
+  ✓ Frames instant 3: 0 Count 0
+  ✓ Frames instant 4: hidden Count 1
+PASS S-solid-11
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: A 0 B 0 Sum 0
+  ✓ Frames instant 3: A 0 B 0 Sum 0
+  ✓ Frames instant 4: A 0 B 0 Sum 0
+  ✓ Frames instant 5: A 0 B 0 Sum 0
+  ✓ Frames instant 6: A 1 B 1 Sum 2
+  ✓ Variant: without `Sum` the two are independent instant 0: 
+  ✓ Variant: without `Sum` the two are independent instant 1: 
+  ✓ Variant: without `Sum` the two are independent instant 2: A 0 B 0
+  ✓ Variant: without `Sum` the two are independent instant 3: A 0 B 0
+  ✓ Variant: without `Sum` the two are independent instant 4: A 0 B 0
+  ✓ Variant: without `Sum` the two are independent instant 5: A 1 B 0
+  ✓ Variant: without `Sum` the two are independent instant 6: A 1 B 1
+PASS S-solid-12
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: Fixed false / Count 0 / Selected 0 / Slow false
+  ✓ Frames instant 2: Fixed false / Count 0 / Selected 0 / Slow false
+  ✓ Frames instant 3: Fixed false / Count 0 / Selected 0 / Slow false
+  ✓ Frames instant 4: Fixed true / Count 1 / Selected 2 / Slow true
+PASS S-solid-13
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: Count 0 0
+  ✓ Frames instant 2: Count 0 0
+  ✓ Frames instant 3: Count 1
+PASS S-solid-14
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: Count 0 Slow 0
+  ✓ Frames instant 2: Count 0 Slow 0
+  ✓ Frames instant 3: Count 0 Slow 0 fallback
+  ✓ Frames instant 4: Count 1 Slow 1 count 1
+  ✓ Variant: a plain read beside the boundary holds the mount (2b) instant 3: Count 0 Slow 0
+  ✓ Variant: a plain read beside the boundary holds the mount (2b) instant 4: Count 1 Slow 1 1count 1
+PASS S-solid-15
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: Slow false
+  ✓ Frames instant 2: Slow false
+  ✓ Frames instant 3: Slow false
+  ✓ Frames instant 4: Slow true fallback
+  ✓ Frames instant 5: Slow true ready
+PASS S-solid-16
+  ✓ Frames instant 0: Loading... Sum 0
+  ✓ Frames instant 1: Loading... Sum 0
+  ✓ Frames instant 2: Details d(0,0) Sum 0
+  ✓ Frames instant 3: Details d(0,0) Sum 0
+  ✓ Frames instant 4: Loading... Sum 2
+  ✓ Frames instant 5: Loading... Sum 2
+  ✓ Frames instant 6: Details d(1,1) Sum 2
+PASS S-solid-17
+  ✓ Frames instant 0: B 0 Loading
+  ✓ Frames instant 1: B 0 Loading
+  ✓ Frames instant 2: B 0 Fast 0Slow 0
+  ✓ Frames instant 3: B 0 Fast 0Slow 0
+  ✓ Frames instant 4: B 1 Loading
+  ✓ Frames instant 5: B 1 Loading
+  ✓ Frames instant 6: B 1 Fast 1Slow 1
+PASS S-solid-18
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: A spinner
+  ✓ Frames instant 2: A comments-A
+  ✓ Frames instant 3: A comments-A
+  ✓ Frames instant 4: B spinner
+  ✓ Frames instant 5: B comments-B
+  ✓ Variant: comments land first — no spinner ever instant 3: A comments-A
+  ✓ Variant: comments land first — no spinner ever instant 4: A comments-A
+  ✓ Variant: comments land first — no spinner ever instant 5: B comments-B
+  ✓ Variant: nothing outside holds instant 0: spinner
+  ✓ Variant: nothing outside holds instant 1: comments-A
+  ✓ Variant: nothing outside holds instant 2: spinner
+  ✓ Variant: nothing outside holds instant 3: comments-B
+PASS S-solid-19
+  ✓ Frames instant 0: spinner spinner
+  ✓ Frames instant 1: A A
+  ✓ Frames instant 2: spinner spinner
+  ✓ Frames instant 3: B B
+PASS S-solid-2
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: Count 0 Details 0 Panel hidden
+  ✓ Frames instant 2: Count 0 Details 0 Panel hidden
+  ✓ Frames instant 3: Count 0 Details 0 Panel hidden
+  ✓ Frames instant 4: Count 1 Details 1 Panel 1
+PASS S-solid-20
+  ✓ Frames instant 0: A spinner
+  ✓ Frames instant 1: A comments-A
+  ✓ Frames instant 2: A comments-A
+  ✓ Frames instant 3: A comments-A
+  ✓ Frames instant 4: B comments-B
+  ✓ Variant: the action ends before the data lands instant 0: A spinner
+  ✓ Variant: the action ends before the data lands instant 1: A comments-A
+  ✓ Variant: the action ends before the data lands instant 2: A comments-A
+  ✓ Variant: the action ends before the data lands instant 3: B spinner
+  ✓ Variant: the action ends before the data lands instant 4: B comments-B
+PASS S-solid-21
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: A spinner
+  ✓ Frames instant 2: A comments-A
+  ✓ Frames instant 3: A spinner
+  ✓ Frames instant 4: B spinner
+  ✓ Frames instant 5: B comments-B
+PASS S-solid-22
+  ✓ Frames instant 0: outer
+  ✓ Frames instant 1: Meta 1
+  ✓ Frames instant 2: c1
+  ✓ Frames instant 3: c1
+  ✓ Frames instant 4: Meta 2
+  ✓ Frames instant 5: c2
+  ✓ Variant: content lands first — the fallback is never seen instant 3: c1
+  ✓ Variant: content lands first — the fallback is never seen instant 4: c2
+PASS S-solid-23
+  ✓ Frames instant 0: …
+  ✓ Frames instant 1: d » dialog for d
+PASS S-solid-24
+  ✓ Frames instant 0: 0 loading
+  ✓ Frames instant 1: 1 loading
+  ✓ Frames instant 2: 1 1
+  ✓ Variant: once the boundary has shown content, the lane holds on `details` instant 0: 0 loading
+  ✓ Variant: once the boundary has shown content, the lane holds on `details` instant 1: 0 0
+  ✓ Variant: once the boundary has shown content, the lane holds on `details` instant 2: 0 0
+  ✓ Variant: once the boundary has shown content, the lane holds on `details` instant 3: 1 1
+PASS S-solid-25
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 20 20 40 false 20
+  ✓ Frames instant 2: 20 30 60 true 20
+  ✓ Frames instant 3: 30 30 60 false 30
+PASS S-solid-26
+  ✓ Frames instant 0: …
+  ✓ Frames instant 1: Ann
+  ✓ Frames instant 2: Ann updating
+  ✓ Frames instant 3: Bob
+  ✓ Frames instant 4: Bob
+  ✓ Frames instant 5: Bob2
+  ✓ Frames instant 6: Bob2 updating
+  ✓ Frames instant 7: Bob2 updating
+  ✓ Frames instant 8: Bob3
+  ✓ Variant: a guess over `user` is verdict-inert (row 7) instant 0: …
+  ✓ Variant: a guess over `user` is verdict-inert (row 7) instant 1: Ann
+  ✓ Variant: a guess over `user` is verdict-inert (row 7) instant 2: Annie
+  ✓ Variant: a guess over `user` is verdict-inert (row 7) instant 3: Ann
+PASS S-solid-27
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: false,x0 false,x0 y0
+  ✓ Frames instant 3: true,x0 true,x0 y0
+  ✓ Frames instant 4: true,x0 false,x1 y0
+  ✓ Frames instant 5: false,x1 false,x1 y1
+  ✓ Variant: an equation probes `n` and reads it plainly instant 0: x 1
+  ✓ Variant: an equation probes `n` and reads it plainly instant 1: x 2
+  ✓ Variant: an equation probes `n` and reads it plainly instant 2: x 6
+  ✓ Variant: an equation probes `n` and reads another held value plainly instant 0: x 1
+  ≠ Variant: an equation probes `n` and reads another held value plainly instant 1: x 2
+  ✓ Variant: an equation probes `n` and reads another held value plainly instant 2: x 2
+PASS S-solid-28
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: not pending loading
+  ✓ Frames instant 2: not ready loading
+  ✓ Frames instant 3: not ready Ann -
+  ✓ Frames instant 4: Ann Ann -
+  ✓ Frames instant 5: Ann Ann p
+  ✓ Frames instant 6: pending Ann p
+PASS S-solid-29
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: Fast 0 / Slow 0 / Pending false
+  ✓ Frames instant 3: Fast 0 / Slow 0 / Pending true
+  ✓ Frames instant 4: Fast 0 / Slow 0 / Pending true
+  ✓ Frames instant 5: Fast 1 / Slow 1 / Pending false
+PASS S-solid-3
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 0 0
+  ✓ Frames instant 2: 0 0
+  ✓ Frames instant 3: 0 0
+  ✓ Frames instant 4: 0 0 t
+  ✓ Frames instant 5: 1 1 t 10 1
+PASS S-solid-30
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: Details 0 / Value 0 g
+  ✓ Frames instant 3: Details 0 / Value 0 g
+  ✓ Frames instant 4: Details 0 / Value 0 Late 0 g
+  ✓ Frames instant 5: Details 1 / Value 0 Late 1 g
+  ✓ Frames instant 6: Details 1 / Value 1 Late 1 g2
+PASS S-solid-31
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 0 g
+  ✓ Frames instant 2: 0 fallback g
+  ✓ Frames instant 3: 1 content 1 g2
+PASS S-solid-32
+  ✓ Frames instant 0: Ann / unsaved / - -
+  ✓ Frames instant 1: Bob / unsaved / - p
+  ✓ Frames instant 2: Bob / saved / - -
+  ✓ Variant: the save rejects — the guess reverts, the held write commits instant 0: Ann / unsaved / - -
+  ✓ Variant: the save rejects — the guess reverts, the held write commits instant 1: Bob / unsaved / - p
+  ✓ Variant: the save rejects — the guess reverts, the held write commits instant 2: Ann / saved / - -
+  ✓ Variant: a guess in a handler, with nothing to hold it instant 0: Ann / unsaved / - -
+  ✓ Variant: a guess in a handler, with nothing to hold it instant 1: Ann / unsaved / - -
+PASS S-solid-33
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: loading
+  ✓ Frames instant 2: double=0 async=0
+  ✓ Frames instant 3: double=0 async=0
+  ✓ Frames instant 4: double=0 async=0
+  ✓ Frames instant 5: double=0 async=0
+  ✓ Frames instant 6: double=2 async=2
+PASS S-solid-34
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: home / home -
+  ✓ Frames instant 2: news / news p
+  ✓ Frames instant 3: finance / finance p
+  ✓ Frames instant 4: finance / finance p
+  ✓ Frames instant 5: finance / finance -
+  ✓ Frames instant 6: finance / finance -
+  ✓ Frames instant 7: finance / finance -
+PASS S-solid-35
+  ✓ Frames instant 0: 1 / 1 -
+  ✓ Frames instant 1: 5 / 5 -
+  ✓ Frames instant 2: 1 / 1 -
+  ✓ Variant: a derived flight keeps the hold open instant 0: 
+  ✓ Variant: a derived flight keeps the hold open instant 1: 1 x1 / 1 -
+  ✓ Variant: a derived flight keeps the hold open instant 2: 1 x1 / 5 -
+  ✓ Variant: a derived flight keeps the hold open instant 3: 1 x1 / 1 -
+  ✓ Variant: a derived flight keeps the hold open instant 4: 1 x1 / 1 -
+  ✓ Variant: a derived flight keeps the hold open instant 5: 1 x1 / 1 -
+  ✓ Variant: the guess's own question re-asked holds the change instant 0: 
+  ✓ Variant: the guess's own question re-asked holds the change instant 1: a
+  ✓ Variant: the guess's own question re-asked holds the change instant 2: a+mine
+  ✓ Variant: the guess's own question re-asked holds the change instant 3: a+mine
+  ✓ Variant: the guess's own question re-asked holds the change instant 4: a,mine
+PASS S-solid-36
+  ✓ Frames instant 0: placeholder false
+  ✓ Frames instant 1: rows1 false
+  ✓ Frames instant 2: rows1 true
+  ✓ Frames instant 3: rows2 false
+PASS S-solid-37
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: 1 1 - -
+  ✓ Frames instant 2: 1 1 a! b!
+  ✓ Frames instant 3: 2 2 - -
+  ✓ Frames instant 4: 2 2 - -
+  ✓ Frames instant 5: 3 3 - -
+  ✓ Variant: a held path write pends exactly its key (row 2′) instant 0: loading
+  ✓ Variant: a held path write pends exactly its key (row 2′) instant 1: 1 1 - -
+  ✓ Variant: a held path write pends exactly its key (row 2′) instant 2: 1 1 a! -
+  ✓ Variant: a held path write pends exactly its key (row 2′) instant 3: 5 1 - -
+PASS S-solid-38
+  ✓ Frames instant 0: 0 loading
+  ✓ Frames instant 1: 0 Fetch error
+  ✓ Frames instant 2: 1 Fetch error
+  ✓ Frames instant 3: 1 Fetch error
+PASS S-solid-39
+  ✓ Frames instant 0: off
+  ✓ Frames instant 1: off
+  ✓ Frames instant 2: off
+  ✓ Frames instant 3: on [1, 1]
+  ✓ Frames instant 4: on [1, 1]
+  ✓ Variant: the other order instant 0: off
+  ✓ Variant: the other order instant 1: off
+  ✓ Variant: the other order instant 2: off
+  ✓ Variant: the other order instant 3: on [1, 1]
+  ✓ Variant: inside a fresh `loading` the throw is caught (row 1′) instant 0: off
+  ✓ Variant: inside a fresh `loading` the throw is caught (row 1′) instant 1: off
+  ✓ Variant: inside a fresh `loading` the throw is caught (row 1′) instant 2: on loading
+  ✓ Variant: inside a fresh `loading` the throw is caught (row 1′) instant 3: on [1, 1]
+PASS S-solid-4
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 0:0
+  ✓ Frames instant 2: 0:0
+  ✓ Frames instant 3: 1:0
+  ✓ Frames instant 4: 1:1
+  ✓ Variant: through a shared derivation the write waits instant 0: 
+  ✓ Variant: through a shared derivation the write waits instant 1: 0:0 sum 0
+  ✓ Variant: through a shared derivation the write waits instant 2: 0:0 sum 0
+  ✓ Variant: through a shared derivation the write waits instant 3: 0:0 sum 0
+  ✓ Variant: through a shared derivation the write waits instant 4: 1:1 sum 2
+PASS S-solid-40
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 0 0
+  ✓ Frames instant 2: 0 1
+  ✓ Frames instant 3: 1 1
+PASS S-solid-41
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: Period 1 fast 1 false slow 1 false
+  ✓ Frames instant 3: Period 2 fast 1 true slow 1 true
+  ✓ Frames instant 4: Period 2 fast 2 false slow 1 true
+  ✓ Frames instant 5: Period 2 fast 2 false slow 2 false
+  ✓ Variant: plain async equations — one hold, gated on the slowest instant 3: Period 1 fast 1 true slow 1 true
+  ✓ Variant: plain async equations — one hold, gated on the slowest instant 4: Period 1 fast 1 true slow 1 true
+  ✓ Variant: plain async equations — one hold, gated on the slowest instant 5: Period 2 fast 2 false slow 2 false
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold instant 0: 
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold instant 1: 
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold instant 2: Period 1 fast 1 g
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold instant 3: Period 1 fast 1 g
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold instant 4: Period 1 fast 1 g
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold instant 5: Period 2 fast 2 g2
+PASS S-solid-42
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: 1 1 1  [log(1)]
+  ✓ Frames instant 3: 1 1 1
+  ✓ Frames instant 4: 1 1 1
+  ✓ Frames instant 5: 2 Error 2
+  ✓ Frames instant 6: 2 Error 2
+  ✓ Frames instant 7: 2 Error 2
+  ✓ Frames instant 8: 3 1 3  [log(1)]
+PASS S-solid-44
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 3 4 4 false
+  ✓ Frames instant 2: 3 9 9 false
+  ≠ Frames instant 3: 3 9 9 false
+  ✓ Frames instant 4: 3 9 9 true
+  ✓ Frames instant 5: 3 9 9 true
+  ✓ Frames instant 6: 1 2 2 false
+PASS S-solid-46
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 0 d0 [none]
+  ✓ Frames instant 2: 0 d0 [none]
+  ✓ Frames instant 3: 1 d1 1
+  ✓ Variant: the content reads `latest id` instant 0: 
+  ✓ Variant: the content reads `latest id` instant 1: 0 d0 [none]
+  ✓ Variant: the content reads `latest id` instant 2: 0 d0 1
+  ✓ Variant: the content reads `latest id` instant 3: 1 d1 1
+  ✓ Variant: the content is inside a `loading` instant 0: 
+  ✓ Variant: the content is inside a `loading` instant 1: 0 d0 [none]
+  ✓ Variant: the content is inside a `loading` instant 2: 0 d0 [fallback]
+  ✓ Variant: the content is inside a `loading` instant 3: 1 d1 1
+PASS S-solid-48
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: p1 [fallback]
+  ✓ Frames instant 2: p1 c1
+  ✓ Frames instant 3: p1 c1
+  ✓ Frames instant 4: p2 [fallback]
+  ✓ Frames instant 5: p2 c2
+PASS S-solid-49
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: p1 [fallback]
+  ✓ Frames instant 2: p1 c1
+  ≠ Frames instant 3: p1 [fallback]
+  ≠ Frames instant 4: p1 [fallback]
+  ✓ Frames instant 5: p2 [fallback]
+  ✓ Frames instant 6: p2 c2
+PASS S-solid-5
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 
+  ✓ Frames instant 2: x/y
+  ✓ Frames instant 3: x/y
+  ✓ Frames instant 4: x/y
+  ✓ Frames instant 5: x/y
+  ✓ Frames instant 6: x/y
+  ✓ Frames instant 7: x1/y1pA 1pB 1
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) instant 0: 
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) instant 1: 
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) instant 2: x/y
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) instant 3: x/y
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) instant 4: x/y
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) instant 5: x/y
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) instant 6: x/y
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) instant 7: x1/ypA 1
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) instant 8: x1/y1pA 1pB 1
+  ✓ Variant: both branches under one `errored` boundary instant 0: 
+  ✓ Variant: both branches under one `errored` boundary instant 1: 
+  ✓ Variant: both branches under one `errored` boundary instant 2: x/y
+  ✓ Variant: both branches under one `errored` boundary instant 3: x/y
+  ✓ Variant: both branches under one `errored` boundary instant 4: x/y
+  ✓ Variant: both branches under one `errored` boundary instant 5: x/y
+  ✓ Variant: both branches under one `errored` boundary instant 6: x/y
+  ✓ Variant: both branches under one `errored` boundary instant 7: x1/ypA 1
+  ✓ Variant: both branches under one `errored` boundary instant 8: x1/y1pA 1pB 1
+PASS S-solid-50
+  ✓ Frames instant 0: m 1 k 0
+  ✓ Frames instant 1: m 2 k 0
+  ≠ Frames instant 2: m 2 k 1
+  ✓ Frames instant 3: m 3 k 1
+PASS S-solid-6
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: parent 1 1
+  ✓ Frames instant 2: parent 1 1
+  ✓ Frames instant 3: parent 1 1
+  ✓ Frames instant 4: parent 1 1
+  ✓ Frames instant 5: parent 2 2 child 2
+  ✓ Variant: `fast` slower than `slow` instant 3: parent 1 1
+  ✓ Variant: `fast` slower than `slow` instant 4: parent 1 1
+  ✓ Variant: `fast` slower than `slow` instant 5: parent 2 2 child 2
+PASS S-solid-7
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: Profile
+  ✓ Variant: with a boundary instant 0: Spinner
+  ✓ Variant: with a boundary instant 1: Profile
+PASS S-solid-8
+  ✓ Frames instant 0: 0 latest 0 idle
+  ✓ Frames instant 1: 0 latest 1 saving
+  ✓ Frames instant 2: 1 latest 1 idle
+  ✓ Variant: the body rejects — the held writes still commit instant 0: 0 latest 0 idle
+  ✓ Variant: the body rejects — the held writes still commit instant 1: 0 latest 1 saving
+  ✓ Variant: the body rejects — the held writes still commit instant 2: 1 latest 1 idle
+PASS S-solid-9
+  ✓ Frames instant 0: 0 0 0
+  ✓ Frames instant 1: 0 0 0
+  ✓ Frames instant 2: 1 1 1
+PASS S-store-1
+  ✓ Frames instant 0: Ann light 12  [log(theme, light); log(name, Ann)]
+  ✓ Frames instant 1: Ann dark 12  [log(theme, dark)]
+  ✓ Frames instant 2: Bo dark 14  [log(name, Bo)]
+  ✓ Frames instant 3: Bo dark 14
+  ✓ Frames instant 4: Bo dim 14  [log(theme, dim)]
+PASS S-store-2
+  ✓ Frames instant 0: 1 -  [log(one, true); log(two, undefined)]
+  ✓ Frames instant 1: - 2  [log(one, false); log(two, true)]
+  ✓ Frames instant 2: - 2
+  ✓ Frames instant 3: - -  [log(two, false)]
+PASS S-store-3
+  ✓ Frames instant 0: a!b!  [log(1, a!); log(2, b!)]
+  ✓ Frames instant 1: a!B!  [log(2, B!)]
+  ✓ Frames instant 2: B!a!
+  ✓ Frames instant 3: B!c!  [log(3, c!)]
+PASS S-store-4
+  ✓ Frames instant 0: 10
+  ✓ Frames instant 1: 7
+  ✓ Frames instant 2: 20
+  ✓ Frames instant 3: 7
+  ✓ Frames instant 4: 20
+  ✓ Variant: an async question, re-asked quietly instant 0: 
+  ✓ Variant: an async question, re-asked quietly instant 1: A -
+  ✓ Variant: an async question, re-asked quietly instant 2: A* -
+  ✓ Variant: an async question, re-asked quietly instant 3: A* -
+  ✓ Variant: an async question, re-asked quietly instant 4: A2 -
+  ✓ Variant: an async question, re-asked quietly instant 5: A2 p
+  ✓ Variant: an async question, re-asked quietly instant 6: B -
+PASS S-store-5
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: a1 -
+  ✓ Frames instant 2: a2 -
+  ✓ Frames instant 3: a2 p
+  ✓ Frames instant 4: a2 p
+  ✓ Frames instant 5: b1 -
+  ✓ Frames instant 6: b2 -
+PASS S-store-6
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: A-B-.
+  ✓ Frames instant 2: A+B-.
+  ✓ Frames instant 3: A+B-.
+  ✓ Frames instant 4: A+B+.
+  ✓ Variant: the truth disagrees — the guess is corrected at the commit instant 0: loading
+  ✓ Variant: the truth disagrees — the guess is corrected at the commit instant 1: A-B-.
+  ✓ Variant: the truth disagrees — the guess is corrected at the commit instant 2: A+B-.
+  ✓ Variant: the truth disagrees — the guess is corrected at the commit instant 3: A+B-.
+  ✓ Variant: the truth disagrees — the guess is corrected at the commit instant 4: A-B-.
+  ✓ Variant: the save fails — the guess reverts to the truth at hand instant 0: loading
+  ✓ Variant: the save fails — the guess reverts to the truth at hand instant 1: A-B-.
+  ✓ Variant: the save fails — the guess reverts to the truth at hand instant 2: A+B-.
+  ✓ Variant: the save fails — the guess reverts to the truth at hand instant 3: A-B-.
+  ✓ Variant: a path guess on a record instant 0: loading
+  ✓ Variant: a path guess on a record instant 1: 1 1 - -
+  ✓ Variant: a path guess on a record instant 2: 5 1 - -
+  ✓ Variant: a path guess on a record instant 3: 1 1 - -
+PASS S-store-7
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 1A
+  ✓ Frames instant 2: 1loading
+  ✓ Frames instant 3: 1B
+PASS S-store-8
+  ✓ Frames instant 0: loading
+  ✓ Frames instant 1: A-B-
+  ✓ Frames instant 2: A+B-
+  ✓ Frames instant 3: Z+B-
+  ✓ Frames instant 4: Z-B-
+  ✓ Variant: two guesses on one key instant 0: loading
+  ✓ Variant: two guesses on one key instant 1: A-B-
+  ✓ Variant: two guesses on one key instant 2: X-B-
+  ✓ Variant: two guesses on one key instant 3: Y-B-
+  ✓ Variant: two guesses on one key instant 4: Y-B-
+  ✓ Variant: two guesses on one key instant 5: A-B-
+PASS S-store-9
+  ✓ Frames instant 0: 10
+  ✓ Frames instant 1: 15
+PASS S-store-keyed-reorder
+  ✓ Frames instant 0: a/ab/b
+  ✓ Frames instant 1: b/Ba/A
+  ✓ Frames instant 2: c/ca/A
+  ✓ Frames instant 3: d/dc/ca/A
+PASS S-surface-1
+  ✓ Frames instant 0: 1 of 1specall
+  ✓ Frames instant 1: 1 of 1specall
+  ✓ Frames instant 2: 0 of 1open
+  ✓ Frames instant 3: 1 of 2lexopen
+PASS S-surface-10
+  ✓ Frames instant 0: 0 /
+  ✓ Frames instant 1: 6 /
+  ✓ Frames instant 2: 6 / a,b,end
+  ✓ Frames instant 3: 6 / a,b,end,c
+  ✓ Frames instant 4: 36 / a,b,end,c
+  ✓ Frames instant 5: 36 / a,b,end,c
+  ✓ Frames instant 6: 36 / a,b,end,c
+  ✓ Frames instant 7: 36 / a,b,end,c,one,two
+PASS S-surface-11
+  ✓ Frames instant 0: none / 3 / number / 0
+  ✓ Frames instant 1: none / 3 / number / 2
+PASS S-surface-12
+  ✓ Frames instant 0: i{}xswap
+  ✓ Frames instant 1: b{}xswap
+  ✓ Scoped CSS: p.h1 { margin: 0 }
+PASS S-surface-2
+  ✓ Frames instant 0: Hi
+  ✓ Frames instant 1: Hithere
+  ✓ Scoped CSS: .card.h1 { border: 1px solid } h2.h1 { margin: 0 } .body.h1 { color: gray } .card.h1 .icon { opacity: 1 } /* (unused) table { width: 100% }*/ b.h2 { font-weight: 600 }
+PASS S-surface-3
+  ✓ Frames instant 0: open warnfinish
+  ✓ Frames instant 1: done donefinish
+  ✓ Scoped CSS: .warn.h1 { color: orange } .ok.h1, .done.h1 { color: green } /* (unused) .warn:hover { color: red }*/ /* (unused) span { margin: 0 }*/
+PASS S-surface-4
+  ✓ Frames instant 0: many3+-
+  ✓ Frames instant 1: someother-
+  ✓ Frames instant 2: someone-
+  ✓ Frames instant 3: noneother-
+PASS S-surface-5
+  ✓ Frames instant 0: x:warn:1:fixedopeny:warn:1:aopen
+  ✓ Frames instant 1: x:info:2:fixedopeny:calm:2:bopen
+PASS S-surface-6
+  ✓ Frames instant 0: n=1 3 n1+
+  ✓ Frames instant 1: n=2 6 n1+
+PASS S-surface-7
+  ✓ Frames instant 0: both cw v
+  ✓ Frames instant 1: not both nonew v
+  ✓ Frames instant 2: not both nonew v
+  ✓ Frames instant 3: not both noneno w no v
+PASS S-surface-8
+PASS S-surface-9
+PASS S-types-1
+  ✓ Frames instant 0: …
+  ✓ Frames instant 1: ANN no emailadd
+  ✓ Frames instant 2: ANN no emailadd
+  ✓ Frames instant 3: ANN no emailred 3add
+PASS S-types-2
+  ✓ Frames instant 0: first/ready/open
+  ✓ Frames instant 1: later/done/closed
+
+278 pass, 0 fail, 0 skip; 5 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))

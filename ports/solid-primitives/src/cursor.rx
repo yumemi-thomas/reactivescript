@@ -1,0 +1,52 @@
+import { access, isServer } from "./utils"
+import type { FalsyValue, MaybeAccessor } from "./utils"
+import { apply, bindPointer, body, collect, immediate, restoreAll } from "./cursor-platform.js"
+
+export type CursorProperty = (
+  "-moz-grab" | "-webkit-grab" | "alias" | "all-scroll" | "auto" | "cell" | "col-resize" | "context-menu" |
+  "copy" | "crosshair" | "default" | "e-resize" | "ew-resize" | "grab" | "grabbing" | "help" | "move" |
+  "n-resize" | "ne-resize" | "nesw-resize" | "no-drop" | "none" | "not-allowed" | "ns-resize" | "nw-resize" |
+  "nwse-resize" | "pointer" | "progress" | "row-resize" | "s-resize" | "se-resize" | "sw-resize" | "text" |
+  "vertical-text" | "w-resize" | "wait" | "zoom-in" | "zoom-out" | (string & {}))
+type Target = HTMLElement | (() => HTMLElement | FalsyValue)
+type DragOptions = { grab?: CursorProperty; grabbing?: CursorProperty }
+
+export fn makeBodyCursor(cursor: CursorProperty) {
+  clear = immediate(body(), cursor)
+  clear
+}
+export fn makeElementCursor(element: HTMLElement, cursor: CursorProperty) {
+  clear = immediate(element, cursor)
+  clear
+}
+export fn createBodyCursor(cursor: () => CursorProperty | FalsyValue) {
+  effect (!isServer && cursor()) {
+    if ($0) return apply(body(), $0)
+  }
+  undefined
+}
+export fn createElementCursor(target: Target, cursor: MaybeAccessor<CursorProperty>) {
+  effect (!isServer && access(target), isServer ? "" : access(cursor)) {
+    if ($0) return apply($0, $1)
+  }
+  undefined
+}
+export fn createDragCursor(target: Target, options?: DragOptions) {
+  source dragging := false
+  action update(value: boolean) { dragging := value }
+  global = createBodyCursor(() => dragging && (options?.grabbing ?? "grabbing"))
+  local = createElementCursor(() => dragging ? false : access(target), options?.grab ?? "grab")
+  effect (!isServer && access(target)) {
+    if ($0) return bindPointer($0, update)
+    dragging := false
+  }
+  undefined
+}
+export fn cursorRef(cursor: MaybeAccessor<CursorProperty>) {
+  targets = collect()
+  effect (targets.elements, isServer ? "" : access(cursor)) {
+    return restoreAll($0, $1)
+  }
+  attach = targets.attach
+  attach
+}

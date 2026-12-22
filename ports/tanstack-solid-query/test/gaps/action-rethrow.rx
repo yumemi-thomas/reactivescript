@@ -1,0 +1,17 @@
+// G7 control: a rethrow from an action that declares nothing stays refused
+// (UNCAUGHT_ACTION_FAILURE). action-rejects.rx declares `rejects(Error)` and
+// hands it to the caller's promise; action-dropped.rx drops that promise.
+import { fetchIt } from "./api.js"
+export default component App() {
+  source last := ""
+  action run(v: number) {
+    try {
+      let r = await fetchIt(v)
+      last := r
+    } catch (e) {
+      last := "failed"
+      throw e
+    }
+  }
+  <button onClick={() => { run(1) }}>{last}</button>
+}

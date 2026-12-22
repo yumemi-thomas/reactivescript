@@ -1,0 +1,87 @@
+// Kobalte: 30 mistakes with @kobalte/core 2.1.0 (dialog, select, tabs, switch, text-field) in a team admin app (fields:
+// apps/query/cases.mjs). Client-rendered, so server-rendering mistakes do not apply.
+const E = (from, to, file = "main.rx") => [file, from, to];
+const DIALOG_OPEN = '<Dialog open={editing != null} onOpenChange={(open: boolean) => { if (!open) { editing := null } }}>';
+const SAVE_TRY = "    try {\n      await saveMember(props.member.id, { name: name, role: role == null ? \"viewer\" : role.id })\n      props.onSaved()\n    } catch (e) {\n      error := e.message\n    }";
+const NOTIFY_TRY = "    try {\n      guess settings.notify := on\n      await saveSettings({ notify: on })\n      refresh settings\n    } catch (e) {\n      note := e.message\n    }";
+
+export default {
+  cases: [
+    // ---- providers: a part outside the root that provides its context
+    { id: "k01", cat: "provider", harm: "crash", expect: ["CONTEXT_NOT_FOUND"], title: "the dialog's portal is written after the Dialog root instead of inside it",
+      edits: [E(DIALOG_OPEN + "\n    <Dialog.Portal>", DIALOG_OPEN + "</Dialog>\n    <Dialog.Portal>"), E("    </Dialog.Portal>\n  </Dialog>\n", "    </Dialog.Portal>\n")] },
+    { id: "k02", cat: "provider", harm: "crash", expect: ["CONTEXT_NOT_FOUND"], title: "the role list's portal is closed after the Select root",
+      edits: [E("    </Select.Trigger>\n    <Select.Portal>", "    </Select.Trigger>\n  </Select>\n    <Select.Portal>"), E("    </Select.Portal>\n  </Select>\n", "    </Select.Portal>\n")] },
+    { id: "k03", cat: "provider", harm: "crash", expect: ["CONTEXT_NOT_FOUND"], title: "the settings panel's Tabs.Content is placed after the Tabs root",
+      edits: [E("      }}\n    </Tabs.Content>\n    <Tabs.Content value=\"settings\">", "      }}\n    </Tabs.Content>\n  </Tabs>\n    <Tabs.Content value=\"settings\">"), E("    </Tabs.Content>\n  </Tabs>\n  <Dialog", "    </Tabs.Content>\n  <Dialog")] },
+    { id: "k04", cat: "provider", harm: "crash", expect: ["CONTEXT_NOT_FOUND"], title: "the switch's control (track and thumb) is laid out after the Switch root",
+      edits: [E('    <Switch.Control class="notify-control"><Switch.Thumb /></Switch.Control>\n    <Switch.Label>Email me about changes</Switch.Label>\n  </Switch>', '    <Switch.Label>Email me about changes</Switch.Label>\n  </Switch>\n  <Switch.Control class="notify-control"><Switch.Thumb /></Switch.Control>')] },
+    { id: "k05", cat: "provider", harm: "crash", expect: ["CONTEXT_NOT_FOUND"], title: "the name input is written after the TextField root",
+      edits: [E('    <TextField.Input class="name" />\n  </TextField>', '  </TextField>\n  <TextField.Input class="name" />')] },
+    { id: "k06", cat: "provider", harm: "crash", expect: ["CONTEXT_NOT_FOUND"], title: "the select's item component is reused to show a member's role in the list (outside any Select)",
+      edits: [E("{m.name} — {roleOf(m.role)?.label ?? m.role}</span>", "{m.name} — </span><RoleOption item={{ rawValue: roleOf(m.role), key: m.role, textValue: m.role, disabled: false, type: \"item\", index: 0, level: 0 }} />")] },
+    // ---- props
+    { id: "k07", cat: "props", harm: "silent", expect: [], title: "a tab trigger's value is misspelled: it matches no Tabs.Content",
+      edits: [E('<Tabs.Trigger value="settings" class="tab-settings">', '<Tabs.Trigger value="setting" class="tab-settings">')] },
+    { id: "k08", cat: "props", harm: "silent", expect: [], title: "the select's onChange keeps the role's id, not the role",
+      edits: [E("onChange={(r: Role | null) => { role := r }}", "onChange={(r: Role | null) => { role := r?.id }}")] },
+    { id: "k09", cat: "props", harm: "silent", expect: [], title: "optionValue names a field the role objects do not have",
+      edits: [E('optionValue="id"', 'optionValue="key"')] },
+    { id: "k10", cat: "props", harm: "silent", expect: [], title: "the select is given no item component: the list opens empty",
+      edits: [E('    placeholder="Role" itemComponent={RoleOption}>', '    placeholder="Role">')] },
+    { id: "k11", cat: "props", harm: "silent", expect: [], title: "the dialog's open is given the member (an object or null) instead of a boolean",
+      edits: [E("<Dialog open={editing != null}", "<Dialog open={editing}")] },
+    { id: "k12", cat: "props", harm: "silent", expect: [], title: "the switch's checked is given the settings record instead of its flag",
+      edits: [E("<Switch checked={settings.notify}", "<Switch checked={settings}")] },
+    // ---- controlled parts and their callbacks
+    { id: "k13", cat: "callback", harm: "silent", expect: [], title: "a controlled dialog with no onOpenChange: cancel and Escape cannot close it",
+      edits: [E(DIALOG_OPEN, "<Dialog open={editing != null}>")] },
+    { id: "k14", cat: "callback", harm: "silent", expect: [], title: "a controlled switch with no onChange: it never toggles and nothing is saved",
+      edits: [E(" onChange={(on: boolean) => { setNotify(on) }} class=\"notify\">", " class=\"notify\">")] },
+    { id: "k15", cat: "callback", harm: "silent", expect: [], title: "controlled tabs with no onChange: clicking a tab does nothing",
+      edits: [E('<Tabs value={tab} onChange={(v: string) => { tab := v }} class="tabs">', '<Tabs value={tab} class="tabs">')] },
+    { id: "k16", cat: "init", harm: "silent", expect: [], title: "the tabs take the app's tab as defaultValue: the nav button's later writes are ignored",
+      edits: [E('<Tabs value={tab} onChange={(v: string) => { tab := v }} class="tabs">', '<Tabs defaultValue={tab} onChange={(v: string) => { tab := v }} class="tabs">')] },
+    { id: "k17", cat: "init", harm: "silent", expect: [], title: "the switch takes the saved setting as defaultChecked: a refused save leaves it showing the wrong state",
+      edits: [E("<Switch checked={settings.notify}", "<Switch defaultChecked={settings.notify}")] },
+    { id: "k18", cat: "timing", harm: "crash", expect: ["ACTION_CALLED_IN_OWNED_SCOPE"], title: "the switch's onChange calls the save action in the attribute instead of passing a function",
+      edits: [E("onChange={(on: boolean) => { setNotify(on) }}", "onChange={setNotify(!settings.notify)}")] },
+    // ---- failures and command timing
+    { id: "k19", cat: "async-error", harm: "crash", expect: ["UNCAUGHT_ACTION_FAILURE"], title: "the setting's save has no try/catch",
+      edits: [E(NOTIFY_TRY, "    guess settings.notify := on\n    await saveSettings({ notify: on })\n    refresh settings")] },
+    { id: "k20", cat: "async-error", harm: "crash", expect: ["UNCAUGHT_ACTION_FAILURE"], title: "the member's save has no try/catch",
+      edits: [E(SAVE_TRY, "    await saveMember(props.member.id, { name: name, role: role == null ? \"viewer\" : role.id })\n    props.onSaved()")] },
+    { id: "k21", cat: "async-error", harm: "silent", expect: ["REJECTION_DROPPED", "MISSING_AWAIT"], title: "the member's save is not awaited: the dialog closes at once and a refusal is lost",
+      edits: [E("      await saveMember(props.member.id", "      saveMember(props.member.id")] },
+    { id: "k22", cat: "timing", harm: "silent", expect: [], title: "the dialog is closed before the server answers (a refusal then shows nowhere)",
+      edits: [E(SAVE_TRY, "    props.onSaved()\n    try {\n      await saveMember(props.member.id, { name: name, role: role == null ? \"viewer\" : role.id })\n    } catch (e) {\n      error := e.message\n    }")] },
+    { id: "k23", cat: "key-stale", harm: "silent", expect: [], title: "after a member is saved the list is not re-asked",
+      edits: [E("    editing := null\n    refresh members\n", "    editing := null\n")] },
+    { id: "k24", cat: "key-stale", harm: "silent", expect: [], title: "after the setting is saved it is not re-asked: the guess ends with the action and the switch flips back",
+      edits: [E("      await saveSettings({ notify: on })\n      refresh settings\n", "      await saveSettings({ notify: on })\n")] },
+    // ---- identity, drafts and shared data
+    { id: "k25", cat: "identity", harm: "silent", expect: [], title: "the dialog's editor stays mounted with a placeholder member: its draft never follows the member opened",
+      edits: [E("{for m in (editing == null ? [] : [editing]) { <EditMember member={m} onSaved={saved} /> }}", "<EditMember member={editing ?? { id: 0, name: \"\", role: \"viewer\" }} onSaved={saved} />")] },
+    { id: "k26", cat: "identity", harm: "silent", expect: ["SNAPSHOT_INITIALIZER"], title: "the name draft is a source initialized from the member prop without peek",
+      edits: [E("  source name := peek(props.member.name)\n", "  source name := props.member.name\n")] },
+    { id: "k27", cat: "identity", harm: "silent", expect: ["MUTATION_IN_PLACE"], title: "the role options are reversed in place for display (the module's shared list)",
+      edits: [E("<Select options={roles}", "<Select options={roles.reverse()}")] },
+    { id: "k28", cat: "identity", harm: "silent", expect: ["MUTATION_IN_PLACE", "WRITE_TO_NON_SOURCE"], title: "the save writes the draft into the member it was given before calling the server",
+      edits: [E("    error := \"\"\n    try {", "    error := \"\"\n    props.member.name = name\n    try {")] },
+    { id: "k29", cat: "key-stale", harm: "silent", expect: [], title: "the list is given a peeked snapshot of the members",
+      edits: [E("<Members list={members} ", "<Members list={peek(members)} ")] },
+    { id: "k30", cat: "timing", harm: "crash", expect: ["REACTIVE_WRITE_IN_OWNED_SCOPE"], title: "the view switches back to the members tab while a member is open, by writing the tab as it renders",
+      edits: [E('  <nav><button class="goto-settings"', '  <p class="hint">{editing != null ? (() => { tab := "members"; return "editing" })() : ""}</p>\n  <nav><button class="goto-settings"')] },
+  ],
+  controls: [
+    { id: "kc01", mirrors: "k01", title: "the overlay written after the content, both inside the portal", edits: [E('      <Dialog.Overlay class="overlay" />\n      <Dialog.Content class="dialog">\n        {for m in (editing == null ? [] : [editing]) { <EditMember member={m} onSaved={saved} /> }}\n      </Dialog.Content>', '      <Dialog.Content class="dialog">\n        {for m in (editing == null ? [] : [editing]) { <EditMember member={m} onSaved={saved} /> }}\n      </Dialog.Content>\n      <Dialog.Overlay class="overlay" />')] },
+    { id: "kc02", mirrors: "k13", title: "the dialog's onOpenChange is a named action of the app", edits: [E("  action saved() {", "  action openChanged(open: boolean) { if (!open) { editing := null } }\n  action saved() {"), E(DIALOG_OPEN, "<Dialog open={editing != null} onOpenChange={openChanged}>")] },
+    { id: "kc03", mirrors: "k16", title: "the tabs' onChange written as a named action", edits: [E("  action saved() {", "  action pick(v: string) { tab := v }\n  action saved() {"), E("onChange={(v: string) => { tab := v }} class=\"tabs\"", "onChange={pick} class=\"tabs\"")] },
+    { id: "kc04", mirrors: "k19", title: "the setting's save catches at the await", edits: [E(NOTIFY_TRY, "    guess settings.notify := on\n    let ok = await saveSettings({ notify: on }) catch (e) => null\n    if (ok == null) { note := \"settings not saved\" } else { refresh settings }")] },
+    { id: "kc05", mirrors: "k26", title: "the name draft seeded with peek from a computed value", edits: [E("  source name := peek(props.member.name)\n", "  source name := peek(props.member.name.trim())\n")] },
+    { id: "kc06", mirrors: "k27", title: "the role options copied before they are given to the select", edits: [E("<Select options={roles}", "<Select options={roles.slice()}")] },
+    { id: "kc07", mirrors: "k28", title: "the save sends a copy of the member with the draft applied", edits: [E("      await saveMember(props.member.id, { name: name, role: role == null ? \"viewer\" : role.id })", "      let next = { ...props.member, name: name, role: role == null ? \"viewer\" : role.id }\n      await saveMember(next.id, { name: next.name, role: next.role })")] },
+    { id: "kc08", mirrors: "k06", title: "a role badge component of the app's own (no Kobalte part) shown in the list", edits: [E("component Members(", "component RoleBadge(props: { id: string }) { <b class=\"badge\">{roleOf(props.id)?.label ?? props.id}</b> }\n\ncomponent Members("), E("{m.name} — {roleOf(m.role)?.label ?? m.role}</span>", "{m.name} — {roleOf(m.role)?.label ?? m.role}</span><RoleBadge id={m.role} />")] },
+    { id: "kc09", mirrors: "k23", title: "the list re-asked before the dialog is closed", edits: [E("    editing := null\n    refresh members\n", "    refresh members\n    editing := null\n")] },
+  ],
+};

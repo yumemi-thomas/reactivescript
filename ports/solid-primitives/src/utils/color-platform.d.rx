@@ -1,0 +1,22 @@
+export type Color
+export type ColorFormat
+export type ColorSpace
+export type ColorChannel
+export type ColorChannelRange
+export type ColorAxes
+export type ColorIntlTranslations
+export const english: ColorIntlTranslations
+export pure fn angle(x: number, y: number): number
+export pure fn polar(radius: number, hue: number): [number, number]
+export pure fn finite(x: number): boolean
+export pure fn isText(value: unknown): boolean
+export pure fn invalid(value: string): never
+export pure fn steps(name: string, count: number): number[]
+export pure fn format(text: string): ColorFormat | undefined
+export pure fn tokens(text: string): { space: ColorSpace; values: number[] } | undefined
+export pure fn min(a: number, b: number): number
+export pure fn max(a: number, b: number): number
+export pure fn round(value: number): number
+export pure fn pow(value: number, exponent: number): number
+export pure fn cbrt(value: number): number
+export pure fn color(space: ColorSpace, values: number[], rules: object): Color

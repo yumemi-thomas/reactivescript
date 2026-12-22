@@ -1,0 +1,3 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before [deve] focus lock, focus moved by an effect: ["box hidden","typed a: box scrolls","blur:  scrolls"]  
+before [prod] focus lock, focus moved by an effect: ["box hidden","typed a: box scrolls","blur:  scrolls"]  

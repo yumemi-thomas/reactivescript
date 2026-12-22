@@ -1,0 +1,12 @@
+import makeModule from "@rx-ports/solid-primitives/event-listener";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const { createEventSignal, WindowEventListener, DocumentEventListener } = api;
+export const makeEventListener = (...args) => api.makeEventListener(...args)();
+export const makeEventListenerStack = (...args) => api.makeEventListenerStack(...args)();
+export const eventListener = (...args) => api.eventListener(...args)();
+export const preventDefault = (...args) => api.preventDefault(...args)();
+export const stopPropagation = (...args) => api.stopPropagation(...args)();
+export const stopImmediatePropagation = (...args) => api.stopImmediatePropagation(...args)();
+export const createEventListener = (...args) => void api.createEventListener(...args);
+export const createEventListenerMap = (...args) => void api.createEventListenerMap(...args);

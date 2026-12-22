@@ -1,0 +1,128 @@
+// Kobalte Pagination. A fixed-size window compensates for missing siblings
+// at both ends. In "no-ellipsis" mode only page buttons count as items.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { callHandler, range } from "./dom.js"
+import { Button } from "./button"
+import type { ButtonProps } from "./button"
+import type { BoxProps } from "./elements"
+
+export type PaginationProps = BoxProps & {
+  count: number
+  page?: number
+  defaultPage?: number
+  onPageChange?: (page: number) => void
+  siblingCount?: number
+  showFirst?: boolean
+  showLast?: boolean
+  fixedItems?: boolean | "no-ellipsis"
+  disabled?: boolean
+  itemComponent?: (props: { page: number }) => View
+  ellipsisComponent?: () => View
+}
+export type PaginationItemProps = ButtonProps & { page: number }
+export type PaginationState = {
+  count: number
+  page: number
+  setPage: (page: number) => void
+  siblingCount: number
+  showFirst: boolean
+  showLast: boolean
+  disabled: boolean
+  fixedItems: boolean | "no-ellipsis"
+  itemComponent?: (props: { page: number }) => View
+  ellipsisComponent?: () => View
+}
+export context pagination: PaginationState
+
+export component Pagination(props: PaginationProps) {
+  { as: tag = "nav", id, count, page, defaultPage, onPageChange, siblingCount = 1, showFirst = true,
+    showLast = true, fixedItems = false, disabled = false, itemComponent, ellipsisComponent, children, ...rest } = props
+  uid = createUniqueId()
+  source selected = page ?? peek(defaultPage) ?? 1
+  action setPage(next: number) {
+    if (next !== selected) {
+      if (page === undefined) { selected := next }
+      if (onPageChange) { onPageChange(next) }
+    }
+  }
+  provide pagination = {
+    count, page: selected > count ? count : selected, setPage, siblingCount,
+    showFirst, showLast, fixedItems, disabled, itemComponent, ellipsisComponent
+  }
+  <Dynamic component={tag} id={id ?? "pagination-" + uid} data-disabled={disabled ? "" : undefined} {...rest}>
+    <ul>{children}</ul>
+  </Dynamic>
+}
+
+export component PaginationItem(props: PaginationItemProps) {
+  p = use pagination
+  { page, onClick, ...rest } = props
+  current = page === p.page
+  <li>
+    <Button aria-current={current ? "page" : undefined} data-current={current ? "" : undefined}
+      onClick={(e: MouseEvent) => { callHandler(e, onClick); p.setPage(page) }} {...rest} />
+  </li>
+}
+
+component Step(props: ButtonProps & { offset: number }) {
+  p = use pagination
+  { offset, onClick, ...rest } = props
+  disabled = p.page === (offset < 0 ? 1 : p.count)
+  <li>
+    <Button tabindex={disabled ? -1 : undefined} disabled={disabled} aria-disabled={disabled ? "true" : undefined}
+      onClick={(e: MouseEvent) => { callHandler(e, onClick); p.setPage(p.page + offset) }} {...rest} />
+  </li>
+}
+
+export component PaginationNext(props: ButtonProps) {
+  <Step offset={1} {...props} />
+}
+export component PaginationPrevious(props: ButtonProps) {
+  <Step offset={-1} {...props} />
+}
+export component PaginationEllipsis(props: BoxProps) {
+  { as: tag = "div", ...rest } = props
+  <li><Dynamic component={tag} {...rest} /></li>
+}
+
+fn numbers(first: number, last: number) => range(first, last).map(page => ({ page }))
+
+export component PaginationItems() {
+  p = use pagination
+  { page, count, siblingCount: n, fixedItems: fixed, showFirst, showLast } = p
+  small = count < 2 * n + (fixed ? 6 : 4)
+  first = showFirst && page - 1 > n
+  last = showLast && count - page > n
+  leftGap = fixed !== "no-ellipsis" && page - (showFirst ? 2 : 1) > n
+  rightGap = fixed !== "no-ellipsis" && count - page - (showLast ? 1 : 0) > n
+  previous = page - 1 < n ? page - 1 : n
+  next = count - page < n ? count - page : n
+  left = previous + (fixed ? n - next + (showLast && !last ? 1 : 0) + (fixed === true && !rightGap ? 1 : 0) : 0)
+  right = next + (fixed ? n - previous + (showFirst && !first ? 1 : 0) + (fixed === true && !leftGap ? 1 : 0) : 0)
+  // With a fixed window, use the missing page for a gap of exactly one.
+  replaceLeft = fixed === true && page - left - (showFirst ? 2 : 1) === 1
+  replaceRight = fixed === true && count - page - right - (showLast ? 1 : 0) === 1
+  rows key page = small ? numbers(1, count) : [
+    ...(first ? [{ page: 1 }] : []),
+    ...(leftGap && !replaceLeft ? [{ page: -1 }] : []),
+    ...numbers(page - left - (replaceLeft ? 1 : 0), page + right + (replaceRight ? 1 : 0)),
+    ...(rightGap && !replaceRight ? [{ page: -2 }] : []),
+    ...(last ? [{ page: count }] : [])
+  ]
+  {for item in rows {
+    {if item.page > 0 {
+      {if p.itemComponent {
+        {p.itemComponent({ page: item.page })}
+      } else {
+        <PaginationItem page={item.page}>{item.page}</PaginationItem>
+      }}
+    } else {
+      {if p.ellipsisComponent {
+        {p.ellipsisComponent()}
+      } else {
+        <PaginationEllipsis>…</PaginationEllipsis>
+      }}
+    }}
+  }}
+}

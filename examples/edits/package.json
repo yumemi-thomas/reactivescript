@@ -1,0 +1,17 @@
+{
+  "name": "rx-edits-example",
+  "private": true,
+  "type": "module",
+  "description": "An issue list on @reactivescript/edits: several edits out at once, each shown now and refused on its own. Built and driven by compiler/test/edits.mjs, and by edits-vite.mjs as it is.",
+  "dependencies": {
+    "@reactivescript/compiler": "file:../../compiler",
+    "@reactivescript/edits": "file:../../packages/edits",
+    "@reactivescript/runtime": "file:../../runtime",
+    "@reactivescript/language-server": "file:../../tooling/rx-language-server",
+    "solid-js": "2.0.6",
+    "@solidjs/web": "2.0.6",
+    "@solidjs/signals": "2.0.6",
+    "vite": "8.4.2",
+    "@solidjs/vite-plugin": "3.0.1"
+  }
+}

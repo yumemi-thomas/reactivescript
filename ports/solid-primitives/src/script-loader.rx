@@ -1,0 +1,16 @@
+import { mount } from "./script-loader-platform.js"
+import { matches } from "./platform-host.js"
+
+export type ScriptProps = Omit<import("@solidjs/web").ComponentProps<"script">, "src" | "textContent"> & {
+  src: string | (() => string)
+  [dataAttribute: `data-${string}`]: any
+}
+
+fn eventName(key: string) =>
+  key.startsWith("on:") ? key.slice(3) : key.startsWith("on") ? key.slice(2).toLowerCase() : undefined
+fn field(value: string) =>
+  matches(value, "^(https?:|[a-zA-Z0-9_][.a-zA-Z0-9_%-]+|)/") ? "src" : "textContent"
+export fn createScriptLoader(props: ScriptProps) {
+  element = mount(props, eventName, field)
+  element
+}

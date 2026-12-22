@@ -1,0 +1,31 @@
+import { list, normal, ReactiveCollection, ReactiveWeakCollection, signalCollection, weakCollection } from "./set-platform.js"
+
+export ReactiveSet = ReactiveCollection
+export ReactiveWeakSet = ReactiveWeakCollection
+export type SignalSet<T> = (() => T[]) & Set<T>
+
+export fn createSet<T>(initial?: T[]) {
+  result = signalCollection(initial)
+  result
+}
+export fn createWeakSet<T extends object>(initial?: T[]) {
+  result = weakCollection(initial)
+  result
+}
+export fn union<T>(a: ReadonlySet<T>, b: ReadonlySet<T>) {
+  result = normal([...list(a), ...list(b)])
+  result
+}
+export fn intersection<T>(a: ReadonlySet<T>, b: ReadonlySet<T>) {
+  result = normal(list(a).filter(item => b.has(item)))
+  result
+}
+export fn difference<T>(a: ReadonlySet<T>, b: ReadonlySet<T>) {
+  result = normal(list(a).filter(item => !b.has(item)))
+  result
+}
+export fn symmetricDifference<T>(a: ReadonlySet<T>, b: ReadonlySet<T>) {
+  result = normal([...list(a).filter(item => !b.has(item)), ...list(b).filter(item => !a.has(item))])
+  result
+}
+export fn readonlySet<T>(value: Set<T>): ReadonlySet<T> => value

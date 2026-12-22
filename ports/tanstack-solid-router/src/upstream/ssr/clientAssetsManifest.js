@@ -1,0 +1,7 @@
+// packages/solid-router/src/ssr/clientAssetsManifest.ts of TanStack Router at 6625031e4a7bd0995710805feda7765b7bf0a403 (@tanstack/solid-router 2.0.0-rc.12): types removed
+// and JSX compiled by build.mjs. Do not edit.
+const clientAssetsManifest = void 0;
+var stdin_default = clientAssetsManifest;
+export {
+  stdin_default as default
+};

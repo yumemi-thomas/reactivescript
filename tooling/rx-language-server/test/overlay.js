@@ -26,8 +26,27 @@ const types = [
   "export function mixed(x: number): number",
   "export function send(value: string): void",
   "export function watch(callback: (value: number) => void): VoidFunction",
+  "interface Panel<T> { read(): T; close(): void }",
+  "export function makeRequest<T>(value: T): () => Promise<T>",
+  "export function makePair(): readonly [() => string, () => Promise<string>]",
+  "export function openPanel<T>(value: T): Promise<Panel<T>>",
+  "export function deferredPanel(): PromiseLike<Panel<string>>",
+  "export function openService(): { panel: () => Promise<Panel<string>> }",
   "export function load<T>(id: string): Promise<Box<T>>",
+  "export function dispatch<T>(run: () => Promise<T>): Promise<T>",
+  "export function handle<T>(job: (input: string) => T | Promise<T>): void",
+  "export function configure(opts: { load: (id: string) => Promise<string>, run?: () => Promise<void>, map: (id: string) => string, arbitrary: () => any }): void",
+  "export function ambiguous(job: (id: string) => Promise<string>): void",
+  "export function ambiguous(job: (id: number) => number): void",
   "export function init(options: () => { id: number, run: (value: number) => void }): void",
+  // A data field typed by a type parameter that a sibling callback receives
+  // may identify the callback's work (MO-10l); a mapped promise payload has
+  // no members of its own.
+  "export function cached<K extends readonly unknown[]>(options: { key: K; load: (context: { key: K }) => Promise<string>; stale?: number }): () => string",
+  "export function allOf<T extends readonly unknown[]>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]> }>",
+  // Overloads that differ only by such a data field keep one calling convention.
+  "export function route<const S extends string>(r: { path: S; load?: (args: { at: S }) => void }): void",
+  "export function route(r: { load?: (args: {}) => void }): void",
 ].join("\n");
 write("lib.d.ts", types);
 const overlay = [
@@ -60,7 +79,7 @@ write("lib.d.rx", overlay + "\nexport pure fn mixed(ref x, ...)");
 const mismatch = run("tsc", ["--noEmit"], 1);
 assert.match(mismatch, /lib.d.rx:6:1 .*DECLARATION_MISMATCH.*mixed.*overload 2 of 2.*parameter 1.*accessor.*lib.d.ts/);
 write("lib.d.rx", overlay);
-const draft = run("declare", ["./lib.js", "--overlay"]);
+const draft = run("declare", ["./lib.js", "--all", "--overlay"]);
 assert.match(draft, /^export type Box$/m);
 assert.match(draft, /^export fn convert\(\.\.\.\)$/m);
 assert.match(draft, /^export fn read\(ref value, \.\.\.\): ref unknown$/m);
@@ -68,8 +87,87 @@ assert.match(draft, /TODO mixed:.*overloads/);
 assert.doesNotMatch(draft, /^export (?:pure |fn mixed)/m);
 assert.match(draft, /^export fn watch\(callback: .*?, \.\.\.\): \(\) => void$/m);
 assert.match(draft, /^export fn load\(\.\.\.\): Promise<unknown>$/m);
+assert.ok(draft.includes("export fn dispatch(run: () => Promise<any>, ...): Promise<unknown>"), draft);
+assert.ok(draft.includes("export fn handle(job: (...args: any[]) => Promise<any>, ...)"), draft);
+assert.ok(draft.includes("load: (...args: any[]) => Promise<any>; run?: () => Promise<any>; map: (...args: any[]) => any; arbitrary: () => any"), draft);
+assert.match(draft, /TODO ambiguous:.*overloads/);
+assert.doesNotMatch(draft, /^export fn ambiguous/m);
+assert.ok(draft.includes("export fn makeRequest(...): () => Promise<unknown>"), draft);
+assert.ok(draft.includes("export fn makePair(...): readonly [ref string, () => Promise<unknown>]"), draft);
+assert.ok(draft.includes("export fn openPanel(...): Promise<{ read: () => unknown; close: () => void }>"), draft);
+assert.ok(draft.includes("export fn deferredPanel(...): PromiseLike<{ read: () => string; close: () => void }>"), draft);
+assert.ok(draft.includes("export fn openService(...): { panel: () => Promise<{ read: () => string; close: () => void }> }"), draft);
+// MO-10l (2026-12-13): the field a callback is given is drafted as the key, and the callback as keyed by it: both words
+// only refuse, so the draft errs, if at all, toward a false refusal the TODO names
+assert.ok(draft.includes("export fn cached(options: { key: key readonly unknown[]; load: keyed (...args: any[]) => Promise<any> }, ...): ref unknown"), draft);
+assert.match(draft, /TODO cached: key is passed to load: drafted as the key that identifies the work it caches \(`key: key …`, `keyed`, MO-10l\) — if it does not, drop both words/);
+assert.doesNotMatch(draft, /TODO cached: stale/);
+assert.ok(draft.includes("export fn allOf(...): Promise<unknown>"), draft);
+assert.doesNotMatch(draft, /allOf.*(?:indexOf|concat)/);
+assert.ok(draft.includes("export fn route(r: { load?: (...args: any[]) => any }, ...)"), draft);
+assert.doesNotMatch(draft, /TODO route: these overloads/);
 write("lib.d.rx", draft);
 run("verify", ["--types", "lib.d.rx"]);
+// A draft must work at a real call, including type inference through the
+// returned promise. A wrong argument must still be caught by TypeScript.
+const requestConsumer = [
+  'import { makeRequest } from "./lib.js"',
+  'request = makeRequest("done")',
+  'export default component App() {',
+  '  source label := ""',
+  '  action run() { try { let text = await request(); label := text.toUpperCase() } catch {} }',
+  '  <button onClick={() => { run() }}>{label}</button>',
+  '}',
+].join("\n");
+write("lib.d.rx", draft.replace("export fn makeRequest", "export pure fn makeRequest"));
+write("main.rx", requestConsumer);
+run("tsc", ["--noEmit"]);
+write("main.rx", requestConsumer.replace("text.toUpperCase()", "text.toFixed()"));
+assert.match(run("tsc", ["--noEmit"], 2), /TS2339|TS2551/);
+write("main.rx", requestConsumer + "\nbad = [1].filter(() => request())");
+assert.match(run("tsc", ["--noEmit"], 1), /ASYNC_CALLBACK/);
+// A reviewed, stateful factory also makes the returned function imperative.
+write("lib.d.rx", draft.replace(/export fn makeRequest(.*)/, "export pure fn makeRequest$1 instantiates"));
+write("main.rx", requestConsumer + "\nbad = await request()");
+assert.match(run("tsc", ["--noEmit"], 1), /IO_IN_REACTIVE/);
+console.log("✓ an async command returned by a factory stays callable and preserves its answer");
+const reviewed = draft.replace("export fn openPanel", "export pure fn openPanel")
+  .replace("export fn deferredPanel", "export pure fn deferredPanel")
+  .replace("export fn openService", "export pure fn openService");
+write("lib.d.rx", reviewed);
+for (const call of ['openPanel("ok")', "openService().panel()", "deferredPanel()"]) {
+  const consumer = [
+    'import { openPanel, openService, deferredPanel } from "./lib.js"',
+    'panel = await ' + call,
+    'text = panel.read().toUpperCase()',
+    'action close() { try { panel.close() } catch {} }',
+  ].join("\n");
+  write("main.rx", consumer);
+  run("tsc", ["--noEmit"]);
+  write("main.rx", consumer + "\nbad = panel.close()");
+  assert.match(run("tsc", ["--noEmit"], 1), /IO_IN_REACTIVE/);
+}
+write("lib.d.rx", draft);
+console.log("✓ generated promise payloads preserve method effects and generic results");
+const asyncConsumer = [
+  'import { dispatch, load } from "./lib.js"',
+  'export default component App() {',
+  '  source label := ""',
+  '  action start() {',
+  '    try {',
+  '      let answer = await dispatch(() => load<string>("id"))',
+  '      label := answer.item.toUpperCase()',
+  '    } catch {}',
+  '  }',
+  '  <button onClick={() => { start() }}>{label}</button>',
+  '}',
+].join("\n");
+write("main.rx", asyncConsumer);
+run("tsc", ["--noEmit"]);
+write("main.rx", asyncConsumer.replace('load<string>("id")', "load<string>(42)"));
+assert.match(run("tsc", ["--noEmit"], 2), /TS2345/);
+write("main.rx", source);
+console.log("✓ async callback drafts preserve the callback and inferred promise result at the call site");
 write("lib.d.rx", ["export fn load(...)", "export fn watch(...)", "export fn init(ref options: { wrong: () => void; id: number | null }, ...)"].join("\n"));
 const unsafe = run("verify", ["--types", "lib.d.rx"], 1);
 assert.match(unsafe, /load.*returns a promise/);

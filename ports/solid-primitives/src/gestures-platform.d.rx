@@ -1,0 +1,5 @@
+export pure fn attach<T>(initial: T, down?: handler () => void, move?: handler () => void, up?: handler () => void): (node: HTMLElement) => void instantiates
+export pure fn listen(node: HTMLElement, down?: handler () => void, move?: handler () => void, up?: handler () => void): VoidFunction instantiates
+export fn now(): number
+export pure fn hypot(x: number, y: number): number
+export pure fn degrees(ratio: number): number

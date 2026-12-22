@@ -1,0 +1,13 @@
+export pure fn audio(...): [HTMLAudioElement, VoidFunction] instantiates
+export pure fn video(...): [HTMLVideoElement, VoidFunction] instantiates
+export pure fn configure(el: HTMLVideoElement, options?: object): HTMLVideoElement instantiates
+// a media element calls its listeners later, outside any computation: `Record<string, VoidFunction>` said each was
+// called at once, which the checker read once `Record` was a record (2026-12-14)
+export type MediaListener = handler () => void
+export pure fn observe(player: HTMLMediaElement, handlers: Record<string, MediaListener>): void instantiates
+export fn setVideoSrc(el: HTMLVideoElement, src: import("./contracts/video/index.js").VideoSource): void
+export fn setAudioSrc(el: HTMLAudioElement, src: import("./contracts/audio/index.js").AudioSource): void
+export fn seekTo(el: HTMLMediaElement, time: number): void
+export fn setProperty<K extends "volume" | "muted" | "loop" | "playbackRate">(el: HTMLMediaElement, key: K, value: HTMLMediaElement[K]): void
+export fn playMedia(el: HTMLMediaElement): Promise<void>
+export fn frames(el: HTMLVideoElement, callback: handler () => void): VoidFunction

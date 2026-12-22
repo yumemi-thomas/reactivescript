@@ -1,0 +1,6 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before [prod] log pane 2000 ws, postTask, throttle 1: ["2000|1",1778]  
+before [prod] log pane 2000 ws, no postTask, throttle 1: ["2000|1",996]  
+before [prod] log pane 2000 ws, postTask, throttle 4: ["2000|1",7185]  
+before [prod] log pane 2000 ws, no postTask, throttle 4: ["1726|0",25062] 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  

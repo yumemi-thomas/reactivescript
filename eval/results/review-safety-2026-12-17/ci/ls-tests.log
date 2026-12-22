@@ -1,0 +1,161 @@
+hover
+  ✓ a source's type: `cart` is Line[]
+{
+  jsonrpc: '2.0',
+  method: 'textDocument/publishDiagnostics',
+  params: {
+    uri: 'file:///Users/thomas/dev/reactivescript/tooling/rx-language-server/.test/shop/cart.rx',
+    diagnostics: [ [Object] ],
+    version: 1
+  }
+}
+  ✓ an equation's type: `subtotal` is number
+  ✓ a function: `qtyOf(id: number): number`
+go to definition
+textDocument.definition.linkSupport is not supported by the client but could be used by the server.
+  ✓ `products` goes to catalog.rx
+  ✓ `qtyOf` goes to its declaration on line 13
+references and rename
+  ✓ `count` is referenced in cart.rx and beyond
+completion while typing
+textDocument.completion.completionItem.insertReplaceSupport is not supported by the client but could be used by the server.
+  ✓ after `cart.`: array members (`reduce`, `length`)
+  ✓ in an expression: names in scope (`cart`, `count`, `qtyOf`)
+{
+  jsonrpc: '2.0',
+  method: 'textDocument/publishDiagnostics',
+  params: {
+    uri: 'file:///Users/thomas/dev/reactivescript/tooling/rx-language-server/.test/shop/cart.rx',
+    diagnostics: [ [Object], [Object] ],
+    version: 2
+  }
+}
+  ✓ action advice is informational and points to the guess
+  ✓ a plain write clears the advice
+  ✓ a write before the `await` of a declared action gets advice on the write
+  ✓ `onFlush` clears it
+diagnostics
+  ✓ a half-typed line is a parse error on that line (07)
+  ✓ a type error (`string := 42`) is TypeScript's, on the `42`
+  ✓ an undeclared name is the crate's diagnostic, with its rule
+views
+  ✓ a component's tag hovers as its function (`<Row>`)
+  ✓ `<Row>` goes to ui.rx
+  ✓ a prop hovers with its type (`product: Product`)
+  ✓ in markup, after `props.product.`: Product's fields
+  ✓ an attribute hovers as Solid's JSX type
+reactive semantics
+  ✓ action hover keeps the type and explains the invocation restriction
+  ✓ component hover names required contexts
+  ✓ local state has ownership information
+  ✓ definition follows a barrel to the installed .d.rx
+  ✓ the package action is rejected in the view
+  ✓ an unsaved change in another file updates the reactive hover
+  ✓ the unchanged view loses the stale action diagnostic
+  ✓ the diagnostic traces the barrel and package
+[volar-service-typescript] The language client lacks support for the command/edit properties in the resolve code action. Therefore, the code action resolve is pre-calculated.
+textDocument.codeAction.disabledSupport is not supported by the client but could be used by the server.
+  ✓ fix wraps only the offending call, preserving UTF-16 offsets
+  ✓ applying the quick fix clears the error
+  ✓ two handlers on one line underline only their own calls after an emoji
+  ✓ a multiline barrel points to the alias token
+  ✓ a fix excludes the neighboring handler with the same diagnostic code
+  ✓ identical calls on one line are two diagnostics at their own ranges
+  ✓ identical call 1: one fix, paired with its own diagnostic
+  ✓ identical call 2: one fix, paired with its own diagnostic
+  ✓ fixing the second call leaves the first one's diagnostic, still paired with a fix
+  ✓ fixing the first call too clears both
+  ✓ a misspelled installed export is underlined on its own line
+  ✓ the package fix retains the existing local alias
+  ✓ the repaired import resolves without a caller edit
+
+41 pass, 0 fail
+✓ editing a dependency updates an unchanged importer through its barrel
+✓ private edits stop at a stable signature, unsaved effects propagate, cold checks agree
+✓ compiler exposes semantic sites and traces to original declarations
+✓ new private lines and unrelated exports refresh locations without invalidating callers
+✓ a conditional handler reports the error without proposing a partial rewrite
+✓ changing a JS declaration updates an unchanged client
+✓ creating and removing a higher-priority file invalidates resolution
+✓ package exports redirect the checker and definition together
+✓ navigation follows installed signature origins and tracks line moves
+✓ advice survives cache hits and updates when a declaration or dependency changes
+✓ the snapshot check distinguishes sibling properties and clears on an input edit
+✓ named method edits invalidate an unchanged async wrapper and barrel consumer
+✓ recursive generic edits invalidate an unchanged async wrapper and barrel consumer
+✓ editing a bound argument invalidates an unchanged barrel consumer
+✓ package scope changes and platform blocks update diagnostics and declaration lookup
+✓ import fixes follow current exports on cache hits and omit ambiguous matches
+✓ standalone files retain diagnostics with no writable project cache
+hover
+  ✓ a source's type: `cart` is Line[]
+  ✓ an equation's type: `subtotal` is number
+  ✓ a function: `qtyOf(id: number): number`
+go to definition
+textDocument.definition.linkSupport is not supported by the client but could be used by the server.
+  ✓ `products` goes to catalog.rx
+  ✓ `qtyOf` goes to its declaration on line 13
+references and rename
+{
+  jsonrpc: '2.0',
+  method: 'textDocument/publishDiagnostics',
+  params: {
+    uri: 'file:///Users/thomas/dev/reactivescript/tooling/rx-language-server/.test/shop/cart.rx',
+    diagnostics: [ [Object] ],
+    version: 1
+  }
+}
+  ✓ `count` is referenced in cart.rx and beyond
+completion while typing
+textDocument.completion.completionItem.insertReplaceSupport is not supported by the client but could be used by the server.
+  ✓ after `cart.`: array members (`reduce`, `length`)
+  ✓ in an expression: names in scope (`cart`, `count`, `qtyOf`)
+{
+  jsonrpc: '2.0',
+  method: 'textDocument/publishDiagnostics',
+  params: {
+    uri: 'file:///Users/thomas/dev/reactivescript/tooling/rx-language-server/.test/shop/cart.rx',
+    diagnostics: [ [Object], [Object] ],
+    version: 2
+  }
+}
+  ✓ action advice is informational and points to the guess
+  ✓ a plain write clears the advice
+  ✓ a write before the `await` of a declared action gets advice on the write
+  ✓ `onFlush` clears it
+diagnostics
+  ✓ a half-typed line is a parse error on that line (07)
+  ✓ a type error (`string := 42`) is TypeScript's, on the `42`
+  ✓ an undeclared name is the crate's diagnostic, with its rule
+views
+  ✓ a component's tag hovers as its function (`<Row>`)
+  ✓ `<Row>` goes to ui.rx
+  ✓ a prop hovers with its type (`product: Product`)
+  ✓ in markup, after `props.product.`: Product's fields
+  ✓ an attribute hovers as Solid's JSX type
+reactive semantics
+  ✓ action hover keeps the type and explains the invocation restriction
+  ✓ component hover names required contexts
+  ✓ local state has ownership information
+  ✓ definition follows a barrel to the installed .d.rx
+  ✓ the package action is rejected in the view
+  ✓ an unsaved change in another file updates the reactive hover
+  ✓ the unchanged view loses the stale action diagnostic
+  ✓ the diagnostic traces the barrel and package
+[volar-service-typescript] The language client lacks support for the command/edit properties in the resolve code action. Therefore, the code action resolve is pre-calculated.
+textDocument.codeAction.disabledSupport is not supported by the client but could be used by the server.
+  ✓ fix wraps only the offending call, preserving UTF-16 offsets
+  ✓ applying the quick fix clears the error
+  ✓ two handlers on one line underline only their own calls after an emoji
+  ✓ a multiline barrel points to the alias token
+  ✓ a fix excludes the neighboring handler with the same diagnostic code
+  ✓ identical calls on one line are two diagnostics at their own ranges
+  ✓ identical call 1: one fix, paired with its own diagnostic
+  ✓ identical call 2: one fix, paired with its own diagnostic
+  ✓ fixing the second call leaves the first one's diagnostic, still paired with a fix
+  ✓ fixing the first call too clears both
+  ✓ a misspelled installed export is underlined on its own line
+  ✓ the package fix retains the existing local alias
+  ✓ the repaired import resolves without a caller edit
+
+41 pass, 0 fail

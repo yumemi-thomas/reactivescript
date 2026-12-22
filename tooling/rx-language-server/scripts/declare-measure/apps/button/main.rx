@@ -1,0 +1,6 @@
+// representative: one Kobalte button
+import { Button } from "@kobalte/core/button"
+export default component App() {
+  source n := 0
+  <Button class="b" onClick={() => { n := n + 1 }}>clicked {n}</Button>
+}

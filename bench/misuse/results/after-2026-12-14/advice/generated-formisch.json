@@ -1,0 +1,50 @@
+[
+ {
+  "id": "f11",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 19,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] setInput(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "f12",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 19,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] reset(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "f25",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 42,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] getInput(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "f29",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 38,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] setInput(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ }
+]

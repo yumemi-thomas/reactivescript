@@ -1,0 +1,12 @@
+// G5 (fixed 2026-12-13): a callback row whose result admits a promise,
+// `T | Promise<T>` (upstream's QueryFunction), accepts a promise-returning
+// closure: the host consumes either. The union was split at its `|`, so the
+// row read as `(…) => unknown` and the closure was ASYNC_CALLBACK.
+import { layerUnion, fetchIt } from "./api.js"
+component C(props: { id: number }) {
+  q = layerUnion({ f: () => fetchIt(props.id) })
+  <p>{q.v}</p>
+}
+export default component App() {
+  {loading fallback { <p>…</p> } { <C id={1} /> }}
+}

@@ -1,0 +1,90 @@
+// Adapted from packages/solid/src/tree.tsx.
+import { hasChildren, groupListener, itemPart } from "./list-host.js"
+import { tree, makeTreeController, sdkTreeFromPaths, sdkToggleTreeChecked, sdkTreeCheckedStates, sdkVisibleTreeRows } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import type { Native } from "./part.rx"
+import { usePrimitive, usePart, Block, Inline, Link } from "./part.rx"
+import type { TreeMode, TreeProps, TreeItemView, TreeLabelView, TreeGroupView, TreeNode } from "./parts.js"
+
+context root: Owner
+context checkableTree: boolean
+context parent: string | null = null
+context node: import("@ui-sdk/core/tree").TreeItemProps
+context groupChanged: (value: boolean) => void
+export treeFromPaths = sdkTreeFromPaths
+export toggleTreeChecked = sdkToggleTreeChecked
+export treeCheckedStates = sdkTreeCheckedStates
+export visibleTreeRows = sdkVisibleTreeRows
+export fn createTreeController() {
+  controller = makeTreeController()
+  controller
+}
+export component Tree<Mode extends TreeMode = "single">(props: Native<TreeProps<Mode>>) {
+  { items, paths, mode, value, defaultValue, onValueChange, activation, expanded, defaultExpanded, onExpandedChange,
+    expandOnPress, checkable, checked, defaultChecked, onCheckedChange, checkStrategy, onAction, pendingAnnouncement,
+    loadChildren, current, onHighlight, disabled, focusableWhenDisabled, keepMounted, hiddenUntilFound, announcement,
+    controller, debug, ...rest } = props
+  owner = usePrimitive(tree, { items, paths, mode, value, defaultValue, onValueChange, activation, expanded,
+    defaultExpanded, onExpandedChange, expandOnPress, checkable, checked, defaultChecked, onCheckedChange, checkStrategy,
+    onAction, pendingAnnouncement, loadChildren, current, onHighlight, disabled, focusableWhenDisabled, keepMounted,
+    hiddenUntilFound, announcement, controller, debug })
+  data = items ?? (paths && sdkTreeFromPaths(paths))
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  provide checkableTree = !!checkable
+  provide parent = null
+  <Block slot={item}>
+    {if hasChildren(props) { {childrenView(props.children, item.state)} } else {
+      {if data != undefined { <TreeItems items={data} /> }}
+    }}
+  </Block>
+}
+
+export component TreeItem(props: Native<TreeItemView>) {
+  { value, branch, disabled, label, ...rest } = props
+  source grouped := false
+  ancestor = use parent
+  named = { value, parent: ancestor, branch: branch ?? (grouped || undefined), disabled, label }
+  item = usePart(use root, "item", named, rest)
+  provide node = named
+  listener = groupListener((visible: boolean) => { grouped := visible })
+  provide groupChanged = listener
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TreeItemLabel(props: Native<TreeLabelView>) {
+  item = usePart(use root, "label", itemPart(use root, use node), props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TreeItemIndicator(props: Native<TreeLabelView>) {
+  item = usePart(use root, "indicator", itemPart(use root, use node), props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TreeItemCheckbox(props: Native<TreeLabelView>) {
+  item = usePart(use root, "checkbox", itemPart(use root, use node), props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TreeGroup(props: Native<TreeGroupView>) {
+  { keepMounted, hiddenUntilFound, ...rest } = props
+  provide parent = (use node).value
+  change = use groupChanged
+  effect () {
+    change(true)
+    return () => { change(false) }
+  }
+  item = usePart(use root, "group", { value: (use node).value, keepMounted, hiddenUntilFound }, rest)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component TreeItems(props: { items: readonly TreeNode[] }) {
+  checkable = use checkableTree
+  rows key value = props.items
+  {for entry in rows {
+    <TreeItem value={entry.value} branch={entry.children != undefined} disabled={entry.disabled}>
+      {if checkable { <TreeItemCheckbox /> }}
+      {if entry.href != undefined {
+        label = usePart(use root, "label", { value: entry.value }, { href: entry.href })
+        <Link slot={label}>{entry.label}</Link>
+      } else { <TreeItemLabel>{entry.label}</TreeItemLabel> }}
+      {if entry.children != undefined { <TreeGroup><TreeItems items={entry.children} /></TreeGroup> }}
+    </TreeItem>
+  }}
+}

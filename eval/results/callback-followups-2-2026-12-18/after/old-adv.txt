@@ -1,0 +1,31 @@
+ok   local wrapped p.inner.k                                      rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 45ms
+ok   import wrapped p.inner.k                                     rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 15ms
+ok   local via reachAll(o.k)                                      rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 13ms
+ok   import via reachAll(o.k)                                     rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   local got o.get()()                                          rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import got o.get()()                                         rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local nested let c = o.a; d.k                                rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import nested let c = o.a; d.k                               rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local lit o["k"]                                             rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import lit o["k"]                                            rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local deep 10 fields                                         rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import deep 10 fields                                        rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local twice b                                                rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import twice b                                               rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local viaPick pick(o)()                                      rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import viaPick pick(o)()                                     rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local list item                                              rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import list item                                             rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local field of a call                                        rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import field of a call                                       rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local field of an arg record                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import field of an arg record                                rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local relayVia o.inner.send                                  rust ["REGION_ESCAPE"] 7ms ref ["REGION_ESCAPE"] 6ms
+ok   import relayVia o.inner.send                                 rust ["REGION_ESCAPE"] 7ms ref ["REGION_ESCAPE"] 10ms
+ok   local relayGot o.get()                                       rust ["REGION_ESCAPE"] 11ms ref ["REGION_ESCAPE"] 11ms
+ok   import relayGot o.get()                                      rust ["REGION_ESCAPE"] 11ms ref ["REGION_ESCAPE"] 9ms
+ok   local safe twice                                             rust [] 11ms ref [] 7ms
+ok   import safe twice                                            rust [] 11ms ref [] 8ms
+ok   local safe deep                                              rust [] 10ms ref [] 9ms
+ok   import safe deep                                             rust [] 12ms ref [] 8ms
+0 bad of 30

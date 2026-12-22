@@ -1,0 +1,20 @@
+import { instantiate } from "./instantiate.js"
+import { access } from "./utils"
+import { connect } from "./destructure-platform.js"
+
+export type DestructureOptions<T extends ReactiveSource> = import("./contracts/destructure/index.js").DestructureOptions<T>
+export type Spread<T extends ReactiveSource> = import("./contracts/destructure/index.js").Spread<T>
+export type DeepSpread<T extends ReactiveSource> = import("./contracts/destructure/index.js").DeepSpread<T>
+export type Destructure<T extends ReactiveSource> = import("./contracts/destructure/index.js").Destructure<T>
+export type DeepDestructure<T extends ReactiveSource> = import("./contracts/destructure/index.js").DeepDestructure<T>
+export type ReactiveSource = import("./contracts/destructure/index.js").ReactiveSource
+
+fn recordValue(value: any): boolean => value !== null && typeof (value) === "object"
+fn shouldMemo(config: any, input: any): boolean => config.memo ?? (typeof (input) === "function")
+bindings = connect(peek({ access, recordValue, shouldMemo }))
+
+type DestructureFn<T extends ReactiveSource, O extends DestructureOptions<T>> = typeof import("./contracts/destructure/index.js").destructure<T, O>
+export fn destructure<T extends ReactiveSource, O extends DestructureOptions<T>>(...args: Parameters<DestructureFn<T, O>>) {
+  result = instantiate<DestructureFn<T, O>>(peek(bindings.destructure), args)
+  result
+}

@@ -1,0 +1,5 @@
+// @tanstack/solid-router/ssr/client (ssr/client.ts at the pin), as RX: <RouterClient>, the router's provider that first
+// hydrates it from the server's state (upstream's kept ssr/RouterClient, ../api.d.rx).
+import { RouterClient as JsRouterClient } from "../api.js"
+
+export component RouterClient(props: { router: any }) { <JsRouterClient router={props.router} /> }

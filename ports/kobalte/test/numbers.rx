@@ -1,0 +1,51 @@
+import { NumberField, NumberFieldInput, NumberFieldLabel, NumberFieldDescription, NumberFieldHiddenInput } from "@rx-ports/kobalte"
+import { NumberFieldErrorMessage, NumberFieldIncrementTrigger, NumberFieldDecrementTrigger } from "@rx-ports/kobalte"
+import { Root as SpinButton } from "@rx-ports/kobalte/spin-button"
+import { I18nProvider } from "@rx-ports/kobalte/i18n"
+import { announce, clearAnnouncer, destroyAnnouncer } from "@rx-ports/kobalte/live-announcer"
+
+export component Numbers() {
+  source spin := -2
+  source lock := false
+  source controlled := 4
+  source seen: (string | number)[] := []
+  source raw := 0.1
+  source step := 0.1
+  <SpinButton id="spin" tabindex={0} value={spin} minValue={-5} maxValue={5} textValue={spin + " items"}
+    onIncrement={() => { spin := n => n + 1 }} onDecrement={() => { spin := n => n - 1 }}
+    onDecrementToMin={() => { spin := -5 }} onIncrementToMax={() => { spin := 5 }}
+    readOnly={lock} required validationState="invalid" />
+  <button id="announce" onClick={() => { announce("Saved", "polite"); announce("Updated") }}>Announce</button>
+  <button id="clear-log" onClick={() => { clearAnnouncer("assertive") }}>Clear</button>
+  <button id="destroy-log" onClick={() => { destroyAnnouncer() }}>Destroy</button>
+  <form id="numbers">
+    <I18nProvider locale="de-DE">
+      <NumberField id="amount" name="amount" defaultValue={1000.2} minValue={0} maxValue={2000} step={step}
+        required validationState="invalid" readOnly={lock}>
+        <NumberFieldLabel>Amount</NumberFieldLabel>
+        <NumberFieldInput />
+        <NumberFieldHiddenInput id="amount-hidden" />
+        <NumberFieldDescription>Cost</NumberFieldDescription>
+        <NumberFieldErrorMessage>Too high</NumberFieldErrorMessage>
+        <NumberFieldIncrementTrigger>Plus</NumberFieldIncrementTrigger>
+        <NumberFieldDecrementTrigger>Minus</NumberFieldDecrementTrigger>
+      </NumberField>
+    </I18nProvider>
+    <NumberField id="servings" value={controlled} name="servings" format={false} onChange={n => { seen := xs => [...xs, n] }}>
+      <NumberFieldInput aria-label="Servings" />
+      <NumberFieldHiddenInput />
+      <NumberFieldIncrementTrigger>More</NumberFieldIncrementTrigger>
+    </NumberField>
+    <NumberField id="rate" name="rate" rawValue={raw} onRawValueChange={n => { raw := n }}
+      step={0.05} largeStep={0.25} changeOnWheel={false} formatOptions={{ style: "percent" }}>
+      <NumberFieldInput aria-label="Rate" />
+      <NumberFieldHiddenInput id="rate-hidden" />
+    </NumberField>
+    <button id="numbers-reset" type="reset">Reset</button>
+  </form>
+  <button id="step" onClick={() => { step := 0.5 }}>Set step</button>
+  <button id="set-raw" onClick={() => { raw := 0.9 }}>Update raw</button>
+  <button id="accept-number" onClick={() => { controlled := 14 }}>Accept</button>
+  <button id="lock-number" onClick={() => { lock := !lock }}>Read only</button>
+  <span id="number-events">{seen.join(",")}</span>
+}

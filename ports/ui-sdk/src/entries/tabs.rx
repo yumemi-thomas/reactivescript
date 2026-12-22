@@ -1,0 +1,7 @@
+export { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab, TabsTabIcon, createTabsController } from "../tabs"
+export type {
+  TabsApi, TabsChangeOptions, TabsController, TabsDirection, TabsIndicatorProps,
+  TabsIndicatorState, TabsListState, TabsOptions, TabsOrientation, TabsPanelProps, TabsPanelState,
+  TabsPrimitive, TabsState, TabsTabIconProps, TabsTabIconState, TabsTabProps, TabsTabState,
+  TabsValueChangeReason
+} from "@ui-sdk/core/tabs"

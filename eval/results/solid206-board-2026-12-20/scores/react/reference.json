@@ -1,0 +1,19 @@
+{
+  "stack": "react",
+  "id": "reference",
+  "check": {
+    "ok": true,
+    "out": "ok",
+    "ms": 2328
+  },
+  "visible": [],
+  "hidden": [],
+  "hidden-overlap": [],
+  "hidden-limit": [],
+  "holds": [],
+  "kept": [],
+  "fuzz": [],
+  "limit": [],
+  "defects": 0,
+  "gradeMs": 622635
+}

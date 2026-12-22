@@ -1,0 +1,136 @@
+// @solid-primitives/utils/colors, adapted from Kobalte and React Spectrum.
+// See NOTICE for credits. Color models use [channel1, channel2, channel3, alpha].
+import { clamp } from "../utils"
+import { angle, cbrt, color, english, finite, format, invalid, isText, max, min, polar, pow, round, steps, tokens } from "./color-platform.js"
+
+export type Color = import("./color-platform.js").Color
+export type ColorFormat = import("./color-platform.js").ColorFormat
+export type ColorSpace = import("./color-platform.js").ColorSpace
+export type ColorChannel = import("./color-platform.js").ColorChannel
+export type ColorChannelRange = import("./color-platform.js").ColorChannelRange
+export type ColorAxes = import("./color-platform.js").ColorAxes
+export type ColorIntlTranslations = import("./color-platform.js").ColorIntlTranslations
+export COLOR_INTL_TRANSLATIONS = english
+
+type Channels = [ColorChannel, ColorChannel, ColorChannel]
+type Vector = [number, number, number]
+type Sample = [number, number, number, number]
+
+export fn normalizeHue(hue: number): number => hue === 360 ? hue : ((hue % 360) + 360) % 360
+export fn getColorChannels(space: ColorSpace): Channels =>
+  space === "rgb" ? ["red", "green", "blue"] : ["hue", "saturation", space === "hsb" ? "brightness" : "lightness"]
+fn range(space: ColorSpace, key: ColorChannel): ColorChannelRange =>
+  key === "alpha" ? { minValue: 0, maxValue: 1, step: 0.01, pageSize: 0.1 } :
+  key === "hue" ? { minValue: 0, maxValue: 360, step: 1, pageSize: 15 } :
+  space === "rgb" ? { minValue: 0, maxValue: 255, step: 1, pageSize: 17 } :
+    { minValue: 0, maxValue: 100, step: 1, pageSize: 10 }
+fn tone(l: number): string => l < 0.3 ? "very dark" : l < 0.55 ? "dark" : l < 0.7 ? "" : l < 0.85 ? "light" : "very light"
+fn saturation(l: number, c: number): string => c >= 0.001 && c <= 0.1 ? (l >= 0.7 ? "pale" : "grayish") : c >= 0.15 ? "vibrant" : ""
+fn precise(n: number): number => round(n * 100) / 100
+fn unit(n: number): number => clamp(n, 0, 1)
+fn channel(n: number): number => clamp(n, 0, 255)
+fn percentage(n: number): number => clamp(n, 0, 100)
+
+fn hue(r: number, g: number, b: number, peak: number, delta: number): number =>
+  delta === 0 ? 0 : (peak === r ? (g - b) / delta + (g < b ? 6 : 0) :
+    peak === g ? (b - r) / delta + 2 : (r - g) / delta + 4) / 6 * 360
+fn hs(h: number, s: number, v: number, opacity: number): Sample =>
+  [precise(h), precise(s * 100), precise(v * 100), opacity]
+fn rgbSpace(h: number, low: number, high: number, opacity: number, target: ColorSpace): Sample =>
+  target === "hsb" ? hs(h, high === 0 ? 0 : (high - low) / high, high, opacity) :
+  hs(h, high === low ? 0 : (high - low) / (high + low < 1 ? high + low : 2 - high - low), (low + high) / 2, opacity)
+fn fromRgb(r: number, g: number, b: number, opacity: number, target: ColorSpace): Sample =>
+  rgbSpace(hue(r, g, b, max(r, max(g, b)), max(r, max(g, b)) - min(r, min(g, b))),
+    min(r, min(g, b)), max(r, max(g, b)), opacity, target)
+
+fn fromBrightness(hue: number, b: number, l: number, opacity: number): Sample =>
+  hs(hue, l === 0 || l === 1 ? 0 : (b - l) / min(l, 1 - l), l, opacity)
+fn fromLightness(hue: number, l: number, b: number, opacity: number): Sample =>
+  hs(hue, b === 0 ? 0 : 2 * (1 - l / b), b, opacity)
+fn wheel(k: number, value: number, amplitude: number, light: boolean): number =>
+  round((value - amplitude * (light ? clamp(min(k - 3, 9 - k), -1, 1) : unit(min(k, 4 - k)))) * 255)
+fn toRgb(h: number, v: number, amplitude: number, opacity: number, light: boolean): Sample =>
+  light ? [wheel(h % 12, v, amplitude, true), wheel((8 + h) % 12, v, amplitude, true), wheel((4 + h) % 12, v, amplitude, true), opacity] :
+    [wheel((5 + h) % 6, v, amplitude, false), wheel((3 + h) % 6, v, amplitude, false), wheel((1 + h) % 6, v, amplitude, false), opacity]
+fn fromHs(h: number, s: number, v: number, opacity: number, light: boolean, target: ColorSpace): Sample =>
+  target === "rgb" ? toRgb(h / (light ? 30 : 60), v, s * (light ? min(v, 1 - v) : v), opacity, light) :
+    light ? fromLightness(h, v, v + s * min(v, 1 - v), opacity) : fromBrightness(h, v, v * (1 - s / 2), opacity)
+fn convert(x: Sample, space: ColorSpace, target: ColorSpace): Sample =>
+  space === "rgb" ? fromRgb(x[0] / 255, x[1] / 255, x[2] / 255, x[3], target) :
+    fromHs(x[0], x[1] / 100, x[2] / 100, x[3], space === "hsl", target)
+
+fn rules() => { convert, precise, range, channels: getColorChannels, oklch: colorToOKLCH, tone, saturation }
+type Tokens = { space: ColorSpace; values: number[] }
+fn parsed(space: ColorSpace, values: number[]): Color =>
+  color(space, space === "rgb" ?
+    [channel(values[0]), channel(values[1]), channel(values[2]), unit(values[3] ?? 1)] :
+    [normalizeHue(values[0]), percentage(values[1]), percentage(values[2]), unit(values[3] ?? 1)], rules())
+fn validate(parts: Tokens | undefined): Color | undefined =>
+  parts && (parts.values.length === 3 || parts.values.length === 4) && parts.values.every(finite) ?
+    parsed(parts.space, parts.values) : undefined
+export fn tryParseColor(value: string): Color | undefined => validate(tokens(value))
+export fn parseColor(value: string): Color => tryParseColor(value) ?? invalid(value)
+export fn isValidColor(value: string): boolean => tryParseColor(value) !== undefined
+export fn detectColorFormat(value: string): ColorFormat | undefined => format(value.trim())
+export fn normalizeColor(value: Color | string): Color => isText(value) ? parseColor(value) : value
+
+fn offset(value: Color, key: ColorChannel, amount: number): Color =>
+  value.withChannelValue(key, percentage(value.getChannelValue(key) + amount * 100))
+export fn lighten(value: Color, amount: number): Color => offset(value.toFormat("hsl"), "lightness", amount)
+export fn darken(value: Color, amount: number): Color => lighten(value, -amount)
+export fn saturate(value: Color, amount: number): Color => offset(value.toFormat("hsl"), "saturation", amount)
+export fn desaturate(value: Color, amount: number): Color => saturate(value, -amount)
+fn rotate(value: Color): Color => value.withChannelValue("hue", normalizeHue(value.getChannelValue("hue") + 180))
+export fn complement(value: Color): Color => rotate(value.toFormat("hsl"))
+fn rgb(value: Color): Sample =>
+  [value.getChannelValue("red"), value.getChannelValue("green"), value.getChannelValue("blue"), value.getChannelValue("alpha")]
+fn lerp(a: number, b: number, t: number): number => a + (b - a) * t
+fn blend(a: Sample, b: Sample, t: number): Color =>
+  color("rgb", [round(lerp(a[0], b[0], t)), round(lerp(a[1], b[1], t)), round(lerp(a[2], b[2], t)), lerp(a[3], b[3], t)], rules())
+export fn mix(a: Color, b: Color, ratio?: number): Color =>
+  blend(rgb(a.toFormat("rgb")), rgb(b.toFormat("rgb")), ratio !== undefined && finite(ratio) ? unit(ratio) : 0.5)
+
+fn linear(c: number): number => c < 0 ? -linear(-c) : c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+fn linearRgb(x: Sample): Vector => [linear(x[0] / 255), linear(x[1] / 255), linear(x[2] / 255)]
+fn light(x: Vector): number => 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]
+fn luminance(c: Color): number => light(linearRgb(rgb(c.toFormat("rgb"))))
+fn contrast(a: number, b: number): number => (max(a, b) + 0.05) / (min(a, b) + 0.05)
+export fn contrastRatio(a: Color, b: Color): number => contrast(luminance(a), luminance(b))
+export fn isReadable(foreground: Color, background: Color, level?: "AA" | "AAA", size?: "normal" | "large"): boolean =>
+  contrastRatio(foreground, background) >= (level === "AAA" ? (size === "large" ? 4.5 : 7) : size === "large" ? 3 : 4.5)
+
+// sRGB → XYZ → LMS → OKLab → OKLCH. Keep the matrix coefficients and
+// precision of the original color model through the interpolation.
+fn product(m: number[], v: Vector): Vector =>
+  [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+   m[6] * v[0] + m[7] * v[1] + m[8] * v[2]]
+fn xyz(rgb: Vector): Vector =>
+  product([506752 / 1228815, 87881 / 245763, 12673 / 70218, 87098 / 409605, 175762 / 245763,
+    12673 / 175545, 7918 / 409605, 87881 / 737289, 1001167 / 1053270], rgb)
+fn lms(xyz: Vector): Vector =>
+  product([0.819022437996703, 0.3619062600528904, -0.1288737815209879, 0.0329836539323885,
+    0.9292868615863434, 0.0361446663506424, 0.0481771893596242, 0.2642395317527308, 0.6335478284694309], xyz)
+fn lab(v: Vector): Vector =>
+  product([0.210454268309314, 0.7936177747023054, -0.0040720430116193, 1.9779985324311684,
+    -2.4285922420485799, 0.450593709617411, 0.0259040424655478, 0.7827717124575296,
+    -0.8086757549230774], [cbrt(v[0]), cbrt(v[1]), cbrt(v[2])])
+fn lch(v: Vector): Vector => [v[0], pow(v[1] * v[1] + v[2] * v[2], 0.5), normalizeHue(angle(v[1], v[2]))]
+export fn colorToOKLCH(value: Color): Vector => lch(lab(lms(xyz(linearRgb(rgb(value.toFormat("rgb")))))))
+
+fn gamma(c: number): number => round((c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1 / 2.4) - 0.055) * 255)
+fn srgb(v: Vector, alpha: number): Color =>
+  color("rgb", [gamma(unit(v[0])), gamma(unit(v[1])), gamma(unit(v[2])), alpha], rules())
+fn inverse(v: Vector, alpha: number): Color =>
+  srgb(product([4.0767416621, -3.3077115913, 0.2309699292, -1.2684380046, 2.6097574011, -0.3413193965,
+    -0.0041960863, -0.7034186147, 1.707614701], [pow(v[0], 3), pow(v[1], 3), pow(v[2], 3)]), alpha)
+fn restore(l: number, ab: [number, number], alpha: number): Color =>
+  inverse(product([1, 0.3963377774, 0.2158037573, 1, -0.1055613458, -0.0638541728,
+    1, -0.0894841775, -1.291485548], [l, ab[0], ab[1]]), alpha)
+fn delta(h: number): number => h > 180 ? h - 360 : h < -180 ? h + 360 : h
+fn interpolate(a: Vector, b: Vector, opacityA: number, opacityB: number, count: number): Color[] =>
+  steps("perceptualColorScale", count).map(t =>
+    restore(lerp(a[0], b[0], t), polar(lerp(a[1], b[1], t), normalizeHue(a[2] + delta(b[2] - a[2]) * t)), lerp(opacityA, opacityB, t)))
+export fn colorScale(start: Color, end: Color, count: number): Color[] =>
+  steps("colorScale", count).map(t => mix(start, end, t))
+export fn perceptualColorScale(start: Color, end: Color, count: number): Color[] =>
+  interpolate(colorToOKLCH(start), colorToOKLCH(end), start.getChannelValue("alpha"), end.getChannelValue("alpha"), count)

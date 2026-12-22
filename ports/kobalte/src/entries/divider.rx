@@ -1,0 +1,2 @@
+export { Divider as Root, Divider } from "../elements"
+export type { DividerProps as DividerRootProps, DividerProps } from "../elements"

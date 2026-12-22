@@ -17,12 +17,12 @@ for (const [from, to] of [["rt-web.ts", "web"], ["rt-server.ts", "server"]]) {
 }
 // declarations, unchecked: the runtime uses Solid internals its types leave out (createErrorBoundary, sharedConfig,
 // runInServerComponentScope); Solid's types resolve from this package's node_modules
-const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+const tsrs = path.join(path.dirname(createRequire(import.meta.url).resolve("tsrs/package.json")), "bin/tsrs");
 const config = path.join(here, ".tsconfig.build.json");
 writeFileSync(config, JSON.stringify({
   compilerOptions: { declaration: true, emitDeclarationOnly: true, outDir: "dist/types", rootDir: src, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, allowImportingTsExtensions: true, noCheck: true, paths: { "*": ["./node_modules/*"] } },
   files: [path.join(src, "rt-web.ts"), path.join(src, "rt-server.ts")],
 }));
-try { execFileSync(process.execPath, [tsc, "-p", config], { stdio: "inherit", cwd: here }); }
+try { execFileSync(process.execPath, [tsrs, "-p", config], { stdio: "inherit", cwd: here }); }
 finally { rmSync(config); }
 for (const [from, to] of [["rt-web", "web"], ["rt-server", "server"]]) writeFileSync(path.join(dist, `${to}.d.ts`), `export * from "./types/${from}.js";\n`);

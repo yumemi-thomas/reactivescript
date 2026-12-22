@@ -1,0 +1,39 @@
+import { instantiate } from "./instantiate.js"
+import { connect, startCreateWorker, startCreateWorkerPool, startCreateReactiveWorker } from "./workers-platform.js"
+
+export type WorkerSignal = import("./contracts/workers/index.js").WorkerSignal
+export type WorkerCallbacks = import("./contracts/workers/index.js").WorkerCallbacks
+export type WorkerMessage = import("./contracts/workers/index.js").WorkerMessage
+export type CancellablePromise<T> = import("./contracts/workers/index.js").CancellablePromise<T>
+export type WorkerMethods<T extends Record<string, Function>> = import("./contracts/workers/index.js").WorkerMethods<T>
+export type CreateWorkerResult<T extends Record<string, Function>> = import("./contracts/workers/index.js").CreateWorkerResult<T>
+export type CreateWorkerPoolResult<T extends Record<string, Function>> = import("./contracts/workers/index.js").CreateWorkerPoolResult<T>
+export type BridgeMessage = import("./contracts/workers/index.js").BridgeMessage
+
+fn nextWorker(current: number, size: number): number => current + 1 >= size ? 0 : current + 1
+fn outputMessage(data: any): boolean => data.type === "outputs"
+bindings = connect(peek({ nextWorker, outputMessage }))
+
+type CreateWorkerFn<T extends Record<string, Function>> = typeof import("./contracts/workers/index.js").createWorker<T>
+export fn createWorker<T extends Record<string, Function>>(...args: Parameters<CreateWorkerFn<T>>) {
+  result = startCreateWorker<CreateWorkerFn<T>>(peek(bindings.createWorker), args)
+  result
+}
+
+type CreateWorkerPoolFn<T extends Record<string, Function>> = typeof import("./contracts/workers/index.js").createWorkerPool<T>
+export fn createWorkerPool<T extends Record<string, Function>>(...args: Parameters<CreateWorkerPoolFn<T>>) {
+  result = startCreateWorkerPool<CreateWorkerPoolFn<T>>(peek(bindings.createWorkerPool), args)
+  result
+}
+
+type CreateWorkerQueryFn<T> = typeof import("./contracts/workers/index.js").createWorkerQuery<T>
+export fn createWorkerQuery<T>(...args: Parameters<CreateWorkerQueryFn<T>>) {
+  result = instantiate<CreateWorkerQueryFn<T>>(peek(bindings.createWorkerQuery), args)
+  result
+}
+
+type CreateReactiveWorkerFn<I extends Record<string, unknown>, O extends Record<string, unknown>> = typeof import("./contracts/workers/index.js").createReactiveWorker<I, O>
+export fn createReactiveWorker<I extends Record<string, unknown>, O extends Record<string, unknown>>(...args: Parameters<CreateReactiveWorkerFn<I, O>>) {
+  result = startCreateReactiveWorker<CreateReactiveWorkerFn<I, O>>(peek(bindings.createReactiveWorker), args)
+  result
+}

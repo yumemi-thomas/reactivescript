@@ -1,0 +1,210 @@
+import type { MaybeAccessor } from "./utils"
+import { access, INTERNAL_OPTIONS, createServerSafeSignal } from "./utils"
+import { array, pairs } from "./utils-platform.js"
+import { fromPairs } from "./spring-platform.js"
+import { omit } from "./utils/immutable"
+import { cell } from "./scheduled-platform.js"
+import { handler } from "./handler.js"
+import { play as playAnimation, playBatch, playPath, start, batch, follow, observe, microtask, untilStopped, visit, supported, reverseList, indices } from "./animation-platform.js"
+
+export type ScrollAnimationOptions = import("./contracts/animation/index.js").ScrollAnimationOptions
+export type ViewAnimationOptions = import("./contracts/animation/index.js").ViewAnimationOptions
+export type StaggerOptions = import("./contracts/animation/index.js").StaggerOptions
+export type AnimationGroupControls = import("./contracts/animation/index.js").AnimationGroupControls
+export type MotionPathOptions = import("./contracts/animation/index.js").MotionPathOptions
+export type AnimationFactory = import("./contracts/animation/index.js").AnimationFactory
+export type SequenceControls = import("./contracts/animation/index.js").SequenceControls
+export type PresenceAnimationOptions = import("./contracts/animation/index.js").PresenceAnimationOptions
+
+type Frames = Keyframe[] | PropertyIndexedKeyframes | null
+type Target<T> = () => T | null | undefined
+type Kind = "plain" | "scroll" | "view"
+type Options = KeyframeAnimationOptions | ScrollAnimationOptions | ViewAnimationOptions
+type Group = (Animation | null | undefined)[]
+
+export fn makeAnimate(el: Element, keyframes: Frames, options?: KeyframeAnimationOptions) {
+  animation = start(el, keyframes, options, "plain")
+  animation
+}
+export fn makeScrollAnimation(el: Element, keyframes: Frames, options?: ScrollAnimationOptions) {
+  animation = start(el, keyframes, options, "scroll")
+  animation
+}
+export fn makeViewAnimation(el: Element, keyframes: Frames, options?: ViewAnimationOptions) {
+  animation = start(el, keyframes, options, "view")
+  animation
+}
+
+fn animate(target: Target<Element>, frames: MaybeAccessor<Frames>, options: MaybeAccessor<Options> | undefined, kind: Kind) {
+  current = createServerSafeSignal<Animation | undefined>(undefined, INTERNAL_OPTIONS)
+  effect (target(), access(frames), access(options)) {
+    if (!$0 || !supported(kind)) {
+      current[1](undefined)
+      return
+    }
+    let next = playAnimation($0, $1, $2, kind)
+    current[1](next)
+    return () => { next.cancel() }
+  }
+  current[0]
+}
+export fn createAnimate(target: Target<Element>, keyframes: MaybeAccessor<Frames>, options?: MaybeAccessor<KeyframeAnimationOptions>) {
+  animation = animate(target, keyframes, options, "plain")
+  animation
+}
+export fn createScrollAnimation(target: Target<Element>, keyframes: MaybeAccessor<Frames>, options?: MaybeAccessor<ScrollAnimationOptions>) {
+  animation = animate(target, keyframes, options, "scroll")
+  animation
+}
+export fn createViewAnimation(target: Target<Element>, keyframes: MaybeAccessor<Frames>, options?: MaybeAccessor<ViewAnimationOptions>) {
+  animation = animate(target, keyframes, options, "view")
+  animation
+}
+
+fn flipFrames(dx: number, dy: number, sx: number, sy: number): Keyframe[] | undefined =>
+  dx === 0 && dy === 0 && sx === 1 && sy === 1 ? undefined : [
+    { transformOrigin: "top left", transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
+    { transformOrigin: "top left", transform: "none" }]
+fn difference(a: DOMRect, b: DOMRect): Keyframe[] | undefined =>
+  b.width === 0 || b.height === 0 ? undefined : flipFrames(a.left - b.left, a.top - b.top, a.width / b.width, a.height / b.height)
+export fn makeFlip(el: Element, options?: KeyframeAnimationOptions) {
+  rect = cell<DOMRect | undefined>(undefined)
+  current = cell<Animation | undefined>(undefined)
+  snapshot = handler(() => { rect.write(el.getBoundingClientRect()) })
+  flip = handler(() => {
+    let prev = rect.read()
+    if (!prev) return
+    current.read()?.cancel()
+    current.write(undefined)
+    let frames = difference(prev, el.getBoundingClientRect())
+    rect.write(undefined)
+    if (!frames) return
+    let animation = el.animate(frames, { fill: "backwards", ...options })
+    current.write(animation)
+    return animation
+  })
+  { snapshot, flip }
+}
+
+fn delays(els: Element[], options: StaggerOptions): KeyframeAnimationOptions[] =>
+  els.map((el, i) => ({ ...omit(options, "stagger"), delay: (typeof options.delay === "number" ? options.delay : 0) + i * (options.stagger ?? 0) }))
+fn present(els: (Element | null | undefined)[]): Element[] => els.filter(el => el !== null && el !== undefined)
+export fn makeStagger(els: Element[], keyframes: Frames, options?: StaggerOptions) {
+  animations = batch(els, keyframes, delays(els, options ?? {}))
+  animations
+}
+export fn createStagger(targets: () => (Element | null | undefined)[], keyframes: MaybeAccessor<Frames>, options?: MaybeAccessor<StaggerOptions>) {
+  current = createServerSafeSignal<Animation[]>([], INTERNAL_OPTIONS)
+  effect (present(targets()), access(keyframes), access(options)) {
+    let next = playBatch($0, $1, delays($0, $2 ?? {}))
+    current[1](next)
+    return () => { for (const animation of next) { animation.cancel() } }
+  }
+  current[0]
+}
+
+export fn createAnimationGroup(animations: () => Group) {
+  play = handler(() => { for (const a of animations()) { a?.play() } })
+  pause = handler(() => { for (const a of animations()) { a?.pause() } })
+  cancel = handler(() => { for (const a of animations()) { a?.cancel() } })
+  reverse = handler(() => { for (const a of animations()) { a?.reverse() } })
+  finish = handler(() => { for (const a of animations()) { a?.finish() } })
+  { play, pause, cancel, reverse, finish }
+}
+export fn makeAnimationGroup(animations: Group) {
+  fixed = peek(animations.slice())
+  group = createAnimationGroup(() => fixed)
+  group
+}
+
+fn cssPath(path: string): string => path.includes("(") ? path : `path("${path}")`
+fn motion(path: string, options: MotionPathOptions) =>
+  { offsetPath: cssPath(path), offsetRotate: options.rotate ?? "auto", offsetAnchor: options.anchor ?? "center" }
+export fn makeMotionPath(el: HTMLElement, path: string, options?: MotionPathOptions) {
+  animation = follow(el, motion(path, options ?? {}), omit(options ?? {}, "rotate", "anchor"))
+  animation
+}
+export fn createMotionPath(target: Target<HTMLElement>, path: MaybeAccessor<string>, options?: MaybeAccessor<MotionPathOptions>) {
+  current = createServerSafeSignal<Animation | undefined>(undefined, INTERNAL_OPTIONS)
+  effect (target(), access(path), access(options)) {
+    if (!$0) {
+      current[1](undefined)
+      return
+    }
+    let next = playPath($0, motion($1, $2 ?? {}), omit($2 ?? {}, "rotate", "anchor"))
+    current[1](next)
+    return () => { next.cancel() }
+  }
+  current[0]
+}
+
+export fn makeSequence(factories: AnimationFactory[]) {
+  generation = cell(0)
+  current = cell<Animation | undefined>(undefined)
+  play = handler(() => {
+    current.read()?.cancel()
+    let id = generation.read() + 1
+    generation.write(id)
+    visit(factories, (factory: AnimationFactory, resume: VoidFunction) => {
+      if (generation.read() !== id) return false
+      let animation = factory()
+      if (!animation) return true
+      current.write(animation)
+      if (animation.playState === "finished") return true
+      animation.addEventListener("finish", resume, { once: true })
+      return false
+    })
+  })
+  cancel = handler(() => {
+    generation.write(generation.read() + 1)
+    let animation = current.read()
+    if (animation && animation.playState !== "finished") animation.cancel()
+    current.write(undefined)
+  })
+  { play, cancel }
+}
+
+// Easing belongs to the interval after each frame, so reverse the intervals separately.
+fn mirror(value: any): any => typeof value === "number" ? 1 - value : value
+fn frameAt(frame: Keyframe, easing: string | undefined): Keyframe =>
+  { ...omit(frame, "easing"), ...(frame.offset === undefined || frame.offset === null ? {} : { offset: 1 - frame.offset }), ...(easing === undefined ? {} : { easing }) }
+fn frameCount(entries: any[][]): number =>
+  entries.reduce((n, pair) => pair[0] !== "offset" && pair[0] !== "easing" && array(pair[1]) && pair[1].length > n ? pair[1].length : n, 0)
+fn reverseProperty(key: string, value: any, count: number): any =>
+  !array(value) ? value : key === "offset" ? reverseList(value).map(mirror) :
+  key === "easing" && count > 1 ? indices(count - 1).map(j => value[(count - 2 - j) % value.length]) : reverseList(value)
+fn reverseProperties(entries: any[][], count: number): any =>
+  fromPairs(entries.map(pair => [pair[0], reverseProperty(pair[0], pair[1], count)]))
+fn reverseKeyframes(frames: Frames): Frames =>
+  !frames ? frames : array(frames) ?
+    reverseList(frames).map((frame, j) => frameAt(frame, frames[frames.length - 2 - j]?.easing)) :
+    reverseProperties(pairs(frames), frameCount(pairs(frames)))
+export fn createPresenceAnimation(target: Target<HTMLElement>, show: MaybeAccessor<boolean>, options: PresenceAnimationOptions) {
+  mounted = createServerSafeSignal<boolean>(peek(access(show)), INTERNAL_OPTIONS)
+  generation = cell(0)
+  entering = cell<Animation | undefined>(undefined)
+  watch = observe(() => access(show), peek(!!options.initialEnter && access(show)), (visible: boolean) => {
+    let id = generation.read() + 1
+    generation.write(id)
+    if (visible) {
+      mounted[1](true)
+      microtask(() => {
+        if (generation.read() !== id) return
+        let el = peek(target())
+        if (!el) return
+        entering.read()?.cancel()
+        entering.write(el.animate(options.enter, options.enterOptions))
+      })
+      return
+    }
+    let el = peek(target())
+    if (!el) {
+      mounted[1](false)
+      return
+    }
+    let frames = options.exit ?? reverseKeyframes(options.enter)
+    let animation = el.animate(frames, options.exitOptions ?? options.enterOptions)
+    return untilStopped(animation, () => { mounted[1](false) })
+  })
+  { isMounted: mounted[0] }
+}

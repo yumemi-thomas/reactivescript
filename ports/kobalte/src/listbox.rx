@@ -1,0 +1,330 @@
+// Kobalte Listbox, createSelectableList and createTypeSelect.
+// Portions based on React Spectrum. Apache-2.0, Copyright 2020 Adobe.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { useLocale } from "./i18n"
+import { buildCollection } from "./collection"
+import type { Collection, CollectionNode, OptionMap } from "./collection"
+import { createSelection } from "./selection"
+import type { Selection } from "./selection"
+import type { BoxProps } from "./elements"
+import type { ForceProps } from "./form-control"
+import { callHandler, setRef, focus, enteredBackwards, delay, cancelDelay } from "./dom.js"
+import { keysOf, selectionSet, searchCollator, printable, safariMac, moveTo, pageKey } from "./list-platform.js"
+
+type FindKey = (key: string) => string | undefined
+export type KeyboardDelegate = {
+  getKeyBelow?: FindKey
+  getKeyAbove?: FindKey
+  getKeyLeftOf?: FindKey
+  getKeyRightOf?: FindKey
+  getKeyPageBelow?: FindKey
+  getKeyPageAbove?: FindKey
+  getFirstKey?: (key?: string, global?: boolean) => string | undefined
+  getLastKey?: (key?: string, global?: boolean) => string | undefined
+  getKeyForSearch?: (text: string, from?: string) => string | undefined
+}
+export type SelectionMode = "single" | "multiple" | "none"
+export type SelectionBehavior = "toggle" | "replace"
+export type ListboxProps<T, G = never> = Omit<BoxProps, "children" | "onChange"> & OptionMap<T, G> & {
+  options?: (T | G)[]
+  value?: Iterable<string>
+  defaultValue?: Iterable<string>
+  onChange?: (value: Set<string>) => void
+  autoFocus?: boolean | "first" | "last"
+  keyboardDelegate?: KeyboardDelegate
+  shouldFocusWrap?: boolean
+  shouldUseVirtualFocus?: boolean
+  shouldSelectOnPressUp?: boolean
+  shouldFocusOnHover?: boolean
+  selectionMode?: SelectionMode
+  selectionBehavior?: SelectionBehavior
+  allowDuplicateSelectionEvents?: boolean
+  disallowEmptySelection?: boolean
+  selectOnFocus?: boolean
+  disallowTypeAhead?: boolean
+  allowsTabNavigation?: boolean
+  scrollRef?: () => HTMLElement | undefined
+  scrollToItem?: (key: string) => void
+  virtualized?: boolean
+  renderItem?: (item: CollectionNode<T>) => View
+  renderSection?: (section: CollectionNode<G>) => View
+  children?: (items: () => Collection<CollectionNode<T | G>>) => View
+}
+export type ListboxItemProps = BoxProps & { item: CollectionNode<unknown> }
+export context listbox: {
+  id: string
+  list: Selection
+  focused: string | undefined
+  mode: SelectionMode
+  virtual: boolean
+  virtualized: boolean
+  count: number
+  pressUp: boolean
+  hover: boolean
+  choose: (key: string, shift: boolean, ctrl: boolean, touch: boolean) => void
+  highlight: (key: string) => void
+  move: (key: string) => void
+}
+export context listboxItem: {
+  id: string
+  selected: boolean
+  dataset: { "data-selected"?: string; "data-disabled"?: string; "data-highlighted"?: string }
+  label: (id: string | undefined) => void
+  describe: (id: string | undefined) => void
+}
+
+fn match(rows: CollectionNode<unknown>[], start: number, term: string, collator: Intl.Collator) =>
+  rows.slice(start).find(row => collator.compare(row.textValue.slice(0, term.length), term) === 0)?.key
+
+fn search(rows: CollectionNode<unknown>[], focused: string | undefined, term: string, collator: Intl.Collator, delegate: KeyboardDelegate | undefined) =>
+  delegate?.getKeyForSearch ? delegate.getKeyForSearch(term, focused) ?? delegate.getKeyForSearch(term) :
+    match(rows, rows.findIndex(row => row.key === focused) + 1, term, collator) ?? match(rows, 0, term, collator)
+
+export component Listbox<T, G = never>(props: ListboxProps<T, G>) {
+  { as: tag = "ul", id, ref: userRef, options, optionValue, optionTextValue, optionDisabled,
+    optionGroupChildren, value, defaultValue, onChange, autoFocus, keyboardDelegate, shouldFocusWrap,
+    shouldUseVirtualFocus = false, shouldSelectOnPressUp = false, shouldFocusOnHover = false,
+    selectionMode = "single", selectionBehavior = "toggle", allowDuplicateSelectionEvents,
+    disallowEmptySelection, selectOnFocus, disallowTypeAhead, allowsTabNavigation, scrollRef,
+    scrollToItem, virtualized = false, renderItem, renderSection, children,
+    onKeyDown, onMouseDown, onFocusIn, onFocusOut, ...rest } = props
+  uid = createUniqueId()
+  name = id ?? "listbox-" + uid
+  locale = useLocale()
+  collator = searchCollator(locale.locale())
+  data = buildCollection<T, G>(options ?? [], { optionValue, optionTextValue, optionDisabled, optionGroupChildren })
+  rows key id = data.nodes.map((node, index) => ({
+    id: node.type === "item" ? "item-" + node.key : "section-" + index, node
+  }))
+  enabled = data.nodes.filter(row => row.type === "item" && !row.disabled)
+  keys = enabled.map(row => row.key)
+  first = keys[0]
+  last = keys[keys.length - 1]
+  multiple = selectionMode === "multiple"
+  automatic = selectOnFocus ?? selectionBehavior === "replace"
+  source root: HTMLElement | undefined := undefined
+  source cursor: string | undefined := undefined
+  source query := ""
+  source timer: number | undefined := undefined
+  focused = cursor !== undefined && keys.includes(cursor) ? cursor : undefined
+  action notify(next: string[]) { if (onChange) { onChange(selectionSet(next)) } }
+  list = createSelection(keysOf(value), keysOf(defaultValue), multiple, !disallowEmptySelection, "vertical", !!shouldFocusWrap, undefined, notify, allowDuplicateSelectionEvents, keys)
+  action attach(el: HTMLElement) { root := el; setRef(userRef, el) }
+  action choose(key: string, shift: boolean, ctrl: boolean, touch: boolean) {
+    if (selectionMode !== "none" && keys.includes(key)) {
+      if (multiple && !shift && selectionBehavior === "replace" && !ctrl && !touch) { list.replace([key]) }
+      else { list.choose(key, shift) }
+    }
+  }
+  action highlight(key: string) { cursor := key }
+  action move(key: string) {
+    if (root && keys.includes(key)) {
+      cursor := key
+      if (virtualized && scrollToItem) { scrollToItem(key) }
+      moveTo(root, key, shouldUseVirtualFocus, scrollRef ? scrollRef() : undefined)
+    }
+  }
+  action enter(backwards: boolean) {
+    let selected = keys.filter(key => list.selected.includes(key))
+    let key = focused ?? selected[backwards ? selected.length - 1 : 0] ?? (backwards ? last : first)
+    if (key !== undefined) {
+      move(key)
+      if (automatic && selectionMode !== "none" && !selected.length) { list.replace([key]) }
+    }
+  }
+  effect (root, autoFocus, keys.length > 0) {
+    if ($0 && $1 && $2) { enter($1 === "last") }
+  }
+  action clearSearch() { query := "" }
+  effect () { return () => { if (timer !== undefined) { cancelDelay(timer) } } }
+  action typeAhead(e: KeyboardEvent) {
+    if (!disallowTypeAhead && !e.metaKey && !e.ctrlKey && printable(e.key)) {
+      if (e.key === " " && query.trim()) { e.preventDefault(); e.stopPropagation() }
+      let next = query + e.key
+      let found = search(enabled, focused, next, collator, keyboardDelegate)
+      let repeat = next.split("").every(char => char === next[0])
+      let key = found ?? (repeat ? search(enabled, focused, next[0], collator, keyboardDelegate) : undefined)
+      if (key !== undefined) { move(key) }
+      query := next
+      if (timer !== undefined) { cancelDelay(timer) }
+      timer := delay(clearSearch, 500)
+    }
+  }
+  action navigate(e: KeyboardEvent, key: string | undefined) {
+    e.preventDefault()
+    if (key !== undefined) {
+      move(key)
+      if (multiple && e.shiftKey) { list.choose(key, true) }
+      else if (automatic && selectionMode !== "none" && !e.ctrlKey && !e.metaKey) { list.replace([key]) }
+    }
+  }
+  action keyDown(e: KeyboardEvent) {
+    callHandler(e, onKeyDown)
+    if (!e.defaultPrevented) {
+      let index = keys.findIndex(k => k === focused)
+      let key = e.key
+      let ctrl = e.ctrlKey || e.metaKey
+      let delegate = keyboardDelegate
+      if (key === "ArrowDown") {
+        let next = focused !== undefined && delegate?.getKeyBelow ? delegate.getKeyBelow(focused) : keys[index + 1]
+        navigate(e, next ?? (shouldFocusWrap ? first : undefined))
+      } else if (key === "ArrowUp") {
+        let prev = focused !== undefined && delegate?.getKeyAbove ? delegate.getKeyAbove(focused) : keys[index - 1]
+        navigate(e, prev ?? (shouldFocusWrap || index < 0 ? last : undefined))
+      } else if (key === "Home") {
+        navigate(e, delegate?.getFirstKey ? delegate.getFirstKey(focused, ctrl) : first)
+      } else if (key === "End") {
+        navigate(e, delegate?.getLastKey ? delegate.getLastKey(focused, ctrl) : last)
+      } else if (key === "ArrowLeft" || key === "ArrowRight") {
+        let left = (key === "ArrowLeft") !== (locale.direction() === "rtl")
+        let next = left ? delegate?.getKeyLeftOf : delegate?.getKeyRightOf
+        if (next && focused !== undefined) { navigate(e, next(focused)) }
+      } else if ((key === "PageUp" || key === "PageDown") && root && focused !== undefined) {
+        let up = key === "PageUp"
+        let next = up ? delegate?.getKeyPageAbove : delegate?.getKeyPageBelow
+        navigate(e, next ? next(focused) : pageKey(root, keys, focused, up ? -1 : 1))
+      } else if (key === "Escape") {
+        e.preventDefault()
+        if (!disallowEmptySelection) { list.replace([]) }
+      } else if (ctrl && key === "a" && multiple) {
+        e.preventDefault()
+        list.replace(keys)
+      } else if (key === "Tab" && e.altKey && !allowsTabNavigation) {
+        e.preventDefault()
+      } else { typeAhead(e) }
+    }
+  }
+  provide listbox = {
+    id: name, list, focused, mode: selectionMode, virtual: shouldUseVirtualFocus, virtualized,
+    count: data.count, pressUp: shouldSelectOnPressUp, hover: shouldFocusOnHover, choose, highlight, move
+  }
+  <Dynamic component={tag} id={name} ref={attach} role="listbox"
+    tabindex={shouldUseVirtualFocus ? undefined : focused === undefined ? 0 : -1}
+    aria-multiselectable={multiple ? "true" : undefined}
+    onKeyDown={keyDown}
+    onMouseDown={(e: MouseEvent) => { callHandler(e, onMouseDown); if (e.target === e.currentTarget) { e.preventDefault() } }}
+    onFocusIn={(e: FocusEvent) => { callHandler(e, onFocusIn); if (e.target === e.currentTarget) { enter(enteredBackwards(e)) } }}
+    onFocusOut={(e: FocusEvent) => { callHandler(e, onFocusOut) }} {...rest}>
+    {if virtualized {
+      {if children { {children(() => data.collection)} }}
+    } else {
+      {for row in rows {
+        {if row.node.type === "section" {
+          {if renderSection { {renderSection(row.node)} }}
+        } else {
+          {if renderItem { {renderItem(row.node)} }}
+        }}
+      }}
+    }}
+  </Dynamic>
+}
+
+export component ListboxItem(props: ListboxItemProps) {
+  p = use listbox
+  { as: tag = "li", id, ref: userRef, item, onPointerMove, onPointerDown, onPointerUp,
+    onClick, onKeyDown, onMouseDown, onFocus, ...rest } = props
+  uid = createUniqueId()
+  name = id ?? p.id + "-item-" + uid
+  selected = p.list.selected.includes(item.key)
+  active = p.focused === item.key
+  allowed = !item.disabled && p.mode !== "none"
+  dataset = {
+    "data-selected": selected ? "" : undefined,
+    "data-highlighted": active ? "" : undefined,
+    "data-disabled": item.disabled ? "" : undefined
+  }
+  source labelId: string | undefined := undefined
+  source descriptionId: string | undefined := undefined
+  source element: HTMLElement | undefined := undefined
+  source pointer := ""
+  action label(value: string | undefined) { labelId := value }
+  action describe(value: string | undefined) { descriptionId := value }
+  action attach(el: HTMLElement) { element := el; setRef(userRef, el) }
+  effect (element, item.key, item.disabled) {
+    if ($0) {
+      p.list.register($1, $0, $2)
+      return () => { p.list.remove($0) }
+    }
+  }
+  // A virtualizer may mount the requested option after moveTo has run.
+  effect (element, active) {
+    if ($0 && $1 && peek(p.virtualized) && !peek(p.virtual)) { focus($0) }
+  }
+  action choose(e: MouseEvent | KeyboardEvent, touch: boolean) {
+    p.choose(item.key, e.shiftKey, e.ctrlKey || e.metaKey, touch)
+  }
+  action down(e: PointerEvent) {
+    callHandler(e, onPointerDown)
+    if (allowed) {
+      pointer := e.pointerType
+      if (!p.pressUp && e.pointerType === "mouse" && e.button === 0) { choose(e, false) }
+    }
+  }
+  action up(e: PointerEvent) {
+    callHandler(e, onPointerUp)
+    if (allowed && p.pressUp && p.hover && e.pointerType === "mouse" && e.button === 0) {
+      pointer := "mouse"
+      choose(e, false)
+    }
+  }
+  action click(e: MouseEvent) {
+    callHandler(e, onClick)
+    if (allowed && (pointer !== "mouse" || (p.pressUp && !p.hover))) { choose(e, pointer === "touch") }
+    pointer := ""
+  }
+  action key(e: KeyboardEvent) {
+    callHandler(e, onKeyDown)
+    if (allowed && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault()
+      choose(e, false)
+    }
+  }
+  action hover(e: PointerEvent) {
+    callHandler(e, onPointerMove)
+    if (p.hover && !item.disabled && e.pointerType === "mouse") { p.move(item.key) }
+  }
+  // Safari and VoiceOver on macOS need the option's text content instead
+  // of separate label and description slots.
+  useLabels = !safariMac()
+  provide listboxItem = { id: name, selected, dataset, label, describe }
+  <Dynamic component={tag} id={name} ref={attach} role="option"
+    tabindex={p.virtual || item.disabled ? undefined : active ? 0 : -1}
+    aria-disabled={item.disabled ? "true" : "false"} aria-selected={p.mode === "none" ? undefined : selected ? "true" : "false"}
+    aria-posinset={p.virtualized ? item.index + 1 : undefined} aria-setsize={p.virtualized ? p.count : undefined}
+    data-key={item.key} onPointerDown={down} onPointerUp={up} onPointerMove={hover} onClick={click} onKeyDown={key}
+    onMouseDown={(e: MouseEvent) => { callHandler(e, onMouseDown); if (item.disabled) { e.preventDefault() } }}
+    onFocus={(e: FocusEvent) => { callHandler(e, onFocus); if (!p.virtual && !item.disabled && e.target === element) { p.highlight(item.key) } }}
+    {...dataset} {...rest}
+    aria-label={useLabels ? props["aria-label"] : undefined}
+    aria-labelledby={useLabels ? labelId : undefined} aria-describedby={useLabels ? descriptionId : undefined} />
+}
+
+export component ListboxItemLabel(props: BoxProps) {
+  item = use listboxItem
+  { as: tag = "div", id, ...rest } = props
+  name = id ?? item.id + "-label"
+  effect (name) { item.label($0); return () => { item.label(undefined) } }
+  <Dynamic component={tag} id={name} {...item.dataset} {...rest} />
+}
+
+export component ListboxItemDescription(props: BoxProps) {
+  item = use listboxItem
+  { as: tag = "div", id, ...rest } = props
+  name = id ?? item.id + "-description"
+  effect (name) { item.describe($0); return () => { item.describe(undefined) } }
+  <Dynamic component={tag} id={name} {...item.dataset} {...rest} />
+}
+
+export component ListboxItemIndicator(props: ForceProps) {
+  item = use listboxItem
+  { as: tag = "div", id, forceMount, ...rest } = props
+  {if forceMount || item.selected {
+    <Dynamic component={tag} id={id ?? item.id + "-indicator"} aria-hidden="true" {...item.dataset} {...rest} />
+  }}
+}
+
+export component ListboxSection(props: BoxProps) {
+  { as: tag = "li", ...rest } = props
+  <Dynamic component={tag} role="presentation" {...rest} />
+}

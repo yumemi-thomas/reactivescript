@@ -1,0 +1,7 @@
+[deve] onSettled writes own input: ["1001",1001] PROBLEMS ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/S"] 
+[deve] post-wait prop read: if narrowed, close: "-" PROBLEMS ["[reactivescript] an action failed, and nothing caught it: what it wrote and had not shown yet is dropped. Attempting to access a stale value from <Show> that could possibly be undefined. This may occur because you are re"] 
+[deve] post-wait prop read: if narrowed, switch: "saved 2"  
+[deve] post-wait prop read: key=, close: "-" PROBLEMS ["[reactivescript] an action failed, and nothing caught it: what it wrote and had not shown yet is dropped. Attempting to access a stale value from <Show> that could possibly be undefined. This may occur because you are re"] 
+[deve] post-wait prop read: key=, switch: "saved 2"  
+[deve] post-wait prop read: for [cur], close: "saved 1"  
+[deve] post-wait prop read: for [cur], switch: "saved 2"  

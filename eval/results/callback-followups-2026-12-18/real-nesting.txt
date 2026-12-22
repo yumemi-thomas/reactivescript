@@ -1,0 +1,9 @@
+581 of 616 modules parsed (the other 35, none refused for nesting, are audit and gap cases written to be refused and ports/kobalte/.test output, compiled JS named .rx); deepest: 28 of 256
+28 ports/solid-primitives/src/drag-drop.rx
+27 ports/solid-primitives/src/i18n.rx
+27 ports/solid-primitives/src/storage.rx
+27 ports/solid-primitives/src/filesystem.rx
+27 ports/solid-primitives/src/upload.rx
+25 ports/solid-primitives/src/gestures.rx
+25 ports/solid-primitives/src/utils/colors.rx
+25 ports/solid-primitives/src/animation.rx

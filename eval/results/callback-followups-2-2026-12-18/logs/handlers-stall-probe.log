@@ -1,0 +1,12 @@
+run 1 exit=0 21s load { 1.79 4.47 6.76 }
+run 2 exit=0 22s load { 1.83 4.31 6.64 }
+run 3 exit=0 20s load { 1.95 4.17 6.54 }
+run 4 exit=0 23s load { 2.67 4.15 6.46 }
+run 5 exit=0 20s load { 2.34 3.97 6.35 }
+run 6 exit=0 23s load { 2.17 3.83 6.24 }
+run 7 exit=0 20s load { 2.05 3.69 6.13 }
+run 8 exit=0 24s load { 3.84 3.97 6.16 }
+run 9 exit=0 25s load { 5.20 4.28 6.21 }
+run 10 exit=0 22s load { 4.75 4.24 6.15 }
+run 11 exit=0 23s load { 3.81 4.06 6.03 }
+run 12 exit=0 22s load { 3.16 3.89 5.92 }

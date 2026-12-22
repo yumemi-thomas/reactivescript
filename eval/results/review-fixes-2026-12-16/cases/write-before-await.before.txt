@@ -1,0 +1,28 @@
+DIFF prop: awaiting action | want WRITE_BEFORE_AWAIT | ref -
+DIFF prop: launch, then the write | want WRITE_BEFORE_AWAIT | ref -
+DIFF prop: arrow that launches | want WRITE_BEFORE_AWAIT | ref -
+DIFF prop: statement arrow that launches | want WRITE_BEFORE_AWAIT | ref -
+DIFF prop: through an action of the component | want WRITE_BEFORE_AWAIT | ref -
+DIFF prop: one of two applications awaits | want WRITE_BEFORE_AWAIT | ref -
+DIFF prop forwarded twice | want WRITE_BEFORE_AWAIT | ref -
+DIFF prop forwarded in an arrow | want WRITE_BEFORE_AWAIT | ref -
+DIFF parent's write before the component's await | want WRITE_BEFORE_AWAIT | ref -
+DIFF parent's write, an action | want WRITE_BEFORE_AWAIT | ref -
+DIFF parent's write beside a launch through a prop | want WRITE_BEFORE_AWAIT | ref -
+DIFF inline action awaits | want WRITE_BEFORE_AWAIT | ref -
+DIFF inline action awaits, the write after it | want WRITE_BEFORE_AWAIT | ref -
+DIFF parent's write, an arrow that calls an action | want WRITE_BEFORE_AWAIT | ref -
+DIFF prop: arrow that launches on a condition | want WRITE_BEFORE_AWAIT | ref -
+ok   sync: arrow that calls a sync action | want nothing | ref -
+ok   sync: prop given a sync action | want nothing | ref -
+ok   sync: prop given an arrow that writes | want nothing | ref -
+ok   sync: prop given a plain JS call | want nothing | ref -
+ok   sync: inline action does not await | want nothing | ref -
+ok   sync: parent's write in a sync action | want nothing | ref -
+ok   parent's write after the await | want nothing | ref -
+ok   onFlush around the parent's write | want nothing | ref -
+ok   onFlush around the write, prop launches | want nothing | ref -
+ok   guess beside an inline action | want nothing | ref -
+ok   different arms | want nothing | ref -
+ok   prop launched in setTimeout | want nothing | ref -
+ok   another component's prop of the same name | want nothing | ref -

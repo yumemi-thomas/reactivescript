@@ -1,0 +1,21 @@
+ok   in the try, after the await | want adv | ref adv WRITE_BEFORE_AWAIT:6
+ok   after the try | want adv | ref adv WRITE_BEFORE_AWAIT:6
+ok   in the catch | want adv | ref adv WRITE_BEFORE_AWAIT:6
+ok   in the finally | want adv | ref adv WRITE_BEFORE_AWAIT:6
+ok   after the try, then a second await | want adv | ref adv WRITE_BEFORE_AWAIT:6 adv WRITE_BEFORE_AWAIT:7
+ok   a guess first in the try | want adv | ref adv WRITE_BEFORE_AWAIT:6
+ok   one arm awaits, then the end | want adv | ref adv WRITE_BEFORE_AWAIT:6
+ok   nested try | want adv | ref adv WRITE_BEFORE_AWAIT:6
+ok   same step, then an await | want LOST_UPDATE | ref LOST_UPDATE:6 adv WRITE_BEFORE_AWAIT:6 adv WRITE_BEFORE_AWAIT:6
+ok   both in the try before the await | want LOST_UPDATE | ref LOST_UPDATE:6 adv WRITE_BEFORE_AWAIT:6 adv WRITE_BEFORE_AWAIT:6
+ok   across the try's start | want LOST_UPDATE | ref LOST_UPDATE:6 adv WRITE_BEFORE_AWAIT:6 adv WRITE_BEFORE_AWAIT:6
+ok   one arm skips the await, and another await holds both | want LOST_UPDATE | ref LOST_UPDATE:6 adv WRITE_BEFORE_AWAIT:6 adv WRITE_BEFORE_AWAIT:7
+ok   the try can fail before its await, and another holds both | want LOST_UPDATE | ref LOST_UPDATE:6 adv WRITE_BEFORE_AWAIT:6 adv WRITE_BEFORE_AWAIT:7
+ok   thrown before the await | want LOST_UPDATE | ref LOST_UPDATE:6 UNBOUND:6 adv WRITE_BEFORE_AWAIT:6 adv WRITE_BEFORE_AWAIT:6
+ok   second segment | want LOST_UPDATE | ref LOST_UPDATE:7 adv WRITE_BEFORE_AWAIT:7 adv WRITE_BEFORE_AWAIT:7
+ok   after the await, with a launch | want LOST_UPDATE | ref LOST_UPDATE:8
+ok   inline action launched | want LOST_UPDATE | ref LOST_UPDATE:6 adv WRITE_BEFORE_AWAIT:6 adv WRITE_BEFORE_AWAIT:6
+ok   through a called action | want LOST_UPDATE | ref LOST_UPDATE:7 adv WRITE_BEFORE_AWAIT:7 adv WRITE_BEFORE_AWAIT:7
+ok   no await | want nothing | ref -
+ok   both after the last await | want nothing | ref -
+ok   latest | want adv | ref adv WRITE_BEFORE_AWAIT:6 adv WRITE_BEFORE_AWAIT:6

@@ -32,6 +32,20 @@ let pass = 0, fail = 0;
 const check = (name, ok, detail) => { if (ok) pass++; else fail++; console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : `\n  ${String(detail?.message ?? detail).slice(0, 1500)}`}`); };
 
 process.env.RX_TYPECHECK = "1";
+delete process.env.RX_GENERATE;
+{
+  const dir = project("no-generation", {
+    "tsconfig.json": tsconfig(["*.rx"]),
+    "main.rx": 'import { Widget } from "kit"\nexport default component App() { <Widget /> }',
+    "node_modules/kit/package.json": '{"name":"kit","version":"1.0.0","types":"index.d.ts"}',
+    "node_modules/kit/index.d.ts": 'import type { JSX } from "@solidjs/web"; export function Widget(props: {}): JSX.Element;',
+  });
+  const file = path.join(dir, "main.rx");
+  const error = await compile(rx({ generate: false }), file, ws);
+  check("generate: false also disables generation in the production type check", /UNKNOWN_COMPONENT/.test(error?.message), error);
+  const generated = await compile(rx(), file, ws);
+  check("the same project with generation enabled compiles", !generated, generated);
+}
 process.env.RX_GENERATE = "0";
 {
   const fe = rx();

@@ -1,0 +1,37 @@
+
+> @reactivescript/compiler@0.3.1 test:packages
+> node test/packages.mjs && node test/contracts.mjs && node test/safety.mjs
+
+✓ parallel builders preserve serial files, diagnostics order and previous output on failure
+✓ both builders reject divergent platform contracts before writing output
+✓ package builds check declarations independently of stale dist files
+✓ package adapters are confined to src and declared dependencies
+✓ built and packed three linked packages
+✓ installed packages render, hydrate and share state only within one app
+✓ installed aliases and native factories preserve cleanup obligations
+✓ installed generic comments preserve mutations and an apostrophe in a context path survives publication
+✓ published async results preserve commands and allow reads after await
+✓ installed host and native factories preserve ownership and command restrictions
+✓ installed helpers retain context identity and callback effects across barrels
+✓ native refs retain their callback requirements across installed barrels
+✓ installed native factories preserve effects from JS control methods
+✓ installed helpers propagate foreign callback requirements
+✓ imported equations and aliased draft helpers preserve mutation restrictions
+✓ an aliased relay preserves callback lifetimes through the installed barrel
+✓ installed helpers preserve immediate and returned callback effects, including rest arguments
+✓ installed actions and components carry awaits and nowait to the lost-update check (AC-1h)
+✓ installed components carry pending props (pends) to the lost-update check, through barrels and wrappers (G6)
+✓ direct callback reads retain their syncResult requirement through wrappers and installed barrels
+✓ an installed pending fn through the barrel is lifted where it is read and refused where it is not, incl. handed to an installed RX fn (LATER_NOT_LIFTED)
+✓ installed contexts carry provider awaits and forwards to the lost-update check (AC-1h)
+✓ an installed package's signatures say which callbacks it handles, by parameter, field and list item (R-f-6a)
+✓ a package built by another version of the compiler names both versions and the rebuild
+✓ broken package links and blocked platform exports fail closed
+✓ private names, actions, ownership, symlink identity and nested versions
+✓ an installed wrapper preserves dropped callbacks through a spread and barrel in both checkers and rx-tsc
+✓ installed barrels preserve paired types, values and overload results
+✓ rx-tsc checks the published generic declarations
+✓ stale dependencies, ABI, transitive JS trust, callbacks, disposal and first load through two installed barrels
+✓ used type bodies and component props are part of the contract; unused, private and new exports are not
+✓ a JS package's declaration (beside its JS or shared) is part of the contract of a package checked against it; its JS, comments and unused rows are not
+✓ 370 safety and control programs in both checkers

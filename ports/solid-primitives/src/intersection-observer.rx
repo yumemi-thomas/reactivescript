@@ -1,0 +1,112 @@
+import { unavailable } from "./not-ready.js"
+import { access, handleDiffArray, isServer, tryOnCleanup, createServerSafeSignal, INTERNAL_OPTIONS } from "./utils"
+import { cell } from "./scheduled-platform.js"
+import { handler } from "./handler.js"
+import { instance, replaceObserver, observe, attach, detach, disconnect, entryStore, viewport, decorate, NotReadyError as Waiting } from "./intersection-observer-platform.js"
+
+export type AddIntersectionObserverEntry = import("./contracts/intersection-observer/index.js").AddIntersectionObserverEntry
+export type RemoveIntersectionObserverEntry = import("./contracts/intersection-observer/index.js").RemoveIntersectionObserverEntry
+export type EntryCallback = import("./contracts/intersection-observer/index.js").EntryCallback
+export type AddViewportObserverEntry = import("./contracts/intersection-observer/index.js").AddViewportObserverEntry
+export type RemoveViewportObserverEntry = import("./contracts/intersection-observer/index.js").RemoveViewportObserverEntry
+export type CreateViewportObserverReturnValue = import("./contracts/intersection-observer/index.js").CreateViewportObserverReturnValue
+export type VisibilitySetter<Ctx extends {} = {}> = import("./contracts/intersection-observer/index.js").VisibilitySetter<Ctx>
+export type DirectionXValue = import("./contracts/intersection-observer/index.js").DirectionX
+export type DirectionX = DirectionXValue
+export type DirectionYValue = import("./contracts/intersection-observer/index.js").DirectionY
+export type DirectionY = DirectionYValue
+export type NotReadyErrorInstance = import("./contracts/intersection-observer/index.js").NotReadyError
+export type NotReadyError = NotReadyErrorInstance
+export type OccurrenceValue = import("./contracts/intersection-observer/index.js").Occurrence
+export type Occurrence = OccurrenceValue
+
+type Contract = typeof import("./contracts/intersection-observer/index.js")
+type Bounds = DOMRectReadOnly
+type Direction = { directionX: DirectionXValue; directionY: DirectionYValue }
+export NotReadyError = Waiting
+export Occurrence: Contract["Occurrence"] = { Entering: "Entering", Leaving: "Leaving", Inside: "Inside", Outside: "Outside" }
+export DirectionX: Contract["DirectionX"] = { Left: "Left", Right: "Right", None: "None" }
+export DirectionY: Contract["DirectionY"] = { Top: "Top", Bottom: "Bottom", None: "None" }
+export fn getOccurrence(visible: boolean, previous: boolean | undefined): OccurrenceValue =>
+  visible ? previous ? "Inside" : "Entering" : previous ? "Leaving" : "Outside"
+fn horizontal(now: number, last: number, visible: boolean): DirectionXValue =>
+  now === last ? "None" : (now > last) === visible ? "Left" : "Right"
+fn vertical(now: number, last: number, visible: boolean): DirectionYValue =>
+  now === last ? "None" : (now > last) === visible ? "Top" : "Bottom"
+export fn getDirection(rect: Bounds, prev: Bounds | undefined, visible: boolean): Direction =>
+  { directionX: prev ? horizontal(rect.left, prev.left, visible) : "None",
+    directionY: prev ? vertical(rect.top, prev.top, visible) : "None" }
+export withDirection = decorate<Contract["withDirection"]>(access, (e: IntersectionObserverEntry) => e.boundingClientRect,
+  (e: IntersectionObserverEntry, prev?: Bounds) => getDirection(e.boundingClientRect, prev, e.isIntersecting))
+export withOccurrence = decorate<Contract["withOccurrence"]>(access, (e: IntersectionObserverEntry) => e.isIntersecting,
+  (e: IntersectionObserverEntry, prev?: boolean) => { occurrence: getOccurrence(e.isIntersecting, prev) })
+
+export fn makeIntersectionObserver(elements: Element[], onChange: handler IntersectionObserverCallback, options?: IntersectionObserverInit) {
+  io = instance(onChange, options, elements)
+  add = handler((el: Element) => { if (!isServer) attach(el, io) })
+  remove = handler((el: Element) => { if (!isServer) detach(el, io) })
+  start = handler(() => { if (!isServer) elements.forEach(add) })
+  reset = handler(() => {
+    if (isServer) return
+    for (const entry of io.takeRecords()) { remove(entry.target) }
+  })
+  stop = handler(() => { if (!isServer) disconnect(io) })
+  cleanup = tryOnCleanup(stop)
+  { instance: io, add, remove, start, stop, reset }
+}
+
+export createViewportObserver = viewport(makeIntersectionObserver, access)
+
+export fn createIntersectionObserver(elements: () => Element[], options?: IntersectionObserverInit | (() => IntersectionObserverInit)) {
+  store = entryStore()
+  first = instance(peek(store.record), peek(isServer ? undefined : access(options)))
+  current = cell<IntersectionObserver>(peek(first))
+  tracked = cell<Element[]>([])
+  stop = handler(() => { if (!isServer) current.read().disconnect() })
+  cleanup = tryOnCleanup(stop)
+  effect (isServer ? undefined : access(options)) {
+    if (typeof options === "function") {
+      stop()
+      current.write(replaceObserver(store.record, $0, tracked.read()))
+    }
+  }
+  effect (isServer ? [] : elements()) {
+    let io = current.read()
+    handleDiffArray($0, tracked.read(), el => observe(el, io), el => io.unobserve(el))
+    tracked.write($0)
+  }
+  result: ReturnType<Contract["createIntersectionObserver"]> = [store.entries, store.isVisible]
+  result
+}
+
+type VisibilityArgs = Parameters<Contract["createVisibilityObserver"]>
+export fn createVisibilityObserver(element: VisibilityArgs[0], options?: VisibilityArgs[1], setter?: VisibilityArgs[2]) {
+  initial = isServer ? options?.initialValue ?? false : options?.initialValue
+  visible = createServerSafeSignal<boolean | undefined>(peek(initial), INTERNAL_OPTIONS)
+  callback = cell(peek(isServer ? undefined : access(setter)))
+  change = handler((entries: IntersectionObserverEntry[]) => {
+    let apply = callback.read()
+    for (const entry of entries) {
+      let value = apply ? apply(entry, { visible: peek(visible[0]()) ?? false }) : entry.isIntersecting
+      visible[1](value)
+    }
+  })
+  io = instance(change, options, peek(typeof element === "function" ? [] : [element]))
+  last = cell<Element | undefined>(peek(typeof element === "function" ? undefined : element))
+  stop = handler(() => {
+    if (isServer) return
+    let prev = last.read()
+    if (prev) io.unobserve(prev)
+    io.disconnect()
+  })
+  cleanup = tryOnCleanup(stop)
+  effect (isServer ? undefined : access(element)) {
+    let prev = last.read()
+    if ($0 === prev) return
+    if (prev) io.unobserve(prev)
+    if ($0) observe($0, io)
+    last.write($0 || undefined)
+  }
+  read = () => visible[0]() ?? unavailable("Visibility not yet observed")
+  read
+}

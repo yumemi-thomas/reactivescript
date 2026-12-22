@@ -1,0 +1,15 @@
+import makeModule from "@rx-ports/solid-primitives/intersection-observer";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const DirectionX = api.DirectionX();
+export const DirectionY = api.DirectionY();
+export const NotReadyError = api.NotReadyError();
+export const Occurrence = api.Occurrence();
+export const createIntersectionObserver = (...args) => api.createIntersectionObserver(...args)();
+export const createViewportObserver = api.createViewportObserver();
+export const createVisibilityObserver = (...args) => api.createVisibilityObserver(...args)();
+export const getDirection = api.getDirection;
+export const getOccurrence = api.getOccurrence;
+export const makeIntersectionObserver = (...args) => api.makeIntersectionObserver(...args)();
+export const withDirection = api.withDirection();
+export const withOccurrence = api.withOccurrence();

@@ -1,0 +1,14 @@
+export fn now(): number
+export fn untracked(run: handler () => void): void
+export pure fn isTimeout(schedule: (...args: any[]) => number): boolean
+export fn interval(run: handler () => void, ms: number): number
+export pure fn milliseconds(delay: number | false | (() => number | false)): number | false
+export pure fn clock(): { read: () => any; write: (state: any) => void } instantiates
+export fn constantTimer(run: handler () => void, timeout: number, schedule: handler (run: VoidFunction, ms: number) => number): cleanup () => void instantiates
+export fn managedTimer(run: handler () => void, timeout: number | (() => number | false), schedule: handler (run: VoidFunction, ms: number) => number): boolean instantiates
+export fn arm(schedule: handler (run: VoidFunction, ms: number) => number, delay: number, first: number | null, once: boolean, tick: handler (reconciled: boolean) => void): VoidFunction
+export pure fn derived<T>(sample: tracked (prev: T | undefined) => T, options: import("solid-js").SignalOptions<T> | undefined): ref T instantiates
+export const neverTime: number
+export pure fn finite(value: number): boolean
+export pure fn readDelay(value: number | false | (() => number | false)): number | false
+export pure fn countdown(run: handler () => void, initial: import("./timer-platform.js").Countdown, transition: (state: import("./timer-platform.js").Countdown, command: string, now: number, delay: import("./timer-platform.js").Delay) => import("./timer-platform.js").Countdown, remaining: (state: import("./timer-platform.js").Countdown, now: number) => number, options: { autoStart?: boolean; pauseWhenHidden?: boolean } | undefined): { start: () => void; pause: () => void; resume: () => void; stop: () => void; clear: () => void; reset: () => void; setDelay: (ms: number | false) => void; remaining: () => number; isActive: () => boolean; isPaused: () => boolean } instantiates

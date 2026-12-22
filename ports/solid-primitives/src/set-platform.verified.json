@@ -1,0 +1,46 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module set-platform.js": "6aa46238d45a5a0f",
+    "probe": "none",
+    "fixture": "4e9838f202fcaae4",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency trigger-platform.js": "61bbd483b48d8167",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "adb3a92a408bd262": {
+      "line": 5,
+      "status": "ok",
+      "what": "weakCollection: instantiates holds for the call: two calls under an owner add nothing to the global object and start no timer or listener that outlives the owner (its answer's methods are not run)"
+    },
+    "001a1dcb3e622504": {
+      "line": 1,
+      "status": "unverified",
+      "what": "ReactiveCollection: the export not checked by running"
+    },
+    "f9d49bc15fab247b": {
+      "line": 2,
+      "status": "unverified",
+      "what": "ReactiveWeakCollection: the export not checked by running"
+    },
+    "59ff7f31d1c4bec8": {
+      "line": 3,
+      "status": "unverified",
+      "what": "list: the export not checked by running; list: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "1803a3265f8648dc": {
+      "line": 4,
+      "status": "unverified",
+      "what": "normal: the export not checked by running; normal: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "6255aa7783a77be1": {
+      "line": 6,
+      "status": "unverified",
+      "what": "signalCollection: the export not checked by running"
+    }
+  }
+}

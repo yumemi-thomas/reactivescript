@@ -134,11 +134,12 @@ bad = second(0, save)(1)
 ```
 
 ```rx
--- reject: IO_IN_FN
+-- reject: ACTION_CALLED_IN_OWNED_SCOPE
 import { apply } from "./callbacks"
 source n := 0
 action save(x) { n := x }
-fn bad(x) => apply(x, save)
+fn run(x) => apply(x, save)
+bad = run(1)
 ```
 
 ```rx

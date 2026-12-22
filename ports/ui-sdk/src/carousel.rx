@@ -1,0 +1,81 @@
+// Adapted from packages/solid/src/carousel.tsx and controller-target.ts.
+import { carousel, makeCarouselController } from "./core.js"
+import { Owner, User, childrenView, uniqueId } from "./host.js"
+import { register, targetOf } from "./popup-host.js"
+import type { Native } from "./part.rx"
+import { usePrimitive, usePart, Block, ButtonElement } from "./part.rx"
+import type { CarouselView, CarouselViewportView, CarouselContentView, CarouselItemView, CarouselStepView,
+  CarouselIndicatorView, CarouselIndicatorGroupView, CarouselPlayToggleView } from "./parts.js"
+
+context root: Owner
+context nearest: Owner | null = null
+export fn createCarouselController() {
+  controller = makeCarouselController()
+  controller
+}
+export component Carousel(props: Native<CarouselView>) {
+  { page, defaultPage, onPageChange, onPageChangeComplete, playing, defaultPlaying, onPlayingChange, interval,
+    orientation, align, slidesPerPage, loop, skipSnaps, dragFree, drag, disabled, controller, debug, ...rest } = props
+  owner = usePrimitive(carousel, { page, defaultPage, onPageChange, onPageChangeComplete, playing,
+    defaultPlaying, onPlayingChange, interval, orientation, align, slidesPerPage, loop, skipSnaps, dragFree,
+    drag, disabled, controller, debug })
+  item = usePart(owner, "root", {}, rest)
+  effect (controller, owner) { return register($0, $1) }
+  provide root = owner
+  provide nearest = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component CarouselViewport(props: Native<CarouselViewportView>) {
+  item = usePart(use root, "viewport", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component CarouselContent(props: Native<CarouselContentView>) {
+  item = usePart(use root, "content", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component CarouselItem(props: Native<CarouselItemView>) {
+  id = uniqueId()
+  item = usePart(use root, "item", { id }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+component Control(props: { target: Owner | null; name: string; user: User; fallback: User; named: User }) {
+  target = props.target
+  {if target != null {
+    item = usePart(target, peek(props.name), props.named, props.user)
+    <ButtonElement slot={item} children={childrenView(props.user.children, item.state)} />
+  } else {
+    item = { part: null, attrs: { type: "button" }, state: props.fallback, user: props.user, present: true }
+    <ButtonElement slot={item} children={childrenView(props.user.children, props.fallback)} />
+  }}
+}
+export component CarouselPrevious(props: Native<CarouselStepView>) {
+  { controller, ...rest } = props
+  <Control target={targetOf(controller) ?? (use nearest)} name="previous" user={rest} fallback={{ disabled: true }} named={{}} />
+}
+export component CarouselNext(props: Native<CarouselStepView>) {
+  { controller, ...rest } = props
+  <Control target={targetOf(controller) ?? (use nearest)} name="next" user={rest} fallback={{ disabled: true }} named={{}} />
+}
+export component CarouselPlayToggle(props: Native<CarouselPlayToggleView>) {
+  { controller, ...rest } = props
+  <Control target={targetOf(controller) ?? (use nearest)} name="play-toggle" user={rest} fallback={{ playing: false, paused: false }} named={{}} />
+}
+export component CarouselIndicatorGroup(props: Native<CarouselIndicatorGroupView>) {
+  { controller, ...rest } = props
+  target = targetOf(controller) ?? (use nearest)
+  {if target != null {
+    provide nearest = target
+    item = usePart(target, "indicator-group", {}, rest)
+    <Block slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    state = { page: 1, pageCount: null }
+    item = { part: null, attrs: {}, state, user: rest, present: true }
+    <Block slot={item} children={childrenView(props.children, state)} />
+  }}
+}
+export component CarouselIndicator(props: Native<CarouselIndicatorView>) {
+  { page, ...rest } = props
+  id = uniqueId()
+  <Control target={use nearest} name="indicator" user={rest} fallback={{ page: page ?? 0, selected: false }} named={{ id, page }} />
+}

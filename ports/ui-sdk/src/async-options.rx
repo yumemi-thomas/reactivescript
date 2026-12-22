@@ -1,0 +1,13 @@
+// Adapted from packages/solid/src/async-options.ts.
+import { Loader, AsyncOptionsOptions, makeAsyncOptions, startOptions, watchOptions, asyncView } from "./hooks-host.js"
+
+export createAsyncOptions = makeAsyncOptions
+
+export fn useAsyncOptions<Item>(load: Loader<Item>, options?: AsyncOptionsOptions) {
+  source tick := 0
+  owner = startOptions<Item>(load, options)
+  effect (owner) { return watchOptions($0, () => { tick := n => n + 1 }) }
+  state: import("@ui-sdk/core/async-options").AsyncOptionsState<Item> = tick == 0 && owner.pending ? { ...owner.initial, status: "loading" } : owner.helper.getState()
+  view = asyncView<Item>(owner, state)
+  view
+}

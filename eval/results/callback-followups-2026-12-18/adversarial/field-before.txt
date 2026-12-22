@@ -1,0 +1,67 @@
+ok   local unsafe reach({ k: bump, o: () => 0 })                  rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 27ms
+ok   import unsafe reach({ k: bump, o: () => 0 })                 rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+BAD  local safe reach({ k: () => 0, o: bump })                    rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms want []
+BAD  import safe reach({ k: () => 0, o: bump })                   rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms want []
+ok   local unsafe reachF({ k: bump, o: () => 0 })                 rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import unsafe reachF({ k: bump, o: () => 0 })                rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+BAD  local safe reachF({ k: () => 0, o: bump })                   rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms want []
+BAD  import safe reachF({ k: () => 0, o: bump })                  rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms want []
+ok   local unsafe reach2({ a: { b: bump }, c: () => 0 })          rust ["EFFECT_WRITES_OWN_SOURCE"] 4ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import unsafe reach2({ a: { b: bump }, c: () => 0 })         rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+BAD  local safe reach2({ a: { b: () => 0, c: bump }, c: bump })   rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+BAD  import safe reach2({ a: { b: () => 0, c: bump }, c: bump })  rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+ok   local unsafe reach3({ k: bump, o: () => 0 })                 rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe reach3({ k: bump, o: () => 0 })                rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+BAD  local safe reach3({ k: () => 0, o: bump })                   rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+BAD  import safe reach3({ k: () => 0, o: bump })                  rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms want []
+ok   local unsafe hand({ k: bump, o: () => 0 })                   rust ["EFFECT_WRITES_OWN_SOURCE"] 4ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe hand({ k: bump, o: () => 0 })                  rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+BAD  local safe hand({ k: () => 0, o: bump })                     rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+BAD  import safe hand({ k: () => 0, o: bump })                    rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+ok   local unsafe handF({ a: { k: bump }, o: bump })              rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe handF({ a: { k: bump }, o: bump })             rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+BAD  local safe handF({ a: { k: () => 0, o: bump }, o: bump })    rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+BAD  import safe handF({ a: { k: () => 0, o: bump }, o: bump })   rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms want []
+ok   local unsafe let r = { k: bump, o: () => 0 }; reach(r)       rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe let r = { k: bump, o: () => 0 }; reach(r)      rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+BAD  local safe let r = { k: () => 0, o: bump }; reach(r)         rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms want []
+BAD  import safe let r = { k: () => 0, o: bump }; reach(r)        rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+ok   local unsafe let r = { k: bump }; let q = r; reach(q)        rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe let r = { k: bump }; let q = r; reach(q)       rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+BAD  local safe let r = { k: () => 0, o: bump }; let q = r; reach(q) rust ["EFFECT_WRITES_OWN_SOURCE"] 4ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+BAD  import safe let r = { k: () => 0, o: bump }; let q = r; reach(q) rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms want []
+ok   local unsafe reach($0 > 1 ? { k: bump } : { k: () => 0 })    rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe reach($0 > 1 ? { k: bump } : { k: () => 0 })   rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+BAD  local safe reach($0 > 1 ? { k: () => 0, o: bump } : { k: () => 0 }) rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+BAD  import safe reach($0 > 1 ? { k: () => 0, o: bump } : { k: () => 0 }) rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+ok   local unsafe reach({ ...{ k: bump }, o: () => 0 })           rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe reach({ ...{ k: bump }, o: () => 0 })          rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+BAD  local safe reach({ ...{ o: bump }, k: () => 0 })             rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms want []
+BAD  import safe reach({ ...{ o: bump }, k: () => 0 })            rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms want []
+ok   local unsafe (whole) reachDyn({ k: () => 0, o: bump }, "k")  rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe (whole) reachDyn({ k: () => 0, o: bump }, "k") rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local unsafe (whole) reachAll(bump)                          rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe (whole) reachAll(bump)                         rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local unsafe relay({ send: register, o: invoke }, () => n)   rust ["REGION_ESCAPE"] 6ms ref ["REGION_ESCAPE"] 5ms
+ok   import unsafe relay({ send: register, o: invoke }, () => n)  rust ["REGION_ESCAPE"] 6ms ref ["REGION_ESCAPE"] 4ms
+BAD  local safe relay({ send: invoke, o: register }, () => n)     rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 4ms want []
+BAD  import safe relay({ send: invoke, o: register }, () => n)    rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 3ms want []
+ok   local unsafe relay2({ ch: { send: register }, o: invoke }, () => n) rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 4ms
+ok   import unsafe relay2({ ch: { send: register }, o: invoke }, () => n) rust ["REGION_ESCAPE"] 6ms ref ["REGION_ESCAPE"] 3ms
+BAD  local safe relay2({ ch: { send: invoke, o: register }, o: register }, () => n) rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 3ms want []
+BAD  import safe relay2({ ch: { send: invoke, o: register }, o: register }, () => n) rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 4ms want []
+ok   local unsafe let r = { send: register, o: invoke }; relay(r, () => n) rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 4ms
+ok   import unsafe let r = { send: register, o: invoke }; relay(r, () => n) rust ["REGION_ESCAPE"] 6ms ref ["REGION_ESCAPE"] 3ms
+BAD  local safe let r = { send: invoke, o: register }; relay(r, () => n) rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 3ms want []
+BAD  import safe let r = { send: invoke, o: register }; relay(r, () => n) rust ["REGION_ESCAPE"] 6ms ref ["REGION_ESCAPE"] 3ms want []
+ok   local unsafe (whole) relayDyn({ send: invoke, o: register }, "send", () => n) rust ["REGION_ESCAPE"] 6ms ref ["REGION_ESCAPE"] 3ms
+ok   import unsafe (whole) relayDyn({ send: invoke, o: register }, "send", () => n) rust ["REGION_ESCAPE"] 6ms ref ["REGION_ESCAPE"] 3ms
+ok   local unsafe let o = { send: register, x: invoke }; o.send(() => n) rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 4ms
+ok   import unsafe let o = { send: register, x: invoke }; o.send(() => n) rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 3ms
+ok   local safe let o = { send: invoke, x: register }; o.send(() => n) rust [] 6ms ref [] 3ms
+ok   import safe let o = { send: invoke, x: register }; o.send(() => n) rust [] 6ms ref [] 3ms
+ok   local unsafe let o = { k: bump, x: () => 0 }; o.k()          rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe let o = { k: bump, x: () => 0 }; o.k()         rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local safe let o = { k: () => 0, x: bump }; o.k()            rust [] 5ms ref [] 4ms
+ok   import safe let o = { k: () => 0, x: bump }; o.k()           rust [] 6ms ref [] 3ms
+26 bad of 66

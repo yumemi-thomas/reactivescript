@@ -1,0 +1,5 @@
+export pure fn scroll(): { x: number; y: number }
+export pure fn movement(target: EventTarget | undefined, emit: handler (value: import("./mouse.js").MousePosition) => void, rules: object): () => void instantiates
+export pure fn inside(target: EventTarget | undefined, emit: handler (value: boolean) => void, rules: object): () => void instantiates
+export pure fn point(shared: boolean, target: unknown, initial: import("./mouse.js").MousePositionInside, rules: object): object instantiates
+export pure fn relative(element: unknown, pos: () => import("./utils.js").Position, initial: import("./mouse.js").PositionRelativeToElement, compute: Function): import("./mouse.js").PositionRelativeToElement instantiates

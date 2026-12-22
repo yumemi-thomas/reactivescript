@@ -1,0 +1,45 @@
+{
+  "total": 508,
+  "stats": {
+    "local": {
+      "cases": 80,
+      "accepted": 32,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 64
+      }
+    },
+    "signature": {
+      "cases": 112,
+      "accepted": 112,
+      "codes": {}
+    },
+    "retain": {
+      "cases": 64,
+      "accepted": 32,
+      "codes": {
+        "REGION_ESCAPE": 32
+      }
+    },
+    "mixed": {
+      "cases": 64,
+      "accepted": 0,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 80
+      }
+    },
+    "barrel": {
+      "cases": 80,
+      "accepted": 32,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 64
+      }
+    },
+    "depth": {
+      "cases": 108,
+      "accepted": 48,
+      "codes": {
+        "ANALYSIS_TOO_DEEP": 60
+      }
+    }
+  }
+}

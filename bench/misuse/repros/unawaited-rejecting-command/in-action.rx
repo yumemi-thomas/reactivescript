@@ -1,0 +1,16 @@
+// accepted: an action calls a rejecting command without await (the refusal becomes an unhandled rejection, the
+// action's catch never sees it, and "saved" is shown)
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  action submit() {
+    try {
+      save("a")
+      note := "saved"
+    } catch (e) {
+      note := e.message
+    }
+  }
+  <button onClick={() => { submit() }}>save</button>
+  <p>{note}</p>
+}

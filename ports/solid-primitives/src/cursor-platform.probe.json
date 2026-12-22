@@ -1,0 +1,3 @@
+{
+  "bindPointer": { "events": [["pointerdown", "update"], ["document.pointerup", "update"], ["document.pointercancel", "update"]], "owner": false }
+}

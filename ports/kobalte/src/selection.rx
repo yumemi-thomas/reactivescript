@@ -1,0 +1,174 @@
+// SelectionManager, createSelectableCollection and TabsKeyboardDelegate
+// shared by inline tab, toggle, accordion and listbox collections.
+import { i18n } from "./i18n"
+import { focus, ordered, enteredBackwards, rtl, callHandler, setRef, webkitFocus, leftCollection } from "./dom.js"
+
+export type Orientation = "horizontal" | "vertical"
+export type Activation = "manual" | "automatic"
+type Entry = { key: string; element: HTMLElement; disabled: boolean }
+export type Selection = {
+  selected: string[]
+  selectedElement: HTMLElement | undefined
+  activation: Activation | undefined
+  onFocusOut: (e: FocusEvent) => void
+  focused: string | undefined
+  register: (key: string, element: HTMLElement, disabled: boolean) => void
+  remove: (element: HTMLElement) => void
+  choose: (key: string, shift: boolean) => void
+  replace: (next: string[]) => void
+  onFocus: (key: string) => void
+  onKeyDown: (e: KeyboardEvent) => void
+  onFocusIn: (e: FocusEvent) => void
+}
+
+fn segment(keys: string[], a: number, b: number) => a < 0 || b < 0 ? [] : a <= b ? keys.slice(a, b + 1) : keys.slice(b, a + 1)
+fn range(keys: string[], start: string, end: string) => segment(keys, keys.indexOf(start), keys.indexOf(end))
+
+fn step(key: string, orientation: Orientation, reversed: boolean) => (orientation === "vertical" ? (key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0) : (key === "ArrowRight" ? (reversed ? -1 : 1) : key === "ArrowLeft" ? (reversed ? 1 : -1) : 0))
+
+export fn createSelection(ref value: string[] | undefined, ref defaults: string[] | undefined, ref multiple: boolean, ref allowEmpty: boolean, ref orientation: Orientation, ref wrap: boolean, ref activation: Activation | undefined, change: (next: string[]) => void, ref duplicate?: boolean, ref enabledKeys?: string[]) {
+  locale = use i18n
+  source selected: string[] = value ?? peek(defaults) ?? []
+  source items: Entry[] := []
+  source previous: string | undefined := undefined
+  source inside := false
+  hasPrevious = items.some(item => item.key === previous && !item.disabled)
+  focused = activation && (!inside || !hasPrevious) ? selected[0] : hasPrevious ? previous : undefined
+  selectedElement = items.find(item => item.key === selected[0])?.element
+  source anchor: string | undefined := undefined
+  source cursor: string | undefined := undefined
+
+  action register(key: string, element: HTMLElement, disabled: boolean) {
+    items := old => [...old, { key, element, disabled }]
+  }
+  action remove(element: HTMLElement) {
+    items := old => old.filter(item => item.element !== element)
+  }
+  action update(next: string[]) {
+    if (allowEmpty || next.length > 0) {
+      if (duplicate || selected.length !== next.length || !next.every(k => selected.includes(k))) {
+        if (value === undefined) { selected := next }
+        change(next)
+      }
+    }
+  }
+  // Tabs select the first enabled trigger when no valid selection remains.
+  // If all are disabled, still display one tab panel.
+  effect (items, value, activation) {
+    let chosen = peek(selected)
+    if ($2 && $0.length && !$0.some(item => chosen.includes(item.key))) {
+      let available = ordered($0)
+      let first = available[0] ?? $0.find(item => !item.disabled) ?? $0[0]
+      update([first.key])
+    }
+  }
+  action choose(key: string, shift: boolean) {
+    if (multiple && shift) {
+      let keys = enabledKeys ?? ordered(items).map(item => item.key)
+      let start = anchor ?? key
+      let old = range(keys, start, cursor ?? key)
+      let added = range(keys, start, key)
+      let keep = selected.filter(k => !old.includes(k) && !added.includes(k))
+      anchor := start
+      cursor := key
+      update([...keep, ...added])
+    } else {
+      if (selected.includes(key)) {
+        if (activation || (!multiple && !allowEmpty && duplicate)) { change([key]) }
+        else { update(selected.filter(k => k !== key)) }
+      } else {
+        anchor := key
+        cursor := key
+        update(multiple ? [...selected, key] : [key])
+      }
+    }
+  }
+  action replace(next: string[]) {
+    anchor := next[0]
+    cursor := next[0]
+    update(next)
+  }
+  action onFocus(key: string) { previous := key; inside := true }
+  action onFocusOut(e: FocusEvent) { if (leftCollection(e)) { inside := false } }
+  action onFocusIn(e: FocusEvent) {
+    if (e.target === e.currentTarget) {
+      let all = ordered(items)
+      let backwards = enteredBackwards(e)
+      let picked = all.filter(item => selected.includes(item.key))
+      let preferred = picked.length ? picked : all
+      let item = all.find(x => x.key === focused) ?? preferred[backwards ? preferred.length - 1 : 0]
+      if (item) { focus(item.element) }
+    }
+  }
+  action onKeyDown(e: KeyboardEvent) {
+    let key = e.key
+    let all = ordered(items)
+    let direction = step(key, orientation, locale ? locale.direction() === "rtl" : rtl(e))
+    if (key === "Escape" && !e.defaultPrevented) {
+      e.preventDefault()
+      if (allowEmpty) { update([]) }
+    } else if (multiple && key === "a" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      update(all.map(item => item.key))
+    } else if (key === "Tab" && e.altKey) {
+      e.preventDefault()
+    } else if (direction || key === "Home" || key === "End") {
+      e.preventDefault()
+      let count = all.length
+      let index = all.findIndex(item => focused === undefined ? item.element === e.target : item.key === focused)
+      let next = key === "Home" ? 0 : key === "End" ? count - 1 : index + direction
+      let item = all[wrap && count > 0 ? (next + count) % count : next]
+      if (item) {
+        focus(item.element)
+        if (activation === "automatic" && ((!e.ctrlKey && !e.metaKey) || !direction)) { choose(item.key, false) }
+        else if (multiple && e.shiftKey && (direction || e.ctrlKey || e.metaKey)) { choose(item.key, true) }
+      }
+    }
+  }
+  { selected, focused, selectedElement, activation, register, remove, choose, replace, onFocus, onKeyDown, onFocusIn, onFocusOut }
+}
+
+// Shared press, keyboard and roving-focus behavior from createSelectableItem.
+// Accordion waits for the click. ToggleGroup selects on primary mouse down.
+type ItemHandlers = Pick<import("@solidjs/web").JSX.HTMLAttributes<HTMLElement>,
+  "ref" | "onFocus" | "onPointerDown" | "onClick" | "onKeyDown" | "onMouseDown">
+
+export fn createSelectableItem(ref list: Selection, ref key: string, ref disabled: boolean, ref handlers: ItemHandlers, pressUp: boolean) {
+  source element: HTMLElement | undefined := undefined
+  source pointer := ""
+  effect (element, key, disabled) {
+    if ($0) {
+      list.register($1, $0, $2)
+      return () => { list.remove($0) }
+    }
+  }
+  action attach(el: HTMLElement) { element := el; setRef(handlers.ref, el) }
+  action keyDown(e: KeyboardEvent) {
+    let activate = e.key === "Enter" || e.key === " "
+    if (activate) { e.preventDefault() }
+    callHandler(e, handlers.onKeyDown)
+    if (activate && !disabled) { list.choose(key, e.shiftKey) }
+  }
+  action down(e: PointerEvent) {
+    callHandler(e, handlers.onPointerDown)
+    if (!disabled) {
+      pointer := e.pointerType
+      if (!pressUp && e.pointerType === "mouse" && e.button === 0) { list.choose(key, e.shiftKey) }
+    }
+  }
+  action click(e: MouseEvent) {
+    callHandler(e, handlers.onClick)
+    if (!disabled && (pressUp || pointer !== "mouse")) { list.choose(key, e.shiftKey) }
+    if (list.activation) { webkitFocus(e) }
+    pointer := ""
+  }
+  action mouse(e: MouseEvent) {
+    callHandler(e, handlers.onMouseDown)
+    if (disabled) { e.preventDefault() }
+  }
+  action enter(e: FocusEvent) {
+    callHandler(e, handlers.onFocus)
+    if (!disabled && e.target === element) { list.onFocus(key) }
+  }
+  { ref: attach, onPointerDown: down, onClick: click, onKeyDown: keyDown, onMouseDown: mouse, onFocus: enter }
+}

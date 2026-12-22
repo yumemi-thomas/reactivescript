@@ -1,0 +1,74 @@
+========================================
+Cleanup result on a function and method
+========================================
+
+export fn start(run: handler () => void): cleanup () => void
+export fn allocate(): cleanup VoidFunction instantiates
+export type Bus = { on(): cleanup () => void }
+
+---
+
+(program
+  (export_statement
+    (fn_signature
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (callback_type
+              (function_type
+                (formal_parameters)
+                (predefined_type))))))
+      (type_annotation
+        (cleanup_type
+          (function_type
+            (formal_parameters)
+            (predefined_type))))))
+  (export_statement
+    (fn_signature
+      (identifier)
+      (formal_parameters)
+      (type_annotation
+        (cleanup_type
+          (type_identifier)))
+      (row_word)))
+  (export_statement
+    (type_alias_declaration
+      (type_identifier)
+      (object_type
+        (method_signature
+          (property_identifier)
+          (formal_parameters)
+          (type_annotation
+            (cleanup_type
+              (function_type
+                (formal_parameters)
+                (predefined_type)))))))))
+
+========================================
+Array of host import types
+========================================
+
+export pure fn grouped(rows: import("./host.js").Row[]): void instantiates
+
+---
+
+(program
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (array_type
+              (import_type
+                (import)
+                (string
+                  (string_fragment))
+                (type_identifier))))))
+      (type_annotation
+        (predefined_type))
+      (row_word))))

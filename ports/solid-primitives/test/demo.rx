@@ -1,0 +1,165 @@
+import { createQueue } from "@rx-ports/solid-primitives/queue"
+import { arrayMove } from "@rx-ports/solid-primitives/drag-drop"
+import { createForm } from "@rx-ports/solid-primitives/form"
+import { getOppositePlacement } from "@rx-ports/solid-primitives/floating"
+import { createFullscreen } from "@rx-ports/solid-primitives/fullscreen"
+import { createPageLeaveBlocker, usePageVisibility } from "@rx-ports/solid-primitives/page-utilities"
+import { isBlink, isWebKit } from "@rx-ports/solid-primitives/platform"
+import { createScriptLoader } from "@rx-ports/solid-primitives/script-loader"
+import { createTween } from "@rx-ports/solid-primitives/tween"
+import { createIdleTimer } from "@rx-ports/solid-primitives/idle"
+import { createEventProps } from "@rx-ports/solid-primitives/event-props"
+import { combineProps } from "@rx-ports/solid-primitives/props"
+import { createAggregated } from "@rx-ports/solid-primitives/async"
+import { promiseTimeout } from "@rx-ports/solid-primitives/promise"
+import { createLazyMemo } from "@rx-ports/solid-primitives/memo"
+import { createDebounced } from "@rx-ports/solid-primitives/scheduled"
+import { createEventStack } from "@rx-ports/solid-primitives/event-bus"
+import { createMap } from "@rx-ports/solid-primitives/map"
+import { frequencyToPattern } from "@rx-ports/solid-primitives/vibrate"
+import { add as sum } from "@rx-ports/solid-primitives/signal-builders"
+import { createSingletonRoot, createRootPool, createBranch } from "@rx-ports/solid-primitives/rootless"
+import { createPausableTimer, createIntervalCounter } from "@rx-ports/solid-primitives/timer"
+import { createKeyDown, createShortcut, useKeyDownList, useKeyDownSequence } from "@rx-ports/solid-primitives/keyboard"
+import { FormControlContext, createFormControl } from "@rx-ports/solid-primitives/a11y"
+import { createFormControlInput, useFormControl } from "@rx-ports/solid-primitives/form"
+import { createUndoHistory } from "@rx-ports/solid-primitives/history"
+import { createBreakpoints, createMediaQuery } from "@rx-ports/solid-primitives/media"
+import { createRovingScope } from "@rx-ports/solid-primitives/focus"
+import { createElementSize, createWindowSize } from "@rx-ports/solid-primitives/resize-observer"
+import { createPresence } from "@rx-ports/solid-primitives/presence"
+import { createPersisted, makeObjectStorage } from "@rx-ports/solid-primitives/storage"
+import { createPagination, createSegment } from "@rx-ports/solid-primitives/pagination"
+import { createSorted } from "@rx-ports/solid-primitives/sortable"
+import { Key } from "@rx-ports/solid-primitives/keyed"
+import { RangeProp } from "@rx-ports/solid-primitives/controlled-props"
+
+shared = createSingletonRoot(() => 30)
+pooled = createRootPool<number, string>((read: () => number) => str(read()))
+
+fn snapshot(n: number, restore: (v: number) => void) => () => restore(n)
+
+component Field() {
+  info = createFormControlInput({ "aria-label": "Email" })
+  ctx = useFormControl()
+  <input id={info.fieldProps.id()} aria-label={info.fieldProps.ariaLabel()} />
+  <p id="registered">{ctx.fieldId() ?? "none"}</p>
+}
+
+component Toolkit() {
+  source menu: HTMLDivElement | undefined := undefined
+  source shown := true
+  action attach(element: HTMLDivElement) { menu := element }
+  scope = createRovingScope(() => menu, { selector: "button", orientation: "horizontal" })
+  size = createElementSize(() => menu)
+  viewport = createWindowSize()
+  presence = createPresence(() => shown, { transitionDuration: 0 })
+  store = makeObjectStorage({})
+  level = createPersisted<number>("volume", 2, peek(store))
+  action adjust(value: number) { level.set(value) }
+  pager = createPagination({ pages: 2 })
+  sorted = createSorted(() => [level.value, 1, 8, 3])
+  segment = createSegment(() => sorted, 2, () => pager[1]())
+  <RangeProp name="volume" value={() => level.value} setValue={adjust} />
+  <p id="volume">{level.value}</p>
+  <div id="toolbar" ref={attach} style="width: 245px">
+    <button id="next" onClick={() => { pager[2](2) }}>Next</button>
+    <button id="toggle" onClick={() => { shown := !shown }}>Toggle</button>
+  </div>
+  <p id="measured">{size.width}</p>
+  <p id="viewport">{viewport.width}</p>
+  {if presence.isMounted() {
+    <div id="segment">
+      <Key each={segment} by={(item: number) => item}>
+        {view (value, index) {
+          <b>{index()}-{value()}</b>
+        }}
+      </Key>
+    </div>
+  }}
+}
+
+export default component Demo() {
+  source hits := 0
+  action add() { hits := n => n + 1 }
+  action restore(n: number) { hits := n }
+  changes = createUndoHistory(() => snapshot(hits, restore))
+  layout = createBreakpoints({ phone: "480px", desktop: "1000px" })
+  narrow = createMediaQuery("(max-width: 480px)")
+  timer = createPausableTimer(add, 120, { autoStart: false })
+  ticks = createIntervalCounter(100)
+  escape = createKeyDown("Escape", add)
+  chord = createShortcut(["Control", "k"], add)
+  keys = useKeyDownList()
+  sequence = useKeyDownSequence()
+  form = createFormControl({ id: () => hits === 0 ? "address" : "contact" })
+  answer = shared()
+  branch = createBranch(() => 4, ...[null, null])
+  cycle = frequencyToPattern(branch, 0.25)
+  period = sum(...[() => cycle[0], () => cycle[1]])
+  row = pooled(12)
+  backlog = createQueue<number>([1, 2])
+  reversed = arrayMove(backlog.queue(), 0, 1)
+  address = createForm({ fields: { zip: { initial: 100 } } })
+  action advance() {
+    backlog.remove()
+    backlog.add(3)
+    address.setValues({ zip: 200 })
+  }
+  scores = createMap<string, number>([["level", 0]])
+  recent = createEventStack<number>({ length: 2 })
+  doubled = createLazyMemo(() => (scores.get("level") ?? 0) * 2)
+  delayed = createDebounced(() => doubled, 10)
+  idle = createIdleTimer({ events: ["pointermove"], idleTimeout: 25, promptTimeout: 50, startManually: true })
+  pair = createEventProps("pointerdown")
+  combined = combineProps({ class: "base", title: "before" }, { class: "ready", title: "after" })
+  totals = createAggregated(() => [scores.get("level") ?? 0])
+  smoothed = createTween(() => doubled, { duration: 80 })
+  pageVisible = usePageVisibility()
+  guard = createPageLeaveBlocker(() => doubled > 0)
+  dataScript = createScriptLoader({ src: () => str(doubled), type: "application/json", id: "rx-data" })
+  source panel: HTMLDivElement | undefined := undefined
+  action registerPanel(element: HTMLDivElement) { panel := element }
+  displayMode = createFullscreen(() => panel)
+  action expandPanel() {
+    try { await displayMode.enter({ navigationUI: "hide" }) } catch (e: Error) { log(e) }
+  }
+  source engine := "unknown"
+  action detect() { engine := isBlink ? "blink" : isWebKit ? "webkit" : "other" }
+  source completed := false
+  action waitOnce() {
+    try { await promiseTimeout(5) completed := true } catch (e: Error) { completed := false }
+  }
+  action score() {
+    scores.set("level", (scores.get("level") ?? 0) + 1)
+    recent.emit(scores.get("level") ?? 0)
+  }
+  provide FormControlContext = form
+  <button id="start" onClick={() => { timer.start() }}>Start</button>
+  <button id="pause" onClick={() => { timer.pause() }}>Pause</button>
+  <button id="resume" onClick={() => { timer.resume() }}>Resume</button>
+  <button id="undo" onClick={() => { changes.undo() }}>Undo</button>
+  <button id="redo" onClick={() => { changes.redo() }}>Redo</button>
+  <p id="layout">{narrow ? "narrow" : layout.key ?? "empty"}</p>
+  <p id="hits">{hits}</p>
+  <p id="state">{timer.isActive() ? "running" : timer.isPaused() ? "paused" : "idle"}</p>
+  <p id="keys">{keys.join("/")}</p>
+  <p id="history">{sequence.length}</p>
+  <p id="ticks">{ticks}</p>
+  <Field />
+  <button id="advance" onClick={advance}>{reversed.join(",")}/{address.values().zip}/{getOppositePlacement("left-start")}</button>
+  <p id="cycle">{cycle[0]} {cycle[1]} {period}</p>
+  <p id="roots">{answer} {row}</p>
+  <button id="score" onClick={score}>{scores.get("level")}/{recent.value().join(",")}</button>
+  <div id="panel" ref={registerPanel}>{displayMode.isActive() ? "full" : "normal"}</div>
+  <button id="expand" onClick={expandPanel}>Expand</button>
+  <button id="engine" onClick={detect}>{engine}</button>
+  <p id="visible">{pageVisible ? "visible" : "hidden"}</p>
+  <p id="smoothed">{smoothed}</p>
+  <p id="delay">{doubled}/{delayed}</p>
+  <button id="activity" title={combined.title} onPointerDown={pair[1].onpointerdown}>{pair[0].pointerdown?.type ?? "none"}</button>
+  <button id="watch" onClick={() => { idle.start() }}>{idle.isIdle() ? "idle" : idle.isPrompted() ? "prompt" : "active"}</button>
+  <button id="wait" onClick={waitOnce}>{completed ? "done" : "waiting"}</button>
+  <p id="totals">{str(totals)}</p>
+  <Toolkit />
+}

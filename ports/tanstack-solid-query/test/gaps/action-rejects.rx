@@ -1,0 +1,17 @@
+// G7 fixed: `rejects(Error)` hands the failure to the promise the call
+// answers; `go` awaits it and catches. useMutation's `run` does the same.
+import { fetchIt } from "./api.js"
+export default component App() {
+  source last := ""
+  action run(v: number) rejects(Error) {
+    try {
+      let r = await fetchIt(v)
+      last := r
+    } catch (e) {
+      last := "failed"
+      throw e
+    }
+  }
+  action go() { try { await run(1) } catch (e) { last := `caught ${e.message}` } }
+  <button onClick={() => { go() }}>{last}</button>
+}

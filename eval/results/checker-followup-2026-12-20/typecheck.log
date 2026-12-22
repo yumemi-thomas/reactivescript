@@ -1,0 +1,4 @@
+
+> typecheck
+> tsrs -p tsconfig.src.json
+

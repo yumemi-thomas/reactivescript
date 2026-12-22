@@ -1,0 +1,79 @@
+// Adapted from packages/solid/src/token-input.tsx.
+import { tokenInput, makeTokenInputController, sdkDefaultCodec, sdkFromText, sdkToLabel, sdkToText, sdkRenderStaticHtml } from "./core.js"
+import { Slot, elementProps, Owner, childrenView, apiOf } from "./host.js"
+import { TokenPortal, prepareEditor, editorHTML, tokenHosts } from "./list-host.js"
+import { nearestField, joined } from "./field.rx"
+import type { Native } from "./part.rx"
+import { usePrimitive, usePart, Inline, TextareaElement } from "./part.rx"
+import type { TokenInputProps, TokenEditorView, TokenView, TokenRemoveView, TokenHost } from "./parts.js"
+
+context root: Owner
+context tokenId: string
+export context editorOwner: Owner | null = null
+export defaultCodec = sdkDefaultCodec
+export fromText = sdkFromText
+export toLabel = sdkToLabel
+export toText = sdkToText
+export fn createTokenInputController() {
+  controller = makeTokenInputController()
+  controller
+}
+
+export component TokenInput(props: TokenInputProps) {
+  { children, renderToken, ...options } = props
+  field = use nearestField
+  input = usePrimitive(tokenInput, { ...options, name: props.name ?? field?.name, disabled: props.disabled || field?.disabled })
+  owner = prepareEditor(peek input, peek(!!renderToken))
+  effect (owner, !!renderToken) { apiOf($0).internal.setCustom($1) }
+  provide root = owner
+  provide editorOwner = owner
+  hidden = usePart(owner, "form-input", {}, {})
+  {children}
+  {if hidden.attrs.name { <TextareaElement slot={hidden} /> }}
+  {if renderToken != undefined { <Tokens renderToken={renderToken} /> }}
+}
+
+component Tokens(props: { renderToken: NonNullable<TokenInputProps["renderToken"]> }) {
+  owner = use root
+  source hosts: TokenHost[] := []
+  effect (owner) { return tokenHosts($0, (next: TokenHost[]) => { hosts := next }) }
+  entries key id = hosts
+  {for entry in entries {
+    provide tokenId = entry.id
+    <TokenPortal mount={entry.host}>{props.renderToken(entry.token)}</TokenPortal>
+  }}
+}
+
+export component TokenInputEditor(props: TokenEditorView) {
+  { placeholder, ...rest } = props
+  owner = use root
+  html = sdkRenderStaticHtml(editorHTML(owner))
+  item = usePart(owner, "editor", { placeholder }, { ...rest, innerHTML: html })
+  field = use nearestField
+  {if field != null {
+    control = joined(field, item, "authorId")
+    <Editor slot={control} />
+  } else {
+    <Editor slot={item} />
+  }}
+}
+
+// The editor owns its DOM after mount. Supplying even an empty children
+// expression would override the static token HTML in Solid's SSR spread.
+component Editor(props: { slot: Slot }) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined { {render(element, state)} } else { <div {...element} /> }}
+}
+
+export component TokenInputToken(props: Native<TokenView>) {
+  id = use tokenId
+  item = usePart(use root, "token", { id, token: id }, props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TokenInputTokenRemove(props: Native<TokenRemoveView>) {
+  id = use tokenId
+  item = usePart(use root, "token-remove", { id, token: id }, props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}

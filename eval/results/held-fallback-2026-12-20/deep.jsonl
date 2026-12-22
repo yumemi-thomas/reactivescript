@@ -1,0 +1,16 @@
+{"case": "prev", "n": 128, "d": 2, "version": "base", "wall": 0.02, "cpu": 0.01, "rss": 15.42, "instructions": 149157560, "sha": "e5cacaac9d291d2c", "diagnostics": [["ANALYSIS_TOO_DEEP", 130]]}
+{"case": "prev", "n": 128, "d": 2, "version": "refBase", "wall": 0.33, "cpu": 0.38, "rss": 134.05, "instructions": 2828118645, "sha": "a53b895d0e0e47d7", "diagnostics": [["ANALYSIS_TOO_DEEP", 130]]}
+{"case": "path", "n": 128, "d": 2, "version": "base", "wall": 0.02, "cpu": 0.01, "rss": 14.16, "instructions": 148600629, "sha": "59d337764f84b96e", "diagnostics": [["ANALYSIS_TOO_DEEP", 130]]}
+{"case": "path", "n": 128, "d": 2, "version": "refBase", "wall": 0.24, "cpu": 0.38, "rss": 134.12, "instructions": 2838329354, "sha": "a53b895d0e0e47d7", "diagnostics": [["ANALYSIS_TOO_DEEP", 130]]}
+{"case": "nested", "n": 128, "d": 2, "version": "base", "wall": 0.01, "cpu": 0.01, "rss": 14.06, "instructions": 147544867, "sha": "fea71ac5f12809f9", "diagnostics": [["ANALYSIS_TOO_DEEP", 130]]}
+{"case": "nested", "n": 128, "d": 2, "version": "refBase", "wall": 0.27, "cpu": 0.38, "rss": 132.53, "instructions": 2842733206, "sha": "a53b895d0e0e47d7", "diagnostics": [["ANALYSIS_TOO_DEEP", 130]]}
+{"case": "control", "n": 128, "d": 2, "version": "base", "wall": 0.02, "cpu": 0.01, "rss": 14.98, "instructions": 149670959, "sha": "b5bb53b98aa6da63", "diagnostics": [["ANALYSIS_TOO_DEEP", 130]]}
+{"case": "control", "n": 128, "d": 2, "version": "refBase", "wall": 0.24, "cpu": 0.37, "rss": 134.91, "instructions": 2807757221, "sha": "a53b895d0e0e47d7", "diagnostics": [["ANALYSIS_TOO_DEEP", 130]]}
+{"case": "prev", "n": 129, "d": 2, "version": "base", "wall": 0.01, "cpu": 0.01, "rss": 14.05, "instructions": 149795174, "sha": "cfdaded95e9a497a", "diagnostics": [["ANALYSIS_TOO_DEEP", 259]]}
+{"case": "prev", "n": 129, "d": 2, "version": "refBase", "wall": 0.27, "cpu": 0.36, "rss": 134.56, "instructions": 2857893575, "sha": "2d34bade4147a999", "diagnostics": [["ANALYSIS_TOO_DEEP", 259]]}
+{"case": "path", "n": 129, "d": 2, "version": "base", "wall": 0.01, "cpu": 0.01, "rss": 15.33, "instructions": 150995527, "sha": "3bb9e13f568ca981", "diagnostics": [["ANALYSIS_TOO_DEEP", 259]]}
+{"case": "path", "n": 129, "d": 2, "version": "refBase", "wall": 0.23, "cpu": 0.35, "rss": 133.69, "instructions": 2841942009, "sha": "2d34bade4147a999", "diagnostics": [["ANALYSIS_TOO_DEEP", 259]]}
+{"case": "nested", "n": 129, "d": 2, "version": "base", "wall": 0.01, "cpu": 0.01, "rss": 13.95, "instructions": 149078197, "sha": "842c2e97fcc16df8", "diagnostics": [["ANALYSIS_TOO_DEEP", 259]]}
+{"case": "nested", "n": 129, "d": 2, "version": "refBase", "wall": 0.27, "cpu": 0.37, "rss": 133.39, "instructions": 2861941024, "sha": "2d34bade4147a999", "diagnostics": [["ANALYSIS_TOO_DEEP", 259]]}
+{"case": "control", "n": 129, "d": 2, "version": "base", "wall": 0.01, "cpu": 0.01, "rss": 15.14, "instructions": 151663580, "sha": "ac98e714559d2e06", "diagnostics": [["ANALYSIS_TOO_DEEP", 259]]}
+{"case": "control", "n": 129, "d": 2, "version": "refBase", "wall": 0.29, "cpu": 0.37, "rss": 133.88, "instructions": 2856022621, "sha": "2d34bade4147a999", "diagnostics": [["ANALYSIS_TOO_DEEP", 259]]}

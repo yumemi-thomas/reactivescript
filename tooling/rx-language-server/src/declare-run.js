@@ -8,6 +8,12 @@
 //   - a compound part (`Dialog.Trigger`, MO-11q) that throws rendered alone but renders inside its object's root (the
 //     object itself, or its `Root`) reads a context that root provides.
 // What running cannot settle keeps its TODO.
+// Evidence (src/evidence.js, what reading the package's code showed) is checked the same way: a row that `uses(x)` from
+// evidence should throw rendered or called alone (a hook that needs arguments is given placeholders) and run under a
+// provider of `x` (the exported context with a placeholder value, or the component the evidence says provides it); a
+// component whose evidence says it provides `x` gets `provides(x)` only once a reader of `x` runs under it. Each claim is
+// reported confirmed, not confirmed (it ran with no provider: the row keeps the stricter word, and the note says so) or not
+// settled (it needs a browser, or no provider could be built). One run that passes proves no absence of a need.
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
@@ -95,7 +101,16 @@ async function runRows(draft, spec, from, opts = {}) {
   const lines = draft.split("\n");
   const hooks = [];
   // a hook every parameter of which is optional (`useQueryClient(client?: …)`) runs with none
-  const bare = l => { const m = /^export (?:pure )?fn (use[A-Z]\w*)\(([^)]*)\)/.exec(l); return m && (!m[2].trim() || m[2].split(",").every(q => /^\s*(ref\s+)?[\w$]+\?/.test(q))) ? m[1] : null; };
+  // (an overlay row, `(...)`, leaves its parameters to TypeScript: the module's types say how few it takes, opts.arity)
+  const bare = l => {
+    const m = /^export (?:pure )?fn (use[A-Z]\w*)\(([^)]*)\)/.exec(l);
+    if (!m) return null;
+    if (opts.arity?.has(m[1])) return opts.arity.get(m[1]) === 0 ? m[1] : null;
+    return !m[2].trim() || m[2].split(",").every(q => /^\s*(ref\s+)?[\w$]+\?/.test(q)) ? m[1] : null;
+  };
+  const words = l => new Set([...l.matchAll(/\b(uses|provides)\(([^)]*)\)/g)].flatMap(m => m[2].split(",").map(x => `${m[1]}(${x.trim()})`)));
+  const withWord = (l, w) => words(l).has(w) ? l : `${l.replace(/ instantiates$/, "")} ${w}`;
+  const todoNames = (l, re) => { const m = new RegExp(`^\\/\\/ TODO ([\\w.]+(?:, [\\w.]+)*): ${re}`).exec(l); return m ? m[1].split(", ") : null; };
   lines.forEach((l, i) => { const n = bare(l); if (n && typeof mod[n] === "function") hooks.push({ name: n, i }); });
   const contexts = Object.entries(mod).filter(([, v]) => v && typeof v === "function" && "id" in v && "defaultValue" in v);   // Solid 2's createContext
   // the name of a context the module does not export: `--context <name>`, else what its hooks call it (`useDialogContext`
@@ -108,6 +123,7 @@ async function runRows(draft, spec, from, opts = {}) {
   const unsettled = new Set();
   const envOnly = new Map();   // hook → what it threw for want of a browser
   for (const h of hooks) {
+    if (/\buses\(/.test(lines[h.i])) continue;   // evidence named its context: checked below
     if (runs(mod[h.name])) continue;
     if (environmental(lastThrow)) { envOnly.set(h.name, String(lastThrow?.message ?? lastThrow).slice(0, 60)); continue; }
     const by = contexts.find(([, C]) => runs(mod[h.name], kids => s.createComponent(C, { value: ANY, get children() { return kids(); } })));
@@ -148,33 +164,82 @@ async function runRows(draft, spec, from, opts = {}) {
     for (const [p, c] of [...partNeeds]) if (fnOf(p) === v) partNeeds.set(name, c);
     for (const [r, cs] of [...rootGives]) if (fnOf(r) === v) rootGives.set(name, cs);
   }
+  // evidence: each row that uses(x) from what the code showed, alone and under a provider of x
+  const confirmedProvides = new Map();   // component row → contexts a run confirmed it provides
+  const checked = { confirmed: 0, unconfirmed: 0, unsettled: 0 };
+  const verdicts = [];
+  const exportedCtx = name => contexts.find(([n]) => ident(n.replace(/Context$/, "")) === name)?.[1];
+  const providerTodo = new Map();   // context → component rows whose evidence says they provide it
+  lines.forEach((l, i) => {
+    const m = /^\/\/ TODO ([\w.]+(?:, [\w.]+)*): evidence: renders \w+ with a value around its children .*add provides\((\w+)\)/.exec(l);
+    if (m) for (const n of m[1].split(", ")) providerTodo.set(m[2], [...providerTodo.get(m[2]) ?? [], n]);
+  });
+  // placeholders for the arguments it requires, none for optional ones (an optional client argument skips the read)
+  const placeholders = (f, name) => Array.from({ length: opts.arity?.get(name) ?? f.length }, () => ANY);
+  const readers = [];   // { name, ctx, render } for every row that uses(x)
+  for (const l of lines) {
+    const m = /^export (?:pure )?(fn|component) ([\w.]+)\(.*\buses\((\w+)\)/.exec(l);
+    if (!m) continue;
+    const f = fnOf(m[2]);
+    if (typeof f !== "function") continue;
+    readers.push({ name: m[2], ctx: m[3], call: m[1] === "fn" ? () => f(...placeholders(f, m[2])) : null, comp: m[1] === "component" ? f : null });
+  }
+  const tryUnder = (r, wrap) => r.call ? runs(r.call, wrap) : runs(() => s.createComponent(r.comp, {}), wrap);
+  const providersOf = ctx => {
+    const out = [];
+    const C = exportedCtx(ctx);
+    if (C) out.push([`its exported context`, kids => s.createComponent(C, { value: ANY, get children() { return kids(); } })]);
+    for (const n of providerTodo.get(ctx) ?? []) { const P = fnOf(n); if (typeof P === "function") out.push([n, kids => s.createComponent(P, new Proxy({}, { get: (_, k) => k === "children" ? kids() : typeof k === "symbol" ? undefined : undefined, has: () => true }))]); }
+    return out;
+  };
+  for (const r of readers) {
+    const alone = tryUnder(r);
+    const env = !alone && environmental(lastThrow);
+    if (alone) { checked.unconfirmed++; verdicts.push(`${r.name}: not confirmed: it ran with no provider of ${r.ctx} (a read inside a computation may surface only when that is read, or the read is optional); the row keeps uses(${r.ctx}), which only refuses more`); continue; }
+    if (env) { checked.unsettled++; verdicts.push(`${r.name}: not settled (it needs a browser: ${String(lastThrow?.message ?? lastThrow).slice(0, 50)})`); continue; }
+    const under = providersOf(r.ctx).filter(([, wrap]) => tryUnder(r, wrap));
+    if (!under.length) { checked.unsettled++; verdicts.push(`${r.name}: throws with no provider, as the evidence said; no provider of ${r.ctx} it could build let it run`); continue; }
+    checked.confirmed++;
+    for (const [n] of under) if (n !== "its exported context") confirmedProvides.set(n, new Set([...confirmedProvides.get(n) ?? [], r.ctx]));
+  }
+  for (const [n, cs] of confirmedProvides) verdicts.push(`${n}: provides(${[...cs].join(", ")}) confirmed: a reader the evidence found ran under it`);
   const out = [];
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    const todo = /^\/\/ TODO (\w+): which context does this hook read\?/.exec(l);
+    const tn = todoNames(l, "which context does this hook read\\?");
+    const todo = tn && tn.length === 1 ? [l, tn[0]] : null;
     if (todo && needs.has(todo[1])) continue;   // settled below
     if (todo && envOnly.has(todo[1])) { out.push(`// TODO ${todo[1]}: run here it throws for want of a browser (${envOnly.get(todo[1])}): not settled; rx-verify in a browser-like setup, or read its source (MO-12b)`); continue; }
     if (todo && unsettled.has(todo[1])) { out.push(`// TODO ${todo[1]}: run with no provider it throws, and under each of this module's contexts too: does it need arguments, or another module's context? (MO-12b)`); continue; }
     if (todo && hooks.some(h => h.name === todo[1])) { out.push(`// TODO ${todo[1]}: run with no provider, and its result read, it does not throw; if it reads a context only later, add uses(…) (strict: an undeclared need passes the checker)`); continue; }
     if (todo && used.length === 1) { out.push(`// TODO ${todo[1]}: it takes arguments, so it was not run; if it reads ${used[0]} as the hooks run here do, add uses(${used[0]}) (rx-verify confirms it with a probe)`); continue; }
-    const ptodo = /^\/\/ TODO (\w+): does it provide a context to its children\?/.exec(l);
-    if (ptodo && provided.has(ptodo[1])) continue;
+    const pn = todoNames(l, "does it provide a context to its children\\?");
+    if (pn && pn.every(n => provided.has(n))) continue;
+    const en = todoNames(l, "evidence: renders \\w+ with a value around its children");
+    if (en && en.every(n => confirmedProvides.has(n) || provided.has(n) || rootGives.has(n))) continue;   // confirmed: the row says it below
     const hook = bare(l);
-    if (hook && needs.has(hook)) { out.push(`${l.replace(/ instantiates$/, "")} uses(${needs.get(hook)})`); continue; }
+    let row = l;
+    if (hook && needs.has(hook)) row = withWord(row, `uses(${needs.get(hook)})`);
     const comp = /^export component (\w+)\(/.exec(l);
-    if (comp && provided.has(comp[1])) { out.push(`${l} provides(${[...provided.get(comp[1])].join(", ")})`); continue; }
+    if (comp && provided.has(comp[1])) for (const c of provided.get(comp[1])) row = withWord(row, `provides(${c})`);
     const named = /^export component ([\w.]+)\(/.exec(l)?.[1];
-    if (named && rootGives.has(named)) { out.push(`${l} provides(${[...rootGives.get(named)].join(", ")})`); continue; }
-    if (named && partNeeds.has(named)) { out.push(`${l} uses(${partNeeds.get(named)})`); continue; }
-    const ptodo2 = /^\/\/ TODO ([\w.]+): its parts likely read a context it provides/.exec(l);
-    if (ptodo2 && rootGives.has(ptodo2[1])) continue;
-    out.push(l);
+    if (named && rootGives.has(named)) for (const c of rootGives.get(named)) row = withWord(row, `provides(${c})`);
+    if (named && partNeeds.has(named)) row = withWord(row, `uses(${partNeeds.get(named)})`);
+    if (named && confirmedProvides.has(named)) for (const c of confirmedProvides.get(named)) row = withWord(row, `provides(${c})`);
+    const p2 = todoNames(l, "its parts likely read a context it provides");
+    if (p2 && p2.every(n => rootGives.has(n) || confirmedProvides.has(n))) continue;
+    out.push(row);
   }
-  const ctxLines = used.map(c => `export context ${c}   // drafted by running: ${[...needs.values()].includes(c) ? "hooks that throw with no provider read it" : "compound parts that throw outside their root read it"}`);
+  const declaredCtx = new Set(lines.flatMap(l => { const m = /^export context (\w+)/.exec(l); return m ? [m[1]] : []; }));
+  const ctxLines = used.filter(c => !declaredCtx.has(c)).map(c => `export context ${c}   // drafted by running: ${[...needs.values()].includes(c) ? "hooks that throw with no provider read it" : "compound parts that throw outside their root read it"}`);
   const at = out.findIndex(l => !l.startsWith("//"));
   const merged = at < 0 ? [...out, ...ctxLines] : [...out.slice(0, at), ...ctxLines, ...out.slice(at)];
+  // the header's count of open decisions, recounted: running settled some
+  const open = merged.filter(l => /^\/\/ TODO\b/.test(l)).length;
+  for (let i = 0; i < merged.length; i++) if (/^\/\/ \d+ open decisions?, each a `\/\/ TODO` line/.test(merged[i])) merged[i] = merged[i].replace(/^\/\/ \d+ open decisions?/, `// ${open} open decision${open === 1 ? "" : "s"}`);
   const text = merged.join("\n").replace(/\n\/\/ TODO: the module's contexts \([^)]*\):[^\n]*/, used.length ? "" : "$&");
-  return { draft: text, notes: [`ran ${hooks.length} hook${hooks.length === 1 ? "" : "s"}: ${needs.size} read a context${provided.size ? `; ${[...provided.keys()].join(", ")} provide${provided.size === 1 ? "s" : ""} it` : ""}${partNeeds.size ? `; ${partNeeds.size} compound part${partNeeds.size === 1 ? "" : "s"} read${partNeeds.size === 1 ? "s" : ""} ${[...rootGives.keys()].join(", ")}'s context` : ""}`] };
+  const evidenceNote = readers.length || confirmedProvides.size ? [`evidence checked by running: ${checked.confirmed} confirmed, ${checked.unconfirmed} not confirmed, ${checked.unsettled} not settled${confirmedProvides.size ? `; provides confirmed for ${[...confirmedProvides.keys()].join(", ")}` : ""}`, ...verdicts.map(v => `  ${v}`)] : [];
+  return { checked, confirmedProvides: [...confirmedProvides].map(([n, cs]) => [n, [...cs]]), draft: text, notes: [...evidenceNote, `ran ${hooks.length} hook${hooks.length === 1 ? "" : "s"}: ${needs.size} read a context${provided.size ? `; ${[...provided.keys()].join(", ")} provide${provided.size === 1 ? "s" : ""} it` : ""}${partNeeds.size ? `; ${partNeeds.size} compound part${partNeeds.size === 1 ? "" : "s"} read${partNeeds.size === 1 ? "s" : ""} ${[...rootGives.keys()].join(", ")}'s context` : ""}`] };
 }
 
 module.exports = { runRows, resolveModule, compileJsx };

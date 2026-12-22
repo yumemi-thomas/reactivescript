@@ -1,0 +1,58 @@
+import type { MaybeAccessor } from "./utils"
+import { access } from "./utils"
+import { arc, cos, infinite, manual, once, query, radians, sin, start, state } from "./location-platform.js"
+
+export type GeolocationCoord = { latitude: number; longitude: number }
+type Options = MaybeAccessor<PositionOptions>
+type Switch = MaybeAccessor<boolean>
+type Target = MaybeAccessor<GeolocationCoord>
+type RadiusOptions = { enabled?: Switch; watcherOptions?: Options; initialLocation?: GeolocationCoord }
+type DistanceOptions = RadiusOptions & { unit?: "km" | "m" }
+
+fn config(options?: PositionOptions): PositionOptions =>
+  { enableHighAccuracy: false, maximumAge: 0, timeout: infinite, ...options }
+fn seed(coords?: GeolocationCoord) =>
+  coords ? { latitude: coords.latitude, longitude: coords.longitude, accuracy: 0, altitude: null,
+    altitudeAccuracy: null, heading: null, speed: null } : undefined
+export fn makeGeolocation(options?: PositionOptions) {
+  pair = once(config(options))
+  pair
+}
+export fn makeGeolocationWatcher(options?: PositionOptions) {
+  pair = manual(config(options))
+  pair
+}
+export fn createGeolocation(options?: Options, initialLocation?: GeolocationCoord) {
+  pair = query(() => config(access(options)), seed(initialLocation))
+  pair
+}
+fn bind(enabled: Switch, options?: Options, initialLocation?: GeolocationCoord) {
+  position = state(seed(initialLocation))
+  effect (access(enabled) ? config(access(options)) : false) {
+    if ($0) return start(position.write, $0)
+  }
+  position
+}
+export fn createGeolocationWatcher(enabled: Switch, options?: Options, initialLocation?: GeolocationCoord) {
+  position = bind(enabled, options, initialLocation)
+  { location: position.location, error: position.error }
+}
+
+// Haversine distance, using the upstream mean Earth radius in kilometres.
+fn square(x: number): number => x * x
+fn haversine(a: GeolocationCoord, b: GeolocationCoord): number =>
+  square(sin((b.latitude - a.latitude) * radians / 2)) +
+  cos(a.latitude * radians) * cos(b.latitude * radians) * square(sin((b.longitude - a.longitude) * radians / 2))
+fn distance(location: GeolocationCoord, target: GeolocationCoord, metres: boolean): number =>
+  (metres ? 6371000 : 6371) * arc(haversine(location, target))
+export fn createDistance(target: Target, options?: DistanceOptions) {
+  position = bind(options?.enabled ?? true, options?.watcherOptions, options?.initialLocation)
+  current = position.raw()
+  result = current ? distance(current, access(target), options?.unit === "m") : null
+  result
+}
+export fn createWithinRadius(center: Target, radius: MaybeAccessor<number>, options?: RadiusOptions) {
+  metres = createDistance(center, { unit: "m", ...options })
+  result = metres !== null && metres <= access(radius)
+  result
+}

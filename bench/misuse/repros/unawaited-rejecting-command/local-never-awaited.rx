@@ -1,0 +1,15 @@
+// accepted: the promise kept in a local never awaited (the guide lists `let p = save()` as REJECTION_DROPPED for an action)
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  action submit() {
+    try {
+      let p = save("a")
+      note := "saved"
+    } catch (e) {
+      note := e.message
+    }
+  }
+  <button onClick={() => { submit() }}>save</button>
+  <p>{note}</p>
+}

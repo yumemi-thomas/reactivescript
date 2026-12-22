@@ -13,7 +13,10 @@ AC-1…AC-5 (S-store-1…5, S-solid-8/9/15/20/26/32…35/37). Optimistic path wr
 - **ST-1 (Structured vs atomic is the type).** A source or equation whose
   value is an object or array is structured; there is no separate store
   primitive. Atomic lowers to `createSignal`/`createMemo`, structured to
-  `createStore`/`createProjection`.
+  `createStore`/`createProjection`. A function is an atomic value: a `:=`
+  source initialized to one holds it, and since Solid's `createSignal(f)`
+  computes the signal with `f`, the lowering gives it `() => f` (S-store-9;
+  a write of a function applies it, W-6).
 - **ST-2 (Dependencies are per object identity, per key).** A read of `o.k`
   depends on `(o, k)`; a read of a reactive name depends on its root. Reaching
   `o` through `x` tracks every step. A shared object reached through two
@@ -59,11 +62,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
 - **ST-4a.** `x: T[] key k = e` (abstract syntax `x key k = e`; also on a
   source, `source x key k = e`) declares
   that elements of `x` have identity `k`. A new result — an equation's
-  next value, and a value written to a keyed source (`rows := [fresh
-  records]`: lowered as Solid's `reconcile(v, k)` since 2026-11-22; it
-  replaced the store's rows by position before, so a row kept its
-  region only where it kept its index) — is **reconciled** by
-  `k`: rows with the same key keep their object identity and receive
+  next value, a direct replacement or the result of a functional write
+  (`rows := rs => rs.map(r => ({ ...r, done: true }))`) — is **reconciled**
+  by `k`. The updater runs once against the current slot, including earlier
+  writes in the change (W-6). This applies to both kinds of source
+  (`:=` and `=`) and to the displayed values during and after a guess.
+  A surviving key keeps its row region through rollback or confirmation
+  (S-store-keyed-reorder). Rows with the same key keep their object identity and receive
   per-key path updates (their readers run only for changed keys); new keys
   create, missing keys remove; a reorder moves rows (S-store-3). `pending?`
   and `latest` on an element follow the key.
@@ -75,6 +80,12 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   (`filter(rows, …)`) keeps the rows' identity and needs no key of its own;
   an unkeyed `for` over records that are rebuilt on every change (`map`
   into fresh objects) is a diagnostic (`UNSTABLE_LIST_IDENTITY`, bin S).
+  The same diagnostic applies when a row owns local state, an effect or
+  a setup instance and the checker can see that the list may replace its
+  records, including a whole write or a new answer. This covers view and
+  equation rows, including state in a local component mounted in the row.
+  A fixed list, edits confined to record fields and selection of existing
+  elements need no extra key. Scalar items already have value identity.
 - **ST-4c.** Solid: `createProjection(fn, seed, { key })`, `<For keyed>`.
 - **ST-4d (One row per key) — 2026-11-22.** Rows with one key are one row
   to Solid: the second takes the first's region and its state, or is
@@ -90,9 +101,16 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   know, like any key that is computed. Rows that
   come from data (an answer, a write computed at run time) are the
   data's to keep distinct: the key's value is not known before the
-  program runs, so that half is bin R, and neither Solid nor this
-  language's runtime reports it (08 CN-2: a static check does not become
-  a run-time one).
+  program runs, so that half is bin R. Solid does not report it; since
+  2026-12-12 this language's runtime warns it in a development build
+  (Solid's `DEV`): a keyed source's seed and every value written to it, a
+  keyed equation's value and a keyed question's answer are scanned once
+  per change for a key seen twice, and the first is said
+  (`DUPLICATE_KEY (06 ST-4d): rows holds two rows with id 1 …`, a console
+  warning). It changes nothing the program does, and a production build
+  carries no scan (08 CN-2: the static check does not become a run-time
+  one; this is development advice beside it). Found by the
+  pre-application audit (eval/results/pre-application-2026-12-12, B3).
 
 ## ST-5 — A source with a standing question
 
@@ -175,7 +193,11 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   begins when the run suspends or returns (H-10). An action called from a
   handler is launched, not awaited: the handler continues, and the
   handler's own writes are the same instant's change (D-7's same-tick
-  adoption).
+  adoption). The same holds for one launched from an apply block, an
+  `onSettled` or `onFlush` callback, or at mount (2026-12-17): the writes of
+  the run that launched it are its change, and a write made later by
+  anybody else is not, though nothing has written since (S-action-11,
+  S-action-12; Solid joined it, 05 DV-35).
 - **AC-1b (Inferred action).** [ruled 2026-10-28] An arrow function in
   imperative scope, including an element's event handler (02 SC-4), is an
   action when its own statements include `guess x := e` (AC-3),
@@ -193,8 +215,15 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   cleanup (EF-5), which an action's body cannot give, and the next run's
   cleanup could not cancel an action in flight. A server function's body is
   never inferred. A guess in either stays `GUESS_OUTSIDE_HOLD`.
-  Lowers to Solid's `action` exactly as `action { … }` does, nothing added
-  (11). Solid: a TypeScript function's promises are invisible to the
+  A run continues after the defining or calling region leaves. This
+  includes a child action completing a parent's update, a sibling callback,
+  a parent's handler installed by a child and an action invoked by cleanup.
+  Rejection still reaches catch and finally can suspend. Disposal ends setup
+  (EF-5a), removes readers and leaves the timing of writes, guesses and
+  action completion unchanged. A suspended run can keep its captures until
+  the host answers. Use an explicit host cancellation protocol if needed.
+  Take the identity of a write's subject before suspending (S-action-10).
+  Actions still use Solid's `action` (11). Solid: a TypeScript function's promises are invisible to the
   transition, so its author writes `action(function* () { … })`; here every
   suspension is a statement the compiler sees, so the keyword is needed only
   to hold a write on purpose (AC-1c) or to name an action (S-infer-1, 3, 4).
@@ -213,6 +242,28 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   is the author saying "hold it". Guesses and `affects` are not plain writes
   (S-infer-2). The check is the language's, not Solid's (Solid cannot see a
   body): it adds nothing at run time.
+  - *In a declared action (2026-12-16).* The same write there is advice,
+    `WRITE_BEFORE_AWAIT`, never an error: the form says the body is one
+    change, and the write may belong with the answer. It is given once for
+    each source a run writes, where the run holds that write: an `await`
+    follows it on some path, or it is in one change with a call of an action
+    that awaits (decided as in AC-1h, *What awaits*; a call of one that does
+    not await holds nothing). It is not given for a write after the last
+    `await` of its path, a source the run also guesses (it shows now), a
+    source a pending equation of the module awaits on (the write starts the
+    work it waits for), an `onFlush` callback's writes, or an inferred
+    action's (they are `HELD_WRITE`). The message names the three fixes:
+    `onFlush`, `guess`, or the write after the `await`.
+    The work may start elsewhere than in an `await` or a named call: an
+    inline `action { … }` that awaits, written beside the write, and a prop
+    of the component that some application in the module gives an action that
+    awaits, itself or in a function that starts it (`open := false;
+    props.onSave()`). And the write may be the parent's: `props.onClose()`
+    before an `await`, where `onClose` is given a function that writes. The
+    message then names the call, and `onFlush(() => { props.onClose() })`.
+    Not seen: a write an imported action makes, and props across modules (a
+    signature does not say which of a component's props it calls in a run
+    that writes). S-action-8, S-action-9.
 - **AC-1d (Stale own read).** [ruled 2026-10-28] In any imperative run — a
   handler, an apply block, an action body, declared or inferred — reading a
   source that the same change has already written, on some path before the
@@ -226,7 +277,21 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   guess is a write the run does not see either (H-10). A functional write
   (`x := v => …`, W-6) reads nothing now; a closure's body runs later,
   except a local closure the run calls, whose reads are the run's;
-  `pending?` and `latest` are probes, not snapshots. Every other read is
+  `pending?` probes the verdict. `latest x` includes writes other changes
+  hold, so it still misses this change's write to `x` and is subject to
+  AC-1d. An action called by name shares the change. Its reads count
+  against caller writes that reach the call, including across the calling
+  action's awaits. A named function that reads a source also observes
+  the snapshot. Follow known local aliases. Writes in a called action
+  before its first suspension count against subsequent reads in the
+  caller and calls it makes on the same path. Pass the replacement
+  as an argument (S-infer-called-action).
+  A `catch` goes on from where its `try` can fail (2026-12-21): the plain
+  writes of constants and of the run's own locals that end a `try` cannot
+  fail, so a `catch` never follows them, and `try { await save(); step :=
+  "done" } catch (e) { note(step) }` reads `step` as committed. A write before
+  the last thing that can fail still counts.
+  Every other read is
   the committed snapshot it always was, with no error. The fix is the local
   the value came from (`let n = seq + 1; seq := n; … n`) or a functional
   write (S-infer-5).
@@ -244,7 +309,33 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   a guess (`guess`, AC-3) that the answer replaces. A guess or a write
   before the `await` is the change's own and is not checked; nor is an
   awaited answer (`let r = await …`), which is the server's, not a
-  snapshot of `x`. The check is the language's (Solid cannot see the read,
+  snapshot of `x`. The reads follow the value (2026-12-21): through a `let`
+  assigned again (`v = n`, `out = [...out, r]`), by whichever branch or
+  turn of a loop it was assigned, and through a loop's item, which takes
+  the reads of its list. An assignment counts from where it stands, so a
+  value read again after the last `await` is fresh
+  (`compiler/test/settled-locals.mjs`). They follow it as the run goes
+  (2026-12-21, review): a `catch` or a `finally` starts from what the
+  locals held wherever the `try` could fail: at an `await`, a call, a
+  `throw`, the start of a loop or a list spread (`[...rows[0].tags]` of
+  nothing), and a write that applies a function or goes into a part of a
+  part. A plain read does not fail. What a `finally` or a `catch` of one
+  class lets by reaches the `catch` around with what it held. A loop
+  is read again until its locals hold nothing new, within the bound of 11
+  CP-9b; a name taken over in a block (a loop's item, a `let`, a
+  parameter) stands again after it. A list changed in place (`push`,
+  `unshift`, `splice`, an index) holds what it was given, also from a
+  `forEach`. A list method, a local closure called here and the function
+  of a functional write are read for what they answer, so
+  `x := xs => xs.map(r => r.id === old.id ? { ...old, done: true } : r)`
+  is stale, and one that adds to the present value (`v => v + old`,
+  `xs => [...xs, old]`), finds a row by its id or names the field it sets
+  is not (`compiler/test/stale-values.mjs`). There `a ?? b` and `a || b`
+  are either of the two, and what stands before `&&` is a test. A read of
+  an equation or a `fn` of the module is a read of the sources it is
+  computed from (`for (const r of open)`, where `open = rows.filter(…)`);
+  a record equation is not told apart by field. A count or an index computed in a
+  loop over `x` is not a value of `x`. The check is the language's (Solid cannot see the read,
   the suspension and the write in one body): it adds nothing at run time.
   Found by the AI eval's round 4 (eval/results/change-2026-10-28): 2 of
   its 3 .rx defects, and a latent one in a run that passed every test; on
@@ -291,6 +382,227 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   fires on 9 of the 12 round 15 board apps, each time on the traced defect,
   and on 3 October apps that write `x := x.map(…)` after an `await`
   (S-infer-7).
+- **AC-1h (Lost update under a hold).** [taken by default 2026-12-13]
+  Expression-bodied handlers are runs too. In `() => add(issued + 1)`,
+  if `add` writes its argument back to `issued` under a hold, a second
+  click can mint the same ID. This is `LOST_UPDATE`, including through
+  locals and named actions that forward the argument (S-infer-called-action).
+  A plain value write `x := e` in any imperative run, where `e` is computed
+  from `x` as this change reads it — directly, or through locals bound from
+  it, keys counting as in AC-1d — is a compile error (`LOST_UPDATE`) when
+  some action holds a write to `x` at an overlapping key. A write is held
+  when an `await` follows it in an action (AC-1), or when the run that makes
+  it launches an action that awaits (the handler's writes and the action are
+  one change, AC-1, D-7); an action awaits when its own statements do, an
+  inline `action { … }` in it does, or an action it calls does. While a
+  write is held, every read sees the committed value (H-10), so a second
+  click, or any other run, computes from the old value and its write drops
+  the held one: three quick clicks on `action like() { likes := likes + 1;
+  await save() }` show 1. Plain Solid 2.0.5 does the same. AC-1e covers the
+  read taken before an `await`; this rule covers the read of the same
+  change, wherever the hold comes from. The fix is the functional write
+  (`x := v => …`, W-6), which Solid applies to the slot as it stands, held
+  writes included. A write after an action's last `await` lands when the
+  body returns and holds nothing; a guess is not a plain write (it shows
+  now, H-11). Only the block that declares `x` writes it (W-5), so every
+  writer is in the module. [extended 2026-12-13]
+  - *Beside a functional write.* [2026-12-16] A functional write reads
+    nothing, but a plain read of the same source in the same run does:
+    `let n = seq + 1; seq := v => v + 1; add(n)` mints an id from the
+    committed `seq` while `add` awaits, so two quick clicks mint the same
+    one. Where the write may be held, such a read is `LOST_UPDATE` too.
+    The read counts however it is reached: in the argument itself, through
+    an equation, a `fn` or a local closure, or by `peek`. So does the write:
+    by a named updater, or in an action of the module the run calls
+    (`bump()`). What counts is that the value leaves the run, in what is
+    given to an action that awaits. A guard (`if (seq > 5) return`), a log
+    and a message computed from the value before do not. `latest seq` reads
+    what the held write moves the source toward (R-12). Not seen: a write
+    in an action of another module. See S-infer-15.
+  - *Through another source.* [2026-12-16] `m := n + 1; n := 2` in a change
+    that is held stores in `m` a value computed from `n`, and moves `n`, in
+    one run. Until the change lands every read answers the committed `n`, so
+    a second click computes `m` from the value the first one left, whichever
+    of the two writes comes first. It is `LOST_UPDATE` at the write of `m`
+    when the run reads `n` plainly for that value (directly, through locals,
+    or in a functional write's body), both writes are in the change on one
+    path, and the change is held (as above). `latest n` is the read to use;
+    so is one local given to both writes, or an `onFlush` around the pair.
+    "On one path" is with no `await` between them, and "held" is by a later
+    `await` of that path: `m := n + 1; try { await send() } catch {} n := 2`
+    is not it, nor is `n := 2` in that `catch`, in a `finally`, or in the
+    `try` after its `await`. What the `try` was entered with reaches its
+    `catch` only where something before the first `await` in it can fail: a
+    call, a `throw`. Two writes of constants and a read of `n` on another
+    path are not it either. Not seen: the pair split between this
+    module's run and an action of another module, or inside a callback JS
+    runs. S-action-8, S-action-9.
+  - *What awaits.* Whether a call launches an action that awaits is
+    decided by the callee's value (MO-3a) `awaits`. For an action of this
+    module, it comes from its body, through what the body calls. For an
+    arrow, it comes from what the arrow calls. For an import, through any
+    re-export, it comes from the signature row's `awaits` word (MO-3). An
+    instance's field says `"awaits":true` in its value. An action that
+    does not await but is called in a held change writes in that change,
+    so its writes, and those of the actions it calls, are held with it.
+  - *Through a parameter.* A value that reaches the write through an
+    action's parameter is read and written by the caller. For example,
+    `set(x + 1)` where `action set(v) { x := v }` counts as a
+    read-modify-write of `x` at the call, also when the parameter is handed
+    on through further actions. A functional write (`x := f`, the function
+    given) reads nothing.
+  - *Given functions.* A run calls a function it was given (a prop, a
+    parameter of the action, a member of a context it reads), and some
+    read-modify-write in the module overlaps one of that run's writes. That
+    run leaves an obligation: what is given there may not be an action that
+    awaits. A component's signature carries it as `nowait([["","onBump"]])`,
+    an action's row as `nowait([0])` (MO-3). It is checked where the value
+    is given: a prop at the element, an argument at the call, a context
+    member at its provision. It is refused there as `LOST_UPDATE` when the
+    value awaits. It is passed on when the value is itself given: a prop
+    forwarded, an arrow that calls a prop, or the action's own parameter.
+  - *Host callbacks.* [taken by default 2026-12-13] A JS host never holds a
+    write (only `.rx` actions do, AC-1), but it calls what it is given. A
+    call that runs a function it is given now — what its value says
+    (MO-3a: a declared function type with no `handler`, `relays`, an
+    action's or a fn's body) — launches what that function launches:
+    `runNow(save)` holds the writes of its run when `save` awaits. The
+    callbacks one JS host is given together — the `handler` props of one
+    application of a JS component, the `handler` arguments and callback
+    fields of one call of a JS function — may be called by the host in one
+    event, so in one change (D-7): when one of them is, or launches, an
+    action that awaits, the writes of the others are held with it, and a
+    read-modify-write of the same source anywhere is `LOST_UPDATE`. The
+    checker cannot see that a host calls them apart, so it assumes it may
+    not; the functional write keeps the integration. A `handler` is called
+    later, from the host's own event (MO-10g): a host that calls one
+    synchronously during a call from `.rx` breaks its declaration, and
+    `rx-verify` refutes that on the calls its probes make (S-infer-12).
+  - *Pending readers.* [taken by default 2026-12-13, G6] A run that
+    writes a source some pending equation reads holds all of that run's
+    writes until the equation settles, exactly like a run that launches an
+    action that awaits (AC-1): the write starts the equation's work, and the
+    change it is in waits for it. A pending equation is one with an `await`
+    of its own, a `held` row with holds, or a call whose result has a
+    pending field (an `instantiates` result). A view read (`{…}`, an
+    attribute, an `if` or `for` head) with an `await` of its own is an
+    equation the view makes and counts the same way; its signature entry
+    names it `{await …} (line n)`. So does a call that answers later: a
+    `fn` whose own body awaits (followed into its body for what it reads,
+    `u = load(id)` or `u = load()` reading `id` by closure), or an imported
+    one whose signature says `pending`. A `fn` that only reads a pending
+    equation does not wait. What it reads counts through
+    the equations it reads, and through the props of a component it is fed
+    (`<U id={id}/>` where `U`'s pending equation reads `props.id`), to any
+    depth. A component's signature carries those props, each with the
+    equation, as its last word, `pends([["id","user"]])`, so the trace
+    crosses modules, barrels, wrappers and installed packages
+    (S-infer-14). Keys count
+    as in AC-1d: a write to `form.b` is not held by an equation that reads
+    only `form.a`, nor by a local or imported component reading only
+    `props.form.a` where `form` (or a static path to it) is passed,
+    through wrappers forwarding `props.form`. A signature preserves the
+    static path as `pends([["form","user","a"]])`. If recursion keeps extending a path, the
+    checker conservatively counts the whole prop. The path ends at the
+    first computed key. A whole-field read, a whole-props read or a
+    two-part entry covers the whole field. Under `latest`, `pending?`
+    and `peek` nothing is read.
+    So `id := id + 1` there is `LOST_UPDATE`, and so is `plain := plain + 1`
+    in a run that also writes `id`; measured on solid-js 2.0.5, two quick
+    clicks never ask for `u3` (S-infer-13; for a view read too, "Variant
+    view read", where a superseded `u2` answer also releases nothing). A
+    call that answers later read in the view (`{load(id)}`) is lifted to a
+    flight of its own (07 §3) and holds the same way (S-infer-13 "Variant fn
+    call in the view", S-infer-14 for an imported one). A call whose result has a pending field needs no tracing
+    anywhere else: nested in an equation or a view read (a record, an
+    array, a conditional, `f(…).data`) it is refused unbound (E-9
+    INSTANTIATION_NOT_BOUND, MO-10f RESULT_AS_VALUE). Not yet traced: a
+    pending field passed into a JS host.
+  - *Trust.* A `.d.rx` written by hand is trusted on these words, as on the
+    others. A JS function is never an action that holds (only `.rx` actions
+    hold writes, AC-1).
+  - *Through a context.* A reader that calls a member of a context in a
+    run some read-modify-write overlaps leaves the obligation on the
+    member's path (`nowait([["./ctx.rx#bump","go"]])`). It is checked
+    against the provision above the reader: in its component, or, when
+    there is none, at each application of the component, in whatever
+    module that is, through re-exports, printed signatures and installed
+    packages. A provider component's signature says which provided members
+    await (`awaits([[…]])`) and which are what it was given (`forwards`):
+    a prop then carries the obligation at the provider's application, a
+    context it reads carries it on to the provision above that. A context
+    that no provision covers falls back to its default. [extended
+    2026-12-13]
+  On the 4,597 `.rx` files of the repository it fires only in 23 October and
+  November eval apps that are already refused for other codes, each a
+  read-modify-write of a source an action holds (a temporary id counter, a
+  comment list, an issue list); in examples, bench tasks and ports it fires
+  nowhere (S-infer-8). The extension finds no new site in the corpus: every
+  earlier hit stays, and nothing that was clean is refused (S-infer-9).
+- **AC-1i (A promise is awaited).** [taken by default 2026-12-13] A call of
+  `.then`, `.catch` or `.finally` on a value the checker knows is a promise
+  (a declared `Promise<…>` result, a server function, a `client` call) is a
+  compile error (`PROMISE_CALLBACK`): its callback runs whenever the promise
+  settles, outside any action, with no hold and no latest-wins, so an older
+  answer can land after a newer one and stay. The forms that order answers
+  are the statement-level `await` in an action (AC-1, a later run's answer
+  wins) and the equation `v = await f(x)` (R-1, a stale answer dropped). A
+  value of unknown type (an untyped JS result) is not checked (S-infer-8).
+- **AC-1m (A promise that settles at a commit).** [taken by default
+  2026-12-14] An action holds its writes until it ends (AC-1, H-2). A
+  promise that settles only when a transition commits — a router's
+  `navigate`, whose promise settles when the new matches commit, from an
+  effect — can never settle while an action holds a write that joins its
+  transition: if a held write mounts a reader of what the promise waits on
+  (a `<Link>` reading the router's location), the two transitions join,
+  the navigation commits only when the action ends, and the action waits
+  for the navigation. Such a promise carries the registered symbol
+  `Symbol.for("rx.settlesAtCommit")` (a JS library sets it; no RX import),
+  and the action's `await` of it is a commit point: the writes the action
+  holds so far commit there, as an action's do when it ends, and the rest
+  of its body runs as a new transition once the promise settles (its own
+  hold, its own guesses). An `await` of any other value is a yield of the
+  one transition, as before; `await p catch (e) => alt` keeps `p`'s mark.
+  If another RX action is awaiting that action, it commits its held
+  writes too, recursively up the waiting chain. Returning a marked
+  promise or another action's promise forwards the commit point to
+  callers even when the returning action has finished its body. This also applies when
+  the inner action reaches the marked promise after an ordinary await.
+  A caller that begins waiting after the child resumes does not commit
+  at the earlier point, including when it waits through a wrapper that
+  returns the child or awaits it. It still observes subsequent commit points.
+  Each caller still receives the actual return value or rejection.
+  A JavaScript wrapper returning a new promise must mark that promise
+  itself. Executable: `runtime/test.mjs`
+  (AC-1m, with the unmarked controls), the tracker's sign-out
+  (`ports/tracker`).
+- **AC-1n (Started together).** [2026-12-21] Two actions that one run
+  starts are one change: the run is one instant (02 W-3) and its actions'
+  change is one (AC-1), so a plain write of either lands when both have
+  ended (S-action-13). Two that different runs start after one commit (two
+  components' apply blocks, two effects) are one change *today* too:
+  Solid's transaction is the tick's, by design. That is what the runtime
+  does (S-action-14, S-action-15), not a rule derived here, and DV-35
+  covers only writes made later. What keeps actions apart is an instant
+  each, `onFlush(() => { ask(x) })` (EF-8, S-action-16), and for a read an
+  equation each (S-action-17). Two that write or guess one value before
+  their `await` are one change in any case (H-2). A key of a record is a
+  value of its own: guesses on two rows stay apart (S-action-18…24).
+  The first case is advice, `STARTED_TOGETHER`, once for a run, at the
+  first of the calls it is about. It is given for calls of this module's
+  actions that await, one of which at least then writes plainly or calls
+  what it was given (a prop, a parameter, a context's member, an action
+  that writes): one that shows nothing itself still holds the other. Each
+  call is a statement of its own and one path makes both with no `await`
+  between them: one stands in every `if` the other stands in. A call in a
+  loop, or in a list's `forEach`, is made again unless an `if` of the loop
+  guards it. It is not given for calls that are awaited, whose answer is
+  kept, or that may write or guess one value before an `await`: the same
+  path, where a computed key counts as the same one unless the calls give
+  it two constants, or each turn of the loop its own.
+  Not seen: actions of another module (a signature does not say what is
+  written after an `await`), an action a handler's own `let` names, an
+  action that starts others and does not await itself, and different runs.
 - **AC-2 (Not special).** An action is only a way to tie writes to async
   work; the hold is the thing (H-2). `refresh`, `affects` and probes behave
   the same inside and outside one.
@@ -381,6 +693,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   (R-f-7). In a plain handler the same statements work with no hold
   involved and no check. Solid: a generator action's `try` around `yield` —
   the rejection is thrown back at the yield point.
+- **AC-7a (A failure nobody caught is said).** [2026-12-16] Only a panic can
+  leave an action's body (above). Where nobody has the promise, a handler or
+  a statement having started the action, the browser runtime prints it once,
+  `console.error("[reactivescript] an action failed, and nothing caught it:
+  …", e)`, in development and production builds alike, beside
+  `app.asyncError()`. A promise somebody takes (an `await`, a `then`, a JS
+  caller) is theirs, and is not printed; nor is a failure the body catches.
 - **AC-6 (until).** [executable 2026-10-25] `await until(() => p)` in
   imperative scope waits until the predicate `p` settles truthy and gives
   that value. It is a function of the language, not syntax — Solid's
@@ -411,9 +730,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
 | `INVALID_AFFECTS_TARGET`        | S   | AC-5                                             |
 | `GUESS_OUTSIDE_HOLD` (new) | S   | AC-3: an apply block (never an action, AC-1b)    |
 | `HELD_WRITE` (new)              | S   | AC-1c: an early write in an inferred action      |
+| `WRITE_BEFORE_AWAIT` (new)      | advice | AC-1c: an early write in a declared action     |
+| `STARTED_TOGETHER` (new)        | advice | AC-1n: two actions that await, started by one run |
 | `STALE_OWN_READ` (new)          | S   | AC-1d: a read of the change's own write          |
 | `STALE_WRITE_BACK` (new)        | S   | AC-1e: a pre-`await` read written back after it  |
 | `STALE_CAPTURE` (new)           | S   | AC-1g: after an `await`, an answer written with anything but the server's |
+| `LOST_UPDATE` (new)             | S   | AC-1h: a read-modify-write of a source an action, or a run that wakes a pending equation, holds a write to |
+| `PROMISE_CALLBACK` (new)        | S   | AC-1i: `.then`/`.catch`/`.finally` on a known promise |
 | `GUESS_NO_QUESTION` (retired 2026-11-20) | S | AC-3 / ST-5c: any source takes a guess |
 | `GUESS_ON_DEFERRED` (new)  | S   | AC-3 / ST-5c: a deferred equation lags its truth |
 | `GUESS_WHILE_LOADING` (new) | S | AC-3a: a guess a click can make while its value loads a new question (D-34) |

@@ -1,0 +1,20 @@
+import { browser } from "./resize-platform.js"
+import { observe, prevent, block } from "./page-utilities-platform.js"
+
+fn visible() => !browser() || browser()?.document.visibilityState === "visible"
+export fn createPageVisibility() {
+  state = observe(false, visible)
+  state
+}
+export fn usePageVisibility() {
+  state = observe(true, visible)
+  state
+}
+export fn makePageLeave() {
+  remove = prevent(browser())
+  remove
+}
+export fn createPageLeaveBlocker(enabled?: boolean | (() => boolean)) {
+  registration = block(browser(), enabled ?? true)
+  registration
+}

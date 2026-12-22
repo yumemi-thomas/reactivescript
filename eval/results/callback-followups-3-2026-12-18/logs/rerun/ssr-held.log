@@ -1,0 +1,20 @@
+[reactivescript] the server's first chunk has markup but no hydration keys, so the client may not be able to hydrate it (markup a page renders on purpose without keys, or keys in a later chunk, would show this too). If hydration fails, check for two copies of Solid: the compiled modules and @reactivescript/runtime may load different copies (solid-js, and with it @solidjs/web) — keep Solid, the runtime and libraries that render all external to the server build, or all bundled together
+✓ accepted, and the server renders it: a field that neither holds nor fails ("<small>idle</small>")
+✓ accepted, and the server renders it: through another name ("<small>idle</small>")
+✓ accepted, and the server renders it: compared, and tested ("<small>idle still</small>")
+✓ accepted, and the server renders it: the field passed to a component ("<small>idle</small>")
+✓ accepted, and the server renders it: a handler a component is given, reading a field ("<button>idle</button>")
+✓ accepted, and the server renders it: data under an errored region: caught on the server ("<p>failed: Internal Server Error</p>")
+✓ accepted, and the server renders it: data passed to a component, read under its errored region ("<p>failed: Internal Server Error</p>")
+✓ accepted, and the server renders it: data passed to a component, under an errored region above it ("<p>failed: Internal Server Error</p>")
+✓ refused (RESULT_AS_VALUE): the result returned by a closure a component calls
+✓ refused (RESULT_AS_VALUE): the result provided
+✓ refused (RESULT_AS_VALUE): the result written to a source from a handler
+✓ refused (RESULT_AS_VALUE): the result held in a record
+✓ refused (RESULT_AS_VALUE): the result passed to a JS fn
+✓ refused (UNHANDLED_FAILURE): a read of data with no errored region (R-f-5, as before)
+✓ refused (RESULT_AS_VALUE): the result exported, read by another module
+✓ refused (RESULT_AS_VALUE): a fn exported that gives the result
+✓ unchecked, the read throws where it is read (what a refused program would do under no boundary)
+
+17 passed, 0 failed

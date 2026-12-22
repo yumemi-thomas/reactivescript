@@ -1,0 +1,9 @@
+export {
+  NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement,
+  NumberInputScrubArea, NumberInputScrubAreaCursor, createNumberInputController
+} from "../number"
+export type {
+  NumberInputApi, NumberInputButtonProps, NumberInputButtonState, NumberInputChangeOptions,
+  NumberInputController, NumberInputOptions, NumberInputPrimitive, NumberInputScrubAreaProps,
+  NumberInputState, NumberInputValueChangeReason
+} from "@ui-sdk/core/number-input"

@@ -1,0 +1,65 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module event-bus-platform.js": "173d5a27db97b487",
+    "probe": "none",
+    "source": "8d7d9882fbacc469",
+    "fixture": "8861eab8a1e3acb9",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "559fdd0321fd9df5": {
+      "line": 8,
+      "status": "ok",
+      "what": "single: subscription delivery and cleanup"
+    },
+    "872edf6fa2c68b25": {
+      "line": 9,
+      "status": "ok",
+      "what": "promise: async first-event"
+    },
+    "b73496d5cc8a4704": {
+      "line": 1,
+      "status": "unverified",
+      "what": "BusCore: the export not checked by running"
+    },
+    "7151a157712200d2": {
+      "line": 2,
+      "status": "unverified",
+      "what": "Channels: the export not checked by running"
+    },
+    "5ad465b8fbf44f1d": {
+      "line": 3,
+      "status": "unverified",
+      "what": "bus: the export not checked by running"
+    },
+    "3322afd7670726f9": {
+      "line": 4,
+      "status": "unverified",
+      "what": "emitter: the export not checked by running"
+    },
+    "422577c09ae58337": {
+      "line": 5,
+      "status": "unverified",
+      "what": "globalEvents: the export not checked by running"
+    },
+    "80991e2e7581022a": {
+      "line": 6,
+      "status": "unverified",
+      "what": "hub: the export not checked by running; hub: callback define (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "0503f77ad3269a73": {
+      "line": 7,
+      "status": "unverified",
+      "what": "stack: the export not checked by running; stack: callback convert (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; stack: callback rules.append (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; stack: callback rules.entry (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; stack: callback rules.filterOut (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "fed2e200afa05276": {
+      "line": 10,
+      "status": "unverified",
+      "what": "queued: the export not checked by running; queued: callback emit (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

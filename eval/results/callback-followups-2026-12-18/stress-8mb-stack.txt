@@ -1,0 +1,86 @@
+ok   nested closures 61 (the limit)                   load  5.8  crate     44 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   nested closures 62 (one past)                    load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested closures 200                              load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested closures 1000                             load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested closures 3000                             load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested closures, nothing written 61 (the limit)  load  5.8  crate     43 ms accepted  ref -
+ok   nested closures, nothing written 62 (one past)   load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested closures, nothing written 1000            load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   returned closures 83 (the limit)                 load  5.8  crate    881 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   returned closures 84 (one past)                  load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   returned closures 100                            load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   returned closures 1000                           load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   returned closures, never called 83 (the limit)   load  5.8  crate    789 ms accepted  ref -
+ok   returned closures, never called 84 (one past)    load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   returned closures, never called 100              load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   returned closures, never called 1000             load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested arrays 125 (the limit)                    load  5.8  crate      6 ms accepted  ref -
+ok   nested arrays 126 (one past)                     load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested arrays 1000                               load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested arrays 5000                               load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested parentheses 125 (the limit)               load  5.8  crate      4 ms accepted  ref -
+ok   nested parentheses 126 (one past)                load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested parentheses 1000                          load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested parentheses 5000                          load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   a sum 251 (the limit)                            load  5.8  crate      5 ms accepted  ref -
+ok   a sum 252 (one past)                             load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   a sum 1000                                       load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   a sum 5000                                       load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested choices 250 (the limit)                   load  5.8  crate      7 ms accepted  ref -
+ok   nested choices 251 (one past)                    load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested choices 500                               load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested choices 2000                              load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested ifs 124 (the limit)                       load  5.8  crate      5 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   nested ifs 125 (one past)                        load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested ifs 300                                   load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested ifs 1000                                  load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   else-if chain 248 (the limit)                    load  5.8  crate     14 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   else-if chain 249 (one past)                     load  5.8  crate      4 ms NESTING_TOO_DEEP  ref -
+ok   else-if chain 1000                               load  5.8  crate      4 ms NESTING_TOO_DEEP  ref -
+ok   nested statement closures 41 (the limit)         load  5.8  crate     12 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   nested statement closures 42 (one past)          load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested statement closures 300                    load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested statement closures 1000                   load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested records 125 (the limit)                   load  5.8  crate      6 ms accepted  ref -
+ok   nested records 126 (one past)                    load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested records 1000                              load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   member chain 250 (the limit)                     load  5.8  crate      9 ms accepted  ref -
+ok   member chain 251 (one past)                      load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   member chain 1000                                load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   call chain 250 (the limit)                       load  5.8  crate     33 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   call chain 251 (one past)                        load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   call chain 1000                                  load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   prefix chain 250 (the limit)                     load  5.8  crate      4 ms accepted  ref -
+ok   prefix chain 251 (one past)                      load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   prefix chain 1000                                load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested markup 255 (the limit)                    load  5.8  crate      5 ms accepted  ref -
+ok   nested markup 256 (one past)                     load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested markup 1000                               load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested patterns 251 (the limit)                  load  5.8  crate     14 ms accepted  ref -
+ok   nested patterns 252 (one past)                   load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   nested patterns 1000                             load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   sums in parentheses 83 (the limit)               load  5.8  crate      4 ms accepted  ref -
+ok   sums in parentheses 84 (one past)                load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   sums in parentheses 1000                         load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   typed arrows 250 (the limit)                     load  5.8  crate     26 ms accepted  ref -
+ok   typed arrows 251 (one past)                      load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   typed arrows 1000                                load  5.8  crate      3 ms NESTING_TOO_DEEP  ref -
+ok   fn chain 16                                      load  5.8  crate      9 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   fn chain 32                                      load  5.8  crate     27 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   fn chain 64                                      load  5.8  crate    104 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   fn chain 128                                     load  5.8  crate    378 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   fn chain 129                                     load  5.6  crate     49 ms ANALYSIS_TOO_DEEP  ref -
+ok   fn chain 400                                     load  5.6  crate     23 ms ANALYSIS_TOO_DEEP  ref -
+ok   fn chain 1000                                    load  5.6  crate     86 ms ANALYSIS_TOO_DEEP  ref -
+ok   fn chain 3000                                    load  5.6  crate    569 ms ANALYSIS_TOO_DEEP  ref -
+ok   fn chain 10000                                   load  5.6  crate   5992 ms ANALYSIS_TOO_DEEP  ref -
+ok   fn chain 128, ignored                            load  5.6  crate    101 ms accepted  ref -
+ok   closure chain 30                                 load  5.6  crate     50 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   closure chain 84                                 load  5.6  crate    690 ms EFFECT_WRITES_OWN_SOURCE  ref -
+ok   closure chain 85                                 load  5.6  crate    586 ms ANALYSIS_TOO_DEEP  ref -
+ok   closure chain 200                                load  5.6  crate    622 ms ANALYSIS_TOO_DEEP  ref -
+ok   closure chain 1000                               load  5.6  crate   5209 ms ANALYSIS_TOO_DEEP  ref -
+ok   records 64 deep                                  load  5.4  crate    131 ms accepted  ref -
+ok   records 127 deep                                 load  5.4  crate    414 ms accepted  ref -
+ok   records 128 deep                                 load  5.4  crate    303 ms ANALYSIS_TOO_DEEP  ref -
+ok   copies 14 deep                                   load  5.3  crate      6 ms accepted  ref -

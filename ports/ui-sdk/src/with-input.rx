@@ -1,0 +1,16 @@
+// With the root's content first, an appended form input keeps its focus
+// even when a state-based child changes. Used by OTP, number and slider.
+import { childrenView, Slot } from "./host.js"
+import { FieldScope } from "./field-host.js"
+import { withInput } from "./text-host.js"
+import { ControlGroup } from "./field.rx"
+
+export component WithInput(props: {
+  slot: Slot
+  field?: FieldScope | null
+  content?: unknown
+  children?: View
+}) {
+  item = withInput(peek props.slot, peek props)
+  <ControlGroup field={props.field ?? null} slot={item} children={childrenView(item.user.children, item.state)} />
+}

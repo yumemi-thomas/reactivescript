@@ -1,0 +1,45 @@
+// Adapted from packages/solid/src/resizable.tsx.
+import type { Native } from "./part.rx"
+import { resizable, makeResizableController, storageKey } from "./core.js"
+import { Owner, childrenView, uniqueId } from "./host.js"
+import type { ResizableProps, ResizablePanelProps, ResizableHandleProps } from "./parts.js"
+import { usePrimitive, usePart, Block } from "./part.rx"
+
+context root: Owner
+
+export resizableStorageKey = storageKey
+
+export fn createResizableController() {
+  controller = makeResizableController()
+  controller
+}
+
+export component Resizable(props: Native<ResizableProps>) {
+  {
+    layout, defaultLayout, onLayoutChange, onLayoutCommit, orientation, disabled,
+    step, largeStep, autoSaveId, storage, controller, debug, ...rest
+  } = props
+  owner = usePrimitive(resizable, {
+    layout, defaultLayout, onLayoutChange, onLayoutCommit, orientation, disabled,
+    step, largeStep, autoSaveId, storage, controller, debug
+  })
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ResizablePanel(props: Native<ResizablePanelProps>) {
+  { defaultSize, minSize, maxSize, collapsible, collapsedSize, ...rest } = props
+  generated = uniqueId()
+  item = usePart(use root, "panel", {
+    id: props.id ?? generated, defaultSize, minSize, maxSize, collapsible, collapsedSize
+  }, rest)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ResizableHandle(props: Native<ResizableHandleProps>) {
+  { disabled, ...rest } = props
+  generated = uniqueId()
+  item = usePart(use root, "handle", { id: props.id ?? generated, disabled }, rest)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}

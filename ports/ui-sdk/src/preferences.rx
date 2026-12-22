@@ -1,0 +1,25 @@
+// Adapted from packages/solid/src/preferences.tsx.
+import { Preference, preferencesScript, defaults, observePreference, showPreferences } from "./hooks-host.js"
+import type { PreferencesProps } from "./parts.js"
+
+export component Preferences(props: PreferencesProps) {
+  { preferences, nonce, children, ...rest } = props
+  source element: HTMLDivElement | null := null
+  source startup: HTMLScriptElement | null := null
+  effect (startup) { $0?.remove() }
+  effect (preferences, element) {
+    if ($1 != null) {
+      return showPreferences($0, $1)
+    }
+  }
+  <div {...rest} {...defaults(preferences)} data-slot="preferences" style={{ display: "contents" }} ref={el => { element := el }}>
+    <script nonce={nonce} innerHTML={preferencesScript(preferences)} ref={el => { startup := el }} />
+    {children}
+  </div>
+}
+
+export fn usePreference<State extends object>(preference: Preference<State>) {
+  source tick := 0
+  effect (preference) { return observePreference($0, () => { tick := n => n + 1 }) }
+  () => tick == 0 ? preference.initialState : preference.get()
+}

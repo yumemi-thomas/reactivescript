@@ -5,9 +5,9 @@ import { Runtime, RuleError, CheckError } from "./runtime.ts";
 type Row = { instant: number; action: string; frame: string; effects: string[] };
 type Table = { title: string; program: string | null; rows: Row[] };
 type Rejected = { rule: string; program: string; handlers: string[]; warn: boolean; types?: boolean; spa?: boolean; whole?: boolean; hosts?: string[] };   // whole: checked as the whole program (E-5a), a `-- whole-program` line   // spa: checked as a client-only build (08 CN-3d), a `-- spa` line   // types: refused by the type layer (TY, types/run.ts)
-export type Divergence = { table: string; instant: number; frame: string; effects?: string[]; runner: "oracle" | "server" | "hydrated"; ruled?: true };   // effects: the effect log Solid gives at that instant, when it differs too   // what Solid 2.0 shows where the spec rules otherwise (the client's, or the server render's)
+export type Divergence = { table: string; instant: number; frame: string; effects?: string[]; runner: "oracle" | "solid" | "server" | "hydrated"; ruled?: true };   // solid: plain Solid only (the oracle), where the runtime corrects it (DV-35)   // effects: the effect log Solid gives at that instant, when it differs too   // what Solid 2.0 shows where the spec rules otherwise (the client's, or the server render's)
 export type Scenario = { name: string; program: string; tables: Table[]; rejected: Rejected[]; divergences: Divergence[];
-  accepted: { program: string; whole: boolean }[];   // `-- accept: whole-program` blocks: programs the checker accepts only so (E-5a); `-- accept`: per module
+  accepted: { program: string; whole: boolean; advice?: string[] }[];   // `-- accept: whole-program` blocks: programs the checker accepts only so (E-5a); `-- accept`: per module
   entry: string; modules: Map<string, string>;
   server: Row[];     // 10: `## Server frames` — what a browser shows from the server's stream (ref/ssr/run.ts only)
   before: Row[];
@@ -26,7 +26,15 @@ import { printSignature, parseSignature } from "./signature.ts";
 export function signaturesInPlace(set: ModuleSet): string | null {
   if (set.order.length < 2) return null;
   let full: ReturnType<typeof checkModules>; try { full = checkModules(set); } catch { return null; }
-  const norm = (x: ExportSig) => JSON.stringify(x, (k, v) => v instanceof Set ? [...v].sort() : Array.isArray(v) && v.every(y => typeof y === "string") && k !== "params" && k !== "roots" ? [...v].sort() : k === "own" ? [...new Set((v as { cls: string }[]).map(o => o.cls))].sort() : v);
+  // Rows are unordered. Paths, parameters and callback arguments are ordered.
+  // `answersData` is in memory only (never printed): a printed signature reads none, which is the conservative side.
+  const norm = (x: ExportSig) => JSON.stringify(x, (k, v) => {
+    if (k === "answersData") return undefined;
+    if (v instanceof Set || Array.isArray(v) && ["rows", "fails", "rejects"].includes(k)) return [...v].sort();
+    if (k === "own") return [...new Set((v as { cls: string }[]).map(o => o.cls))].sort();
+    if (v && typeof v === "object" && !Array.isArray(v)) return Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]]));
+    return v;
+  });
   const back = new Map<string, ModSig>();
   for (const [path, sig] of full.sigs) {
     if (!set.order.includes(path)) continue;
@@ -75,21 +83,27 @@ export function parseScenario(name: string, md: string, baseDir = "."): Scenario
     else if (s.title === "Frames") tables.push({ title: "Frames", program: null, rows: table(s.body) });
     else if (s.title.startsWith("Variant")) tables.push({ title: s.title, program: fence(s.body), rows: table(s.body) });
     else if (s.title.startsWith("Divergences")) {
-      for (const m of s.body.matchAll(/^- (oracle|server|hydrated) "([^"]*)" instant (\d+): `([^`]*)`(?: effects `([^`]*)`)?/gm)) divergences.push({ runner: m[1] as Divergence["runner"], table: m[2], instant: Number(m[3]), frame: m[4], ...(m[5] !== undefined ? { effects: m[5] === "—" || m[5] === "" ? [] : m[5].split(";").map(x => x.trim()) } : {}) });
+      for (const m of s.body.matchAll(/^- (oracle|solid|server|hydrated) "([^"]*)" instant (\d+): `([^`]*)`(?: effects `([^`]*)`)?/gm)) divergences.push({ runner: m[1] as Divergence["runner"], table: m[2], instant: Number(m[3]), frame: m[4], ...(m[5] !== undefined ? { effects: m[5] === "—" || m[5] === "" ? [] : m[5].split(";").map(x => x.trim()) } : {}) });
     }
     else if (s.title === "Hydration window") {                     // SV-3b: frames of a client that took over before the server answered — ruled, not divergences
       for (const m of s.body.matchAll(/^- "([^"]*)" instant (\d+): `([^`]*)`/gm)) divergences.push({ runner: "hydrated", table: m[1], instant: Number(m[2]), frame: m[3], ruled: true });
     }
-    else if (s.title.startsWith("Rejected")) {
+    else if (/^(Rejected|Accepted)/.test(s.title)) {
       for (const m of s.body.matchAll(/```[^\n]*\n([\s\S]*?)```/g)) {
         const [first, ...rest] = m[1].split("\n");
-        if (/--\s*accept:\s*whole-program/.test(first)) { accepted.push({ program: rest.filter(l => !l.trim().startsWith("--")).join("\n"), whole: true }); continue; }
-        if (/--\s*accept\s*$/.test(first)) { accepted.push({ program: rest.filter(l => !l.trim().startsWith("--")).join("\n"), whole: false }); continue; }   // a program the checker accepts, per module (a regression's other side)
+        const accept = /^--\s*accept(?:\s*:\s*(whole-program))?\s*$/.exec(first.trim());
+        if (accept) {
+          const expected = rest.filter(l => /^\s*--\s*advice:/.test(l)).map(l => l.slice(l.indexOf(":") + 1).trim());
+          accepted.push({ program: rest.filter(l => !l.trim().startsWith("--")).join("\n"), whole: !!accept[1],
+            ...(expected.length && { advice: expected.length === 1 && expected[0] === "none" ? [] : expected }) });
+          continue;
+        }
         const r = /--\s*(reject|warn|types):\s*([\w-]+)/.exec(first);
         if (r) rejected.push({ rule: r[2], warn: r[1] === "warn", types: r[1] === "types", program: rest.filter(l => !l.trim().startsWith("--")).join("\n"),
           handlers: rest.map(l => /--\s*handler:\s*(.*)/.exec(l)?.[1]).filter((x): x is string => !!x), ...(rest.some(l => /^\s*--\s*spa\s*$/.test(l)) ? { spa: true } : {}), ...(rest.some(l => /^\s*--\s*whole-program\s*$/.test(l)) ? { whole: true } : {}), ...(rest.some(l => /^\s*--\s*host:/.test(l)) ? { hosts: rest.flatMap(l => { const m = /^\s*--\s*host:\s*(\S+)/.exec(l); return m ? [m[1]] : []; }) } : {}) });   // host: a module a JS host imports with ?rx-lib (CP-4d)
       }
     }
+    else if (/^\| *instant\b|^-- *(accept|reject|warn|types)\b/m.test(s.body)) throw new Error(`${name}: "## ${s.title}" is not read: a table stands under "Frames" or "Variant …", a program to check under "Accepted …" or "Rejected …"`);
   }
   return { name, program, tables, rejected, divergences, accepted, entry, modules, server, before, css };
 }
@@ -140,10 +154,18 @@ export function runScenario(sc: Scenario): Result {
     }
     if (pending.length) { ok = false; lines.push(`  ✗ ${t.title}: ${pending.length} unlisted chained instant(s): ${pending.map(p => p.frame).join(" | ")}`); }
   }
-  for (const ac of sc.accepted) {                                       // E-5a: accepted when checked as the whole program; `-- accept`: per module
+  for (const [index, ac] of sc.accepted.entries()) {                                       // E-5a: accepted when checked as the whole program; `-- accept`: per module
     const how = ac.whole ? "whole program" : "per module";
-    let d; try { d = checkModules(moduleSet(sc, ac.program), false, ac.whole).diags; } catch (e) { ok = false; lines.push(`  ✗ accepted(${how}): ${(e as Error).message}`); continue; }
-    if (!d.length) lines.push(`  ✓ accepted(${how})`); else { ok = false; lines.push(`  ✗ accepted(${how}): got ${d.map(x => `${x.code} line ${x.line}`).join(", ")}`); }
+    const label = `accepted #${index + 1} (${how})`;
+    let checked;
+    try { checked = checkModules(moduleSet(sc, ac.program), false, ac.whole); }
+    catch (e) { ok = false; lines.push(`  ✗ ${label}: ${(e as Error).message}`); continue; }
+    const actual = checked.advice.map(x => x.code);
+    if (checked.diags.length) {
+      ok = false; lines.push(`  ✗ ${label}: got ${checked.diags.map(x => `${x.code} line ${x.line}`).join(", ")}`);
+    } else if (ac.advice && JSON.stringify(actual) !== JSON.stringify(ac.advice)) {
+      ok = false; lines.push(`  ✗ ${label}: expected advice ${ac.advice.join(", ") || "none"}, got ${actual.join(", ") || "none"}`);
+    } else lines.push(`  ✓ ${label}${ac.advice ? " advice " + (actual.join(", ") || "none") : ""}`);
   }
   for (const rj of sc.rejected) {
     if (rj.types) continue;                                              // TY: the type layer's, over the projection (types/run.ts)

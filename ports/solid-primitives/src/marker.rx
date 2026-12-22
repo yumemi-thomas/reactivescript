@@ -1,0 +1,13 @@
+import { instantiate } from "./instantiate.js"
+import { connect } from "./marker-platform.js"
+
+fn searchPattern(text: string, sanitize: RegExp, words: RegExp): string => text.trim().replace(sanitize, "").trim().replace(words, "|")
+fn excess(size: number, limit: number): number => size - limit
+bindings = connect(peek({ searchPattern, excess }))
+export makeSearchRegex = bindings.makeSearchRegex
+
+type CreateMarkerFn<T> = typeof import("./contracts/marker/index.js").createMarker<T>
+export fn createMarker<T>(...args: Parameters<CreateMarkerFn<T>>) {
+  result = instantiate<CreateMarkerFn<T>>(peek(bindings.createMarker), args)
+  result
+}

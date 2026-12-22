@@ -1,0 +1,56 @@
+// Adapted from packages/solid/src/toggle.tsx.
+import type { Native } from "./part.rx"
+import { childrenView } from "./host.js"
+import { toggle, toggleGroup, makeToggleController, makeToggleGroupController } from "./core.js"
+import { Owner, Group, apiOf, uniqueId } from "./host.js"
+import type { ToggleProps, ToggleGroupProps, ToggleIconProps } from "./parts.js"
+import { usePrimitive, usePart, ButtonElement, Block, Inline } from "./part.rx"
+import { useToolbarScope } from "./toolbar.rx"
+
+context group: Group | null = null
+context root: Owner
+
+export fn createToggleController() {
+  controller = makeToggleController()
+  controller
+}
+
+export fn createToggleGroupController<T extends string = string>() {
+  controller = makeToggleGroupController<T>()
+  controller
+}
+
+export component Toggle(props: Native<ToggleProps>) {
+  { pressed, defaultPressed, onPressedChange, value, disabled, focusableWhenDisabled, controller, debug, ...rest } = props
+  parent = use group
+  toolbar = useToolbarScope()
+  options = {
+    pressed, defaultPressed, onPressedChange, value, disabled, focusableWhenDisabled, controller, debug,
+    group: parent == null ? undefined : () => apiOf(parent.owner),
+    groupValue: parent?.value?.slice(),
+    toolbar
+  }
+  owner = usePrimitive(toggle, options)
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ToggleIcon(props: Native<ToggleIconProps>) {
+  { mirror, ...rest } = props
+  generated = uniqueId()
+  item = usePart(use root, "icon", { id: props.id ?? generated, mirror }, rest)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ToggleGroup<T extends string = string>(props: Native<ToggleGroupProps<T>>) {
+  { value, defaultValue, onValueChange, multiple, deselectable, disabled, orientation, loop, controller, debug, ...rest } = props
+  toolbar = useToolbarScope()
+  options = { value, defaultValue, onValueChange, multiple, deselectable, disabled, orientation, loop, controller, debug, toolbar }
+  owner = usePrimitive(toggleGroup, options)
+  item = usePart(owner, "group", {}, rest)
+  // A controlled group's current array reaches its toggles before effects deliver options.
+  provide group = { owner, value }
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+

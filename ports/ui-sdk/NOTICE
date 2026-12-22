@@ -1,0 +1,9 @@
+This port adapts Vercel UI SDK, licensed under the Apache License, Version 2.0.
+Original source: https://github.com/vercel-labs/ui/tree/123792385d262fed6243714fc47d47025ed40097/packages/solid
+Solid renderer version 0.1.0-beta.25. See LICENSE for the original terms.
+
+The ReactiveScript components and JavaScript host bindings in src/ adapt the
+Solid renderer's component modules and their shared rendering, field, popup,
+controller and form helpers. Tests in test/ adapt scenarios from packages/solid/test
+and tests/specs. These changes were made in the ReactiveScript project.
+The port uses the published @ui-sdk/core package without modification.

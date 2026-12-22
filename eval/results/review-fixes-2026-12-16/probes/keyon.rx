@@ -1,0 +1,17 @@
+import { row, send, note } from "./api.js"
+component Page(props: { id: string }) {
+  source draft := peek(props.id)
+  data = await row(props.id)
+  source got := ""
+  action save() { try { let r = await send(draft); got := r } catch {} }
+  effect (props.id) { note("open " + $0); return () => { note("close " + $0) } }
+  <section><input value={draft} onInput={e => { draft := e.currentTarget.value }} /><em>{draft}</em> {data} <u>{got}</u><button class="save" onClick={() => { save() }}>s</button></section>
+}
+export default component App() {
+  source id := "A"
+  <div>
+    <button class="a" onClick={() => { id := "A" }}>A</button><button class="b" onClick={() => { id := "B" }}>B</button><button class="ab" onClick={() => { id := "B"; id := "A" }}>AB</button>
+    <b>{latest id}</b>
+    {errored fallback(e) { <p>failed</p> } { loading on(id) fallback { <p>loading</p> } { <Page key={id} id={id} /> } }}
+  </div>
+}

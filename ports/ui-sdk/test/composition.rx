@@ -1,0 +1,59 @@
+// Check that provisions survive the root barrel and subpath boundaries.
+import {
+  Autocomplete, Calendar, Carousel, Combobox, Command, DatePicker, FileInput,
+  Menu, Menubar, NavigationMenu, Select, TokenInput, Tree, TriggerMenu, ToastRegion, OverlayHost
+} from "@rx-ports/ui-sdk"
+import { AutocompleteInput, AutocompleteContent, AutocompleteItem } from "@rx-ports/ui-sdk/autocomplete"
+import { CalendarGrid, CalendarHeading } from "@rx-ports/ui-sdk/calendar"
+import { CarouselViewport, CarouselContent, CarouselItem } from "@rx-ports/ui-sdk/carousel"
+import { ComboboxInput, ComboboxContent, ComboboxList, ComboboxItem, ComboboxItemText } from "@rx-ports/ui-sdk/combobox"
+import { CommandList, CommandItem, CommandItemText } from "@rx-ports/ui-sdk/command"
+import { DatePickerInput, DatePickerContent } from "@rx-ports/ui-sdk/date-picker"
+import { FileInputDropzone, FileInputTrigger } from "@rx-ports/ui-sdk/file-input"
+import { MenuTrigger, MenuContent, MenuRadioGroup, MenuRadioItem, MenuItemIndicator } from "@rx-ports/ui-sdk/menu"
+import { NavigationMenuList, NavigationMenuItem, NavigationMenuTrigger, NavigationMenuContent } from "@rx-ports/ui-sdk/navigation-menu"
+import { SelectContent, SelectItem, SelectItemIndicator } from "@rx-ports/ui-sdk/select"
+import { TokenInputEditor } from "@rx-ports/ui-sdk/token-input"
+import { TreeItem, TreeItemLabel, TreeGroup } from "@rx-ports/ui-sdk/tree"
+import { TriggerMenuContent, TriggerMenuList } from "@rx-ports/ui-sdk/trigger-menu"
+
+export default component App() {
+  <Autocomplete>
+    <AutocompleteInput />
+    <AutocompleteContent><AutocompleteItem value="Ada" /></AutocompleteContent>
+  </Autocomplete>
+  <Calendar><CalendarGrid /></Calendar>
+  <Carousel><CarouselViewport><CarouselContent><CarouselItem>One</CarouselItem></CarouselContent></CarouselViewport></Carousel>
+  <Combobox>
+    <ComboboxInput />
+    <ComboboxContent><ComboboxList>
+      <ComboboxItem value="a"><ComboboxItemText>A</ComboboxItemText></ComboboxItem>
+    </ComboboxList></ComboboxContent>
+  </Combobox>
+  <Command><CommandList><CommandItem value="a"><CommandItemText>A</CommandItemText></CommandItem></CommandList></Command>
+  <DatePicker>
+    <DatePickerInput />
+    <DatePickerContent><CalendarHeading /><CalendarGrid /></DatePickerContent>
+  </DatePicker>
+  <FileInput><FileInputDropzone><FileInputTrigger>Choose file</FileInputTrigger></FileInputDropzone></FileInput>
+  <Menubar><Menu>
+    <MenuTrigger>View</MenuTrigger>
+    <MenuContent><MenuRadioGroup>
+      <MenuRadioItem value="grid"><MenuItemIndicator />Grid</MenuRadioItem>
+    </MenuRadioGroup></MenuContent>
+  </Menu></Menubar>
+  <NavigationMenu><NavigationMenuList><NavigationMenuItem>
+    <NavigationMenuTrigger>Open</NavigationMenuTrigger>
+    <NavigationMenuContent>Content</NavigationMenuContent>
+  </NavigationMenuItem></NavigationMenuList></NavigationMenu>
+  <Select><SelectContent><SelectItem value="a"><SelectItemIndicator />A</SelectItem></SelectContent></Select>
+  <TokenInput>
+    <TokenInputEditor />
+    <TriggerMenu triggers={[{ char: "@", items: [] }]}>
+      <TriggerMenuContent><TriggerMenuList /></TriggerMenuContent>
+    </TriggerMenu>
+  </TokenInput>
+  <Tree><TreeItem value="root"><TreeItemLabel>Root</TreeItemLabel><TreeGroup /></TreeItem></Tree>
+  <ToastRegion />
+  <OverlayHost />
+}

@@ -1,0 +1,16 @@
+{
+ "rxc": {
+  "path": "/Users/thomas/dev/reactivescript/bench/misuse/.out/rxc-6dba3f1f477f",
+  "sha256": "6dba3f1f477f54fee30856d637bc54ae2f0148b8048557982c93f6fd0ee4b65c",
+  "from": "/Users/thomas/dev/reactivescript/compiler/target/release/rxc"
+ },
+ "node": "v26.13.0",
+ "platform": "darwin 27.2.0",
+ "args": [
+  "--apps",
+  "tracker",
+  "--modes",
+  "reviewed"
+ ],
+ "started": "2026-12-14T01:58:24.471Z"
+}

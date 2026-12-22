@@ -1,0 +1,127 @@
+{
+ "seeds": 1000,
+ "first": 1,
+ "build": "development",
+ "seconds": 26.577,
+ "sum": {
+  "steps": 41716,
+  "held": 19100,
+  "hungSaves": 1127,
+  "hungReads": 493,
+  "hungLists": 804,
+  "lateLists": 464,
+  "broughtBack": 691,
+  "afterFailing": 49,
+  "refused": 3807,
+  "accepted": 4249,
+  "failedReads": 862,
+  "aheadOfServer": 1198,
+  "refusedShown": 0,
+  "failureHidden": 0,
+  "restWrong": 0
+ },
+ "program": "createEdits",
+ "key": "record",
+ "wrongSchedules": 0,
+ "wrong": [],
+ "controls": [
+  {
+   "name": "an accepted edit is dropped when the server says so",
+   "wrong": 618,
+   "of": 1000,
+   "first": {
+    "seed": 2,
+    "step": 10,
+    "what": "accepted 3",
+    "got": "c=cx n2=n2x",
+    "bad": [
+     "rows, want c=cr3x n2=n2x"
+    ]
+   }
+  },
+  {
+   "name": "the last list to arrive wins",
+   "wrong": 154,
+   "of": 1000,
+   "first": {
+    "seed": 10,
+    "step": 28,
+    "what": "list closed@24",
+    "got": "c=cr2x n1=n1x",
+    "bad": [
+     "rows, want c=cr2x n1=n1x n7=n7x"
+    ]
+   }
+  },
+  {
+   "name": "the question holds the page's own record",
+   "wrong": 415,
+   "of": 1000,
+   "first": {
+    "seed": 1,
+    "step": 13,
+    "what": "list open@13",
+    "got": "a=a",
+    "bad": [
+     "rows moved while a list was out: a=a b=b"
+    ]
+   }
+  },
+  {
+   "name": "a list that is never answered is waited for",
+   "wrong": 425,
+   "of": 1000,
+   "first": {
+    "seed": 1,
+    "step": 13,
+    "what": "list all@13",
+    "got": "a=a b=b",
+    "bad": [
+     "rows, want a=a c=cx"
+    ]
+   }
+  },
+  {
+   "name": "a failed re-ask is the edit's failure",
+   "wrong": 203,
+   "of": 1000,
+   "first": {
+    "seed": 1,
+    "step": 14,
+    "what": "list fails all@10",
+    "got": "a=a c=cx",
+    "bad": [
+     "failed shows [read10], want []"
+    ]
+   }
+  },
+  {
+   "name": "the rows are the answer's own objects",
+   "wrong": 433,
+   "of": 1000,
+   "first": {
+    "seed": 1,
+    "step": 13,
+    "what": "list open@13",
+    "got": "a=a",
+    "bad": [
+     "rows moved while a list was out: a=a b=b"
+    ]
+   }
+  },
+  {
+   "name": "the failure waits with the rows",
+   "wrong": 668,
+   "of": 1000,
+   "first": {
+    "seed": 1,
+    "step": 37,
+    "what": "refused 4",
+    "got": "c=cr3x n2=n2x",
+    "bad": [
+     "failed shows [], want [no4]"
+    ]
+   }
+  }
+ ]
+}

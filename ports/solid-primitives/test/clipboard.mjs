@@ -1,0 +1,13 @@
+import makeModule from "@rx-ports/solid-primitives/clipboard";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const copyToClipboard = api.copyToClipboard();
+export const createClipboard = (...args) => api.createClipboard(...args)();
+export const createCopyToClipboard = (...args) => api.createCopyToClipboard(...args)();
+export const element = api.element();
+export const input = api.input();
+export const makeClipboard = (...args) => api.makeClipboard(...args)();
+export const newClipboardItem = api.newClipboardItem();
+export const newItem = api.newItem();
+export const readClipboard = api.readClipboard();
+export const writeClipboard = api.writeClipboard();

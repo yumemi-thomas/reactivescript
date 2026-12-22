@@ -1,0 +1,15 @@
+import { forward } from "./relay-platform.js"
+
+type Payload = import("../contracts/analytics/types.js").AnyPayload
+type Plugin = import("../contracts/analytics/types.js").AnalyticsPlugin
+export type RelayOptions = { name?: string; events?: Payload["type"][] }
+
+fn accepts(options: RelayOptions | undefined, type: Payload["type"]) =>
+  !options?.events || options.events.includes(type)
+
+export fn createServerPlugin(send: (payload: Payload) => Promise<unknown>, options?: RelayOptions): Plugin => {
+  name: options?.name ?? "server",
+  page: accepts(options, "page") ? forward(send) : undefined,
+  track: accepts(options, "track") ? forward(send) : undefined,
+  identify: accepts(options, "identify") ? forward(send) : undefined
+}

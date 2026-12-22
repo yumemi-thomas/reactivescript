@@ -1,0 +1,1 @@
+export pure fn mount(props: import("./script-loader.js").ScriptProps, eventName: (key: string) => string | undefined, field: (value: string) => string): HTMLScriptElement | undefined instantiates

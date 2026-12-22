@@ -1,0 +1,13 @@
+import makeModule from "@rx-ports/solid-primitives/sensors";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const createAccelerometer = (...args) => api.createAccelerometer(...args)();
+export const createBattery = (...args) => api.createBattery(...args)();
+export const createCompass = (...args) => api.createCompass(...args)();
+export const createGyroscope = (...args) => api.createGyroscope(...args)();
+export const createSensor = (...args) => api.createSensor(...args)();
+export const makeAccelerometer = (...args) => api.makeAccelerometer(...args)();
+export const makeBattery = (...args) => api.makeBattery(...args)();
+export const makeCompass = (...args) => api.makeCompass(...args)();
+export const makeGyroscope = (...args) => api.makeGyroscope(...args)();
+export const makeSensor = (...args) => api.makeSensor(...args)();

@@ -1,0 +1,12 @@
+write only another source                      ok 
+reset on change (seen flag)                    EFFECT_RELAY_TEAR@6 
+write in cleanup of own input                  ok 
+write in onSettled                             ok 
+peek own source in apply                       ok 
+seed from prop const literal                   ok 
+seed from const string template                ok 
+seed from const list len                       ok 
+seed from source (should refuse)               SNAPSHOT_INITIALIZER@5 
+seed from cond of const                        ok 
+[deve] cleanup writes own input: ["1001",1001] PROBLEMS ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/S"] 
+[prod] cleanup writes own input: ["1001",1001] PROBLEMS ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."] 

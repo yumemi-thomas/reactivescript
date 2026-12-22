@@ -1,0 +1,52 @@
+
+> @rx-ports/solid-primitives@0.1.0 test
+> node test.mjs
+
+@rx-ports/solid-primitives built 110 modules (1253 files)
+✓ match laziness, idle transitions and tween interruption and cleanup
+✓ manual, managed and reentrant timers, overlapping targets, aggregate teardown and pure sorting
+✓ stale uploads, owner disposal and XHR signal cleanup
+✓ independent retry budgets, request ownership and stream release
+✓ async adapter preserves a live aggregate accessor
+✓ camera, screen, permission and amplitude lifetimes
+✓ device snapshots, late enumeration and listener removal
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to: 0
+    at file:///Users/thomas/dev/reactivescript/ports/solid-primitives/test/favicon-autoplay.mjs:28:10
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processTimers (node:internal/timers:615:9) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 0,
+  expected: 0,
+  operator: 'notStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.13.0
+node:internal/errors:999
+  const err = new Error(message);
+              ^
+
+Error: Command failed: /Users/thomas/.local/share/mise/installs/node/26.13.0/bin/node --conditions=browser test/favicon-autoplay.mjs
+    at genericNodeError (node:internal/errors:999:15)
+    at wrappedFn (node:internal/errors:544:14)
+    at checkExecSyncError (node:child_process:990:11)
+    at execFileSync (node:child_process:1026:15)
+    at run (file:///Users/thomas/dev/reactivescript/ports/solid-primitives/test.mjs:15:26)
+    at file:///Users/thomas/dev/reactivescript/ports/solid-primitives/test.mjs:27:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {
+  status: 1,
+  signal: null,
+  output: [ null, null, null ],
+  pid: 95703,
+  stdout: null,
+  stderr: null
+}
+
+Node.js v26.13.0

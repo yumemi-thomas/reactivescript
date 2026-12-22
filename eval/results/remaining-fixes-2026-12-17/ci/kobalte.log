@@ -1,0 +1,11 @@
+  ✓ rx-tsc: main.rx with Kobalte's types, and kobalte.d.rx against them (TY-6)
+  ✓ a part outside <Dialog> is refused: it reads the dialog's context (MO-12)
+  ✓ a member's props are Kobalte's own types (TS2322)
+  ✓ a member Kobalte does not have is refused
+  ✓ mounted: the trigger, closed
+  ✓ the trigger opens the dialog (role=dialog, in a portal), and onOpenChange wrote the .rx source
+  ✓ the stylesheet main.rx imported for its effect applies
+  ✓ the close button closes it
+  ✓ no console errors or warnings
+
+9 passed, 0 failed

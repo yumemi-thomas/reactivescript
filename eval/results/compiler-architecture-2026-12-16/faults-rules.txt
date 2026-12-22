@@ -1,0 +1,46 @@
+0 caught free_names: closure/catch/draft names not bound | direct: free_names,free_names_decls,free_names_stmts,kept,run_facts,run_findings
+1 caught free_names_stmts: for/catch names not bound | direct: free_names,free_names_decls,free_names_stmts
+2 caught free_names: into a server fn | direct: free_names
+3 caught free_names_stmts: refresh/affects lost | direct: free_names,free_names_stmts,run_facts
+4 caught children: a computed key | direct: reads_outside_peek
+5 caught write_reads: names not bound | direct: write_reads
+6 SURVIVED write_reads: into a statement closure | corpus: 0 
+7 caught effect_reads: catch name not bound | direct: effect_reads,stmts_reads
+8 caught effect_reads: closures called now | direct: effect_reads,stmts_reads
+9 caught stmts_reads: for/catch names not bound | direct: effect_reads,stmts_reads
+10 caught stmts_reads: a functional write | direct: effect_reads,stmts_reads
+11 caught returns_closure: into an inline action | direct: returns_closure
+12 SURVIVED flows: a name keeps the local it shadows | corpus: 0 
+13 caught flows: a draft answers nothing | direct: flows,flows_fn,flows_returns
+14 caught flows_returns: catch name | direct: flows_returns
+15 caught flows_returns: for name | direct: flows,flows_returns
+16 caught flows: an operator answers its operands | direct: flows,flows_fn,flows_returns
+17 caught method_calls: into a closure | direct: method_calls
+18 caught submit_buttons: into a fallback | direct: submit_buttons
+19 caught elements: only the outermost | corpus: 43 DIFF conform S-module-65 Program
+20 caught osw_direct: blocks | corpus: 1867 DIFF conform S-check-2 reject(EFFECT_WRITES_OWN_SOURCE) #0
+21 caught relay_walk: catch name | corpus: 18 DIFF conform nodes bind effect try catch
+22 caught returned_scoped: blocks | corpus: 15 DIFF conform S-action-5 reject(UNCAUGHT_ACTION_FAILURE) #16
+23 SURVIVED constant_eq: pre | corpus: 0 
+24 SURVIVED use in a fn's answer | corpus: 0 
+25 caught usage: pre of itself | direct: usage
+26 caught usage: a path write | direct: usage
+27 caught usage: whose equation | direct: usage
+28 caught deps: pre of itself | direct: deps
+29 caught deps: a written name | direct: deps
+30 caught free_ids: into pre | direct: free_ids
+31 caught later: pending? | direct: plain_uses,run_facts
+32 caught later: pre | direct: plain_uses,run_facts
+33 caught later: peek | direct: run_facts,run_findings
+34 caught later: a closure | direct: plain_uses,run_facts,run_findings
+35 caught later: a draft | direct: plain_uses,run_facts
+36 caught infer go: into an inline action | direct: inferred_action
+37 caught uses_in_body: blocks | direct: plain_uses,run_facts
+38 caught rooted: an index's own reads | direct: run_facts
+39 caught uses_in: what an await answers | direct: plain_uses,run_facts
+40 caught kept: parts | direct: kept
+41 caught awaits: || guard | direct: awaits
+42 caught awaits: else guard | direct: awaits,catches
+43 caught awaits: a branch answers | direct: awaits
+44 caught awaits: ?? guard | direct: awaits
+45 faults; 4 not caught or not planted

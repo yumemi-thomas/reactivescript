@@ -1,0 +1,53 @@
+Solid Primitives ports for ReactiveScript
+https://github.com/solidjs-community/solid-primitives/tree/4f10ba6d47030f80f18d210e75b74d4557cdd5b6
+Copyright (c) 2021 Solid Core Team, MIT (LICENSE).
+
+The source modules have been changed for ReactiveScript. Changes include
+reactive bindings, functional representations of state changes, a separate
+DOM and Solid integration layer, and declarations for native package imports.
+
+The following credits and licenses also apply to portions of these ports.
+
+Form controls, focus management and color utilities
+  Kobalte contributors, Copyright (c) 2022. MIT.
+  Fabien Marie-Louise, copyright owner of Kobalte color utilities. MIT.
+  https://github.com/kobaltedev/kobalte
+
+  React Spectrum, Copyright 2020 Adobe. Apache License 2.0 (LICENSE-APACHE).
+  https://github.com/adobe/react-spectrum
+
+Focusable elements and element visibility
+  Ariakit, Copyright (c) Diego Haz. MIT.
+  https://github.com/ariakit/ariakit
+  https://github.com/testing-library/jest-dom (MIT)
+  https://github.com/vuejs/vue-test-utils-next (MIT)
+
+Presence
+  Jan Amann, use-presence. MIT.
+  https://github.com/amannn/react-hooks/tree/main/packages/use-presence
+
+Color science
+  OKLab and OKLCH, Copyright Björn Ottosson. MIT.
+  https://bottosson.github.io/posts/oklab/
+  WCAG 2.1 relative luminance and contrast ratio formulas, Copyright W3C.
+  https://www.w3.org/TR/WCAG21/#contrast-minimum
+
+Interaction and outside dismissal
+  Kobalte contributors, Copyright (c) 2022. MIT.
+  https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/primitives
+  Radix UI, Copyright (c) 2022 WorkOS. MIT.
+  https://github.com/radix-ui/primitives/blob/81b25f4b40c54f72aeb106ca0e64e1e09655153e/packages/react/dismissable-layer/src/DismissableLayer.tsx
+  Zag, Copyright (c) 2021 Chakra UI. MIT.
+  https://github.com/chakra-ui/zag/blob/d1dbf9e240803c9e3ed81ebef363739be4273de0/packages/utilities/interact-outside/src/index.ts
+
+Cookie helpers
+  Chakra UI, Copyright (c) 2019 Segun Adebayo. MIT.
+  https://github.com/chakra-ui/chakra-ui
+
+Form reset listener
+  Zag, Copyright (c) 2021 Chakra UI. MIT.
+  https://github.com/chakra-ui/zag
+
+Mutable stores
+  Solid, Copyright (c) 2023 Ryan Carniato. MIT.
+  https://github.com/solidjs/solid

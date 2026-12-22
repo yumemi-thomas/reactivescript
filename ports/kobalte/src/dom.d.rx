@@ -1,0 +1,23 @@
+export fn callHandler(...)
+export fn setRef(...)
+export fn measure(...)
+export fn restore(...)
+export pure fn combineStyle(...)
+export fn frame(fn: handler () => void, ...): number
+export fn cancelFrame(...)
+export fn delay(fn: handler () => void, ...): number
+export fn cancelDelay(...)
+export fn ordered(...)
+export fn focus(...)
+export fn enteredBackwards(...)
+export fn rtl(...)
+export pure fn asList(...)
+export fn leftCollection(...)
+export fn webkitFocus(...)
+export fn indicatorRect(...)
+export fn watchPanel(panel: HTMLElement, update: handler () => void, ...)
+export pure fn range(first: number, last: number): number[]
+export fn preload(src: string, crossOrigin: string | boolean | undefined, referrerPolicy: string | false | undefined, finish: handler (ok: boolean) => void): () => void
+export pure fn isRenderer(value: unknown): boolean
+export pure fn requireTag(...)
+export pure fn stringFallback(value: unknown): string | undefined

@@ -1,0 +1,2677 @@
+{
+ "app": "query",
+ "mode": "reviewed",
+ "title": "TanStack Query (upstream @tanstack/solid-query 6.0.0-rc.6)",
+ "boundaries": {
+  "@tanstack/solid-query": "js-package",
+  "./api.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/rxc-ec5f7a9115bf",
+ "generated": null,
+ "control": {
+  "rx": [],
+  "advice": [
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 64,
+    "msg": "problem := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { problem := … })` (EF-8); to show it now and take it back when the work ends, `guess problem := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [],
+   "status": 0
+  },
+  "strict": {
+   "status": 1,
+   "errors": 0,
+   "rx": [
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-query.d.rx",
+     "line": 9,
+     "msg": "QueryClientProvider: nothing verified it: run `rx-verify --record solid-query.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-query.d.rx",
+     "line": 10,
+     "msg": "useQueryClient: nothing verified it: run `rx-verify --record solid-query.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-query.d.rx",
+     "line": 11,
+     "msg": "useQuery: nothing verified it: run `rx-verify --record solid-query.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-query.d.rx",
+     "line": 12,
+     "msg": "useMutation: nothing verified it: run `rx-verify --record solid-query.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@tanstack/solid-query.d.rx",
+     "line": 13,
+     "msg": "useIsFetching: nothing verified it: run `rx-verify --record solid-query.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 5,
+     "msg": "NotFound: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 6,
+     "msg": "Refused: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 7,
+     "msg": "fetchTodos: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 8,
+     "msg": "fetchTodo: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 9,
+     "msg": "addTodo: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 10,
+     "msg": "renameTodo: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 11,
+     "msg": "toggleTodo: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 12,
+     "msg": "makeClient: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 13,
+     "msg": "sharedClient: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 14,
+     "msg": "track: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 15,
+     "msg": "inBrowser: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 16,
+     "msg": "clockLabel: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    }
+   ]
+  },
+  "runtime": {
+   "compiled": true,
+   "checks": [
+    {
+     "name": "ssr: the server renders without error",
+     "ok": true
+    },
+    {
+     "name": "ssr: the server renders the list and the picked todo",
+     "ok": true
+    },
+    {
+     "name": "hydrate: the list shows three todos",
+     "ok": true
+    },
+    {
+     "name": "hydrate: the detail shows the first todo",
+     "ok": true
+    },
+    {
+     "name": "hydrate: no hydration mismatch",
+     "ok": true
+    },
+    {
+     "name": "filter: the work tag shows one todo (report)",
+     "ok": true
+    },
+    {
+     "name": "filter: back to all shows three",
+     "ok": true
+    },
+    {
+     "name": "pick: the detail follows the picked todo (eggs)",
+     "ok": true
+    },
+    {
+     "name": "rename: the detail shows the saved title and the message",
+     "ok": true
+    },
+    {
+     "name": "rename: the list is invalidated and shows the new title",
+     "ok": true
+    },
+    {
+     "name": "pick: another todo's detail starts fresh (no draft, no message of the last one)",
+     "ok": true
+    },
+    {
+     "name": "toggle: the server's toggle shows in the list after the refetch",
+     "ok": true
+    },
+    {
+     "name": "toggle: the detail of a toggled todo is not stale after picking it",
+     "ok": true
+    },
+    {
+     "name": "add: the new todo appears and the input clears",
+     "ok": true
+    },
+    {
+     "name": "add: an empty title shows the server's refusal",
+     "ok": true
+    },
+    {
+     "name": "missing: a todo that does not exist shows its error",
+     "ok": true
+    },
+    {
+     "name": "busy: the sync indicator settles to idle",
+     "ok": true
+    }
+   ],
+   "problems": [],
+   "error": null,
+   "stopped": null
+  }
+ },
+ "controls": [
+  {
+   "id": "qc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 88,
+     "last": 88
+    },
+    {
+     "file": "main.rx",
+     "first": 93,
+     "last": 94
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 16
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 50
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 31,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 13,
+     "last": 19
+    },
+    {
+     "file": "main.rx",
+     "first": 33,
+     "last": 33
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 83
+    },
+    {
+     "file": "main.rx",
+     "first": 95,
+     "last": 95
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 62
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 39
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "pick: another todo's detail starts fresh (no draft, no message of the last one)",
+      "got": "reportopenrename / draft report"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc10",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 64,
+     "last": 66
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc11",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc13",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 97,
+     "last": 97
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "qc12",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "q01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 81,
+     "last": 83
+    },
+    {
+     "file": "main.rx",
+     "first": 89,
+     "last": 89
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 9,
+      "msg": "use useIsFetching() (in <Busy>) (in <App>): no provision of queryClient (declared in solid-query.d.rx) above this region on any path that renders it",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 9,
+      "msg": "use useIsFetching() (in <Busy>) (in <App>): no provision of queryClient (declared in solid-query.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "q02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 94,
+     "last": 94
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "makeClient(…) declares state: bind it, `x = makeClient(…)` (RG-6)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "makeClient(…) declares state: bind it, `x = makeClient(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "q03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 80
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 79,
+      "msg": "use useQueryClient() (in <App>): no provision of queryClient (declared in solid-query.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 79,
+      "msg": "use useQueryClient() (in <App>): no provision of queryClient (declared in solid-query.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "q04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 81,
+     "last": 81
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 81,
+      "msg": "Type '{ children: Element[]; queryClient: QueryClient; }' is not assignable to type 'IntrinsicAttributes & QueryClientProviderProps'. Property 'queryClient' does not exist on type 'IntrinsicAttributes & QueryClientProviderProps'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [
+     {
+      "name": "ssr: the server renders without error",
+      "got": "TypeError: Cannot read properties of undefined (reading 'mount')\n    at P (file:///Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/ws/node_modules/@tanstack/solid-query/build/index.js:1:1824)\n    at V$App (file:///Users/thomas/dev/reactivescript/eval/results"
+     },
+     {
+      "name": "ssr: the server renders the list and the picked todo",
+      "got": ""
+     }
+    ],
+    "missing": [
+     "hydrate: the list shows three todos",
+     "hydrate: the detail shows the first todo",
+     "hydrate: no hydration mismatch",
+     "filter: the work tag shows one todo (report)",
+     "filter: back to all shows three",
+     "pick: the detail follows the picked todo (eggs)",
+     "rename: the detail shows the saved title and the message",
+     "rename: the list is invalidated and shows the new title",
+     "pick: another todo's detail starts fresh (no draft, no message of the last one)",
+     "toggle: the server's toggle shows in the list after the refetch",
+     "toggle: the detail of a toggled todo is not stale after picking it",
+     "add: the new todo appears and the input clears",
+     "add: an empty title shows the server's refusal",
+     "missing: a todo that does not exist shows its error",
+     "busy: the sync indicator settles to idle"
+    ],
+    "errors": [
+     {
+      "type": "server",
+      "text": "server: Cannot read properties of undefined (reading 'mount')"
+     },
+     {
+      "type": "error",
+      "text": "the client never mounted"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "q05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "KEY_MISSES_INPUT",
+      "rule": "MO-10l",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "useQuery(…): queryFn reads props.tag, which queryKey does not: what is cached for one props.tag would be answered for another — read it in the key too",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "KEY_MISSES_INPUT",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "useQuery(…): queryFn reads props.tag, which queryKey does not: what is cached for one props.tag would be answered for another — read it in the key too (MO-10l)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "KEY_MISSES_INPUT"
+   }
+  },
+  {
+   "id": "q06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "KEY_MISSES_INPUT",
+      "rule": "MO-10l",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "useQuery(…): queryFn reads props.id, which queryKey does not: what is cached for one props.id would be answered for another — read it in the key too",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "KEY_MISSES_INPUT",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "useQuery(…): queryFn reads props.id, which queryKey does not: what is cached for one props.id would be answered for another — read it in the key too (MO-10l)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "KEY_MISSES_INPUT"
+   }
+  },
+  {
+   "id": "q07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "rule": "E-5a",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "`peek props.tag` is kept where it is read, but props.tag is a prop: the parent can change it — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek props.tag`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "`peek props.tag` is kept where it is read, but props.tag is a prop: the parent can change it — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek props.tag` (E-5a)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_KEPT"
+   }
+  },
+  {
+   "id": "q08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 43,
+     "last": 44
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "rename: the list is invalidated and shows the new title",
+      "got": "milkopeneggsdonereportopen"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 20,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "toggle: the detail of a toggled todo is not stale after picking it",
+      "got": "milkopenrename"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 61
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "add: the new todo appears and the input clears",
+      "got": "milkdoneeggs!donereportopen / input "
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "rename: the detail shows the saved title and the message",
+      "got": "eggsdonerenamesaved eggs!"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "rename: the detail shows the saved title and the message",
+      "got": "undefinedopenrenamesaved eggs!"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "ssr: the server renders the list and the picked todo",
+      "got": "all home work missing idle 0 shown add loading todo&#8230; milk open rename"
+     },
+     {
+      "name": "hydrate: the list shows three todos",
+      "got": "allhomeworkmissingidle0 shownaddmilkopenrename(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"sq:[\\\"todos\\\",\\\"all\\\"]\"]=($R[0]={data:$R[1]=[],t:1797398070768});_$HY.r[\"0g00_fr\"]=$R[2]=($R[3]=($R[4]=() => { const resolver = { p: 0, s: 0, f: 0 }; resolver.p = new Promise((resolve, reject) => { resolver.s = resolve; resolver.f = reject; }); return resolver; })()).p;_$HY.r[\"0g0000005\"]=$R[5]=($R[6]=$R[4]()).p;"
+     },
+     {
+      "name": "filter: the work tag shows one todo (report)",
+      "got": " / 0 shown"
+     },
+     {
+      "name": "filter: back to all shows three",
+      "got": "0 shown"
+     }
+    ],
+    "missing": [
+     "pick: the detail follows the picked todo (eggs)",
+     "rename: the detail shows the saved title and the message",
+     "rename: the list is invalidated and shows the new title",
+     "pick: another todo's detail starts fresh (no draft, no message of the last one)",
+     "toggle: the server's toggle shows in the list after the refetch",
+     "toggle: the detail of a toggled todo is not stale after picking it",
+     "add: the new todo appears and the input clears",
+     "add: an empty title shows the server's refusal",
+     "missing: a todo that does not exist shows its error",
+     "busy: the sync indicator settles to idle"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "q14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "LIST_NOT_OWN",
+      "rule": "W-1b",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "ts.sort(…) changes a list in place, and `ts` is not a list this function made: whoever else holds it sees the change, and no reader of a source is told — `ts.toSorted(…)` answers a sorted copy, or copy it first (`let own = [...ts]`); a JavaScript module that owns the list declares the method that changes it, and a value that is no list is given its type (`let a: Animation = …`)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "LIST_NOT_OWN",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "ts.sort(…) changes a list in place, and `ts` is not a list this function made: whoever else holds it sees the change, and no reader of a source is told — `ts.toSorted(…)` answers a sorted copy, or copy it first (`let own = [...ts]`); a JavaScript module that owns the list declares the method that changes it, and a value that is no list is given its type (`let a: Animation = …`) (W-1b)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "LIST_NOT_OWN"
+   }
+  },
+  {
+   "id": "q15",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 62
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "LIST_NOT_OWN",
+      "rule": "W-1b",
+      "file": "main.rx",
+      "line": 61,
+      "msg": "old.push(…) changes a list in place, and `old` is not a list this function made: whoever else holds it sees the change, and no reader of a source is told — make the new list, `[...old, x]`, or copy it first (`let own = [...old]`); a JavaScript module that owns the list declares the method that changes it, and a value that is no list is given its type (`let a: Animation = …`)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "LIST_NOT_OWN",
+      "file": "main.rx",
+      "line": 61,
+      "msg": "old.push(…) changes a list in place, and `old` is not a list this function made: whoever else holds it sees the change, and no reader of a source is told — make the new list, `[...old, x]`, or copy it first (`let own = [...old]`); a JavaScript module that owns the list declares the method that changes it, and a value that is no list is given its type (`let a: Animation = …`) (W-1b)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "LIST_NOT_OWN"
+   }
+  },
+  {
+   "id": "q16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 97,
+     "last": 97
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "dev-warning+wrong",
+    "failed": [
+     {
+      "name": "pick: another todo's detail starts fresh (no draft, no message of the last one)",
+      "got": "reportopenrenamesaved eggs! / draft eggs!"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [
+     {
+      "type": "warning",
+      "text": "[STRICT_READ_UNTRACKED] Reactive value read directly in an effect callback will not update. Move it into a tracking scope (JSX, a memo, or an effect's compute function).\n[STRICT_READ_UNTRACKED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/strict-read-untra"
+     }
+    ],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 40
+    },
+    {
+     "file": "main.rx",
+     "first": 49,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 39,
+      "msg": "source heading := … reads todo outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 39,
+      "msg": "source heading := … reads todo outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "q19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 23,
+     "last": 26
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "EFFECT_RELAY_TEAR",
+      "rule": "C-3a",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "the apply block writes rows from what the effect fired for ($0): state derived through an effect is one instant late — the frame in between shows the new value beside the old rows, and the server, which runs no apply block, never computes it — write the equation, `rows = …` (or `source rows = …`, ST-5, if it is also written by hand; `pre rows` for a value built on its last one), or write rows from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: `peek(…)`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "EFFECT_RELAY_TEAR",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "the apply block writes rows from what the effect fired for ($0): state derived through an effect is one instant late — the frame in between shows the new value beside the old rows, and the server, which runs no apply block, never computes it — write the equation, `rows = …` (or `source rows = …`, ST-5, if it is also written by hand; `pre rows` for a value built on its last one), or write rows from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: `peek(…)` (C-3a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "EFFECT_RELAY_TEAR"
+   }
+  },
+  {
+   "id": "q20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 89,
+     "last": 91
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "a reader of todos.data (in <TodoList>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "a reader of todos.data.length (in <TodoList>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "a reader of todos.data (in <TodoList>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "a reader of todos.data.length (in <TodoList>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNHANDLED_FAILURE, UNHANDLED_FAILURE"
+   }
+  },
+  {
+   "id": "q21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 96,
+     "last": 96
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "a reader of todo.data.title (in <Detail>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "a reader of todo.data.done ? … : … (in <Detail>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "a reader of todo.data.title (in <Detail>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "a reader of todo.data.done ? … : … (in <Detail>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNHANDLED_FAILURE, UNHANDLED_FAILURE"
+   }
+  },
+  {
+   "id": "q22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 46,
+     "last": 46
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "a refused rename is reported",
+      "got": "milkopenrename"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 64,
+     "last": 66
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 63,
+      "msg": "action submit can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 63,
+      "msg": "action submit can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "q24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "useQuery(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "Property 'title' does not exist on type 'void'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "Property 'done' does not exist on type 'void'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "useQuery(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. (IO-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "PROMISE_CALLBACK",
+      "rule": "AC-1i",
+      "file": "main.rx",
+      "line": 36,
+      "msg": ".catch(…) on a promise: its callback runs whenever the promise settles, after any later run's, outside any action, so an older answer can land last — await it in a statement of an action (`let v = await …`, a later run's answer wins) or ask in an equation (`v = await …`)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS18047",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "'todo.data' is possibly 'null'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS18047",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "'todo.data' is possibly 'null'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "PROMISE_CALLBACK",
+      "file": "main.rx",
+      "line": 36,
+      "msg": ".catch(…) on a promise: its callback runs whenever the promise settles, after any later run's, outside any action, so an older answer can land last — await it in a statement of an action (`let v = await …`, a later run's answer wins) or ask in an equation (`v = await …`) (AC-1i)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "PROMISE_CALLBACK"
+   }
+  },
+  {
+   "id": "q26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REJECTION_DROPPED",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "renameTodo(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "Type '(input: { id: number; title: string; }) => void' is not assignable to type 'MutationFunction<Todo, { id: number; title: string; }>'. Type 'void' is not assignable to type 'Promise<Todo>'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REJECTION_DROPPED",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "renameTodo(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REJECTION_DROPPED"
+   }
+  },
+  {
+   "id": "q27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 46,
+     "last": 46
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [],
+    "missing": [],
+    "errors": [
+     {
+      "type": "pageerror",
+      "text": "Refused: the server refused the rename"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 48,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "rename.mutate(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "rename.mutate(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "q29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 23,
+     "last": 24
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 23,
+      "msg": "client.invalidateQueries(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 23,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 23,
+      "msg": "client.invalidateQueries(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "q30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 31,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "todos.refetch(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2801",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "This condition will always return true since this 'Promise<import(\"/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/ws/node_modules/@tanstack/query-core/build/modern/hydration-9_kOYxJM\").Pt<import(\"/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/reviewed/query/api\").Todo[], Er...' is always defined.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "todos.refetch(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "q31",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 27,
+     "last": 27
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 27,
+      "msg": "useMutation(…) declares state: bind it, `x = useMutation(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 27,
+      "msg": "useMutation(…) declares state: bind it, `x = useMutation(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "q32",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 51,
+     "last": 52
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "useQuery(…) declares state: bind it, `x = useQuery(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "RESULT_AS_VALUE",
+      "rule": "MO-10f",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "useQuery is a JS result whose fields hold or fail where each is read (useQuery.data), so it is read a field at a time: it is not passed, stored, returned, spread or shown whole — read the field here (`useQuery.data`) and pass that, which carries its rows; another name for it is an equation, `q = useQuery`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "useQuery(…) declares state: bind it, `x = useQuery(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "RESULT_AS_VALUE",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "useQuery is a JS result whose fields hold or fail where each is read (useQuery.data), so it is read a field at a time: it is not passed, stored, returned, spread or shown whole — read the field here (`useQuery.data`) and pass that, which carries its rows; another name for it is an equation, `q = useQuery` (MO-10f)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND, RESULT_AS_VALUE"
+   }
+  },
+  {
+   "id": "q33",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "useQuery(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "useQuery(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. (IO-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q34",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 16
+    },
+    {
+     "file": "main.rx",
+     "first": 16,
+     "last": 16
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 16,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 16,
+      "msg": "useQuery(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 16,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 16,
+      "msg": "useQuery(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. (IO-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q35",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 5,
+     "last": 5
+    },
+    {
+     "file": "main.rx",
+     "first": 81,
+     "last": 81
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q36",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "dev-warning+wrong",
+    "failed": [
+     {
+      "name": "ssr: the server renders the list and the picked todo",
+      "got": "all home work missing idle undefined shown add loading todo&#8230; milk open rename"
+     },
+     {
+      "name": "hydrate: the list shows three todos",
+      "got": "allhomeworkmissingidleundefined shownaddmilkopenrename(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"0g00_fr\"]=$R[0]=($R[1]=($R[2]=() => { const resolver = { p: 0, s: 0, f: 0 }; resolver.p = new Promise((resolve, reject) => { resolver.s = resolve; resolver.f = reject; }); return resolver; })()).p;_$HY.r[\"0g0000005\"]=$R[3]=($R[4]=$R[2]()).p;"
+     },
+     {
+      "name": "filter: back to all shows three",
+      "got": "1 shown"
+     }
+    ],
+    "missing": [
+     "pick: the detail follows the picked todo (eggs)",
+     "rename: the detail shows the saved title and the message",
+     "rename: the list is invalidated and shows the new title",
+     "pick: another todo's detail starts fresh (no draft, no message of the last one)",
+     "toggle: the server's toggle shows in the list after the refetch",
+     "toggle: the detail of a toggled todo is not stale after picking it",
+     "add: the new todo appears and the input clears",
+     "add: an empty title shows the server's refusal",
+     "missing: a todo that does not exist shows its error",
+     "busy: the sync indicator settles to idle"
+    ],
+    "errors": [],
+    "warnings": [
+     {
+      "type": "warning",
+      "text": "Hydration key miss for \"060010\": no server-rendered element carries this key (template: <p class=list-wait>loading list…). A detached element was created instead; its subtree will not appear in the document or become interactive. This usually means the server and client hydration id namespaces are m"
+     }
+    ],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "q37",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 5,
+     "last": 5
+    },
+    {
+     "file": "main.rx",
+     "first": 10,
+     "last": 10
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 10,
+      "msg": "inBrowser(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 10,
+      "msg": "inBrowser(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "q38",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 5,
+     "last": 5
+    },
+    {
+     "file": "main.rx",
+     "first": 80,
+     "last": 80
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 80,
+      "msg": "inBrowser(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 80,
+      "msg": "inBrowser(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "q39",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 51,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "Object literal may only specify known properties, and '\"name\"' does not exist in type '{ id: number; title: string; }'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "rename: the detail shows the saved title and the message",
+      "got": "undefineddonerenamesaved undefined"
+     },
+     {
+      "name": "rename: the list is invalidated and shows the new title",
+      "got": "milkopenundefineddonereportopen"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "q40",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2769",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: DefinedInitialDataOptions<Todo, Error, Todo, readonly unknown[]>, queryClient?: (() => QueryClient) | undefined): DefinedUseQueryResult<Todo, Error>', gave the following error. Type 'string' is not assignable to type 'readonly unknown[]'. Overload 2 of 2, '(options: UndefinedInitialDataOptions<Todo, Error, Todo, readonly unknown[]>, queryClient?: (() => QueryClient) | undefined): Override<...>', gave the following error. Type 'string' is not assignable to type 'readonly unknown[]'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [
+     {
+      "name": "rename: the detail shows the saved title and the message",
+      "got": "eggsdonerenamesaved eggs!"
+     },
+     {
+      "name": "toggle: the detail of a toggled todo is not stale after picking it",
+      "got": "milkopenrename"
+     }
+    ],
+    "missing": [],
+    "errors": [
+     {
+      "type": "error",
+      "text": "As of v4, queryKey needs to be an Array. If you are using a string like 'repoData', please change it to an Array, e.g. ['repoData']"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 220806,
+ "at": "2026-12-16T05:15:38.235Z"
+}

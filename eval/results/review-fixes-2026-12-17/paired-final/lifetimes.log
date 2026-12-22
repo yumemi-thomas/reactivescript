@@ -1,0 +1,13 @@
+reviewed p36 {"id":2,"body":"draft A"}
+reviewed keyed {"id":2,"body":"note 2"}
+reviewed base sustained typing {"during":[],"final":"apricot"}
+reviewed p25 sustained typing {"during":["apr","apr","aprico"],"final":"apricot"}
+reviewed base replace [1,1,1,0]
+reviewed p29 replace [1,2,3,0]
+@rx-ports/solid-primitives built 110 modules (1253 files)
+native p36 {"id":2,"body":"draft A"}
+native keyed {"id":2,"body":"note 2"}
+native base sustained typing {"during":[],"final":"apricot"}
+native p25 sustained typing {"during":["apr","apr","aprico"],"final":"apricot"}
+native base replace [1,1,1,0]
+native p29 replace [1,1,1,0]

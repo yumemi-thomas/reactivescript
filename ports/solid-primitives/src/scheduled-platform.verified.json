@@ -1,0 +1,55 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module scheduled-platform.js": "56d33f3075d5c7ca",
+    "probe": "none",
+    "fixture": "0f2ec211b8e600b3",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "98057193787dd643": {
+      "line": 2,
+      "status": "ok",
+      "what": "arm: delivery outside tracking, cancellation and disposal"
+    },
+    "0f9b5b5ddefb4ee9": {
+      "line": 1,
+      "status": "unverified",
+      "what": "server: the export not checked by running"
+    },
+    "c7b35d1e488a0b72": {
+      "line": 3,
+      "status": "unverified",
+      "what": "cell: the export not checked by running"
+    },
+    "72fff58b1eec4043": {
+      "line": 4,
+      "status": "unverified",
+      "what": "callable: the export not checked by running; callable: callback run (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; callable: callback clear (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "0a528088640c25f9": {
+      "line": 5,
+      "status": "unverified",
+      "what": "invalidation: the export not checked by running; invalidation: its result's fields (ref, pending, fails) not checked by running: give it in a probe, or mark the row `trusted`; invalidation: callback schedule (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; invalidation: callback retain (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "ea3910407a3ed77a": {
+      "line": 6,
+      "status": "unverified",
+      "what": "deferred: the export not checked by running; deferred: its result's fields (ref, pending, fails) not checked by running: give it in a probe, or mark the row `trusted`; deferred: callback input (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; deferred: callback decide (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a31b2d5d384fbacb": {
+      "line": 7,
+      "status": "unverified",
+      "what": "invoke: the export not checked by running; invoke: callback callback (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "508031ea3fb691fa": {
+      "line": 8,
+      "status": "unverified",
+      "what": "closingTimer: the export not checked by running; closingTimer: callback finish (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; closingTimer: callback schedule (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

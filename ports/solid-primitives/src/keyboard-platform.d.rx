@@ -1,0 +1,27 @@
+export type KeyState
+export type Target
+export type Toggle
+export type Scope
+export type KeyHandler
+export pure fn rawKey(e: KeyboardEvent): string
+export pure fn target(e: KeyboardEvent): Target
+export pure fn flag(value?: Toggle): boolean | undefined
+export pure fn ownDocument(accessor?: () => Document | undefined): Document | undefined
+export fn bindDown(doc: Document, handler: handler (e: KeyboardEvent) => void): VoidFunction
+export pure fn intercept(enabled: boolean, handler: handler (e: KeyboardEvent) => void): void instantiates
+export fn prevent(e: KeyboardEvent): void
+export pure fn eventStream(): ref KeyboardEvent | null instantiates
+export pure fn keyStream(state: KeyState, advance: (state: KeyState, e: KeyboardEvent | null, registry: boolean) => KeyState): ref string[] instantiates
+export pure fn singleStream(state: import("./keyboard-platform.js").KeyState, advance: import("./keyboard-platform.js").Movement, select: (previous: string[], list: string[]) => string | null): ref string | null instantiates
+export pure fn sequenceStream(state: import("./keyboard-platform.js").KeyState, advance: import("./keyboard-platform.js").Movement, append: (previous: string[][], list: string[]) => string[][]): ref string[][] instantiates
+export type Ordered
+export type Decision
+export type Definition
+export type Input
+export type Entry
+export type Registry
+export pure fn stringKeys(keys: string[] | string): boolean
+export pure fn ordered(listen: boolean, initial: Ordered, step: (state: Ordered, event: KeyboardEvent | null) => Decision, callback: handler (e: KeyboardEvent) => void): void instantiates
+export pure fn registry(scope: EventTarget | undefined, initial: import("./keyboard-platform.js").KeyState, normalize: import("./keyboard-platform.js").Normalize, advance: import("./keyboard-platform.js").Movement, choose: import("./keyboard-platform.js").Winner): { register: (definition: Definition) => VoidFunction; clear: () => void } instantiates
+export pure fn bindings(input: Input | (() => Input), scope?: Scope): { defs: Definition[]; scope: EventTarget | undefined }
+export fn bindMany(defs: import("./keyboard-platform.js").Definition[], scope: EventTarget | undefined, initial: import("./keyboard-platform.js").KeyState, normalize: import("./keyboard-platform.js").Normalize, advance: import("./keyboard-platform.js").Movement, choose: import("./keyboard-platform.js").Winner): VoidFunction

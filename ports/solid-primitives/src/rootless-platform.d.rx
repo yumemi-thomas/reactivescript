@@ -1,0 +1,8 @@
+export pure fn current(): unknown
+export const server: boolean
+export pure fn hydrating(): boolean
+export pure fn branch<T>(factory: (dispose: VoidFunction) => T, owners: (import("solid-js").Owner | null)[]): T instantiates
+export pure fn disposable(factory: (dispose: VoidFunction) => void, owners: (import("solid-js").Owner | null)[]): () => void instantiates
+export pure fn callbackAt<T extends (...args: any[]) => any>(callback: T, owner: import("./rootless-platform.js").Parent): T instantiates
+export pure fn singleton<T>(factory: (dispose: VoidFunction) => T, parent: import("solid-js").Owner | null, fresh: () => boolean): setup () => T instantiates
+export pure fn pool<A, T>(factory: (arg: () => A, active: () => boolean, dispose: VoidFunction) => T, limit: number, rules: { without: Function; trim: Function; keep: Function }): setup (arg: A) => T instantiates

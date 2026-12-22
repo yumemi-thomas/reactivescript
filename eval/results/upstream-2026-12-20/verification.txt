@@ -1,0 +1,167 @@
+RX_VERIFY_JOBS=5 node scripts/verify.mjs full
+full  5 setup commands, 48 test groups
+ok setup 45.96s
+ok verification 0.17s
+ok contracts 42.70s
+ok bench 96.48s
+ok formisch 7.95s
+ok tanstack-solid-query+tanstack-solid-router 128.73s
+ok micro 0.26s
+ok scenarios 27.82s
+ok typecheck 0.13s
+ok solid-primitives+kobalte 114.61s
+ok crate 4.03s
+ok focused 4.43s
+ok spa 3.81s
+ok whole-program 3.85s
+ok editor 1.99s
+ok project 3.27s
+ok lower 4.82s
+ok oracle 6.03s
+ok types 3.42s
+ok signatures 2.13s
+ok equiv 1.14s
+ok props 0.68s
+ok compiled 11.77s
+ok ui-sdk 85.59s
+ok soundness 8.52s
+ok roundtrip 17.99s
+ok cargo 49.25s
+ok runtime 25.17s
+ok packages 31.09s
+ok vite 3.83s
+ok libraries 36.12s
+ok edits 28.81s
+ok language 301.62s
+ok ssr-text 3.27s
+ok ssr-host-state 0.15s
+ok ssr-held 0.10s
+ok ssr-setup-wait 39.69s
+ok followup 7.04s
+ok browser-hosts 4.64s
+ok safety 124.49s
+ok ssr-module-host 18.85s
+ok cuts 6.93s
+ok type-words 8.65s
+ok ssr 329.92s
+ok extended 33.43s
+ok nodes 46.02s
+ok handlers 52.60s
+ok composition 92.18s
+ok bounds 1.42s
+79 commands in 514.02s
+
+node scripts/verify.mjs targeted --plan (first line)
+targeted 0 changed inputs, 1 setup commands, 3 test groups
+
+crate
+$ cd ref && node --experimental-strip-types crate.ts
+1742/1742 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+
+spa
+$ cd ref && node --experimental-strip-types crate.ts --spa
+1742/1742 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+
+whole-program
+$ cd ref && node --experimental-strip-types crate.ts --whole-program
+1742/1742 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+
+editor
+$ cd ref && node --experimental-strip-types crate.ts --editor
+1742/1742 programs: incremental editor results agree with fresh editor and compiler runs
+
+project
+$ cd ref && node --experimental-strip-types crate.ts --project
+684/684 accepted programs: the crate's projection is types/project.ts's (1226 files, 31293 mappings onto .rx, all holding)
+
+lower
+$ cd ref && node --experimental-strip-types crate.ts --lower
+461/461 programs lowered alike (404 compiled, 551 modules × universal, dom, ssr; 1653 source maps onto .rx checked)
+
+nodes
+$ cd ref && node --experimental-strip-types crate.ts --nodes
+8839/8839 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+$ cd ref && node --experimental-strip-types crate.ts --nodes --lower
+8839/8839 programs lowered alike (3750 compiled, 3750 modules × universal, dom, ssr; 11250 source maps onto .rx checked)
+
+type-words
+$ cd ref && node --experimental-strip-types crate.ts --types
+11909/11909 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+$ cd ref && node --experimental-strip-types crate.ts --types --project
+9395/9395 accepted programs: the crate's projection is types/project.ts's (18160 files, 140864 mappings onto .rx, all holding)
+
+cuts
+$ cd ref && node --experimental-strip-types literals.ts
+$ cd ref && node --experimental-strip-types crate.ts --requests ../compiler/target/verify/requests.json
+$ node ref/cuts.ts compiler/target/release/rxc compiler/target/verify/requests.json
+60484 cut programs from 349: the compiler answers each
+
+oracle
+$ cd ref && node --experimental-strip-types --conditions=browser --conditions=development oracle/run.ts
+289 pass, 0 fail, 0 skip; 11 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+
+compiled
+$ cd ref && node --experimental-strip-types --conditions=browser --conditions=development compile/run.ts
+289 pass, 0 fail, 0 skip; 5 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+$ cd ref && node --experimental-strip-types --conditions=browser --conditions=development compile/rejection-control.ts
+
+ssr
+$ cd ref && node --experimental-strip-types ssr/run.ts
+289 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)
+
+handlers
+seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for their form; 0 parity differences, 0 crashes; 64 that throw on their own left out
+seed 2: 10000 handlers, 4929 unsafe, 0 missed (1401 refused by a restriction alone); 5071 safe, 417 wrongly refused, 1772 refused for their form; 0 parity differences, 0 crashes; 402 that throw on their own left out
+seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1355 refused by a restriction alone); 5129 safe, 401 wrongly refused, 2112 refused for their form; 0 parity differences, 0 crashes; 369 that throw on their own left out
+
+extended
+400/410 generated programs (seed 20261215, 400 extended cases + 10 regressions): 0 with a refusal missed, 10 with a valid program refused wrongly, 179 refused for how it is written (restrictions.ts), 55 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+9747/10010 generated programs (seed 2, 10000 extended cases + 10 regressions): 0 with a refusal missed, 263 with a valid program refused wrongly, 3941 refused for how it is written (restrictions.ts), 1316 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+9725/10010 generated programs (seed 3, 10000 extended cases + 10 regressions): 0 with a refusal missed, 285 with a valid program refused wrongly, 4007 refused for how it is written (restrictions.ts), 1302 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+9738/10010 generated programs (seed 2027, 10000 extended cases + 10 regressions): 0 with a refusal missed, 272 with a valid program refused wrongly, 4088 refused for how it is written (restrictions.ts), 1252 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+
+Strict benchmark scorecard
+task                  good accepted  types kept     runtime ok     bad caught     unrepresentable  hand-written .d.rx words  `any` in .d.rx
+total                 72/72          108/108        121/121        111/111        8/8              207                       133
+All green.
+
+Vite, cache, hosts and watch
+28 pass, 0 fail (vite 8.1.5, @solidjs/vite-plugin 3.0.1)
+16 passed, 0 failed
+✓ the first build is checked and passes
+✓ a type error in a .ts module alone fails the rebuild (TY-1d, by buildStart)
+✓ fixing it builds again
+✓ an undeclared JS module's call in reactive scope fails the rebuild
+✓ a .d.rx created since is read by the next rebuild, whatever starts it (MO-8k)
+✓ under the dev server, the undeclared call is refused
+✓ and the next compile reads a .d.rx created since, with no restart (MO-8k)
+✓ with context.resolve, the aliased ?rx-lib import is followed: the peek of a prop the host applies is refused (E-5a)
+✓ without it (npm's 3.0.1), the alias is not seen: the build is accepted, with a warning naming the import
+✓ with context.resolve, a host beyond the root that hostRoots names is counted: the peek is refused (E-5a)
+✓ with context.resolve, the scan stops at the Vite root: the same host unnamed is not counted
+✓ without it, a host beyond the root that hostRoots names is counted: the peek is refused (E-5a)
+✓ without it, the scan stops at the Vite root: the same host unnamed is not counted
+
+Editor
+1051 modules       parsed  checked  median ms
+cold                  1051     1051      378.1
+unchanged                0        0       63.7
+private edit             1        1       44.0
+effect change            1        3       42.1
+82 pass, 0 fail
+Total parses: 87; successful parses: 87; failed parses: 0; success percentage: 100.00%; average speed: 1389 bytes/ms
+parse:all: 17853 .rx/.d.rx files
+  class   rxc reads as   tree-sitter   files
+  output  declarations   ok            5781
+  output  module         ok            6604
+  output  rejected       error         3458
+  output  rejected       ok            20
+  output  signature      error         838
+  source  declarations   ok            308
+  source  module         ok            837
+  source  rejected       error         2
+  source  rejected       ok            4
+  source  signature      error         1
+  (839 compiler-printed signatures: a format this grammar does not read, counted apart)
+
+every module and declaration file rxc reads parses here with no ERROR or MISSING node

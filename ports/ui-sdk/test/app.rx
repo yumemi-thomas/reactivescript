@@ -1,0 +1,104 @@
+import { Select, SelectTrigger, SelectValue } from "@rx-ports/ui-sdk/select"
+import { Menu, MenuTrigger, MenuContent, MenuItem } from "@rx-ports/ui-sdk/menu"
+import { TabsList, TabsTab, TabsTabIcon, TabsPanel, TabsIndicator } from "@rx-ports/ui-sdk/tabs"
+import {
+  Toggle, ToggleIcon, ToggleGroup, Tabs, createTabsController,
+  Dialog, DialogTrigger, DialogContent, DialogTitle, DialogClose, DialogDescription,
+  Field, FieldLabel, InputGroup, Input, InputClear, Checkbox, CheckboxIndicator, Switch, SwitchThumb,
+  Accordion, AccordionItem, AccordionHeader, AccordionTrigger, AccordionPanel,
+  Listbox, ListboxItem, ListboxItemIndicator, createListboxController,
+  Tooltip, TooltipTrigger, TooltipContent, TooltipShortcut, RadioGroup, Radio, RadioIndicator
+} from "@rx-ports/ui-sdk"
+
+export default component App() {
+  source pressed := false
+  source selected: string | null := "a"
+  source align: string[] := ["center"]
+  source notices := false
+  source email := ""
+  source fruit: string | null := "Pear"
+  source saved := false
+  accounts = createTabsController<string>()
+  choices = createListboxController<string, true>()
+  <p id="status">{pressed ? "on" : "off"} {selected} {align.join(",")}</p>
+  <Toggle id="mark" ref={(el: HTMLButtonElement) => { el.setAttribute("data-bound", "true") }} pressed={pressed} onPressedChange={(value: boolean) => { pressed := value }}>
+    <ToggleIcon mirror>!</ToggleIcon>Mark
+  </Toggle>
+  <Toggle id="child">
+    {view (state) { <b>{state.pressed ? "Yes" : "No"}</b> }}
+  </Toggle>
+  <Toggle id="custom">
+    {view render (bindings, state) { <span {...bindings}>{state.pressed ? "Active" : "Inactive"}</span> }}
+  </Toggle>
+  <ToggleGroup aria-label="Alignment" value={align} onValueChange={(items: string[]) => { align := items }}>
+    <Toggle value="left">Left</Toggle>
+    <Toggle value="center">Center</Toggle>
+    <Toggle value="right">Right</Toggle>
+  </ToggleGroup>
+  <Tabs controller={accounts} value={selected} onValueChange={(value: string | null) => { selected := value }}>
+    <TabsList aria-label="Sections">
+      <TabsTab value="a" id="account"><TabsTabIcon mirror>!</TabsTabIcon>Account</TabsTab>
+      <TabsTab value="b">
+        {view render (bindings, state) {
+          <button {...bindings} data-chosen={state.selected ? "yes" : "no"}>Billing</button>
+        }}
+      </TabsTab>
+      <TabsTab value="c" disabled>Disabled</TabsTab>
+      <TabsIndicator />
+    </TabsList>
+    <TabsPanel value="a">Account panel</TabsPanel>
+    <TabsPanel value="b">Billing panel</TabsPanel>
+  </Tabs>
+  <button id="go-back" onClick={() => { accounts.select("a") }}>Back to account</button>
+  <form>
+    <Field name="email">
+      <FieldLabel>Email</FieldLabel>
+      <InputGroup>
+        <Input id="email" value={email} onValueChange={(next: string) => { email := next }} />
+        <InputClear id="clear">Clear</InputClear>
+      </InputGroup>
+    </Field>
+    <Switch id="notices" aria-label="Notices" checked={notices} onCheckedChange={(next: boolean) => { notices := next }}>
+      <SwitchThumb>{notices ? "On" : "Off"}</SwitchThumb>
+    </Switch>
+    <Checkbox aria-label="Terms" id="terms" name="terms"><CheckboxIndicator>Yes</CheckboxIndicator></Checkbox>
+    <RadioGroup name="plan" aria-label="Plan">
+      <Radio value="basic">Basic<RadioIndicator /></Radio>
+      <Radio value="pro">Pro<RadioIndicator /></Radio>
+    </RadioGroup>
+    <Listbox controller={choices} aria-label="Tags" name="tags" multiple>
+      <ListboxItem value="red">Red<ListboxItemIndicator>✓</ListboxItemIndicator></ListboxItem>
+      <ListboxItem value="blue">Blue</ListboxItem>
+    </Listbox>
+    <button type="button" id="select-tags" onClick={() => { choices.selectAll() }}>All tags</button>
+  </form>
+  <p id="typed">{email}</p>
+  <Accordion>
+    <AccordionItem value="file">
+      <AccordionHeader><AccordionTrigger id="file">Files</AccordionTrigger></AccordionHeader>
+      <AccordionPanel id="file-content">Project files</AccordionPanel>
+    </AccordionItem>
+  </Accordion>
+  <Tooltip delay={0} shortcut="mod+s">
+    <TooltipTrigger id="native-tip">Save</TooltipTrigger>
+    <TooltipContent>Save changes <TooltipShortcut /></TooltipContent>
+  </Tooltip>
+  <Dialog>
+    <DialogTrigger id="edit">Edit</DialogTrigger>
+    <DialogContent>
+      <DialogTitle>Profile settings</DialogTitle>
+      <DialogDescription>Update your profile.</DialogDescription>
+      <DialogClose id="dismiss">Close</DialogClose>
+    </DialogContent>
+  </Dialog>
+  <Select items={["Apple", "Pear"]} value={fruit} onValueChange={(value: string | null) => { fruit := value }}>
+    <SelectTrigger id="fruit" aria-label="Fruit"><SelectValue /></SelectTrigger>
+  </Select>
+  <Menu>
+    <MenuTrigger id="actions">Actions</MenuTrigger>
+    <MenuContent>
+      <MenuItem value="save" onSelect={() => { saved := true }}>Save</MenuItem>
+    </MenuContent>
+  </Menu>
+  <output id="choice">{saved ? fruit : "Pending"}</output>
+}

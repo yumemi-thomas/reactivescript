@@ -1,0 +1,4 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after [prod] close region over 100 rows: [0.7,0.2,0.4,0.4]  
+after [prod] close region over 5000 rows: [0.6,0.2,0.3,0.3]  
+after [prod] close region over 20000 rows: [0.7,0.2,0.3,0.4]  

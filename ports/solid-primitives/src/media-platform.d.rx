@@ -1,0 +1,9 @@
+export type Matches
+export type BreakpointOptions
+export type Query
+export pure fn pairs(points: Record<string, string>): [string, string][]
+export pure fn record(points: [string, string][]): Record<string, string>
+export pure fn width(value: string): number
+export pure fn listen(query: string | MediaQueryList, change: handler (event: MediaQueryListEvent) => void): () => void instantiates
+export pure fn match(query: string, initial: boolean, shared: boolean): ref boolean instantiates
+export pure fn matchAll<T extends import("./media-platform.js").Breakpoints>(points: T, queries: import("./media-platform.js").Query[], defaults: import("./media-platform.js").BreakpointOptions<T>["fallbackState"], watch: boolean, select: (matches: Record<string, boolean>, available: boolean, last: string | undefined) => string | undefined): import("./media-platform.js").Matches<T> instantiates

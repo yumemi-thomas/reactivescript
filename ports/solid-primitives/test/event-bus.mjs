@@ -1,0 +1,15 @@
+import makeModule from "@rx-ports/solid-primitives/event-bus";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const EventBusCore = api.EventBusCore();
+export const EmitterCore = api.EmitterCore();
+const bind = fn => (...args) => fn(...args)();
+export const createEventBus = bind(api.createEventBus);
+export const createEmitter = bind(api.createEmitter);
+export const createGlobalEmitter = bind(api.createGlobalEmitter);
+export const createEventHub = bind(api.createEventHub);
+export const createEventStack = bind(api.createEventStack);
+export const once = bind(api.once);
+export const toPromise = api.toPromise();
+export const toEffect = bind(api.toEffect);
+export const { batchEmits } = api;

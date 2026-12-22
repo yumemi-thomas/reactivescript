@@ -1,0 +1,4 @@
+export pure fn emptySet<T>(): Set<T>
+export pure fn read<T>(accessor?: () => T): T | undefined
+export pure fn control<T, R>(props: { value?: () => T | undefined; defaultValue?: () => T | undefined; onChange?: handler (next: T) => void }, policy: { changed: Function; defined: Function }, normalize: (value: T | undefined) => R): [() => R, (value: R) => void] instantiates
+export pure fn toggleControl(pair: import("solid-js").Signal<boolean>, enabled: () => boolean): { isSelected: () => boolean; setIsSelected: (value: boolean) => void; toggle: () => void } instantiates

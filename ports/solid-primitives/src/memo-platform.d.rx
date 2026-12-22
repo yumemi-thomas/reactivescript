@@ -1,0 +1,7 @@
+export pure fn reaction(invalidate: handler () => void, options: import("solid-js").EffectOptions | undefined, ready: (remaining: number) => boolean): (track: VoidFunction) => void instantiates
+export pure fn computed<T>(calc: (prev: T | undefined) => T, initial: T | undefined, options: object): ref T instantiates
+export pure fn observe<T, R>(sources: readonly (() => T)[], select: import("./memo-platform.js").Select<T, R>, options: object | undefined, lazy: boolean): ref R instantiates
+export pure fn writable<T>(calc: (prev: T | undefined) => T, initial: T | undefined, settings: object): { sources: (() => T)[]; bind(read: () => T): import("solid-js").Signal<T> } instantiates
+export pure fn bind<T>(inputs: { bind(read: () => T): import("solid-js").Signal<T> }, read: tracked () => T): [() => T, (next: T) => void] instantiates
+export pure fn cache<K, V>(first: (() => K) | import("./memo.js").CacheCalculation<K, V>, second: import("./memo.js").CacheCalculation<K, V> | import("./memo.js").CacheOptions<V> | undefined, third: import("./memo.js").CacheOptions<V> | undefined, lookup: (entries: { find(key: K): (() => V) | undefined; size(): number; make(key: K, keep: boolean): () => V }, key: K, limit?: number) => V): (key?: K) => V instantiates
+export pure fn reducer<T, A extends any[]>(dispatch: (state: T, ...args: A) => T, initial: T, options: import("solid-js").SignalOptions<T>): [() => T, (...args: A) => void] instantiates

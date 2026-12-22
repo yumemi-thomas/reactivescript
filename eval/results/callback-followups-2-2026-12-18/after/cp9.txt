@@ -1,0 +1,11 @@
+ok  fn chain 200                 crate ANALYSIS_TOO_DEEP@133,ANALYSIS_TOO_DEEP@1 12 ms | ref ANALYSIS_TOO_DEEP@133,ANALYSIS_TOO_DEEP@1 49 ms
+ok  fn chain 400                 crate ANALYSIS_TOO_DEEP@261,ANALYSIS_TOO_DEEP@1 27 ms | ref ANALYSIS_TOO_DEEP@261,ANALYSIS_TOO_DEEP@1 41 ms
+ok  fn chain 1000                crate ANALYSIS_TOO_DEEP@261,ANALYSIS_TOO_DEEP@1 37 ms | ref ANALYSIS_TOO_DEEP@261,ANALYSIS_TOO_DEEP@1 49 ms
+ok  closure chain 86             crate ANALYSIS_TOO_DEEP@3 707 ms | ref ANALYSIS_TOO_DEEP@3 559 ms
+ok  closure chain 200            crate ANALYSIS_TOO_DEEP@3 715 ms | ref ANALYSIS_TOO_DEEP@3 546 ms
+ok  records 127 deep             crate accepted 504 ms | ref accepted 2134 ms
+ok  records 128 deep             crate ANALYSIS_TOO_DEEP@3,ANALYSIS_TOO_DEEP@1 376 ms | ref ANALYSIS_TOO_DEEP@3,ANALYSIS_TOO_DEEP@1 1513 ms
+ok  records 200 deep             crate ANALYSIS_TOO_DEEP@75,ANALYSIS_TOO_DEEP@1 925 ms | ref ANALYSIS_TOO_DEEP@75,ANALYSIS_TOO_DEEP@1 3628 ms
+ok  fn chain 10000 (timed)       crate ANALYSIS_TOO_DEEP@261,ANALYSIS_TOO_DEEP@1 308 ms | ref ANALYSIS_TOO_DEEP@261,ANALYSIS_TOO_DEEP@1 264 ms
+ok  closure chain 1000 (timed)   crate ANALYSIS_TOO_DEEP@3 803 ms | ref ANALYSIS_TOO_DEEP@3 806 ms
+0 bad of 10, load { 9.72 9.04 8.79 }

@@ -1,0 +1,13 @@
+  ✓ rx-tsc: the TSX routes and pages.rx type-check together
+  ✓ rx-tsc: a route passing PersonCard a number is refused on its line (pages.rx types the import)
+  ✓ /: rendered on the server, .rx components and all
+  ✓ /people/1: rendered on the server, .rx components and all
+  ✓ /people/9: rendered on the server, .rx components and all
+  ✓ /people/2 served and hydrated
+  ✓ an .rx source, written after hydration
+  ✓ client navigation to another .rx-backed route
+  ✓ the .rx route's typed NotFound boundary
+  ✓ .rx module state kept across routes, in the same document
+  ✓ no console errors or warnings
+
+11 passed, 0 failed

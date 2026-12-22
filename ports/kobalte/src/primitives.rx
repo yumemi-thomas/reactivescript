@@ -1,0 +1,56 @@
+// Port of Kobalte's state helpers and createTagName. See NOTICE.
+import { createControllableBooleanSignal, createToggleState as toggleState } from "@rx-ports/solid-primitives/controlled-signal"
+import { access } from "@rx-ports/solid-primitives/utils"
+import type { MaybeAccessor } from "@rx-ports/solid-primitives/utils"
+
+export type CreateDisclosureStateProps = {
+  open?: MaybeAccessor<boolean | undefined>
+  defaultOpen?: MaybeAccessor<boolean | undefined>
+  onOpenChange?: (next: boolean) => void
+}
+export type CreateDisclosureStateResult = {
+  isOpen: () => boolean
+  setIsOpen: (next: boolean | ((previous: boolean) => boolean)) => void
+  open: () => void
+  close: () => void
+  toggle: () => void
+}
+
+export fn createDisclosureState(props?: CreateDisclosureStateProps) {
+  action change(next: boolean) { if (props?.onOpenChange) { props.onOpenChange(next) } }
+  pair = createControllableBooleanSignal({
+    value: () => access(props?.open),
+    defaultValue: () => access(props?.defaultOpen) ?? false,
+    onChange: change
+  })
+  isOpen = pair[0]
+  setIsOpen = pair[1]
+  action open() { setIsOpen(true) }
+  action close() { setIsOpen(false) }
+  action toggle() { setIsOpen(!isOpen()) }
+  { isOpen, setIsOpen, open, close, toggle }
+}
+
+export type CreateToggleStateProps = {
+  isSelected?: MaybeAccessor<boolean | undefined>
+  defaultIsSelected?: MaybeAccessor<boolean | undefined>
+  isDisabled?: MaybeAccessor<boolean | undefined>
+  isReadOnly?: MaybeAccessor<boolean | undefined>
+  onSelectedChange?: (next: boolean) => void
+}
+export fn createToggleState(props?: CreateToggleStateProps) {
+  state = toggleState({
+    isSelected: () => access(props?.isSelected),
+    defaultIsSelected: () => access(props?.defaultIsSelected),
+    isDisabled: () => access(props?.isDisabled),
+    isReadOnly: () => access(props?.isReadOnly),
+    onSelectedChange: props?.onSelectedChange
+  })
+  state
+}
+
+import { stringFallback } from "./dom.js"
+
+export fn createTagName(element: () => HTMLElement | undefined, fallback?: () => unknown) {
+  () => element()?.tagName.toLowerCase() || stringFallback(fallback?.())
+}

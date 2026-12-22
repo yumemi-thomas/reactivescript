@@ -1,0 +1,6 @@
+// G1: no `new` expression. A consumer cannot write `new QueryClient()`.
+import { QueryClient } from "@rx-ports/tanstack-solid-query"
+export default component App() {
+  client = new QueryClient()
+  <p>{client === null}</p>
+}

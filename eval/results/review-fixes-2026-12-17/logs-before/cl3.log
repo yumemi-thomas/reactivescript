@@ -1,0 +1,15 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before [deve] focus listener via on(); focus moved by effect: ["mount 1/1/0","k 2/2/0","k 1/2/1","h 1/2/1","x 0/2/2"]  
+before [deve] setup: emits during mount setup: ["mount 2/2/0","h 1/2/1","x 0/2/2"]  
+before [deve] async handler from effect emits: ["mount 2/2/0","k 2/2/0","gate 1/2/1","x 0/2/2"]  
+before [deve] handler twice overwrites handle: ["mount 0/0/0","h 1/1/0","h 2/2/0","x 2/2/0"]  
+before [deve] ✗ refused onSettled acquire returned? [["SETTLED_CLEANUP_UNOWNED",7,"an onSettled callback returns a cleanup, but it has no region to bind it to: setup with teardown is `effect () { … }` (EF-4, EF-5)"]]
+before [deve] setTimeout style later keeps: ["mount 1/1/0","k 1/2/1","x 0/2/2","log=1,1"]  
+before [deve] ✗ refused recursion closure [["UNBOUND",7,"go is not declared here (a component sees its declaration site, not its caller — RG-7a)"]]
+before [deve] try/catch around failing acquire: ["mount 1/1/0","k 1/2/1","x 0/2/2","log=c,c"]  
+before [deve] spread handles: ["mount 2/2/0","k 2/4/2","x 0/4/4"]  
+before [deve] handle called by own returned + throws: ["mount 1/1/0","k 0/1/1","x 0/1/1"] 
+      PROBLEMS(5) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <Shown> › value › <V$C> › effect","Error: boom","Error: boom","[REACTIVITY_HALTED] what it means and how to fix it: https:/ 
+before [deve] filter/reduce/some: ["mount 2/2/0","k 2/4/2","x 0/4/4"]  
+before [deve] release in record kept, dropped later: ["mount 1/1/0","k 1/2/1","x 0/2/2"]  
+before [deve] push into local array: ["mount 2/3/1","k 3/6/3","x 0/6/6"]  

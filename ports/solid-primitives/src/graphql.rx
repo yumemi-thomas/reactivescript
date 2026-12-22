@@ -1,0 +1,36 @@
+import { instantiate, evaluate } from "./instantiate.js"
+import { asAccessor } from "./utils"
+import { connect, startCreateGraphQLMutation } from "./graphql-platform.js"
+
+export type RequestHeaders = import("./contracts/graphql/index.js").RequestHeaders
+export type RequestOptions<V extends object = {}> = import("./contracts/graphql/index.js").RequestOptions<V>
+export type GraphQLQueryOptions<TResult> = import("./contracts/graphql/index.js").GraphQLQueryOptions<TResult>
+export type GraphQLClientQuery = import("./contracts/graphql/index.js").GraphQLClientQuery
+export type GraphQLMutationOptions<TVariables extends object = {}> = import("./contracts/graphql/index.js").GraphQLMutationOptions<TVariables>
+export type GraphQLClientMutation = import("./contracts/graphql/index.js").GraphQLClientMutation
+
+fn skipQuery(url: any, vars: any): boolean => !url || !vars
+fn variablesFor(args: any): any => args.length === 0 ? {} : args[0]
+fn hasErrors(data: any): boolean => !!data.errors?.length
+bindings = connect(peek({ asAccessor, skipQuery, variablesFor, hasErrors }))
+export type GraphQLErrorInstance = import("./contracts/graphql/index.js").GraphQLError
+export type GraphQLError = GraphQLErrorInstance
+export GraphQLError = bindings.GraphQLError
+export makeMultipartBody = bindings.makeMultipartBody
+export multipartRequest = bindings.multipartRequest
+export request = bindings.request
+
+type CreateGraphQLClientFn = typeof import("./contracts/graphql/index.js").createGraphQLClient
+export fn createGraphQLClient(...args: Parameters<CreateGraphQLClientFn>) {
+  result = instantiate<CreateGraphQLClientFn>(peek(bindings.createGraphQLClient), args)
+  result
+}
+
+type CreateGraphQLMutationFn = typeof import("./contracts/graphql/index.js").createGraphQLMutation
+export fn createGraphQLMutation(...args: Parameters<CreateGraphQLMutationFn>) {
+  result = startCreateGraphQLMutation<CreateGraphQLMutationFn>(peek(bindings.createGraphQLMutation), args)
+  result
+}
+
+type GqlFn = typeof import("./contracts/graphql/index.js").gql
+export fn gql(...args: Parameters<GqlFn>) => evaluate<GqlFn>(bindings.gql, args)

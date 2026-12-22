@@ -1,0 +1,17 @@
+// A setup call (as Formisch's `createForm`, f22) given a peek of a prop that comes from its parent's await, with the
+// only loading boundary above the parent: the arguments wait as a peeking seed does (E-4) and the instance is made
+// from them by its first reader.
+import { fetchProfile, makeBox } from "./api.js"
+component Editor(props: { name: string }) {
+  box = makeBox(peek(props.name))
+  <p class="seed">{box.value}</p>
+}
+component Page() {
+  profile = await fetchProfile(1)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

@@ -1,0 +1,329 @@
+import pure { fetchCards, fetchChecklist } from "./api"
+import { moveCard, renameCard, addCard, archiveCard, toggleItem, addItem } from "./api"
+import pure { reread } from "./reread.js"
+import { tick, openVisit, closeVisit, isOpen } from "./session.js"
+import {
+  boardView, listView, selectedPlace, columnAsked, columnAnswered, columnFailed, listAsked, listAnswered, listFailed, deselected,
+  started, accepted, declined, loadedColumns, editedLists, reloaded,
+} from "./model.rx"
+import { LIMIT, emptyBoard, moveOp, archiveOp, renameOp, addOp, toggleOp, itemOp } from "./ops.rx"
+import type { Board, Column, ItemRow, Op, Place, Row } from "./ops.rx"
+
+type Group = "move" | "add" | "archive" | "rename" | "item"
+type Errors = { move: string | null; add: string | null; archive: string | null; rename: string | null; item: string | null }
+
+fn groupOf(op: Op): Group => op.kind === "toggle" ? "item" : op.kind
+fn withError(es: Errors, group: Group, message: string | null): Errors => ({
+  move: group === "move" ? message : es.move,
+  add: group === "add" ? message : es.add,
+  archive: group === "archive" ? message : es.archive,
+  rename: group === "rename" ? message : es.rename,
+  item: group === "item" ? message : es.item,
+})
+fn nameOf(column: Column): string => column === "todo" ? "To do" : column === "doing" ? "Doing" : "Done"
+fn leftOf(column: Column): Column | null => column === "todo" ? null : column === "doing" ? "todo" : "doing"
+fn rightOf(column: Column): Column | null => column === "todo" ? "doing" : column === "doing" ? "done" : null
+
+component ColumnView(props: {
+  column: Column
+  rows: Row[] | null
+  error: string | null
+  leftOpen: boolean
+  rightOpen: boolean
+  onRetry: () => void
+  onSelect: (id: number) => void
+  onSide: (row: Row, to: Column) => void
+  onShift: (row: Row, by: number) => void
+}) {
+  rows key rid = props.rows ?? []
+  left = leftOf(props.column)
+  right = rightOf(props.column)
+  <section data-testid={`col-${props.column}`} class="column">
+    <h2 data-testid={`head-${props.column}`}>{props.rows == null ? nameOf(props.column) : `${nameOf(props.column)} (${rows.length})`}</h2>
+    {if props.error != null {
+      <p>{`error: ${props.error}`}</p>
+      <button type="button" data-testid={`retry-${props.column}`} onClick={() => { props.onRetry() }}>retry</button>
+    } else if props.rows == null {
+      <p>loading</p>
+    } else {
+      <ul>
+        {for row in rows {
+          place = rows.findIndex(r => r.rid === row.rid)
+          <li>
+            {if row.id == null {
+              <div data-testid="card" class="card">{`${row.title} (adding…)`}</div>
+            } else {
+              <button type="button" data-testid="card" class="card"
+                onClick={() => { if (row.id != null) { props.onSelect(row.id) } }}>{`#${row.id} ${row.title} · ${row.done}/${row.total}`}</button>
+              {if left != null {
+                <button type="button" data-testid="left" disabled={!props.leftOpen}
+                  onClick={() => { if (left != null) { props.onSide(row, left) } }}>left</button>
+              }}
+              {if right != null {
+                <button type="button" data-testid="right" disabled={!props.rightOpen}
+                  onClick={() => { if (right != null) { props.onSide(row, right) } }}>right</button>
+              }}
+              {if place > 0 {
+                <button type="button" data-testid="up" onClick={() => { props.onShift(row, -1) }}>up</button>
+              }}
+              {if place < rows.length - 1 {
+                <button type="button" data-testid="down" onClick={() => { props.onShift(row, 1) }}>down</button>
+              }}
+            }}
+          </li>
+        }}
+      </ul>
+    }}
+  </section>
+}
+
+component Detail(props: {
+  place: Place
+  items: ItemRow[] | null
+  listError: string | null
+  renameError: string | null
+  itemError: string | null
+  onRename: (title: string) => void
+  onArchive: () => void
+  onToggle: (item: number, done: boolean) => void
+  onAddItem: (text: string) => void
+  onRetry: () => void
+}) {
+  source title := ""
+  source text := ""
+  items key rid = props.items ?? []
+  <h2>{`#${props.place.row.id} ${props.place.row.title}`}</h2>
+  <p>{`in ${nameOf(props.place.column)}`}</p>
+  <form onSubmit={e => {
+    e.preventDefault()
+    let next = title.trim()
+    if (next !== "") { props.onRename(next) }
+  }}>
+    <input data-testid="title-input" aria-label="New title" value={title} onInput={e => { title := e.currentTarget.value }} />
+    <button type="submit" data-testid="rename">rename</button>
+  </form>
+  {if props.renameError != null { <p role="alert">{`rename error: ${props.renameError}`}</p> }}
+  <button type="button" data-testid="archive" onClick={() => { props.onArchive() }}>archive</button>
+  <div data-testid="checklist">
+    {if props.items != null {
+      <ul>
+        {for item in items {
+          <li>
+            <span data-testid="item">{`${item.done ? "[x]" : "[ ]"} ${item.text}${item.id == null ? " (adding…)" : ""}`}</span>
+            {if item.id != null {
+              <button type="button" data-testid="toggle"
+                onClick={() => { if (item.id != null) { props.onToggle(item.id, !item.done) } }}>toggle</button>
+            }}
+          </li>
+        }}
+      </ul>
+      <p data-testid="progress">{`${items.filter(i => i.done).length}/${items.length} done`}</p>
+    } else if props.listError != null {
+      <p>{`checklist error: ${props.listError}`}</p>
+      <button type="button" data-testid="retry-checklist" onClick={() => { props.onRetry() }}>retry</button>
+    } else {
+      <p>loading checklist</p>
+    }}
+  </div>
+  <form onSubmit={e => {
+    e.preventDefault()
+    let next = text.trim()
+    if (next !== "" && props.items != null) {
+      onFlush(() => { text := "" })
+      props.onAddItem(next)
+    }
+  }}>
+    <input data-testid="item-input" aria-label="New checklist item" value={text} onInput={e => { text := e.currentTarget.value }} />
+    <button type="submit" data-testid="add-item" disabled={props.items == null}>add item</button>
+  </form>
+  {if props.itemError != null { <p role="alert">{`item error: ${props.itemError}`}</p> }}
+}
+
+export component BoardPage() {
+  source board: Board := emptyBoard()
+  source errors: Errors := { move: null, add: null, archive: null, rename: null, item: null }
+  source refreshError: string | null := null
+  source visit := 0
+  source newTitle := ""
+
+  view = boardView(board)
+  items = listView(board)
+  place = selectedPlace(board, view)
+  doingOpen = view.doing != null && view.doing.length < LIMIT
+
+  // Every write below lands at once (`onFlush`): an edit shows while its call is out and never waits for another.
+
+  action loadColumn(column: Column) {
+    let stamp = tick()
+    onFlush(() => { board := b => columnAsked(b, column, stamp) })
+    try {
+      let rows = await fetchCards(column)
+      onFlush(() => { board := b => columnAnswered(b, column, stamp, rows) })
+    } catch (e) {
+      let message = e.message
+      onFlush(() => { board := b => columnFailed(b, column, stamp, message) })
+    }
+  }
+
+  action loadList(card: number) {
+    let stamp = tick()
+    onFlush(() => { board := b => listAsked(b, card, stamp) })
+    try {
+      let answer = await fetchChecklist(card)
+      onFlush(() => { board := b => listAnswered(b, stamp, answer) })
+    } catch (e) {
+      let message = e.message
+      onFlush(() => { board := b => listFailed(b, stamp, message) })
+    }
+  }
+
+  // After an accepted edit: what is shown is asked again, quietly, and replaced in one piece. If that fails, the board
+  // keeps what it shows, the accepted edits included.
+  action reload() {
+    if (!isOpen(visit)) { return }
+    let stamp = tick()
+    let columns = loadedColumns(board)
+    let cards = editedLists(board)
+    try {
+      let answer = await reread(columns, cards)
+      onFlush(() => {
+        board := b => reloaded(b, stamp, answer.columns, answer.lists)
+        refreshError := null
+      })
+    } catch (e) {
+      let message = e.message
+      onFlush(() => { refreshError := message })
+    }
+  }
+
+  action accept(key: string, id: number, text: string) {
+    let at = tick()
+    onFlush(() => { board := b => accepted(b, key, at, id, text) })
+    reload()
+  }
+
+  action run(op: Op) {
+    let key = op.key
+    let card = op.card
+    let group = groupOf(op)
+    onFlush(() => {
+      board := b => started(b, op)
+      errors := es => withError(es, group, null)
+    })
+    try {
+      if (op.kind === "move") {
+        await moveCard(card, op.column, op.index)
+        accept(key, card, "")
+      } else if (op.kind === "archive") {
+        await archiveCard(card)
+        accept(key, card, "")
+      } else if (op.kind === "rename") {
+        let r = await renameCard(card, op.text)
+        accept(key, card, r.title)
+      } else if (op.kind === "add") {
+        let r = await addCard("todo", op.text)
+        accept(key, r.id, r.title)
+      } else if (op.kind === "toggle") {
+        await toggleItem(card, op.item, op.done)
+        accept(key, card, "")
+      } else {
+        let r = await addItem(card, op.text)
+        accept(key, r.id, r.text)
+      }
+    } catch (e) {
+      let message = e.message
+      onFlush(() => {
+        let open = board.list?.card
+        board := b => declined(b, key)
+        // the detail's errors are about the card it shows
+        if ((group !== "rename" && group !== "item") || open === card) { errors := es => withError(es, group, message) }
+      })
+    }
+  }
+
+  action select(id: number) {
+    // a click on the card that is already open keeps what was typed
+    if (board.list?.card === id && place != null) { return }
+    onFlush(() => { errors := es => withError(withError(es, "rename", null), "item", null) })
+    loadList(id)
+  }
+
+  action side(row: Row, to: Column) {
+    let target = to === "todo" ? view.todo : to === "doing" ? view.doing : view.done
+    if (row.id == null || target == null || (to === "doing" && !doingOpen)) { return }
+    run(moveOp(`op${tick()}`, row, row.id, to, target.length))
+  }
+
+  action shift(rows: Row[] | null, row: Row, column: Column, by: number) {
+    let id = row.id
+    let index = (rows ?? []).findIndex(r => r.id === id) + by
+    if (id == null || index < 0 || index >= (rows ?? []).length) { return }
+    run(moveOp(`op${tick()}`, row, id, column, index))
+  }
+
+  action add() {
+    let title = newTitle.trim()
+    if (title === "") { return }
+    onFlush(() => { newTitle := "" })
+    run(addOp(`op${tick()}`, title, view.todo))
+  }
+
+  action archive(id: number) {
+    onFlush(() => { board := b => deselected(b) })
+    run(archiveOp(`op${tick()}`, id))
+  }
+
+  effect () {
+    let mine = openVisit()
+    onFlush(() => { visit := mine })
+    loadColumn("todo")
+    loadColumn("doing")
+    loadColumn("done")
+    return () => { closeVisit(mine) }
+  }
+
+  <main class="board">
+    <div class="columns">
+      <div class="lane">
+        <ColumnView column="todo" rows={view.todo} error={board.todo.error} leftOpen={false} rightOpen={doingOpen}
+          onRetry={() => { loadColumn("todo") }} onSelect={select} onSide={side}
+          onShift={(row, by) => { shift(view.todo, row, "todo", by) }} />
+        <form onSubmit={e => { e.preventDefault(); add() }}>
+          <input data-testid="new-card" aria-label="New card title" value={newTitle} onInput={e => { newTitle := e.currentTarget.value }} />
+          <button type="submit" data-testid="add-card">add card</button>
+        </form>
+        {if errors.add != null { <p role="alert" data-testid="add-error">{`add error: ${errors.add}`}</p> }}
+      </div>
+      <div class="lane">
+        <ColumnView column="doing" rows={view.doing} error={board.doing.error} leftOpen={view.todo != null} rightOpen={view.done != null}
+          onRetry={() => { loadColumn("doing") }} onSelect={select} onSide={side}
+          onShift={(row, by) => { shift(view.doing, row, "doing", by) }} />
+      </div>
+      <div class="lane">
+        <ColumnView column="done" rows={view.done} error={board.done.error} leftOpen={doingOpen} rightOpen={false}
+          onRetry={() => { loadColumn("done") }} onSelect={select} onSide={side}
+          onShift={(row, by) => { shift(view.done, row, "done", by) }} />
+      </div>
+    </div>
+    {if errors.move != null { <p role="alert" data-testid="move-error">{`move error: ${errors.move}`}</p> }}
+    {if errors.archive != null { <p role="alert" data-testid="archive-error">{`archive error: ${errors.archive}`}</p> }}
+    {if refreshError != null {
+      <p role="alert" data-testid="refresh-error">{`could not refresh the board: ${refreshError}`}{" "}
+        <button type="button" data-testid="refresh" onClick={() => { reload() }}>refresh</button></p>
+    }}
+    <aside data-testid="detail">
+      {if place != null && place.row.id != null {
+        id = place.row.id
+        <Detail key={id} place={place} items={items} listError={board.list == null ? null : board.list.error}
+          renameError={errors.rename} itemError={errors.item}
+          onRename={title => { run(renameOp(`op${tick()}`, id, title)) }}
+          onArchive={() => { archive(id) }}
+          onToggle={(item, done) => { run(toggleOp(`op${tick()}`, id, item, done)) }}
+          onAddItem={text => { run(itemOp(`op${tick()}`, id, text, items ?? [])) }}
+          onRetry={() => { loadList(id) }} />
+      } else {
+        <p>select a card</p>
+      }}
+    </aside>
+  </main>
+}

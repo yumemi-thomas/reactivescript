@@ -1,0 +1,18 @@
+unannotated factory, eff                       INSTANTIATION_NOT_BOUND@7 
+VoidFunction factory, eff                      ok 
+() => void factory, eff                        ASSIGNMENT@2 
+VoidFunction factory stmt eff                  ok 
+VoidFunction hand use                          ok 
+VoidFunction hand drop                         DISPOSER_DROPPED@8 
+VoidFunction forEach expr                      ok 
+args forwarded w/ arrow                        DISPOSER_DROPPED@7 
+const seeds                                    ok 
+const record seed                              ok 
+const from fn                                  SNAPSHOT_INITIALIZER@6 
+peek in handler                                ok 
+feedback guarded converge                      EFFECT_WRITES_OWN_SOURCE@6 
+feedback via onFlush                           EFFECT_WRITES_OWN_SOURCE@4 
+feedback in returned cleanup                   ok 
+feedback after await closure                   EFFECT_WRITES_OWN_SOURCE@4 
+feedback in catch of promise helper            EFFECT_WRITES_OWN_SOURCE@5 
+equal write                                    EFFECT_WRITES_OWN_SOURCE@6 

@@ -1,0 +1,98 @@
+== test S-snapshot-2
+FAIL S-snapshot-2
+  ✗ Variant: closures a callback makes instant 4: expected frame 'ONE TWO aoneonetwoonetwo' effects [], got 'ONE TWO aONEONETWOonetwo' effects []
+  ✗ Variant: closures in a functional write, and one called where it stands instant 3: expected frame 'ONE two .a.one.one.' effects [], got 'ONE two .a.ONE.one.' effects []
+== test S-snapshot-3
+FAIL S-snapshot-3
+  ✗ Variant: held whole, compared within instant 3: expected frame '1 1' effects [], got '-1 2' effects []
+  ✗ accepted #1 (per module): expected advice KEPT_IDENTITY, got none
+  ✗ accepted #2 (per module): expected advice KEPT_IDENTITY, got none
+  ✗ accepted #3 (per module): expected advice KEPT_IDENTITY, got none
+== test S-action-9
+FAIL S-action-9
+  ✗ accepted #1 (per module): expected advice WRITE_BEFORE_AWAIT, got none
+  ✗ accepted #2 (per module): expected advice WRITE_BEFORE_AWAIT, got none
+  ✗ accepted #5 (per module): expected advice WRITE_BEFORE_AWAIT, got none
+  ✗ accepted #6 (per module): expected advice WRITE_BEFORE_AWAIT, got none
+  ✗ accepted #7 (per module): expected advice WRITE_BEFORE_AWAIT, WRITE_BEFORE_AWAIT, got WRITE_BEFORE_AWAIT
+  ✗ accepted #8 (per module): expected advice WRITE_BEFORE_AWAIT, got none
+  ✗ accepted #13 (per module): expected advice WRITE_BEFORE_AWAIT, got none
+  ✗ accepted #18 (per module): got LOST_UPDATE line 4
+  ✗ accepted #19 (per module): got LOST_UPDATE line 4
+  ✗ accepted #20 (per module): got LOST_UPDATE line 4
+== test S-region-19
+FAIL S-region-19
+  ✗ rejected(KEY_NOT_SCALAR): accepted
+  ✗ rejected(KEY_NOT_SCALAR): accepted
+  ✗ rejected(KEY_NOT_SCALAR): accepted
+  ✗ rejected(KEY_NOT_SCALAR): accepted
+== oracle S-snapshot-2
+FAIL S-snapshot-2
+  ✗ Variant: closures a callback makes instant 4: expected 'ONE TWO aoneonetwoonetwo' effects [], got 'ONE TWO aONEONETWOonetwo' effects []
+  ✗ Variant: closures in a functional write, and one called where it stands instant 3: expected 'ONE two .a.one.one.' effects [], got 'ONE two .a.ONE.one.' effects []
+
+0 pass, 1 fail, 0 skip; 0 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+== oracle S-snapshot-3
+FAIL S-snapshot-3
+  ✗ Variant: by identity, no row is found instant 2: expected 'one two three' effects [], got 'two three' effects []
+  ✗ Variant: by identity, no row is found instant 3: expected 'one TWO three' effects [], got 'two TWO' effects []
+  ✗ Variant: by identity, no row is found instant 4: expected 'one TWO three' effects [], got 'two TWO' effects []
+  ✗ Variant: by identity, no row is found instant 5: no flight del:2
+  ✗ Variant: before the `await`, edited or not instant 2: expected 'a -1 false false 0 one' effects [], got 'a -1 false true 0 one' effects []
+  ✗ Variant: before the `await`, edited or not instant 3: expected 'a -1 false false 0 one' effects [], got 'a -1 false true 0 one' effects []
+  ✗ Variant: before the `await`, edited or not instant 4: expected 'a -1 false false 0 one' effects [], got 'a -1 false true 0 one' effects []
+  ✗ Variant: a kept record, written to a source instant 2: expected 'one two#' effects [], got 'one two=#' effects []
+
+0 pass, 1 fail, 0 skip; 0 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+== oracle S-action-9
+PASS S-action-9
+
+1 pass, 0 fail, 0 skip; 0 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+== oracle S-region-19
+PASS S-region-19
+
+1 pass, 0 fail, 0 skip; 0 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+== compiled S-snapshot-2
+FAIL S-snapshot-2
+  ✗ Frames instant 3: expected 'ONE two aone' effects [], got 'ONE two aONE' effects []
+  ✗ Frames instant 4: expected 'ONE two aone' effects [], got 'ONE two aONE' effects []
+  ✗ Frames instant 5: expected '1 two aone' effects [], got '1 two aONE' effects []
+  ✗ Frames instant 6: expected '1 two aone bONE' effects [], got '1 two aONE b1' effects []
+  ✗ Variant: an inline action in the callback instant 3: expected 'ONE two aone' effects [], got 'ONE two aONE' effects []
+  ✗ Variant: closures a callback makes instant 4: expected 'ONE TWO aoneonetwoonetwo' effects [], got 'ONE TWO aONEONETWOonetwo' effects []
+  ✗ Variant: closures in a functional write, and one called where it stands instant 3: expected 'ONE two .a.one.one.' effects [], got 'ONE two .a.ONE.one.' effects []
+
+0 pass, 1 fail, 0 skip; 0 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+== compiled S-snapshot-3
+FAIL S-snapshot-3
+  ✗ Variant: by identity, no row is found instant 2: expected 'one two three' effects [], got 'two three' effects []
+  ✗ Variant: by identity, no row is found instant 3: expected 'one TWO three' effects [], got 'two TWO' effects []
+  ✗ Variant: by identity, no row is found instant 4: expected 'one TWO three' effects [], got 'two TWO' effects []
+  ✗ Variant: by identity, no row is found instant 5: no flight del:2
+  ✗ Variant: before the `await`, edited or not instant 2: expected 'a -1 false false 0 one' effects [], got 'a -1 false true 0 one' effects []
+  ✗ Variant: before the `await`, edited or not instant 3: expected 'a -1 false false 0 one' effects [], got 'a -1 false true 0 one' effects []
+  ✗ Variant: before the `await`, edited or not instant 4: expected 'a -1 false false 0 one' effects [], got 'a -1 false true 0 one' effects []
+  ✗ Variant: a kept record, written to a source instant 2: expected 'one two#' effects [], got 'one two=#' effects []
+
+0 pass, 1 fail, 0 skip; 0 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+== compiled S-action-9
+PASS S-action-9
+
+1 pass, 0 fail, 0 skip; 0 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+== compiled S-region-19
+PASS S-region-19
+
+1 pass, 0 fail, 0 skip; 0 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+
+S-region-19 again, in its final form (with the key of unknown type), on the old build:
+== test S-region-19
+  ✗ Variant: a key of unknown type, refused when it is read instant 4: expected frame 'bad key' effects [], got 'Bo 0' effects []
+  ✗ Variant: a key of unknown type, refused when it is read instant 5: expected frame 'bad key' effects [], got 'Bo 0' effects []
+  ✗ rejected(KEY_NOT_SCALAR): accepted
+  ✗ rejected(KEY_NOT_SCALAR): accepted
+  ✗ rejected(KEY_NOT_SCALAR): accepted
+  ✗ rejected(KEY_NOT_SCALAR): accepted
+== oracle S-region-19
+  ✗ Variant: a key of unknown type, refused when it is read instant 4: expected 'bad key' effects [], got 'Bo 0' effects []
+  ✗ Variant: a key of unknown type, refused when it is read instant 5: expected 'bad key' effects [], got 'Bo 0' effects []
+0 pass, 1 fail, 0 skip; 0 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))

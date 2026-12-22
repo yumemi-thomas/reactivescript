@@ -1,0 +1,35 @@
+// "/login": a name, checked by the form, then by the server.
+import { useNavigate } from "@rx-ports/tanstack-solid-router"
+import { useQueryClient } from "@rx-ports/tanstack-solid-query"
+import { createForm, Form, Field } from "@rx-ports/formisch"
+import { object, string, pipe, nonEmpty } from "valibot"
+import { login } from "@tracker/domain/api"
+
+export component Login() {
+  client = useQueryClient()
+  navigate = useNavigate()
+  form = createForm({
+    schema: object({ name: pipe(string(), nonEmpty("your name is required")) }),
+    initialInput: { name: "" },
+    validate: "submit",
+  })
+  // a refused name rejects the submit: Formisch shows its message as the form's error
+  action submit(output: any) rejects(Error) {
+    let user = await login(output.name)
+    client.setQueryData(["me"], user)
+    navigate({ to: "/projects/$project", params: { project: user.projects[0].id } })
+  }
+  <section id="login-page">
+    <h1 id="title">Sign in</h1>
+    <Form of={form} id="login" onSubmit={submit}>
+      <Field of={form} path={["name"]}>
+        {view (field) {
+          <input id="name" {...field.props} value={str(field.input ?? "")} />
+          {if field.errors !== null { <p id="name-error">{field.errors[0]}</p> }}
+        }}
+      </Field>
+      <button type="submit" id="sign-in">sign in</button>
+      {if form.errors !== null { <p id="login-error">{form.errors[0]}</p> }}
+    </Form>
+  </section>
+}

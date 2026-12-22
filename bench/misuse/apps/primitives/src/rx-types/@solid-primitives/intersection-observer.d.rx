@@ -1,0 +1,4 @@
+//@ for @solid-primitives/intersection-observer ^3.0.0
+// Reviewed by hand from the `rx-declare --run --dom` draft: callbacks called later by an event or timer are `handler`, and
+// primitives made once where they are written (their cleanup the component's) are `pure … instantiates`.
+export pure fn makeIntersectionObserver(elements, onChange: handler (...args: any[]) => any, ...): { add: (...args: never[]) => void; remove: (...args: never[]) => void; start: () => void; reset: () => void; stop: () => void; instance: unknown } instantiates

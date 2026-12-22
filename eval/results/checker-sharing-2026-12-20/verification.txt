@@ -1,0 +1,30 @@
+cargo
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+nodes
+8839/8839 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+8839/8839 programs lowered alike (3750 compiled, 3750 modules × universal, dom, ssr; 11250 source maps onto .rx checked)
+handlers
+seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for their form; 0 parity differences, 0 crashes; 64 that throw on their own left out
+seed 2: 10000 handlers, 4929 unsafe, 0 missed (1401 refused by a restriction alone); 5071 safe, 417 wrongly refused, 1772 refused for their form; 0 parity differences, 0 crashes; 402 that throw on their own left out
+seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1355 refused by a restriction alone); 5129 safe, 401 wrongly refused, 2112 refused for their form; 0 parity differences, 0 crashes; 369 that throw on their own left out
+extended
+400/410 generated programs (seed 20261215, 400 extended cases + 10 regressions): 0 with a refusal missed, 10 with a valid program refused wrongly, 179 refused for how it is written (restrictions.ts), 55 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+9747/10010 generated programs (seed 2, 10000 extended cases + 10 regressions): 0 with a refusal missed, 263 with a valid program refused wrongly, 3941 refused for how it is written (restrictions.ts), 1316 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+9725/10010 generated programs (seed 3, 10000 extended cases + 10 regressions): 0 with a refusal missed, 285 with a valid program refused wrongly, 4007 refused for how it is written (restrictions.ts), 1302 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+9738/10010 generated programs (seed 2027, 10000 extended cases + 10 regressions): 0 with a refusal missed, 272 with a valid program refused wrongly, 4088 refused for how it is written (restrictions.ts), 1252 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+safety
+✓ 4190 safety and control programs in both checkers
+bounds
+16/16 bounds cases
+language
+82 pass, 0 fail
+82 pass, 0 fail
+ssr
+284 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)

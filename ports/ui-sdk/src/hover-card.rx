@@ -1,0 +1,57 @@
+// Adapted from packages/solid/src/hover-card.tsx.
+import type { Native } from "./part.rx"
+import { hoverCard, makeHoverCardController } from "./core.js"
+import { Owner, childrenView, uniqueId } from "./host.js"
+import { Popup, register, targetOf } from "./popup-host.js"
+import type { HoverCardProps, HoverCardTriggerProps, HoverCardContentProps, HoverCardArrowProps } from "./parts.js"
+import { usePrimitive, usePart, Link, Block } from "./part.rx"
+import { inherited, PopupLocation, PopupArrow } from "./popup.rx"
+
+context root: Popup
+context nearest: Owner | null = null
+
+export fn createHoverCardController<Payload = unknown>() {
+  controller = makeHoverCardController<Payload>()
+  controller
+}
+
+export component HoverCard(props: HoverCardProps) {
+  { open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, delay, closeDelay, disabled, controller, debug } = props
+  owner = usePrimitive(hoverCard, {
+    open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, delay, closeDelay, disabled, controller, debug
+  })
+  effect (controller, owner) { return register($0, $1) }
+  provide root = { owner, container: props.container }
+  provide nearest = owner
+  {props.children}
+}
+
+export component HoverCardTrigger(props: Native<HoverCardTriggerProps>) {
+  { controller, payload, ...rest } = props
+  target = targetOf(controller) ?? (use nearest)
+  {if target != null {
+    id = uniqueId()
+    item = usePart(target, "trigger", { id, payload }, rest)
+    <Link slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    state = { open: false }
+    item = { part: null, attrs: {}, state, user: rest, present: true }
+    <Link slot={item} children={childrenView(props.children, state)} />
+  }}
+}
+
+export component HoverCardContent<Payload = unknown>(props: Native<HoverCardContentProps<Payload>>) {
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, keepMounted, container, ...rest } = props
+  popup = use root
+  target = container ?? popup.container ?? (use inherited)
+  item = usePart(popup.owner, "content", { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, keepMounted }, rest)
+  {if item.present {
+    <PopupLocation container={target}>
+      <Block slot={item} children={childrenView(props.children, item.state)} />
+    </PopupLocation>
+  }}
+}
+
+export component HoverCardArrow(props: Native<HoverCardArrowProps>) {
+  <PopupArrow owner={(use root).owner} user={props} />
+}

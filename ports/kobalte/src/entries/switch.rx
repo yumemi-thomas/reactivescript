@@ -1,0 +1,25 @@
+export {
+  Switch as Root,
+  SwitchInput as Input,
+  SwitchControl as Control,
+  SwitchLabel as Label,
+  SwitchThumb as Thumb,
+  SwitchDescription as Description,
+  SwitchErrorMessage as ErrorMessage,
+  Switch,
+  switchState
+} from "../checks"
+export type {
+  CheckInputProps,
+  CheckState,
+  SwitchProps as SwitchRootProps,
+  SwitchProps,
+  CheckInputProps as SwitchInputProps
+} from "../checks"
+export type {
+  BoxProps as SwitchControlProps,
+  BoxProps as SwitchLabelProps,
+  BoxProps as SwitchThumbProps,
+  BoxProps as SwitchDescriptionProps
+} from "../elements"
+export type { ForceProps as SwitchErrorMessageProps } from "../form-control"

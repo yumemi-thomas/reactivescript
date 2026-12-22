@@ -1,0 +1,26 @@
+// link.tsx's Link at @tanstack/solid-router 2.0.0-rc.12: an anchor (or, with `_asChild: "svg"`, an anchor in an
+// <svg>) carrying useLinkProps' href, handlers and active state. Its children are a view or a function of the link's
+// state (`{ isActive }`). A component given as `_asChild` (createLink) is rendered by a JS component, AsChild (dom.js),
+// as upstream's <Dynamic> does: `.rx` applies no component value (MO-11c).
+import { useLinkProps } from "./api.js"
+import type { AnyRouter, RegisteredRouter } from "@tanstack/router-core"
+import type { LinkComponentProps } from "./upstream/link.js"
+import { omitKeys, AsChild } from "./dom.js"
+
+// upstream's props (LinkComponentProps<"a">, generic over the route paths as its Link is), and what the view reads of them
+export component Link<TRouter extends AnyRouter = RegisteredRouter, const TFrom extends string = string, const TTo extends string | undefined = undefined, const TMaskFrom extends string = TFrom, const TMaskTo extends string = "">(props: LinkComponentProps<"a", TRouter, TFrom, TTo, TMaskFrom, TMaskTo> & { children?: View | ((state: { isActive: boolean }) => View); _asChild?: any }) {
+  { _asChild, children, ...rest } = props
+  linkProps = useLinkProps(rest)
+  anchorProps = omitKeys(linkProps, ["type"])
+  isActive = anchorProps["data-status"] === "active"
+  content = typeof children === "function" ? children({ isActive }) : children
+  // read once, as upstream does: a link does not change from an anchor to an svg anchor
+  source asChild := peek(_asChild)
+  if asChild === "svg" {
+    <svg><a {...omitKeys(anchorProps, ["class"])}>{content}</a></svg>
+  } else if asChild {
+    <AsChild component={asChild} attrs={anchorProps}>{content}</AsChild>
+  } else {
+    <a {...anchorProps}>{content}</a>
+  }
+}

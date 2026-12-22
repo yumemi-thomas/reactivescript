@@ -1,0 +1,4 @@
+export pure fn liveItem(ref row: import("@ui-sdk/core/toast").ToastItem<import("@solidjs/web").JSX.Element>): import("@ui-sdk/core/toast").ToastItem<import("@solidjs/web").JSX.Element> instantiates
+export pure fn regionAttrs(rest: object): object
+export pure fn hasRegion(toaster: import("@ui-sdk/core/toast").Toaster<import("@solidjs/web").JSX.Element>): boolean
+export fn openConfirm(entry: import("@ui-sdk/core/dialog").ConfirmEntry): VoidFunction

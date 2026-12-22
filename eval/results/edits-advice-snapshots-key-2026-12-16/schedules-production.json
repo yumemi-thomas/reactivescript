@@ -1,0 +1,23 @@
+{
+ "seeds": 3000,
+ "first": 5001,
+ "build": "production",
+ "seconds": 6.654,
+ "sum": {
+  "steps": 122458,
+  "held": 58387,
+  "hungSaves": 3300,
+  "hungReads": 1399,
+  "refused": 11186,
+  "accepted": 12905,
+  "failedReads": 2656,
+  "aheadOfServer": 3411,
+  "refusedShown": 0,
+  "failureHidden": 0,
+  "restWrong": 0
+ },
+ "program": "createEdits",
+ "wrongSchedules": 0,
+ "wrong": [],
+ "controls": []
+}

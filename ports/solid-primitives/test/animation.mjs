@@ -1,0 +1,18 @@
+import makeModule from "@rx-ports/solid-primitives/animation";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const createAnimate = (...args) => api.createAnimate(...args)();
+export const createAnimationGroup = (...args) => api.createAnimationGroup(...args)();
+export const createMotionPath = (...args) => api.createMotionPath(...args)();
+export const createPresenceAnimation = (...args) => api.createPresenceAnimation(...args)();
+export const createScrollAnimation = (...args) => api.createScrollAnimation(...args)();
+export const createStagger = (...args) => api.createStagger(...args)();
+export const createViewAnimation = (...args) => api.createViewAnimation(...args)();
+export const makeAnimate = (...args) => api.makeAnimate(...args)();
+export const makeAnimationGroup = (...args) => api.makeAnimationGroup(...args)();
+export const makeFlip = (...args) => api.makeFlip(...args)();
+export const makeMotionPath = (...args) => api.makeMotionPath(...args)();
+export const makeScrollAnimation = (...args) => api.makeScrollAnimation(...args)();
+export const makeSequence = (...args) => api.makeSequence(...args)();
+export const makeStagger = (...args) => api.makeStagger(...args)();
+export const makeViewAnimation = (...args) => api.makeViewAnimation(...args)();

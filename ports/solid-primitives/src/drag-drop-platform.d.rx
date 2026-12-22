@@ -1,0 +1,17 @@
+export pure fn half(dimension: number): number
+export fn rejectDrop(event: DragEvent): void
+export fn listenDrop(element: HTMLElement, respond: handler (event: DragEvent) => void): VoidFunction
+export pure fn bindDrop(element: HTMLElement, respond: handler (event: DragEvent) => void): VoidFunction instantiates
+export pure fn targets(): { add: (...args: never[]) => void; remove: (...args: never[]) => void; measure: (...args: never[]) => void } instantiates
+export pure fn provideDrag(value: import("./drag-drop-platform.js").Context): import("./contracts/drag-drop/index.js").DragContextReturn["Provider"] instantiates
+export pure fn dragContext(warn: boolean): { begin: (...args: never[]) => void; moveBy: (...args: never[]) => void; end: (...args: never[]) => void; register: (...args: never[]) => void; unregister: (...args: never[]) => void } | undefined instantiates
+export fn scrollPosition(): object
+export fn viewportSize(): object
+export fn scrollWindow(p: import("./contracts/drag-drop/index.js").Point): void
+export fn trackDrag(move: handler () => void, end: handler () => void, refresh: handler () => void): VoidFunction
+export fn trackPointer(move: handler () => void, end: handler () => void): VoidFunction
+export pure fn bindDrag(el: HTMLElement, respond: handler (event: PointerEvent) => boolean, start?: handler () => void): VoidFunction instantiates
+export pure fn bindPointerDrop(el: HTMLElement, respond: handler () => void): VoidFunction instantiates
+export fn listenDrag(el: HTMLElement, down: handler () => void, key: handler () => void): VoidFunction
+export fn decorate(el: HTMLElement, enabled: boolean, style?: object, classes?: string): void
+export fn markAsDraggable(el: HTMLElement): void

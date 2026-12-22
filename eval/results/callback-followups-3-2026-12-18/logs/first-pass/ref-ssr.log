@@ -1,0 +1,197 @@
+
+> ssr
+> node --experimental-strip-types ssr/run.ts
+
+PASS S-action-1
+  ✓ Frames: '2 items / / 0'
+  ✓ Frames [hydrated late]: '2 items / / 0' → '0 items / / 0' → '2 items / failed: declined / 100'
+  ✓ Variant: a panic ends the body — the held writes still commit: '2 items /'
+  ✓ Variant: a panic ends the body — the held writes still commit [hydrated late]: '2 items /' → '0 items /' → '2 items / placing'
+  ✓ Variant: throw caught in a plain handler [hydrated, base rows driven]: '' → 'boom'
+PASS S-action-10
+  ✓ Frames: 'waitingopen'
+  ✓ Frames [hydrated late]: 'waitingopen' → 'waiting' → 'saved' → 'savedopen' → 'saved' → 'failed'
+PASS S-action-11
+  ✓ Frames: 'a 0'
+  ✓ Frames [hydrated late]: 'a 0' → 'ab 0' → 'ab 1' → 'abc 1' → 'abc 2' → 'abcd 2' → 'abcd 3'
+PASS S-action-12
+  ✓ Frames: 'a 0 0'
+  ✓ Frames [hydrated late]: 'a 0 0' → 'ab 0 0' → 'ab 0 1' → 'ab 1 1'
+PASS S-action-2
+  ✓ Frames: 'Ann'
+  ✓ Frames [hydrated late]: 'Ann' → 'Bob' → 'Bob confirmed'
+  ✓ Variant: the condition already holds: 'Ann'
+  ✓ Variant: the condition already holds [hydrated late]: 'Ann' → 'Ann confirmed'
+PASS S-action-3
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '1' → '2'
+PASS S-action-4
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '5'
+PASS S-action-5
+  ✓ Frames: '2 items /'
+  ✓ Frames [hydrated late]: '2 items /' → '0 items /' → '2 items / failed: declined 402' → '2 items / remote: 7'
+PASS S-action-6
+  ✓ Frames: 'armsaveotheridle'
+  ✓ Frames [hydrated late]: 'armsaveotheridle' → 'armsaveotherfailed'
+PASS S-action-7
+  ✓ Frames: 'b ax!addsort'
+  ✓ Frames [hydrated late]: 'b ax!addsort' → 'a b c ccx!addsort' → 'cc c b ax!addsort'
+PASS S-action-8
+  ✓ Frames: 'open'
+  ✓ Frames [hydrated late]: 'open' → 'shut' → 'open offline' → 'shut' → 'open B'
+PASS S-action-9
+  ✓ Frames: 'open 0form'
+  ✓ Frames [hydrated late]: 'open 0form' → 'shut 0form' → 'open 0form' → 'shut 0form' → 'shut 1form'
+PASS S-affects-keyed
+  ✓ Frames: 'loading' → '03 none'
+  ✓ Frames [hydrated late]: '03 none' → '53saving none' → '53 none'
+  ✓ Frames [hydrated early]: 'loading' → '03 none' → '53saving none' → '53 none'
+PASS S-ai-feed
+  ✓ Frames: 'rooms…send' → 'general * random - send'  (stream open)
+  ✓ Frames [hydrated late] instant 8: the question was never asked on the client  — SV-3b hydration window
+  ✓ Frames [hydrated late]: 'general * random - ann: hello bob: hey send' → 'general * random - ann: hello bob: hey hityping…send' → 'general * random - ann: hello bob: hey me: hi sending…' → 'general * random - ann: hello bob: hey me: hi send' → 'general - random * loading…send'
+  ✓ Frames [hydrated early] instant 8: the question was never asked on the client  — SV-3b hydration window
+  ✓ Frames [hydrated early]: 'rooms…send' → 'general * random - send' → 'general * random - ann: hello bob: hey send' → 'general * random - ann: hello bob: hey hityping…send' → 'general * random - ann: hello bob: hey me: hi sending…' → 'general * random - ann: hello bob: hey me: hi send' → 'general - random * loading…send'
+  ✓ Variant: the send rejects — the guesses revert, the catch reports: 'rooms…send' → 'general * random - send'  (stream open)
+  ✓ Variant: the send rejects — the guesses revert, the catch reports [hydrated late]: 'general * random - ann: hello bob: hey send' → 'general * random - ann: hello bob: hey hityping…send' → 'general * random - ann: hello bob: hey me: hi sending…' → 'general * random - ann: hello bob: hey hityping…sendboom'
+  ✓ Variant: the send rejects — the guesses revert, the catch reports [hydrated early]: 'rooms…send' → 'general * random - send' → 'general * random - ann: hello bob: hey send' → 'general * random - ann: hello bob: hey hityping…send' → 'general * random - ann: hello bob: hey me: hi sending…' → 'general * random - ann: hello bob: hey hityping…sendboom'
+PASS S-ai-grid
+  ✓ Frames: '0 selectedname*ageLoading page 1…prevnext' → '0 selectedname*ageready[ ] ann (30)[ ] bob (25)Page 1 of 3 (5 rows)prevnext'
+  ✓ Frames [hydrated late]: '0 selectedname*ageready[ ] ann (30)[ ] bob (25)Page 1 of 3 (5 rows)prevnext' → '0 selectedname*ageready[ ] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectedname*ageready[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectedname*ageready[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*updating[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*ready[x] bob (25)[ ] ann (30)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*Loading page 2…prevnext' → '1 selectednameage*ready[ ] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext' → '2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext' → '2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 2 (5 rows)prevnext'
+  ✓ Frames [hydrated early]: '0 selectedname*ageLoading page 1…prevnext' → '0 selectedname*ageready[ ] ann (30)[ ] bob (25)Page 1 of 3 (5 rows)prevnext' → '0 selectedname*ageready[ ] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectedname*ageready[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectedname*ageready[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*updating[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*ready[x] bob (25)[ ] ann (30)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*Loading page 2…prevnext' → '1 selectednameage*ready[ ] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext' → '2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext' → '2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 2 (5 rows)prevnext'
+PASS S-ai-wizard
+  ✓ Frames: 'Step 1 of 3 (reached 1)next'
+  ✓ Frames [hydrated late]: 'Step 1 of 3 (reached 1)next' → 'Step 1 of 3 (reached 1)name requirednext' → 'Step 1 of 3 (reached 1)next' → 'Step 2 of 3 (reached 2)email: (invalid)backnext' → 'Step 2 of 3 (reached 2)email: ann@x.io backnext' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / no planproagreebacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit' → 'Step 2 of 3 (reached 3)email: ann@x.io backnext' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreebacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitsubmitting' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitfailed: boom'
+  ✓ Variant: the submit resolves: 'Step 1 of 3 (reached 1)next'
+  ✓ Variant: the submit resolves [hydrated late]: 'Step 1 of 3 (reached 1)next' → 'Step 1 of 3 (reached 1)name requirednext' → 'Step 1 of 3 (reached 1)next' → 'Step 2 of 3 (reached 2)email: (invalid)backnext' → 'Step 2 of 3 (reached 2)email: ann@x.io backnext' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / no planproagreebacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit' → 'Step 2 of 3 (reached 3)email: ann@x.io backnext' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreebacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitsubmitting' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitdone #42'
+PASS S-ai2-search
+  ✓ Frames: 'pick a result'
+  ✓ Frames [hydrated late]: 'pick a result' → 'too short: a pick a result' → 'searching… too short: a pick a result' → '2 results for ap apple apricot pick a result' → 'searching… 2 results for app apple apricot pick a result' → '3 results for app apple applesauce apple pie pick a result' → '3 results for app apple applesauce > apple pie loading…' → '3 results for app apple applesauce > apple pie item 4 not found' → '3 results for app apple > applesauce apple pie loading…' → '3 results for app apple > applesauce apple pie failed: timeout retry' → '3 results for app apple > applesauce apple pie applesauce stewed apples'
+PASS S-ai2-settings
+  ✓ Frames: 'Settings [comfortable] Loading settings…' → 'Settings [comfortable] Could not load settings: Internal Server Error Retry'
+  ✓ Frames [hydrated late]: 'Settings [comfortable] Could not load settings: Internal Server Error Retry' → 'Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 0/20 Display name is required Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 27/20 Display name must be at most 20 characters, not 27 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Bea · dark · compact (saving…) Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Ann · light · compact Save failed: quota exceeded Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Ann · light · compact Save failed: quota exceeded Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save' → 'Saved: Bea · dark · comfortable (saving…) Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save' → 'Saved: Bea · dark · comfortable Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save'
+  ✓ Frames [hydrated early]: 'Settings [comfortable] Loading settings…' → 'Settings [comfortable] Could not load settings: Internal Server Error Retry' → 'Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 0/20 Display name is required Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 27/20 Display name must be at most 20 characters, not 27 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Bea · dark · compact (saving…) Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Ann · light · compact Save failed: quota exceeded Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Ann · light · compact Save failed: quota exceeded Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save' → 'Saved: Bea · dark · comfortable (saving…) Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save' → 'Saved: Bea · dark · comfortable Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save'
+PASS S-ai2-tracker
+  ✓ Frames: 'open closed loading open issues / select an issue' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / select an issue'
+  ✓ Frames [hydrated late]: 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / select an issue' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / loading #3 retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / detail error: issue #3 not found retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann' → 'open closed #1 Login fails (unassigned) #3 Crash on save (ann) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed loading closed issues / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed list error: timeout / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed list error: timeout / loading #1 retry assign to ann'
+  ✓ Frames [hydrated early]: 'open closed loading open issues / select an issue' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / select an issue' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / loading #3 retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / detail error: issue #3 not found retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann' → 'open closed #1 Login fails (unassigned) #3 Crash on save (ann) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed loading closed issues / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed list error: timeout / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed list error: timeout / loading #1 retry assign to ann'
+PASS S-app-cart
+  ✓ Frames: 'Cart (0)Coupon Subtotal 0Total 0Checkout'
+  ✓ Frames [hydrated late]: 'Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout' → 'Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined' → 'Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed'
+  ✓ Frames [hydrated early]: 'Cart (0)Coupon Subtotal 0Total 0Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout' → 'Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined' → 'Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed'
+PASS S-app-factories
+  ✓ Frames: 'Search (0)Previous1NextReload'
+  ✓ Frames [hydrated late]: 'Search (0)Previous1NextReloadAnn' → 'Search (0)Previous1NextReloadAnnAnnClose' → 'Search (0)Previous1NextReloadAnn' → 'Search (0)Previous2NextReloadBob' → 'Search (1)Previous1NextReloadCy'
+  ✓ Frames [hydrated early]: 'Search (0)Previous1NextReload' → 'Search (0)Previous1NextReloadAnn' → 'Search (0)Previous1NextReloadAnnAnnClose' → 'Search (0)Previous1NextReloadAnn' → 'Search (0)Previous2NextReloadBob' → 'Search (1)Previous1NextReloadCy'
+PASS S-app-notes
+  ✓ Frames: 'widesearching…' → 'wideGroceries10-01Ideas10-20'
+  ✓ Frames [hydrated late]: 'wideGroceries10-01Ideas10-20' → 'widesearching…' → 'wideIdeas10-20' → 'backwideopening…' → 'backwidesave' → 'backwidea note needs a titlesave' → 'backwidesave' → 'backwidesomeone else saved first: rev 7save' → 'wideIdeas10-20' → 'narrowIdeas10-20'  (3 server function requests)
+  ✓ Frames [hydrated early]: 'widesearching…' → 'wideGroceries10-01Ideas10-20' → 'widesearching…' → 'wideIdeas10-20' → 'backwideopening…' → 'backwidesave' → 'backwidea note needs a titlesave' → 'backwidesave' → 'backwidesomeone else saved first: rev 7save' → 'wideIdeas10-20' → 'narrowIdeas10-20'  (3 server function requests)
+PASS S-app-shop
+  ✓ Frames: 'Cart (0)Coupon Subtotal 0Total 0Checkout'
+  ✓ Frames [hydrated late]: 'Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout' → 'Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined' → 'Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed'
+  ✓ Frames [hydrated early]: 'Cart (0)Coupon Subtotal 0Total 0Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout' → 'Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined' → 'Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed'
+PASS S-app-signup
+  ✓ Frames: 'UsernameEmailPasswordSign up'
+  ✓ Frames [hydrated late]: 'UsernameEmailPasswordSign up' → 'UsernamerequiredEmailnot an emailPasswordat least 8 charactersSign up' → 'Usernameat least 3 charactersEmailnot an emailPasswordat least 8 charactersSign up' → 'Usernamechecking…Emailnot an emailPasswordat least 8 charactersSign up' → 'Usernamealready takenEmailnot an emailPasswordat least 8 charactersSign up' → 'Usernamechecking…already takenEmailnot an emailPasswordat least 8 charactersSign up' → 'UsernameEmailnot an emailPasswordat least 8 charactersSign up' → 'UsernameEmailPasswordat least 8 charactersSign up' → 'UsernameEmailPasswordSign up' → 'UsernameEmailPasswordSign upwelcome'
+PASS S-app-todo
+  ✓ Frames: 'Add0 leftallopendone'
+  ✓ Frames [hydrated late]: 'Add0 leftallopendone' → 'Addwrite spec×1 leftallopendone' → 'Addwrite spec×lex×2 leftallopendone' → 'Addwrite spec×lex×1 leftallopendone' → 'Addlex×1 leftallopendone' → 'Add0 leftallopendone' → 'Addwrite spec×0 leftallopendone'
+PASS S-app-todos
+  ✓ Frames: 'loading…' → 'milk×1 leftallactivedone'
+  ✓ Frames [hydrated late]: 'milk×1 leftallactivedone' → 'milk×eggs…×2 leftallactivedone' → 'milk…×eggs…×1 leftallactivedoneclear done' → 'milkretry toggle×eggs×2 leftallactivedone' → 'milkretry toggle×1 leftallactivedone' → 'milkretry toggle×eggsretry remove×2 leftallactivedone' → '2 leftallactivedone'
+  ✓ Frames [hydrated early]: 'loading…' → 'milk×1 leftallactivedone' → 'milk×eggs…×2 leftallactivedone' → 'milk…×eggs…×1 leftallactivedoneclear done' → 'milkretry toggle×eggs×2 leftallactivedone' → 'milkretry toggle×1 leftallactivedone' → 'milkretry toggle×eggsretry remove×2 leftallactivedone' → '2 leftallactivedone'
+PASS S-app-users
+  ✓ Frames: '0 usersNext page (1)'
+  ✓ Frames [hydrated late]: '2 users1Anna@x2Bobb@xNext page (1)' → '2 users1a@x2Bobb@xNext page (1)' → '2 users1Annea@x2Bobb@xNext page (1)' → 'loading…1Annea@x2Bobb@xNext page (2)' → '1 users3Cyc@xNext page (2)' → 'loading…Searching…Next page (1)' → '1 users3Cyc@xNext page (1)'
+  ✓ Frames [hydrated early]: '0 usersNext page (1)' → '2 users1Anna@x2Bobb@xNext page (1)' → '2 users1a@x2Bobb@xNext page (1)' → '2 users1Annea@x2Bobb@xNext page (1)' → 'loading…1Annea@x2Bobb@xNext page (2)' → '1 users3Cyc@xNext page (2)' → 'loading…Searching…Next page (1)' → '1 users3Cyc@xNext page (1)'
+PASS S-await-1
+  ✓ Frames: '…' → 'a b -'
+  ✓ Frames [hydrated late]: 'a b -' → 'a b - got none' → 'a b c got none'
+  ✓ Frames [hydrated early]: '…' → 'a b -' → 'a b - got none' → 'a b c got none'
+  ✓ Variant: a typed catch passes other classes to the `try` around it: ''
+  ✓ Variant: a typed catch passes other classes to the `try` around it [hydrated late]: '' → 'failed: no'
+PASS S-callback-1
+  ✓ Frames: '4/0'
+  ✓ Frames [hydrated late]: '4/0' → '6/4' → '6/6'
+PASS S-callback-2
+  ✓ Frames: '4,6/10'
+  ✓ Frames [hydrated late]: '4,6/10' → '4,6,8/18'
+PASS S-callback-3
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '5'
+PASS S-callback-4
+  ✓ Frames: '' → '7'
+  ✓ Frames [hydrated late]: '7' → '0'
+  ✓ Frames [hydrated early]: '7' → '0'
+PASS S-callback-5
+  ✓ Frames: '' → '7'
+  ✓ Frames [hydrated late]: '7' → '0'
+  ✓ Frames [hydrated early]: '7' → '0'
+PASS S-callback-6
+  ✓ Frames: '1'
+  ✓ Frames [hydrated late]: '1'
+PASS S-catch-snapshot
+  ✓ Frames: '0 seen 0'
+  ✓ Frames [hydrated late]: '2 seen 0' → '2 seen 2' → '2 seen 3' → 'err seen 3' → 'err seen -1'
+  ✓ Frames [hydrated early]: '0 seen 0' → '2 seen 0' → '2 seen 2' → '2 seen 3' → 'err seen 3' → 'err seen -1'
+PASS S-check-1
+  ✓ Frames: 'P41:02:01 2 0'
+  ✓ Frames [hydrated late]: 'P41:02:01 2 0' → 'P41:02:01 2 1'
+PASS S-check-2
+  ✓ Frames: '0 0'
+  ✓ Frames [hydrated late]: '0 0' → '5 1'
+PASS S-check-3
+PASS S-context-1
+  ✓ Frames: 'light/blue dark/blue'
+  ✓ Frames [hydrated late]: 'light/blue dark/blue' → 'light/blue dim/blue'
+PASS S-context-2
+  ✓ Frames: 'lockedfree'
+  ✓ Frames [hydrated late]: 'lockedfree' → 'busyfree'
+PASS S-context-3
+  ✓ Frames: 'blue'
+  ✓ Frames [hydrated late]: 'blue'
+PASS S-core-1
+  ✓ Frames: '0 prev 0'
+  ✓ Frames [hydrated late]: '0 prev 0' → '2 prev 0' → '14 prev 2' → '- prev 2' → '- prev 14'
+  ✓ Variant: no effect (`double` undemanded while `show` is false) [hydrated, base rows driven]: '0 prev 0' → '- prev 2' → '- prev 14'
+PASS S-destructuring
+  ✓ Frames: 'T m Ann 1 2 x z 01 2 X 1'
+  ✓ Frames [hydrated late]: 'T m Ann 1 2 x z 01 2 X 1' → 'T m Ann 3 1 x z 03 1 X 1' → 'T m Ann 3 1 p r 13 1 P 3'
+PASS S-effect-changes-1
+  ✓ Frames: '0x'
+  ✓ Frames [hydrated late]: '0x' → '1x' → '2x' → '3x' → '3y' → 'closed' → '3y' → '0y'
+PASS S-effect-changes-2
+  ✓ Frames: 'offline'
+  ✓ Frames [hydrated late]: 'offline' → '0' → '1' → 'offline' → '1'
+PASS S-effect-cleanup-1
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '1' → '2' → '3' → 'closed'
+PASS S-effect-cleanup-2
+  ✓ Frames: 'ready'
+  ✓ Frames [hydrated late]: 'ready' → 'offline' → 'ready'
+PASS S-effect-receiver
+PASS S-effect-store-1
+  ✓ Frames: 'loading' → 'AC'
+  ✓ Frames [hydrated late]: 'AC' → 'xC' → 'BC'
+  ✓ Frames [hydrated early]: 'loading' → 'AC' → 'xC' → 'BC'
+PASS S-effect-store-2
+  ✓ Frames: 'loading' → '3'
+  ✓ Frames [hydrated late]: '3' → 'error' → '2'
+  ✓ Frames [hydrated early]: 'loading' → '3' → 'error' → '2'
+  ✓ Variant: the first answer fails: 'loading' → 'error'
+  ✓ Variant: the first answer fails [hydrated late]: 'error' → '2'
+  ✓ Variant: the first answer fails [hydrated early]: 'loading' → 'error' → '2'
+PASS S-factory-1
+  ✓ Frames: '1:2 10:20 1'
+  ✓ Frames [hydrated late]: '1:2 10:20 1' → '2:4 10:20 2' → '2:4 11:22 2'
+PASS S-factory-2
+  ✓ Frames: 'apple 1'
+  ✓ Frames [hydrated late]: 'apple 1' → 'pear 2' → 'apple 2'
+FAIL S-factory-3
+  ✓ Frames: 'A closed'
+  ✗ Frames: page.evaluate: Target page, context or browser has been closed
+    at hydrated (/Users/thomas/dev/reactivescript/ref/ssr/run.ts:249:16)
+    at async runTable (/Users/thomas/dev/reactivescript/ref/ssr/run.ts:302:12)
+    at async file:///Users/thomas/dev/reactivescript/ref/ssr/run.ts:391:44

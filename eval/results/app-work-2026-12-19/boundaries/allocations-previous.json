@@ -1,0 +1,80 @@
+{
+  "after": {
+    "release": "9f0f9112e7e024425bdfba0a7f514f18aaee4a64b7bdae580129416f2d72c30f",
+    "instrumented": "6dce5fdfc0611cb08d2d9a9635928457d4f2e258611519047d7cd34d7253d10b",
+    "medians": {
+      "selection": {
+        "other": {
+          "requests": 105730,
+          "bytes": 20067910
+        },
+        "apply": {
+          "requests": 21076,
+          "bytes": 2406596
+        },
+        "leaves": {
+          "requests": 13008,
+          "bytes": 1102143
+        },
+        "total": {
+          "requests": 139814,
+          "bytes": 23576649
+        }
+      },
+      "props": {
+        "other": {
+          "requests": 211521,
+          "bytes": 37911471
+        },
+        "apply": {
+          "requests": 192066,
+          "bytes": 23759251
+        },
+        "leaves": {
+          "requests": 21221,
+          "bytes": 1580212
+        },
+        "total": {
+          "requests": 424808,
+          "bytes": 63250934
+        }
+      },
+      "spring": {
+        "other": {
+          "requests": 882212,
+          "bytes": 106967759
+        },
+        "apply": {
+          "requests": 307528,
+          "bytes": 29867121
+        },
+        "leaves": {
+          "requests": 79170,
+          "bytes": 5366469
+        },
+        "total": {
+          "requests": 1268910,
+          "bytes": 142201349
+        }
+      },
+      "index": {
+        "other": {
+          "requests": 1168115,
+          "bytes": 199125918
+        },
+        "apply": {
+          "requests": 228639,
+          "bytes": 26637610
+        },
+        "leaves": {
+          "requests": 46747,
+          "bytes": 4438797
+        },
+        "total": {
+          "requests": 1443501,
+          "bytes": 230202325
+        }
+      }
+    }
+  }
+}

@@ -29,6 +29,9 @@
 //!                          have no value yet is an error, as its first load would show nothing (08 CN-3d).
 //!   --whole-program        (check) the modules loaded are the whole program: a kept `peek` of a prop or a provision is
 //!                          decided by every application and provision in them (E-5a); `conform` takes `whole: true`.
+//!   --drafts=advice|refuse (check) MO-8l: whether a refusal that rests only on a generated draft's undecided default is
+//!                          accepted as DRAFT_UNDECIDED advice; overrides `"reactivescript": { "drafts": … }` in package.json
+//!                          (default: refused). Each accepted refusal is printed, and counted (`drafts` in --json).
 //!   --host m.rx            (with --whole-program) a module a JS host imports with ?rx-lib (CP-4d): JS applies its
 //!                          exported components with props the program cannot see; `conform` takes `hosts`.
 
@@ -55,7 +58,7 @@ fn conform_one(entry: &str, files: &HashMap<String, String>, spa: bool, whole: b
     let read = |p: &str| files.get(p).cloned();
     let set = match load_modules(entry, &read) {
         Ok(s) => s,
-        Err(e) => return json!({ "error": e.0 }),
+        Err(e) => return json!({ "error": e.0, "code": e.3 }),
     };
     let mut asts = Map::new();
     for p in &set.order {
@@ -100,7 +103,7 @@ fn project_one(entry: &str, files: &HashMap<String, String>) -> Value {
     let read = |p: &str| files.get(p).cloned();
     let set = match load_modules(entry, &read) {
         Ok(s) => s,
-        Err(e) => return json!({ "error": e.0 }),
+        Err(e) => return json!({ "error": e.0, "code": e.3 }),
     };
     projection_json(&set)
 }
@@ -121,7 +124,7 @@ fn lower_one(r: &Value) -> Value {
     let read = |p: &str| files.get(p).cloned();
     let set = match load_modules(entry, &read) {
         Ok(s) => s,
-        Err(e) => return json!({ "error": e.0 }),
+        Err(e) => return json!({ "error": e.0, "code": e.3 }),
     };
     let checked = check_modules(&set, false);
     if !checked.diags.is_empty() {
@@ -161,9 +164,18 @@ fn lower_one(r: &Value) -> Value {
     v
 }
 
+fn diagnostic_position(set: &reactivescript::modules::ModuleSet, d: &reactivescript::diag::Diagnostic) -> String {
+    let v = serve::diagnostic_json(set, d);
+    let start = &v["range"]["start"];
+    match (start["line"].as_u64(), start["column"].as_u64()) {
+        (Some(line), Some(col)) => format!("{line}:{}", col + 1),
+        _ => d.line.to_string(),
+    }
+}
+
 /// A parse error as `rxc check` prints a diagnostic: `file:line:column: error CODE [rule] message`, the message without the
 /// `file: line n:` it carries.
-fn parse_error_text(f: &str, e: &reactivescript::parse::ParseError) -> String {
+fn parse_error_text(f: &str, e: &reactivescript::scan::ParseError) -> String {
     let v = parse_error_json(f, e);
     let msg = serve::parse_message(e);
     let at = match (v["range"]["start"]["line"].as_i64(), v["range"]["start"]["column"].as_i64()) {
@@ -173,12 +185,43 @@ fn parse_error_text(f: &str, e: &reactivescript::parse::ParseError) -> String {
     format!("{}:{}: error {} [{}] {}", v["file"].as_str().unwrap_or(f), at, e.3, v["rule"].as_str().unwrap_or("07"), msg)
 }
 /// A parse error as `diagnostic_json` writes a diagnostic: from where the parser stopped to the end of that line.
-fn parse_error_json(f: &str, e: &reactivescript::parse::ParseError) -> Value {
+fn parse_error_json(f: &str, e: &reactivescript::scan::ParseError) -> Value {
     let file = e.2.clone().unwrap_or_else(|| abs(f));
     let src = read_disk(&file);
     serve::parse_error_in(&file, e, src.as_deref())
 }
+
+// MO-8l. Only disk commands prepare drafts. Start Node once, when resolution
+// first reaches the fallback, before even a cached declaration is read.
+// Local programs, handwritten declarations and native packages need no Node.
+fn disk_for(entry: &str) -> impl Fn(&str) -> Option<String> {
+    let entry = abs(entry);
+    let prepared = std::cell::OnceCell::new();
+    move |path| {
+        if path.contains("/node_modules/.rx-types/") {
+            prepared.get_or_init(|| {
+                if std::env::var("RX_GENERATE").as_deref() == Ok("0") { return; }
+                let script = concat!(include_str!("drafts.cjs"), "\nmodule.exports(process.argv[1], {}, process.argv[2]);");
+                let result = std::process::Command::new("node")
+                    .args(["--input-type=commonjs", "--eval", script, "--", &entry, env!("CARGO_MANIFEST_DIR")])
+                    .env("RXC", std::env::current_exe().unwrap())
+                    .stdout(std::process::Stdio::null()).status();
+                match result {
+                    Ok(s) if s.success() => (),
+                    Ok(_) => { eprintln!("rxc: declaration generation failed for {entry}"); std::process::exit(1); }
+                    Err(e) => eprintln!("rxc: could not run Node to refresh declarations for {entry}: {e}"),
+                }
+            });
+        }
+        read_disk(path)
+    }
+}
+
 fn main() {
+    // CP-9c: what follows a program's length checks on a stack that holds it
+    reactivescript::stack::on_big_stack(main_on_stack)
+}
+fn main_on_stack() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     // 08 CN-3d: a client-only build (dom, not hydratable)
     let spa = args.iter().any(|a| a == "--spa");
@@ -196,6 +239,52 @@ fn main() {
                 .args(&args[2..]).env("RX_BUILD_CLI", std::env::current_exe().unwrap())
                 .status().expect("rxc build --lib requires Node.js");
             std::process::exit(status.code().unwrap_or(1));
+        }
+        // the parser alone, for tools that compare another reader of the language with it (tooling/tree-sitter-rx's
+        // `parse:all`): `.d.rx` as a declaration file or a signature, any other path as a module; each path on its own
+        // line, `ok` and what it read it as, or the error and where it is (0-based line and byte column, as tree-sitter
+        // prints them). Paths from the arguments, or one per line on stdin with `--stdin`. Exit 1 when one does not parse.
+        "parse" => {
+            let mut paths: Vec<String> = args[1..].iter().filter(|a| !a.starts_with("--")).cloned().collect();
+            if args.iter().any(|a| a == "--stdin") {
+                let mut input = String::new();
+                std::io::stdin().read_to_string(&mut input).expect("stdin");
+                paths.extend(input.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string));
+            }
+            let mut bad = 0;
+            let mut out = String::new();
+            for f in &paths {
+                let Some(src) = std::fs::read_to_string(f).ok() else {
+                    bad += 1;
+                    out.push_str(&format!("{f}\tunreadable\n"));
+                    continue;
+                };
+                // TY-6: a `.d.rx` is a declaration file, or (by its grammar, as `rx-tsc` tells them apart) a module's
+                // signature, `rxc build --lib`'s or MO-9's
+                let r = if f.ends_with(".d.rx") {
+                    reactivescript::declare::parse_declarations(&src).map(|_| "declarations").or_else(|e| {
+                        if reactivescript::signature::is_signature(&src, &f.replace(".d.rx", ".rx")) { Ok("signature") } else { Err(e) }
+                    })
+                } else {
+                    reactivescript::parse::parse_program(&src).map(|_| "module")
+                };
+                match r {
+                    Ok(kind) => out.push_str(&format!("{f}\tok\t{kind}\n")),
+                    Err(e) => {
+                        bad += 1;
+                        let mut at = e.1.unwrap_or(0).min(src.len());
+                        while !src.is_char_boundary(at) {
+                            at -= 1;
+                        }
+                        let before = &src[..at];
+                        let line = before.matches('\n').count();
+                        let col = before.len() - before.rfind('\n').map_or(0, |i| i + 1);
+                        out.push_str(&format!("{f}\terror\t[{line}, {col}]\t{}\n", e.0.replace(['\n', '\t'], " ")));
+                    }
+                }
+            }
+            print!("{out}");
+            std::process::exit(if bad > 0 { 1 } else { 0 });
         }
         "conform" => {
             let mut input = String::new();
@@ -235,7 +324,7 @@ fn main() {
             println!("{}", serde_json::to_string(&json!({ "prelude": PRELUDE, "programs": out })).unwrap());
         }
         "project" => {
-            let set = match load_modules(&abs(&args[1]), &read_disk) {
+            let set = match load_modules(&abs(&args[1]), &disk_for(&args[1])) {
                 Ok(s) => s,
                 Err(e) => {
                     println!("{}", json!({ "error": e.0 }));
@@ -297,7 +386,7 @@ fn main() {
                 eprintln!("{file}: error MODULE_NOT_FOUND [MO-6] no module {file}: the file does not exist or cannot be read");
                 std::process::exit(1);
             }
-            let set = match reactivescript::modules::load_target(&abs(file), &read_disk, target == Target::Ssr) {
+            let set = match reactivescript::modules::load_target(&abs(file), &disk_for(file), target == Target::Ssr) {
                 Ok(s) => s,
                 Err(e) => {
                     eprintln!("{}", parse_error_text(file, &e));
@@ -306,7 +395,7 @@ fn main() {
             };
             let checked = check_modules(&set, spa);
             for d in &checked.diags {
-                eprintln!("{}:{}: error {} [{}] {}", d.file.as_deref().unwrap_or(file), d.line, d.code, d.rule, d.msg);
+                eprintln!("{}:{}: error {} [{}] {}", d.file.as_deref().unwrap_or(file), diagnostic_position(&set, d), d.code, d.rule, d.msg);
             }
             if !checked.diags.is_empty() {
                 std::process::exit(1);
@@ -341,7 +430,7 @@ fn main() {
             let target = app::target(opt("--target").as_deref().unwrap_or("dom"));
             let module_name = opt("--module-name").unwrap_or_else(|| "@solidjs/web".into());
             let library = args.iter().any(|a| a == "--lib");   // CP-4d: the entry's exports, for a JS host
-            println!("{}", serde_json::to_string(&app::app_as(&abs(file), target, &module_name, spa, library)).unwrap());
+            println!("{}", serde_json::to_string(&app::app_with_reader(&abs(file), target, &module_name, spa, library, false, &[], &disk_for(file))).unwrap());
         }
         "check" | "model" => {
             let mut bad = 0;
@@ -349,6 +438,9 @@ fn main() {
             let as_json = cmd == "check" && args.iter().any(|a| a == "--json");
             let mut found: Vec<Value> = vec![];
             let mut advice: Vec<Value> = vec![];
+            let mut package_trust = std::collections::BTreeSet::new();
+            let mut drafts: Vec<Value> = vec![];
+            let drafts_flag = args.iter().find_map(|a| a.strip_prefix("--drafts=")).map(str::to_string);
             for f in args[1..].iter().enumerate().filter(|(i, a)| !a.starts_with("--") && args[*i] != "--host" && args[*i] != "--target").map(|(_, a)| a) {
                 // a file that is not there is an error, not an empty program that checks
                 if read_disk(&abs(f)).is_none() {
@@ -361,7 +453,7 @@ fn main() {
                     }
                     continue;
                 }
-                let set = match reactivescript::modules::load_target(&abs(f), &read_disk, server) {
+                let mut set = match reactivescript::modules::load_target(&abs(f), &disk_for(f), server) {
                     Ok(s) => s,
                     Err(e) => {
                         bad += 1;
@@ -373,13 +465,29 @@ fn main() {
                         continue;
                     }
                 };
+                package_trust.extend(set.package_trust.iter().cloned());
+                // MO-8l: `--drafts=advice` / `--drafts=refuse` overrides the project's package.json for this check
+                match drafts_flag.as_deref() {
+                    Some("advice") => set.drafts_advice = Some("--drafts=advice".into()),
+                    Some(_) => set.drafts_advice = None,
+                    None => {}
+                }
                 let checked = check_modules_hosts(&set, spa, whole, &reactivescript::modules::hosts_as_keys(&set, &hosts));
+                // MO-8l: permissive checking is never silent — every refusal it accepted is counted where the result is
+                let accepted = checked.advice.iter().filter(|d| d.code == "DRAFT_UNDECIDED").count();
+                if let Some(by) = set.drafts_advice.as_deref() {
+                    if as_json {
+                        drafts.push(json!({ "file": abs(f), "policy": "advice", "by": by, "accepted": accepted }));
+                    } else if accepted > 0 {
+                        eprintln!("{f}: warning {accepted} refusal(s) resting on generated drafts accepted as DRAFT_UNDECIDED advice, because {by} chooses `drafts: \"advice\"` (MO-8l)");
+                    }
+                }
                 for d in &checked.diags {
                     bad += 1;
                     if as_json {
                         found.push(serve::diagnostic_json(&set, d));
                     } else {
-                        eprintln!("{}:{}: error {} [{}] {}", d.file.as_deref().unwrap_or(f), d.line, d.code, d.rule, d.msg);
+                        eprintln!("{}:{}: error {} [{}] {}", d.file.as_deref().unwrap_or(f), diagnostic_position(&set, d), d.code, d.rule, d.msg);
                     }
                 }
                 // 99, the advisory rows: advice about a correct program — printed, never counted
@@ -387,7 +495,7 @@ fn main() {
                     if as_json {
                         advice.push(serve::diagnostic_json(&set, d));
                     } else {
-                        eprintln!("{}:{}: advice {} [{}] {}", d.file.as_deref().unwrap_or(f), d.line, d.code, d.rule, d.msg);
+                        eprintln!("{}:{}: advice {} [{}] {}", d.file.as_deref().unwrap_or(f), diagnostic_position(&set, d), d.code, d.rule, d.msg);
                     }
                 }
                 if cmd == "model" {
@@ -403,11 +511,11 @@ fn main() {
                         .collect();
                     println!("{}", serde_json::to_string_pretty(&ms).unwrap());
                 } else if checked.diags.is_empty() && !as_json {
-                    println!("{}: ok", f);
+                    if accepted > 0 { println!("{}: ok, with {} draft refusal(s) accepted as advice (MO-8l)", f, accepted); } else { println!("{}: ok", f); }
                 }
             }
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&json!({ "diagnostics": found, "advice": advice })).unwrap());
+                println!("{}", serde_json::to_string_pretty(&json!({ "diagnostics": found, "advice": advice, "drafts": drafts, "packageTrust": package_trust })).unwrap());
             }
             std::process::exit(if bad > 0 { 1 } else { 0 });
         }

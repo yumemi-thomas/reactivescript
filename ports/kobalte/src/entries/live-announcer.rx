@@ -1,0 +1,2 @@
+export { announce, clearAnnouncer, destroyAnnouncer, DATA_LIVE_ANNOUNCER_ATTR } from "../spin-button"
+export type { Assertiveness } from "../spin-button"

@@ -1,0 +1,70 @@
+// Adapted from packages/solid/src/progress.tsx and meter.tsx.
+import type { Native } from "./part.rx"
+import { progress, meter } from "./core.js"
+import { Owner, childrenView, formattedProps } from "./host.js"
+import type {
+  MeterProps, MeterTrackProps, MeterLabelProps, MeterValueProps,
+  ProgressProps, ProgressTrackProps, ProgressLabelProps, ProgressValueProps
+} from "./parts.js"
+import { usePrimitive, usePart, Block, Inline } from "./part.rx"
+
+context bar: Owner
+context gauge: Owner
+
+export component Progress(props: Native<ProgressProps>) {
+  { min, max, value, format, locale, getValueLabel, debug, ...rest } = props
+  owner = usePrimitive(progress, { min, max, value, format, locale, getValueLabel, debug })
+  item = usePart(owner, "root", {}, rest)
+  provide bar = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ProgressTrack(props: Native<ProgressTrackProps>) {
+  item = usePart(use bar, "track", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ProgressIndicator(props: Native<ProgressTrackProps>) {
+  item = usePart(use bar, "indicator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ProgressLabel(props: Native<ProgressLabelProps>) {
+  item = usePart(use bar, "label", {}, props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ProgressValue(props: Native<ProgressValueProps>) {
+  user = formattedProps(props)
+  item = usePart(use bar, "value", {}, user)
+  <Inline slot={item} children={childrenView(user.children, item.state)} />
+}
+
+export component Meter(props: Native<MeterProps>) {
+  { min, max, value, format, locale, getValueLabel, debug, ...rest } = props
+  owner = usePrimitive(meter, { min, max, value, format, locale, getValueLabel, debug })
+  item = usePart(owner, "root", {}, rest)
+  provide gauge = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component MeterTrack(props: Native<MeterTrackProps>) {
+  item = usePart(use gauge, "track", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component MeterIndicator(props: Native<MeterTrackProps>) {
+  item = usePart(use gauge, "indicator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component MeterLabel(props: Native<MeterLabelProps>) {
+  item = usePart(use gauge, "label", {}, props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component MeterValue(props: Native<MeterValueProps>) {
+  user = formattedProps(props)
+  item = usePart(use gauge, "value", {}, user)
+  <Inline slot={item} children={childrenView(user.children, item.state)} />
+}

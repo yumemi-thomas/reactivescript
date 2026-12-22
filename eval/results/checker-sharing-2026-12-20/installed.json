@@ -1,0 +1,104 @@
+{
+  "signatures": [
+    "// core.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=11\nexport type Props views({\"render\":false,\"plain\":false,\"slots\":[[\"read\",{\"optional\":true,\"plain\":true}]]})\nexport type Row views({\"render\":false,\"plain\":false,\"slots\":[],\"data\":[\"left\",\"right\"]})\nexport action store(x, y) keeps([0,1]) writes([\"./core.rx#kept\"])\nexport pure fn make() instantiates value({\"owned\":true,\"fields\":[[\"hits\",{\"reads\":[\"./core.rx#make.hits\"],\"shares\":[false]}],[\"inc\",{\"effect\":\"action\",\"writes\":[\"./core.rx#make.hits\"],\"owned\":true}]]}) records([[\"()\"]])\n",
+    "// index.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=11\nexport action save(x, y) keeps([0,1]) writes([\"./core.rx#kept\"])\norigin [\"save\",\"./core.rx#store\",9]\nexport pure fn make() instantiates value({\"owned\":true,\"fields\":[[\"hits\",{\"reads\":[\"./core.rx#make.hits\"],\"shares\":[false]}],[\"inc\",{\"effect\":\"action\",\"writes\":[\"./core.rx#make.hits\"],\"owned\":true}]]}) records([[\"()\"]])\norigin [\"make\",\"./core.rx#make\",10]\nexport type Props views({\"render\":false,\"plain\":false,\"slots\":[[\"read\",{\"optional\":true,\"plain\":true}]]})\nexport type Row views({\"render\":false,\"plain\":false,\"slots\":[],\"data\":[\"left\",\"right\"]})\n"
+  ],
+  "cases": [
+    {
+      "statement": "save(() => 0, () => 1)",
+      "from": "./node_modules/@acme/forms/src/index.rx",
+      "ts": []
+    },
+    {
+      "statement": "save(() => 0, () => 1)",
+      "from": "@acme/forms",
+      "ts": []
+    },
+    {
+      "statement": "save(() => 0, () => n)",
+      "from": "./node_modules/@acme/forms/src/index.rx",
+      "ts": [
+        [
+          "REGION_ESCAPE",
+          12,
+          "save(…): the closure passed captures n (declared in a region that ends sooner), and save keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ]
+    },
+    {
+      "statement": "save(() => 0, () => n)",
+      "from": "@acme/forms",
+      "ts": [
+        [
+          "REGION_ESCAPE",
+          12,
+          "save(…): the closure passed captures n (declared in a region that ends sooner), and save keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ]
+    },
+    {
+      "statement": "let alias = save; alias(() => n, () => 1)",
+      "from": "./node_modules/@acme/forms/src/index.rx",
+      "ts": [
+        [
+          "REGION_ESCAPE",
+          12,
+          "alias(…): the closure passed captures n (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ]
+    },
+    {
+      "statement": "let alias = save; alias(() => n, () => 1)",
+      "from": "@acme/forms",
+      "ts": [
+        [
+          "REGION_ESCAPE",
+          12,
+          "alias(…): the closure passed captures n (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ]
+    },
+    {
+      "statement": "held := [a.hits, b.hits]",
+      "from": "./node_modules/@acme/forms/src/index.rx",
+      "ts": []
+    },
+    {
+      "statement": "held := [a.hits, b.hits]",
+      "from": "@acme/forms",
+      "ts": []
+    },
+    {
+      "statement": "held := [a.hits, b.inc]",
+      "from": "./node_modules/@acme/forms/src/index.rx",
+      "ts": [
+        [
+          "REGION_ESCAPE",
+          12,
+          "a closure capturing b (declared in a region that ends sooner) is stored into held, which outlives it"
+        ]
+      ]
+    },
+    {
+      "statement": "held := [a.hits, b.inc]",
+      "from": "@acme/forms",
+      "ts": [
+        [
+          "REGION_ESCAPE",
+          12,
+          "a closure capturing b (declared in a region that ends sooner) is stored into held, which outlives it"
+        ]
+      ]
+    },
+    {
+      "statement": "own := [a, b]",
+      "from": "./node_modules/@acme/forms/src/index.rx",
+      "ts": []
+    },
+    {
+      "statement": "own := [a, b]",
+      "from": "@acme/forms",
+      "ts": []
+    }
+  ]
+}

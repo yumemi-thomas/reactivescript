@@ -1,0 +1,73 @@
+import { instantiate } from "./instantiate.js"
+import { connect, startMakeAccelerometer } from "./sensors-platform.js"
+
+export type AccelerometerReading = import("./contracts/sensors/index.js").AccelerometerReading
+export type GyroscopeReading = import("./contracts/sensors/index.js").GyroscopeReading
+export type SensorOptions = import("./contracts/sensors/index.js").SensorOptions
+export type GenericSensor = import("./contracts/sensors/index.js").GenericSensor
+export type CompassOptions = import("./contracts/sensors/index.js").CompassOptions
+export type CompassReading = import("./contracts/sensors/index.js").CompassReading
+export type BatteryReading = import("./contracts/sensors/index.js").BatteryReading
+
+fn accelerationFor(includeGravity: boolean, e: any): any => includeGravity ? e.accelerationIncludingGravity : e.acceleration
+bindings = connect(peek({ accelerationFor }))
+
+type MakeAccelerometerFn = typeof import("./contracts/sensors/index.js").makeAccelerometer
+export fn makeAccelerometer(...args: Parameters<MakeAccelerometerFn>) {
+  result = startMakeAccelerometer<MakeAccelerometerFn>(peek(bindings.makeAccelerometer), args)
+  result
+}
+
+type CreateAccelerometerFn = typeof import("./contracts/sensors/index.js").createAccelerometer
+export fn createAccelerometer(...args: Parameters<CreateAccelerometerFn>) {
+  result = instantiate<CreateAccelerometerFn>(peek(bindings.createAccelerometer), args)
+  result
+}
+
+type MakeGyroscopeFn = typeof import("./contracts/sensors/index.js").makeGyroscope
+export fn makeGyroscope(...args: Parameters<MakeGyroscopeFn>) {
+  result = startMakeAccelerometer<MakeGyroscopeFn>(peek(bindings.makeGyroscope), args)
+  result
+}
+
+type CreateGyroscopeFn = typeof import("./contracts/sensors/index.js").createGyroscope
+export fn createGyroscope(...args: Parameters<CreateGyroscopeFn>) {
+  result = instantiate<CreateGyroscopeFn>(peek(bindings.createGyroscope), args)
+  result
+}
+
+type MakeSensorFn<T extends GenericSensor> = typeof import("./contracts/sensors/index.js").makeSensor<T>
+export fn makeSensor<T extends GenericSensor>(...args: Parameters<MakeSensorFn<T>>) {
+  result = instantiate<MakeSensorFn<T>>(peek(bindings.makeSensor), args)
+  result
+}
+
+type CreateSensorFn<T extends GenericSensor> = typeof import("./contracts/sensors/index.js").createSensor<T>
+export fn createSensor<T extends GenericSensor>(...args: Parameters<CreateSensorFn<T>>) {
+  result = instantiate<CreateSensorFn<T>>(peek(bindings.createSensor), args)
+  result
+}
+
+type MakeCompassFn = typeof import("./contracts/sensors/index.js").makeCompass
+export fn makeCompass(...args: Parameters<MakeCompassFn>) {
+  result = instantiate<MakeCompassFn>(peek(bindings.makeCompass), args)
+  result
+}
+
+type CreateCompassFn = typeof import("./contracts/sensors/index.js").createCompass
+export fn createCompass(...args: Parameters<CreateCompassFn>) {
+  result = instantiate<CreateCompassFn>(peek(bindings.createCompass), args)
+  result
+}
+
+type MakeBatteryFn = typeof import("./contracts/sensors/index.js").makeBattery
+export fn makeBattery(...args: Parameters<MakeBatteryFn>) {
+  result = startMakeAccelerometer<MakeBatteryFn>(peek(bindings.makeBattery), args)
+  result
+}
+
+type CreateBatteryFn = typeof import("./contracts/sensors/index.js").createBattery
+export fn createBattery(...args: Parameters<CreateBatteryFn>) {
+  result = instantiate<CreateBatteryFn>(peek(bindings.createBattery), args)
+  result
+}

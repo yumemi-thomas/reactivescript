@@ -1,0 +1,14 @@
+import makeModule from "@rx-ports/solid-primitives/favicon";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const FaviconLink = api.FaviconLink();
+export const createFavicon = (...args) => api.createFavicon(...args)();
+export const createFaviconAnimation = (...args) => api.createFaviconAnimation(...args)();
+export const createFaviconBadge = (...args) => api.createFaviconBadge(...args)();
+export const createFaviconProgress = (...args) => api.createFaviconProgress(...args)();
+export const createFaviconScheme = (...args) => api.createFaviconScheme(...args)();
+export const makeFavicon = (...args) => api.makeFavicon(...args)();
+export const makeFaviconAnimation = (...args) => api.makeFaviconAnimation(...args)();
+export const makeFaviconBadge = (...args) => api.makeFaviconBadge(...args)();
+export const makeFaviconProgress = (...args) => api.makeFaviconProgress(...args)();
+export const makeFaviconScheme = (...args) => api.makeFaviconScheme(...args)();

@@ -1,0 +1,26 @@
+{
+  "name": "@tracker/domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    },
+    "./api": {
+      "types": "./dist/api.d.ts",
+      "browser": "./dist/browser/api.js",
+      "node": "./dist/server/api.js",
+      "default": "./dist/browser/api.js"
+    }
+  },
+  "peerDependencies": {
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
+  }
+}

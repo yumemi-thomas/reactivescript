@@ -1,0 +1,6 @@
+solid-primitives bytes [371770, 346761] drops bytes [99, 140] accepts [111, 57] longest drops 33
+kobalte bytes [257193, 251015] drops bytes [10309, 15806] accepts [0, 2] longest drops 666
+formisch bytes [6202, 5449] drops bytes [21, 24] accepts [0, 2] longest drops 24
+tanstack-solid-query bytes [23832, 21847] drops bytes [42, 26] accepts [0, 0] longest drops 21
+tanstack-solid-router bytes [55856, 51797] drops bytes [292, 267] accepts [0, 2] longest drops 43
+ui-sdk bytes [488507, 463946] drops bytes [12575, 23664] accepts [7, 7] longest drops 750

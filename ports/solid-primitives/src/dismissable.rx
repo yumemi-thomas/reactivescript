@@ -1,0 +1,39 @@
+import { instantiate } from "./instantiate.js"
+import { access, noop } from "./utils"
+import { makeEventListener } from "./event-listener"
+import { makeInteractOutside } from "./interaction"
+import { connect, startMakeDismissableLayer, startCreateDismissableLayer } from "./dismissable-platform.js"
+
+export type DismissReason = import("./contracts/dismissable/index.js").DismissReason
+export type DismissableLayer = import("./contracts/dismissable/index.js").DismissableLayer
+export type DismissableExclude = import("./contracts/dismissable/index.js").DismissableExclude
+export type DismissableLayerOptions = import("./contracts/dismissable/index.js").DismissableLayerOptions
+export type MakeDismissableLayerOptions = import("./contracts/dismissable/index.js").MakeDismissableLayerOptions
+export type DismissableLayerControls = import("./contracts/dismissable/index.js").DismissableLayerControls
+export type CreateDismissableLayerOptions = import("./contracts/dismissable/index.js").CreateDismissableLayerOptions
+export type CreateDismissableLayerReturn = import("./contracts/dismissable/index.js").CreateDismissableLayerReturn
+
+fn pointerEvents(i: number, boundary: number): string => i >= boundary ? "auto" : "none"
+fn topLayer(layers: any): any => layers.reduce((top: any, layer: any) => layer.persistent ? top : layer, undefined)
+bindings = connect(peek({ access, noop, makeEventListener, makeInteractOutside, pointerEvents, topLayer }))
+export getLayerStack = bindings.getLayerStack
+export getTopLayer = bindings.getTopLayer
+export isTopLayer = bindings.isTopLayer
+
+type UseLayerStackFn = typeof import("./contracts/dismissable/index.js").useLayerStack
+export fn useLayerStack(...args: Parameters<UseLayerStackFn>) {
+  result = instantiate<UseLayerStackFn>(peek(bindings.useLayerStack), args)
+  result
+}
+
+type MakeDismissableLayerFn = typeof import("./contracts/dismissable/index.js").makeDismissableLayer
+export fn makeDismissableLayer(...args: Parameters<MakeDismissableLayerFn>) {
+  result = startMakeDismissableLayer<MakeDismissableLayerFn>(peek(bindings.makeDismissableLayer), args)
+  result
+}
+
+type CreateDismissableLayerFn = typeof import("./contracts/dismissable/index.js").createDismissableLayer
+export fn createDismissableLayer(...args: Parameters<CreateDismissableLayerFn>) {
+  result = startCreateDismissableLayer<CreateDismissableLayerFn>(peek(bindings.createDismissableLayer), args)
+  result
+}

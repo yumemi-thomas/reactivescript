@@ -1,0 +1,23 @@
+{
+  "key": "c",
+  "failed": [
+    {
+      "name": "the new-card input starts empty when the board opens again",
+      "error": "locator.inputValue: Timeout 30000ms exceeded."
+    }
+  ],
+  "empty": [
+    {
+      "name": "add-card with an empty input adds nothing",
+      "ok": true
+    },
+    {
+      "name": "rename with an empty title-input asks nothing",
+      "ok": true
+    },
+    {
+      "name": "add-item with an empty input adds nothing",
+      "ok": true
+    }
+  ]
+}

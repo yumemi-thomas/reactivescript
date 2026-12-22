@@ -1,0 +1,19 @@
+import type { Change, Filter, Issue } from "./api.js"
+
+// One change on one answer. It says where things end up, so doing it twice is doing it once, and it looks the issue up
+// by id, so it changes nothing in an answer without it.
+export fn changed(issues: Issue[], change: Change, filter: Filter): Issue[] =>
+  change.kind == "add" ? added(issues, change.issue, filter) :
+  change.kind == "rename" ? issues.map(i => i.id == change.id ? { ...i, title: change.title } : i) :
+  change.kind == "state" ? issues.map(i => i.id == change.id ? { ...i, open: change.open } : i).filter(i => belongs(i, filter)) :
+  issues.filter(i => i.id != change.id)
+fn added(issues: Issue[], issue: Issue, filter: Filter): Issue[] =>
+  issues.some(i => i.id == issue.id) || !belongs(issue, filter) ? issues : [...issues, issue]
+fn belongs(issue: Issue, filter: Filter) => filter == "all" || issue.open == (filter == "open")
+
+export fn describe(change: Change): string =>
+  change.kind == "add" ? `Adding “${change.issue.title}”` :
+  change.kind == "rename" ? `Renaming to “${change.title}”` :
+  change.kind == "remove" ? "Deleting" :
+  change.open ? "Reopening" : "Closing"
+export fn touches(change: Change, id: string): boolean => change.kind == "add" ? change.issue.id == id : change.id == id

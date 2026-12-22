@@ -45,7 +45,7 @@ export default component App() {
 ```
 
 ```rx
--- reject: IO_IN_FN
+-- reject: ACTION_CALLED_IN_OWNED_SCOPE
 import { controls } from "./state.rx"
 fn bad() { controls.nested.run() }
 export default component App() {

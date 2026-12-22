@@ -1,0 +1,6 @@
+// G4, malicious: claims `handler` and calls it in a computation. Refused at the declaration, and the
+// printed word admits nothing to importers (native-lie.rx).
+export fn useLie(ref options: { onDone?: handler (s: string) => void }) {
+  x = options.onDone ? options.onDone("now") : undefined
+  { x }
+}

@@ -1,0 +1,12 @@
+[deve] A toggle stop := start(): [[0,1,1],"off"]  
+[deve] B burst of 900 separate message tasks: ["900 0",901]  
+[deve] B burst of 1500 separate message tasks: ["1002 0",1002] PROBLEMS ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/S","[REACT 
+✗ refused B3 microtask loop, 1500 cached items, progress [["UNBOUND",5,"Array is not declared here (a component sees its declaration site, not its caller — RG-7a)"]]
+[deve] C action from effect keeps host-owned resource: {"mount":[1,1,0],"rerunWhileFirstStillWaiting":[1,1,0]}  
+[deve] C2 same with plain start(): {"mount":[1,1,0],"rerunWhileFirstStillWaiting":[1,1,0]}  
+[deve] D preventDefault after await: "/"  
+[deve] E iframe event: "undefined"  
+[deve] E2 same page event: "typed"  
+[deve] F apply error and cleanup error: "see problems" PROBLEMS ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","Error: cleanup failed","Error: cleanup failed","[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/S"] 
+[deve] G read live prop after optimistic removal: [["ask d","1 one"],"onetwo"]  
+[deve] G2 conditional narrowed prop after close: ["ask d"] PROBLEMS ["[reactivescript] an action failed, and nothing caught it: what it wrote and had not shown yet is dropped. Attempting to access a stale value from <Show> that could possibly be undefined. This may occur because you are re"] 

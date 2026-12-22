@@ -1,0 +1,12 @@
+import type { AudioSource } from "./contracts/audio/index.js";
+import type { VideoControlsOptions } from "./contracts/video/index.js";
+export { makeAudio as audio } from "./contracts/audio/index.js";
+export { makeVideo as video } from "./contracts/video/index.js";
+export { setVideoSrc } from "./contracts/video/index.js";
+export function setAudioSrc(el: HTMLAudioElement, src: AudioSource): void;
+export function observe(player: HTMLMediaElement, handlers: Record<string, VoidFunction>): void;
+export function configure(el: HTMLVideoElement, options?: VideoControlsOptions): HTMLVideoElement;
+export function seekTo(el: HTMLMediaElement, time: number): void;
+export function setProperty<K extends "volume" | "muted" | "loop" | "playbackRate">(el: HTMLMediaElement, key: K, value: HTMLMediaElement[K]): void;
+export function playMedia(el: HTMLMediaElement): Promise<void>;
+export function frames(el: HTMLVideoElement, callback: VideoFrameRequestCallback): VoidFunction;

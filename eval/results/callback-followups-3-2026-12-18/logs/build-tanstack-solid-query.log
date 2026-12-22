@@ -1,0 +1,5 @@
+
+> @rx-ports/tanstack-solid-query@0.1.0 build
+> node ../../compiler/build-lib.mjs
+
+@rx-ports/tanstack-solid-query built 6 modules (67 files)

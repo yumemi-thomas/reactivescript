@@ -1,0 +1,98 @@
+// Port of Kobalte CollapsibleRoot, Trigger, Content and their context. See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { Button } from "./button"
+import type { ButtonProps } from "./button"
+import { callHandler, setRef, measure, restore, combineStyle, frame, cancelFrame } from "./dom.js"
+import { createPresence } from "./presence"
+import { createDisclosureState } from "./primitives"
+import type { BoxProps } from "./elements"
+
+export type CollapsibleProps = BoxProps & {
+  open?: boolean
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
+  disabled?: boolean
+  forceMount?: boolean
+}
+export type CollapsibleState = {
+  id: string
+  open: boolean
+  disabled: boolean
+  shouldMount: boolean
+  contentId: string | undefined
+  toggle: () => void
+  register: (id: string | undefined) => void
+}
+export context disclosure: CollapsibleState
+
+export fn dataset(state: CollapsibleState) => ({
+  "data-expanded": state.open ? "" : undefined,
+  "data-closed": state.open ? undefined : "",
+  "data-disabled": state.disabled ? "" : undefined
+})
+
+export component Collapsible(props: CollapsibleProps) {
+  { open, defaultOpen, onOpenChange, disabled = false, forceMount, as: tag = "div", id, ...rest } = props
+  uid = createUniqueId()
+  name = id ?? "collapsible-" + uid
+  action notify(next: boolean) { onOpenChange?.(next) }
+  control = createDisclosureState({ open: () => open, defaultOpen: () => defaultOpen, onOpenChange: notify })
+  expanded = control.isOpen()
+  source contentId: string | undefined := undefined
+  action register(value: string | undefined) { contentId := value }
+  toggle = control.toggle
+  state = { id: name, open: expanded, disabled, shouldMount: forceMount || expanded, contentId, toggle, register }
+  provide disclosure = state
+  <Dynamic component={tag} id={name} {...dataset(state)} {...rest} />
+}
+
+export component CollapsibleTrigger(props: ButtonProps) {
+  p = use disclosure
+  { onClick, ...rest } = props
+  action press(event: MouseEvent) {
+    callHandler(event, onClick)
+    if (!p.disabled) { p.toggle() }
+  }
+  <Button aria-expanded={p.open ? "true" : "false"} aria-controls={p.open ? p.contentId : undefined}
+    disabled={p.disabled} onClick={press} {...dataset(p)} {...rest} />
+}
+
+export component CollapsibleContent(props: BoxProps) {
+  p = use disclosure
+  { id, ref: userRef, style, as: tag = "div", ...rest } = props
+  name = id ?? p.id + "-content"
+  effect (name) {
+    p.register($0)
+    return () => { p.register(undefined) }
+  }
+
+  present = createPresence(p.shouldMount)
+  source element: HTMLElement | undefined := undefined
+  source initial := peek(p.shouldMount)
+  source width := 0
+  source height := 0
+  effect () {
+    let handle = frame(() => { initial := false })
+    return () => { cancelFrame(handle) }
+  }
+  effect (present, element) {
+    if ($0 && $1) {
+      let size = measure($1, peek(initial))
+      width := size.width
+      height := size.height
+    }
+  }
+  effect (present) { if (!$0) { element := undefined } }
+  effect (p.open, element) {
+    if (!$0 && $1) { restore($1) }
+  }
+  css = combineStyle({
+    "--kb-collapsible-content-height": height ? height + "px" : undefined,
+    "--kb-collapsible-content-width": width ? width + "px" : undefined
+  }, style)
+  {if present {
+    <Dynamic component={tag} id={name} style={css} ref={(el: HTMLElement) => { element := el; setRef(userRef, el) }}
+      {...dataset(p)} {...rest} />
+  }}
+}

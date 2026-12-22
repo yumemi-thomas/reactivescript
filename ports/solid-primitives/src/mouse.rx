@@ -1,0 +1,63 @@
+import type { MaybeAccessor, Position } from "./utils"
+import { clamp, isServer } from "./utils"
+import { inside, movement, point, relative, scroll } from "./mouse-platform.js"
+
+export type MouseSourceType = "mouse" | "touch" | null
+export type MousePosition = Position & { sourceType: MouseSourceType }
+export type MousePositionInside = MousePosition & { isInside: boolean }
+export type PositionRelativeToElement = Position & { top: number; left: number; width: number; height: number; isInside: boolean }
+export type UseTouchOptions = { touch?: boolean }
+export type FollowTouchOptions = { followTouch?: boolean }
+export type MousePositionOptions = UseTouchOptions & FollowTouchOptions & { initialValue?: Partial<MousePositionInside> }
+export type PositionToElementOptions = UseTouchOptions & FollowTouchOptions & { initialValue?: Partial<PositionRelativeToElement> }
+type Target = SVGSVGElement | HTMLElement | Window | Document
+type Contact = { mouse: boolean; touch: boolean }
+
+fn base(options?: MousePositionOptions): MousePositionInside =>
+  { x: 0, y: 0, isInside: false, sourceType: null, ...options?.initialValue }
+fn fallback(options?: PositionToElementOptions): PositionRelativeToElement =>
+  { x: 0, y: 0, top: 0, left: 0, width: 0, height: 0, isInside: true, ...options?.initialValue }
+fn mouse(e: MouseEvent): MousePosition => { x: e.pageX, y: e.pageY, sourceType: "mouse" }
+fn touch(e: TouchEvent): MousePosition | undefined =>
+  e.touches.length ? { x: e.touches[0].clientX, y: e.touches[0].clientY, sourceType: "touch" } : undefined
+fn next(state: Contact, event: Event): Contact =>
+  event.type.startsWith("touch") ? { ...state, touch: event.type === "touchstart" } : { ...state, mouse: event.type !== "mouseout" }
+fn rules(options?: MousePositionOptions) => {
+  mouse, touch, next,
+  useTouch: options?.touch !== false, follow: options?.followTouch !== false,
+  initial: { mouse: false, touch: options?.touch === false }
+}
+export fn makeMousePositionListener(target: Target | undefined, callback: (position: MousePosition) => void, options?: UseTouchOptions & FollowTouchOptions) {
+  clear = movement(target, callback, rules(options))
+  clear
+}
+export fn makeMouseInsideListener(target: Target | undefined, callback: (value: boolean) => void, options?: UseTouchOptions) {
+  clear = inside(target, callback, rules(options))
+  clear
+}
+
+fn coords(x: number, y: number, top: number, left: number, width: number, height: number): PositionRelativeToElement =>
+  { x, y, top, left, width, height, isInside: x >= 0 && y >= 0 && x <= width && y <= height }
+fn toElement(x: number, y: number, box: DOMRect, page: Position): PositionRelativeToElement =>
+  coords(x - box.left - page.x, y - box.top - page.y, page.y + box.top, page.x + box.left, box.width, box.height)
+export fn getPositionToElement(pageX: number, pageY: number, element: Element): PositionRelativeToElement =>
+  isServer ? fallback() : toElement(pageX, pageY, element.getBoundingClientRect(), scroll())
+fn bounded(value: PositionRelativeToElement): PositionRelativeToElement =>
+  { ...value, x: clamp(value.x, 0, value.width), y: clamp(value.y, 0, value.height) }
+export fn getPositionInElement(pageX: number, pageY: number, element: Element): PositionRelativeToElement =>
+  bounded(getPositionToElement(pageX, pageY, element))
+export fn getPositionToScreen(pageX: number, pageY: number): Position =>
+  isServer ? base() : { x: pageX - scroll().x, y: pageY - scroll().y }
+
+export fn createMousePosition(target?: MaybeAccessor<Target>, options?: MousePositionOptions) {
+  position = point(false, target, base(options), rules(options))
+  position
+}
+export fn useMousePosition() {
+  position = point(true, undefined, base(), rules())
+  position
+}
+export fn createPositionToElement(element: Element | (() => Element | undefined), pos: () => Position, options?: PositionToElementOptions) {
+  coordinates = relative(element, pos, fallback(options), getPositionToElement)
+  coordinates
+}

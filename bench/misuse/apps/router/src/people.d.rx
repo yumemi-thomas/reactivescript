@@ -1,0 +1,13 @@
+// The app's own JS (people.js), reviewed: reads are questions (`pure`), writes are io, each says what it rejects with;
+// the history listener calls back later (`handler`) and answers its disposer.
+export type Person
+export error NotFound
+export error Denied
+export pure fn fetchPeople(...): Promise<unknown>
+export pure fn fetchPerson(...): Promise<unknown> rejects(NotFound)
+export fn savePerson(...): Promise<unknown> rejects(NotFound)
+export fn currentUser(...)
+export fn signIn(...): Promise<unknown>
+export fn signOut(...)
+export fn track(...)
+export fn onHistory(run: handler () => void): () => void

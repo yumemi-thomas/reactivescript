@@ -1,0 +1,10 @@
+export const infinite: number
+export const radians: number
+export pure fn sin(n: number): number
+export pure fn cos(n: number): number
+export pure fn arc(x: number): number
+export pure fn once(options: object): [() => Promise<GeolocationCoordinates>, () => void] instantiates
+export pure fn query(options: () => PositionOptions, initial?: import("./location-platform.js").Seed): [() => Promise<GeolocationCoordinates>, () => void] instantiates
+export pure fn manual(options: object): [object, () => void] instantiates
+export fn start(write: handler (value: unknown, error: unknown) => void, options: object): VoidFunction
+export pure fn state(initial?: import("./location-platform.js").Seed): { raw: () => GeolocationCoordinates | undefined; location: () => GeolocationCoordinates; error: () => GeolocationPositionError | null; write: (...args: never[]) => void } instantiates

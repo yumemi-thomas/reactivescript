@@ -1,0 +1,45 @@
+{
+  "name": "@rx-ports/formisch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "rx-projection": "./dist/index.d.ts",
+      "types": "./dist/index.abi.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test:upstream": "node test/link.mjs && node upstream.mjs",
+    "test:native": "node test/link.mjs && node test/native.mjs",
+    "test:split": "node test/link.mjs && node test/split.mjs",
+    "test:gaps": "node test/link.mjs && node test/gaps.mjs",
+    "test:props": "SUITE=original vitest run --config test/props/vitest.config.mjs && SUITE=rx vitest run --config test/props/vitest.config.mjs",
+    "test": "node test/link.mjs && node upstream.mjs && node test/native.mjs && node test/split.mjs && node test/gaps.mjs && npm run test:props"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6",
+    "valibot": ">=1.4.1 <2"
+  },
+  "devDependencies": {
+    "@solidjs/testing-library": "1.0.0-rc.2",
+    "@solidjs/vite-plugin": "3.0.0-next.51",
+    "@testing-library/jest-dom": "6.9.1",
+    "jsdom": "26.1.0",
+    "valibot": "1.4.2",
+    "vite": "8.3.4",
+    "vitest": "4.1.12"
+  }
+}

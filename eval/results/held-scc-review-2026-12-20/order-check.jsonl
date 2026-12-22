@@ -1,0 +1,6 @@
+{"file":"bench/misuse/apps/tracker/src/packages/domain/src/index.rx","module":"bench/misuse/apps/tracker/src/packages/domain/src/index.rx","was":{"rust":4977,"ts":4977,"equal":true},"now":{"rust":4977,"ts":4977,"equal":true}}
+{"file":"ports/solid-primitives/src/drag-drop.rx","module":"ports/solid-primitives/src/drag-drop.rx","was":{"rust":10337,"ts":10337,"equal":true},"now":{"rust":10337,"ts":10337,"equal":true}}
+{"file":"ports/solid-primitives/src/i18n.rx","module":"ports/solid-primitives/src/i18n.rx","was":{"rust":5109,"ts":5343,"equal":false},"now":{"rust":5109,"ts":5343,"equal":false}}
+{"file":"ports/solid-primitives/src/sortable.rx","module":"ports/solid-primitives/src/sortable.rx","was":{"rust":8416,"ts":8516,"equal":false},"now":{"rust":8416,"ts":8516,"equal":false}}
+{"file":"ports/solid-primitives/src/upload.rx","module":"ports/solid-primitives/src/drag-drop.rx","was":{"rust":10337,"ts":10337,"equal":true},"now":{"rust":10337,"ts":10337,"equal":true}}
+{"file":"ports/tracker/packages/domain/src/index.rx","module":"ports/tracker/packages/domain/src/index.rx","was":{"rust":4977,"ts":4977,"equal":true},"now":{"rust":4977,"ts":4977,"equal":true}}

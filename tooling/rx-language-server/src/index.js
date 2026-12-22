@@ -1,31 +1,8 @@
-// The .rx language plugin for Volar (spec/11 CP-8). A `.rx` file's virtual code is its TSX projection (spec/13 TY-1c),
-// made by the crate with mappings onto the `.rx`: TypeScript's hover, definition, references, rename, completion and
-// type errors come back through them. The crate's own diagnostics (rule IDs, spec/99) are a service of their own.
+// Shared RX analysis and tsrs content mapping. All offsets are UTF-16.
 const { analyze, preludeFor } = require("./rxc");
 
 /** The page that explains a diagnostic code and its fix (the compiler's guide/diagnostics.md, one section a code). */
 const guideUrl = code => `https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#${String(code).toLowerCase()}`;
-
-/** Every feature, where the projection copies the `.rx`'s text (a name, a member, a literal, a type, a tag). */
-const EXACT = { verification: true, completion: true, semantic: true, navigation: true, structure: true, format: false };
-/** Where it wrote text for a piece of the `.rx` (an expression, a statement): only for placing type errors. */
-const COARSE = { verification: true };
-
-/** A module: `.rx`, not a declaration file (`.d.rx`, MO-8/MO-9), which the crate reads beside the modules that import it. */
-const isModule = f => f.endsWith(".rx") && !f.endsWith(".d.rx");
-/** `include` globs take `.d.rx` too; Volar's tsc stops on a program file with no script, so it is an empty module. */
-const isDeclaration = f => f.endsWith(".d.rx");
-
-const snapshotOf = text => ({ getText: (s, e) => text.slice(s, e), getLength: () => text.length, getChangeRange: () => undefined });
-
-/** MO-8l: a declaration drafted for each package the module imports that nothing declares, once per set of imports. */
-const drafted = new Map();
-function draft(file, text) {
-  const key = [...text.matchAll(/^\s*(?:import\b|export\s+(?=(?:type\s*)?\{))[^"'`;]*?\bfrom\s*["']([^"']+)["']/gm)].map(m => m[1]).join("\n");
-  if (drafted.get(file) === key) return;
-  drafted.set(file, key);
-  try { require("./generate.js").ensureDeclarations(file, { text }); } catch (e) { console.error(`rx: drafting declarations for ${file} failed: ${e?.stack ?? e}`); }
-}
 
 // Ask the compiler about the actual resolution inputs, including absent files
 // (a new index.rx, a closer package installation) and canonical symlink targets.
@@ -37,6 +14,7 @@ function version(file, overlays) {
   }
   try {
     const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+    if (stat?.isDirectory()) return fs.realpathSync(file);
     return stat?.isFile() ? [stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join("/") : null;
   } catch { return null; }
 }
@@ -48,66 +26,83 @@ function analysis(file, text) {
   const overlays = documents();
   if (hit && hit.text === text && hit.inputs?.every(([f, previous]) => previous === version(f, overlays))) return hit.result;
   let result;
-  draft(file, text);
+  // An analysis miss can mean a new name from the same package, a changed
+  // dependency, or an edited overlay. Let the generator judge coverage.
+  const draftInputs = new Set();
+  try { require("./generate.js").ensureDeclarations(file, { text, overlays, inputs: draftInputs }); }
+  catch (e) { console.error(`rx: drafting declarations for ${file} failed: ${e?.stack ?? e}`); }
   try { result = analyze(file, text, preludeFor(file), overlays); } catch (e) {
     console.error(`rx: analyzing ${file} failed: ${e?.stack ?? e}`); // the server's log, else the failure is silent
     result = { code: null, mappings: [], ranges: [], diagnostics: [], error: String(e) };
   }
+  if (result.inputs && draftInputs.size) result.inputs = [...new Set([...result.inputs, ...draftInputs])];
   const inputs = result.inputs?.filter(f => f !== file).map(f => [f, version(f, overlays)]);
   cache.set(file, { text, result, inputs });
   return result;
 }
 
-function virtualCode(file, snapshot) {
-  const text = snapshot.getText(0, snapshot.getLength());
-  const a = analysis(file, text);
-  const code = a.code ?? "";
-  const mappings = [
-    ...(a.mappings ?? []).map(([g, s, n]) => ({ sourceOffsets: [s], generatedOffsets: [g], lengths: [n], data: EXACT })),
-    ...(a.ranges ?? []).map(([g, gn, s, n]) => ({ sourceOffsets: [s], generatedOffsets: [g], lengths: [n], generatedLengths: [gn], data: COARSE })),
-  ];
-  return {
-    id: "root",
-    languageId: "reactivescript",
-    snapshot,
-    mappings: [{ sourceOffsets: [0], generatedOffsets: [0], lengths: [text.length], data: { verification: true, completion: true, semantic: true, navigation: true, structure: true, format: true } }],
-    embeddedCodes: [{ id: "tsx", languageId: "typescriptreact", snapshot: snapshotOf(code), mappings }],
-  };
+// tsrs requires disjoint segments in virtual order. Split nested compiler
+// ranges at their endpoints. Exact copies own their interiors, then the
+// smallest enclosing expression supplies a diagnostic-only atom.
+const ALL_FEATURES = 1048575, FORMATTING = 2048; // tsrs contentmapper.schema.json
+function projectionMappings({ code, mappings, ranges }, source) {
+  const events = [];
+  function add(g, n, s, len, exact) {
+    if (!n || g < 0 || g + n > code.length || s < 0 || s + len > source.length) return;
+    const span = { g, n, s, len, exact };
+    events.push([g, span, true], [g + n, span, false]);
+  }
+  for (const [g, s, n] of mappings ?? []) add(g, n, s, n, code.slice(g, g + n) === source.slice(s, s + n));
+  for (const range of ranges ?? []) add(...range, false);
+  events.sort(([a], [b]) => a - b);
+  const active = new Set(), out = [];
+  let start = 0, previous;
+  for (const [end, span, enter] of events) {
+    if (start < end) {
+      let best;
+      for (const x of active) {
+        if (!best || x.exact > best.exact || (x.exact === best.exact && x.n < best.n)) best = x;
+      }
+      if (best) {
+        const n = end - start;
+        if (best === previous) {
+          out.at(-1)[1] += n;
+          if (best.exact) out.at(-1)[3] += n;
+        } else out.push(best.exact ? [start, n, best.s + start - best.g, n, 0, ALL_FEATURES & ~FORMATTING]
+          : [start, n, best.s, best.len, 1, 0]);
+      }
+      previous = best;
+      start = end;
+    }
+    if (enter) active.add(span); else active.delete(span);
+  }
+  return out;
 }
 
-function declarationCode(snapshot) {
-  return { id: "root", languageId: "reactivescript-declaration", snapshot, mappings: [], embeddedCodes: [{ id: "ts", languageId: "typescript", snapshot: snapshotOf("export {};\n"), mappings: [] }] };
+function transform(file, content, { report = true } = {}) {
+  if (file.endsWith(".d.rx")) return { text: "export {};\n", extension: ".ts" };
+  const a = analysis(file, content);
+  if (a.error) throw Error(a.error);
+  const output = { text: a.code || "export {};\n", extension: ".tsx", mappings: projectionMappings(a, content) };
+  // Standalone tsrs has only numeric mapper codes. rx-tsc and the editor
+  // render the full compiler result themselves (rules, related sites, fixes).
+  if (report) {
+    const lines = [0];
+    for (const m of content.matchAll(/\r\n?|\n/g)) lines.push(m.index + m[0].length);
+    const offset = p => p ? lines[p.line - 1] + p.column : 0;
+    output.diagnostics = (a.diagnostics ?? []).map(d => ({
+      code: 1, messageText: d.code + ": " + d.message + " (" + d.rule + ")",
+      start: offset(d.range?.start), length: offset(d.range?.end) - offset(d.range?.start),
+    }));
+  }
+  return output;
 }
 
-/** @param {typeof import("typescript")} ts */
-function rxLanguagePlugin(ts, asFileName = uri => uri.fsPath ?? String(uri)) {
-  return {
-    getLanguageId(id) {
-      const f = String(id.path ?? id);
-      return isModule(f) ? "reactivescript" : isDeclaration(f) ? "reactivescript-declaration" : undefined;
-    },
-    createVirtualCode(id, languageId, snapshot) {
-      if (languageId === "reactivescript-declaration" || isDeclaration(asFileName(id))) return declarationCode(snapshot);
-      if (languageId !== "reactivescript" || !isModule(asFileName(id))) return undefined;
-      return virtualCode(asFileName(id), snapshot);
-    },
-    typescript: {
-      extraFileExtensions: [{ extension: "rx", isMixedContent: true, scriptKind: ts.ScriptKind.Deferred }],
-      getServiceScript(root) {
-        const tsx = root.embeddedCodes?.find(c => c.id === "tsx");
-        if (tsx) return { code: tsx, extension: ".tsx", scriptKind: ts.ScriptKind.TSX };
-        const decl = root.embeddedCodes?.find(c => c.id === "ts");
-        return decl ? { code: decl, extension: ".ts", scriptKind: ts.ScriptKind.TS } : undefined;
-      },
-    },
-  };
+// The compiler knows the complete receiver. Only tsrs knows whether
+// this array method is missing under the project's target library.
+function listCopy(fixes, message, start, end) {
+  if (!/^Property '(toSorted|toReversed)' does not exist on type '(?:[^'\n]+\[\]|(?:Readonly)?Array<[^'\n]+>)'\./.test(message)) return;
+  return fixes?.find(f => f.code === 2550 && f.start === start && f.end === end);
 }
 
-function rxDiagnostics() {
-  return require("./editor.js").editorService(analysis, () => documents(), guideUrl);
-}
-
-/** Every `.rx` module analyzed so far, with its last analysis (the command line reports their crate diagnostics). */
-const analyses = () => [...cache].filter(([f]) => isModule(f)).map(([file, { result }]) => ({ file, result }));
-
-module.exports = { rxLanguagePlugin, rxDiagnostics, analysis, analyses, guideUrl, setDocuments };
+module.exports = { listCopy, projectionMappings, transform, analysis, guideUrl, setDocuments, PROJECTION: "rx-projection" };

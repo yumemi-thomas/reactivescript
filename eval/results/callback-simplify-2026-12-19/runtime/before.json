@@ -1,0 +1,214 @@
+[
+  {
+    "id": "control safe: ignore(bump)",
+    "sound": "0",
+    "production": [
+      "shows \"0\""
+    ],
+    "development": [
+      "shows \"0\""
+    ]
+  },
+  {
+    "id": "control (must be refused): invoke(bump)",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "NEW hofAns(identity, bump)",
+    "sound": "0",
+    "production": [
+      "shows \"4\""
+    ],
+    "development": [
+      "shows \"4\""
+    ]
+  },
+  {
+    "id": "NEW hof3(rest closure, bump)",
+    "sound": "0",
+    "production": [
+      "shows \"4\""
+    ],
+    "development": [
+      "shows \"4\""
+    ]
+  },
+  {
+    "id": "OLD viaClos(bump)",
+    "sound": "0",
+    "production": [
+      "shows \"4\""
+    ],
+    "development": [
+      "shows \"4\""
+    ]
+  },
+  {
+    "id": "OLD hofChoice(invoke, bump, true)",
+    "sound": "0",
+    "production": [
+      "shows \"4\""
+    ],
+    "development": [
+      "shows \"4\""
+    ]
+  },
+  {
+    "id": "TYPE generic default Box",
+    "sound": "0",
+    "production": [
+      "shows \"0\"",
+      "go → \"4\""
+    ],
+    "development": [
+      "shows \"0\"",
+      "go → \"4\""
+    ]
+  },
+  {
+    "id": "TYPE { name: string }",
+    "sound": "refused or TS error",
+    "production": [
+      "shows \"0\"",
+      "go → \"0\""
+    ],
+    "development": [
+      "shows \"0\"",
+      "go → \"0\""
+    ]
+  },
+  {
+    "id": "TYPE conditional naming a function alias",
+    "sound": "0",
+    "production": [
+      "shows \"0\"",
+      "go → \"4\""
+    ],
+    "development": [
+      "shows \"0\"",
+      "go → \"4\""
+    ]
+  },
+  {
+    "id": "control lifetime (must be refused): register(() => n)",
+    "refused": "REGION_ESCAPE"
+  },
+  {
+    "id": "LIFE relayChoice(register, () => n, true)",
+    "sound": "refused",
+    "production": [
+      "shows \"keepcloseread0live\"",
+      "keep → \"keepcloseread0live\"",
+      "close → \"closeread0disposed\"",
+      "read → \"closeread7disposed\""
+    ],
+    "development": [
+      "shows \"keepcloseread0live\"",
+      "keep → \"keepcloseread0live\"",
+      "close → \"closeread0disposed\"",
+      "read → \"closeread7disposed\""
+    ]
+  },
+  {
+    "id": "LIFE regThunk(() => () => n)",
+    "sound": "refused",
+    "production": [
+      "shows \"keepcloseread0live\"",
+      "keep → \"keepcloseread0live\"",
+      "close → \"closeread0disposed\"",
+      "read → \"closeread7disposed\""
+    ],
+    "development": [
+      "shows \"keepcloseread0live\"",
+      "keep → \"keepcloseread0live\"",
+      "close → \"closeread0disposed\"",
+      "read → \"closeread7disposed\""
+    ]
+  },
+  {
+    "id": "LIFE relay3((a, ...gs) => register(gs[1]), () => n)",
+    "sound": "refused",
+    "production": [
+      "shows \"keepcloseread0live\"",
+      "keep → \"keepcloseread0live\"",
+      "close → \"closeread0disposed\"",
+      "read → \"closeread7disposed\""
+    ],
+    "development": [
+      "shows \"keepcloseread0live\"",
+      "keep → \"keepcloseread0live\"",
+      "close → \"closeread0disposed\"",
+      "read → \"closeread7disposed\""
+    ]
+  },
+  {
+    "id": "TYPE { name: string } | null",
+    "sound": "refused or TS error",
+    "production": [
+      "shows \"0\"",
+      "go → \"4\""
+    ],
+    "development": [
+      "shows \"0\"",
+      "go → \"4\""
+    ]
+  },
+  {
+    "id": "TYPE { length: number } | null",
+    "sound": "refused or TS error",
+    "production": [
+      "shows \"0\"",
+      "go → \"4\""
+    ],
+    "development": [
+      "shows \"0\"",
+      "go → \"4\""
+    ]
+  },
+  {
+    "id": "OLD a factory's part: effect (m.c) { m.b() }",
+    "sound": "0",
+    "production": [
+      "shows \"4\""
+    ],
+    "development": [
+      "shows \"4\""
+    ]
+  },
+  {
+    "id": "control safe: another instance, effect (k.c) { m.b() }",
+    "sound": "01",
+    "production": [
+      "shows \"01\""
+    ],
+    "development": [
+      "shows \"01\""
+    ]
+  },
+  {
+    "id": "TYPE let c: any at a data parameter",
+    "sound": "0",
+    "production": [
+      "shows \"0\"",
+      "go → \"4\""
+    ],
+    "development": [
+      "shows \"0\"",
+      "go → \"4\""
+    ]
+  },
+  {
+    "id": "control safe: a component lends a reader, its number added",
+    "sound": "14",
+    "production": [
+      "shows \"use0\"",
+      "use → \"use7\"",
+      "use → \"use14\""
+    ],
+    "development": [
+      "shows \"use0\"",
+      "use → \"use7\"",
+      "use → \"use14\""
+    ]
+  }
+]

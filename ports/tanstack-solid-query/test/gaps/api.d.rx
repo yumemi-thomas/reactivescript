@@ -1,0 +1,6 @@
+// A JS library declared in rows, for comparison with the native port.
+export pure fn fetchIt(id: number): Promise<string>
+export pure fn useJsQuery(ref options: { queryKey: key readonly unknown[]; queryFn: keyed tracked () => Promise<any> }): { data: pending fails(Error) unknown } instantiates
+export pure fn useJsMutation(ref options: { mutationFn: (v: any) => Promise<any>; onSuccess?: handler (data: any) => void }): { mutate: (v: any) => Promise<any> } instantiates
+export pure fn layer(ref options: { f: tracked (...args: any[]) => any }): { v: pending any } instantiates
+export pure fn layerUnion(ref options: { f: tracked (...args: any[]) => unknown | Promise<unknown> }): { v: pending any } instantiates

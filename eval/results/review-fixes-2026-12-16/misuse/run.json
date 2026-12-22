@@ -1,0 +1,16 @@
+{
+ "rxc": {
+  "path": "/Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/rxc-579a4ddb09dd",
+  "sha256": "579a4ddb09ddd4fd219ea11f6be452a5e9bc9d3380073af9abda68e382836a05",
+  "from": "/Users/thomas/dev/rx-impl.noindex/misuse-now/compiler/target/release/rxc"
+ },
+ "node": "v26.13.0",
+ "platform": "darwin 27.2.0",
+ "args": [
+  "--apps",
+  "tracker",
+  "--jobs",
+  "3"
+ ],
+ "started": "2026-12-16T10:04:15.093Z"
+}

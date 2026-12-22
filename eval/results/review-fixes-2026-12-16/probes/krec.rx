@@ -1,0 +1,15 @@
+type U = { id: number; name: string }
+component Page(props: { u: U }) {
+  source n := 0
+  <p>{props.u.name} <button class="inc" onClick={() => { n := v => v + 1 }}>{n}</button></p>
+}
+export default component App() {
+  source user: U := { id: 1, name: "Ann" }
+  source rows: U[] := [{ id: 1, name: "r1" }, { id: 2, name: "r2" }]
+  source at := 0
+  <div>
+    <Page key={user} u={user} /><button class="sw" onClick={() => { user := { id: 2, name: "Bob" } }}>sw</button>
+    <Page key={rows[at]} u={rows[at]} /><button class="nx" onClick={() => { at := 1 }}>nx</button>
+    <Page key={user.id} u={user} />
+  </div>
+}

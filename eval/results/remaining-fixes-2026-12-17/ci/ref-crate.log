@@ -1,0 +1,6 @@
+
+> crate
+> node --experimental-strip-types crate.ts
+
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (7f59422a7f802b04)
+1681/1681 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)

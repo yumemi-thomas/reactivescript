@@ -1,0 +1,12 @@
+export type Frames = Keyframe[] | PropertyIndexedKeyframes | null;
+export function indices(n: number): number[];
+export function reverseList<T>(items: T[]): T[];
+export function start(el: Element, frames: Frames, options: object | undefined, kind: string): Animation;
+export function batch(els: Element[], frames: Frames, options: KeyframeAnimationOptions[]): Animation[];
+export function follow(el: HTMLElement, style: object, options: object): Animation;
+export { start as play, batch as playBatch, follow as playPath };
+export function supported(kind: string): boolean;
+export function visit<T>(values: T[], step: (item: T, resume: VoidFunction) => boolean): void;
+export function microtask(callback: VoidFunction): void;
+export function observe(read: () => boolean, initial: boolean, apply: (visible: boolean) => void | VoidFunction): void;
+export function untilStopped(animation: Animation, callback: VoidFunction): VoidFunction;

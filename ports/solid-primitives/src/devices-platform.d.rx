@@ -1,0 +1,2 @@
+export pure fn watchDevices(publish: handler (list: MediaDeviceInfo[]) => void): VoidFunction instantiates
+export pure fn selected(read: tracked () => MediaDeviceInfo[], equals: (prev: MediaDeviceInfo[], next: MediaDeviceInfo[]) => boolean): ref MediaDeviceInfo[] instantiates

@@ -1,0 +1,37 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after [deve] keyed remount via prop action: {"ticks":99999,"hostHadToStopIt":false,"blockedMs":311} 
+      PROBLEMS(1) ["Error: Potential Infinite Loop Detected. Kept alive by scheduled work; last staged node: onSettled"] 
+after [prod] keyed remount via prop action: {"ticks":720419,"hostHadToStopIt":false,"blockedMs":1003} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+after [prod] keyed remount via prop action (no postTask): {"ticks":637513,"hostHadToStopIt":false,"blockedMs":1003} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+after [deve] keyed remount via onFlush: {"ticks":335691,"hostHadToStopIt":false,"blockedMs":1003} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <Shown> › value › <For> › <V$K> › effect","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, thro 
+after [prod] keyed remount via onFlush: {"ticks":450497,"hostHadToStopIt":false,"blockedMs":1004} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 
+after [prod] keyed remount via onFlush (no postTask): {"ticks":413727,"hostHadToStopIt":false,"blockedMs":1002} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+after [deve] keyed remount via cached await: {"ticks":285488,"hostHadToStopIt":false,"blockedMs":1003} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <Shown> › value › <For> › <V$K> › effect","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, thro 
+after [prod] keyed remount via cached await: {"ticks":345968,"hostHadToStopIt":false,"blockedMs":1003} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+after [prod] keyed remount via cached await (no postTask): {"ticks":336942,"hostHadToStopIt":false,"blockedMs":1002} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+after [deve] onSettled remount: {"ticks":49999,"hostHadToStopIt":false,"blockedMs":187} 
+      PROBLEMS(1) ["Error: Potential Infinite Loop Detected. Kept alive by scheduled work; last staged node: onSettled"] 
+after [prod] onSettled remount: {"ticks":579989,"hostHadToStopIt":false,"blockedMs":1002} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+after [prod] onSettled remount (no postTask): {"ticks":537465,"hostHadToStopIt":false,"blockedMs":1002} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 
+after [deve] growing rows: {"ticks":4776,"hostHadToStopIt":false,"blockedMs":1008} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <For> › <V$K> › effect","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 upda 
+after [prod] growing rows: {"ticks":4828,"hostHadToStopIt":false,"blockedMs":1007} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+after [prod] growing rows (no postTask): {"ticks":4789,"hostHadToStopIt":false,"blockedMs":1007} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+after [deve] plain effect onFlush (control): {"ticks":537688,"hostHadToStopIt":false,"blockedMs":1001} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 
+after [prod] plain effect onFlush (control): {"ticks":614799,"hostHadToStopIt":false,"blockedMs":1001} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 
+after [prod] plain effect onFlush (control) (no postTask): {"ticks":618627,"hostHadToStopIt":false,"blockedMs":1001} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 

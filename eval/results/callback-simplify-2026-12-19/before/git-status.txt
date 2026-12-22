@@ -1,0 +1,427 @@
+ M .github/workflows/suites.yml
+ M .github/workflows/tree-sitter.yml
+ M .gitignore
+ M CHANGELOG.md
+ M CONTRIBUTING.md
+ M bench/README.md
+ M bench/harness.mjs
+ M bench/package.json
+ M bench/scorecard.json
+ M bench/tasks/duplicate-keys/task.mjs
+ M bench/tasks/effect-derived/task.mjs
+ M bench/tasks/kobalte-dialog/src/rx-types/@kobalte/core/dialog.d.rx
+ M bench/tasks/kobalte-select/src/rx-types/@kobalte/core/select.d.rx
+ M bench/tasks/kobalte-select/task.mjs
+ M bench/tasks/optimistic-todo/task.mjs
+ M bench/tasks/query-forward/src/rx-types/@tanstack/solid-query.d.rx
+ M bench/tasks/query-forward/task.mjs
+ M bench/tasks/query-mutation/src/rx-types/@tanstack/solid-query.d.rx
+ M bench/tasks/query-mutation/task.mjs
+ M bench/tasks/sequential-awaits/src/api.d.rx
+ M bench/tasks/ssr-divergence/task.mjs
+ M bench/tasks/start-route/package.json
+ M bench/tasks/store-helper/src/rx-types/solid-js.d.rx
+ M bench/tasks/store-updater/src/rx-types/solid-js.d.rx
+ M compiler/Cargo.lock
+ M compiler/Cargo.toml
+ M compiler/README.md
+ M compiler/build-lib.mjs
+ M compiler/build.rs
+ M compiler/package-lock.json
+ M compiler/package.json
+ M compiler/src/app.rs
+ M compiler/src/ast.rs
+ M compiler/src/awaits.rs
+ M compiler/src/check.rs
+ M compiler/src/check/editor.rs
+ M compiler/src/content.rs
+ M compiler/src/editor.rs
+ M compiler/src/emit.rs
+ M compiler/src/infer.rs
+ M compiler/src/js.rs
+ M compiler/src/lib.rs
+ M compiler/src/main.rs
+ M compiler/src/modules.rs
+ M compiler/src/node.rs
+ M compiler/src/oxc.rs
+ M compiler/src/parse.rs
+ M compiler/src/prelude.ts
+ M compiler/src/project.rs
+ M compiler/src/serve.rs
+ M compiler/src/signature.rs
+ M compiler/src/spans.rs
+ M compiler/src/value.rs
+ M compiler/test/confined.mjs
+ M compiler/test/drafts.mjs
+ M compiler/test/node.mjs
+ M compiler/test/packages.mjs
+ M compiler/test/ssr-router.mjs
+ M compiler/tests/cli.rs
+ M compiler/tests/diagnostics_page.rs
+ M compiler/vite.mjs
+ M examples/README.md
+ M examples/formisch/package.json
+ M examples/kobalte/package.json
+ M examples/kobalte/src/kobalte.d.rx
+ M examples/notes/data.rx
+ M examples/packages/forms/package.json
+ M examples/packages/package-lock.json
+ M examples/packages/package.json
+ M examples/query/query.d.rx
+ M examples/signup.rx
+ M examples/start/package.json
+ M examples/users.rx
+ M guide/async.md
+ M guide/diagnostics.md
+ M guide/language.md
+ M guide/libraries.md
+ M guide/packages.md
+ M guide/reference.md
+ M ref/README.md
+ M ref/SOLID_NEXT
+ M ref/compile/emit.ts
+ M ref/compile/jsx.ts
+ M ref/compile/prims-solid.ts
+ M ref/compile/rt-server.ts
+ M ref/compile/rt-web.ts
+ M ref/compile/rt.ts
+ M ref/compile/run.ts
+ M ref/compile/string-renderer.ts
+ M ref/crate.ts
+ M ref/oracle/lower.ts
+ M ref/oracle/run.ts
+ M ref/package-lock.json
+ M ref/package.json
+ M ref/src/ast.ts
+ M ref/src/awaits.ts
+ M ref/src/check.ts
+ M ref/src/infer.ts
+ M ref/src/modules.ts
+ M ref/src/parse.ts
+ M ref/src/prims.ts
+ M ref/src/runtime.ts
+ M ref/src/scenario.ts
+ M ref/src/signature.ts
+ M ref/src/value.ts
+ M ref/ssr/run.ts
+ M ref/types/project.ts
+ M ref/types/run.ts
+ M ref/units.ts
+ M runtime/README.md
+ M runtime/package-lock.json
+ M runtime/package.json
+ M runtime/test.mjs
+ M scenarios/S-app-notes.md
+ M scenarios/S-app-signup.md
+ M scenarios/S-await-1.md
+ M scenarios/S-check-1.md
+ M scenarios/S-check-2.md
+ M scenarios/S-check-3.md
+ M scenarios/S-fail-2.md
+ M scenarios/S-infer-3.md
+ M scenarios/S-module-1.md
+ M scenarios/S-module-12.md
+ M scenarios/S-module-14.md
+ M scenarios/S-module-17.md
+ M scenarios/S-module-22.md
+ M scenarios/S-module-25.md
+ M scenarios/S-module-26.md
+ M scenarios/S-module-28.md
+ M scenarios/S-module-41.md
+ M scenarios/S-store-2.md
+ M scenarios/S-surface-1.md
+ M scenarios/TEMPLATE.md
+ M spec/02-core.md
+ M spec/03-regions.md
+ M spec/04-rows.md
+ M spec/05-holds.md
+ M spec/06-stores.md
+ M spec/07-surface.md
+ M spec/09-modules.md
+ M spec/10-server.md
+ M spec/11-compiler.md
+ M spec/13-types.md
+ M spec/99-diagnostics.md
+ D t3-1f928520-10ca04d9d01982b1
+ D t3-34e243ef-b042d105604d4fd6
+ D t3-42b7dee7-976e6e3da0e5295d
+ D t3-494bf9d1-6c8a7b9747eb73c8
+ D t3-5ecaed89-866e600a83c192ba
+ D t3-633acd6d-b4816a8309d95921
+ D t3-e32ce291-1c6522569d7ffddd
+ D t3-e4938640-0dee2ff1efb7f8d3
+ D t3-f57e0ed7-c8f3878d8b4a1876
+ M tooling/rx-language-server/README.md
+ M tooling/rx-language-server/bin/audit.js
+ M tooling/rx-language-server/bin/declare.js
+ M tooling/rx-language-server/bin/server.js
+ M tooling/rx-language-server/bin/tsc.js
+ M tooling/rx-language-server/bin/verify.js
+ M tooling/rx-language-server/package-lock.json
+ M tooling/rx-language-server/package.json
+ M tooling/rx-language-server/src/boundary.js
+ M tooling/rx-language-server/src/declarations.js
+ M tooling/rx-language-server/src/declare-run.js
+ M tooling/rx-language-server/src/declare.js
+ M tooling/rx-language-server/src/editor.js
+ M tooling/rx-language-server/src/generate.js
+ M tooling/rx-language-server/src/index.js
+ M tooling/rx-language-server/src/rxc.js
+ M tooling/rx-language-server/src/strict.js
+ M tooling/rx-language-server/src/verify-place.js
+ M tooling/rx-language-server/test/declare.js
+ M tooling/rx-language-server/test/generate.js
+ M tooling/rx-language-server/test/incremental.js
+ M tooling/rx-language-server/test/overlay.js
+ M tooling/rx-language-server/test/run.js
+ M tooling/rx-language-server/test/tsc.js
+ M tooling/rx-language-server/test/verify.js
+ M tooling/tree-sitter-rx/README.md
+ M tooling/tree-sitter-rx/grammar.js
+ M tooling/tree-sitter-rx/package.json
+ M tooling/tree-sitter-rx/queries/highlights.scm
+ M tooling/tree-sitter-rx/src/grammar.json
+ M tooling/tree-sitter-rx/src/node-types.json
+ M tooling/tree-sitter-rx/src/parser.c
+ M tooling/tree-sitter-rx/test/corpus/declarations.txt
+ M tooling/tree-sitter-rx/test/corpus/modules.txt
+ M tooling/vscode-rx/package-lock.json
+ M tooling/vscode-rx/package.json
+?? .github/workflows/browsers.yml
+?? bench/misuse/
+?? c2-census.noindex/
+?? compiler/src/check/blocks.rs
+?? compiler/src/check/callbacks.rs
+?? compiler/src/check/calls.rs
+?? compiler/src/check/closures.rs
+?? compiler/src/check/confine.rs
+?? compiler/src/check/depth.rs
+?? compiler/src/check/effects.rs
+?? compiler/src/check/expr.rs
+?? compiler/src/check/failures.rs
+?? compiler/src/check/given.rs
+?? compiler/src/check/held.rs
+?? compiler/src/check/imports.rs
+?? compiler/src/check/mutations.rs
+?? compiler/src/check/names.rs
+?? compiler/src/check/peeks.rs
+?? compiler/src/check/releases.rs
+?? compiler/src/check/report.rs
+?? compiler/src/check/rows.rs
+?? compiler/src/check/runs.rs
+?? compiler/src/check/scope.rs
+?? compiler/src/check/segments.rs
+?? compiler/src/check/sharing.rs
+?? compiler/src/check/snapshots.rs
+?? compiler/src/check/stands.rs
+?? compiler/src/check/stands/
+?? compiler/src/check/stmts.rs
+?? compiler/src/check/stores.rs
+?? compiler/src/check/summary.rs
+?? compiler/src/check/template.rs
+?? compiler/src/check/tests.rs
+?? compiler/src/check/tree.rs
+?? compiler/src/check/type_views.rs
+?? compiler/src/check/types.rs
+?? compiler/src/check/views.rs
+?? compiler/src/check/waits.rs
+?? compiler/src/check/walk.rs
+?? compiler/src/contract.rs
+?? compiler/src/declare.rs
+?? compiler/src/diag.rs
+?? compiler/src/kept.rs
+?? compiler/src/packages.rs
+?? compiler/src/paths.rs
+?? compiler/src/promise.rs
+?? compiler/src/reads.rs
+?? compiler/src/scan.rs
+?? compiler/src/show.rs
+?? compiler/src/stack.rs
+?? compiler/src/text.rs
+?? compiler/src/ty.rs
+?? compiler/src/uses.rs
+?? compiler/src/visit.rs
+?? compiler/test/abi.mjs
+?? compiler/test/build-lib.mjs
+?? compiler/test/contracts.mjs
+?? compiler/test/edits-kit.mjs
+?? compiler/test/edits-schedules.mjs
+?? compiler/test/edits-vite.mjs
+?? compiler/test/edits.mjs
+?? compiler/test/followup.mjs
+?? compiler/test/runtime-abi.mjs
+?? compiler/test/safety.mjs
+?? compiler/test/ssr-host-state.mjs
+?? compiler/test/ssr-module-host.mjs
+?? compiler/test/ssr-setup-wait.mjs
+?? compiler/test/ssr-text.mjs
+?? compiler/test/vite-cache.mjs
+?? compiler/tests/installed_types.rs
+?? compiler/tests/layers.rs
+?? eval/results/callback-bounds-2026-12-18/
+?? eval/results/callback-followups-2-2026-12-18/
+?? eval/results/callback-followups-2026-12-18/
+?? eval/results/callback-followups-3-2026-12-18/
+?? eval/results/callback-simplify-2026-12-19/
+?? eval/results/compiler-architecture-2026-12-16/
+?? eval/results/edits-advice-snapshots-key-2026-12-16/
+?? eval/results/evaluator-removal-2026-12-16/
+?? eval/results/evaluator-removal-followup-2026-12-16/
+?? eval/results/package-audit-2026-12-17/
+?? eval/results/package-fixes-2026-12-17/
+?? eval/results/pre-application-2026-12-12/
+?? eval/results/remaining-fixes-2026-12-17/
+?? eval/results/review-fixes-2026-12-16/
+?? eval/results/review-fixes-2026-12-17/
+?? eval/results/review-safety-2026-12-17/
+?? eval/results/signature-reader-checker-state-2026-12-17/
+?? examples/edits/
+?? kobalte
+?? packages/
+?? ports/
+?? ref/bounds.ts
+?? ref/compare.mjs
+?? ref/compile/abi.ts
+?? ref/compile/cleanup.ts
+?? ref/compile/commit.ts
+?? ref/compile/dbg.ts
+?? ref/compile/dbg2.ts
+?? ref/compile/effect.ts
+?? ref/compile/event.ts
+?? ref/compile/keep.ts
+?? ref/compile/key.ts
+?? ref/compile/panic.ts
+?? ref/compile/rejection-control.ts
+?? ref/compile/render-id.ts
+?? ref/compile/setup-first.ts
+?? ref/compile/shown.ts
+?? ref/compile/voided.ts
+?? ref/cuts.ts
+?? ref/equiv.ts
+?? ref/focused-controls.ts
+?? ref/focused.ts
+?? ref/handlers.ts
+?? ref/installed-fixture.ts
+?? ref/installed-types.mjs
+?? ref/literals.ts
+?? ref/nodes.ts
+?? ref/oracle/repros/dv34-keyed-back.mjs
+?? ref/oracle/repros/dv35-effect-action.mjs
+?? ref/props-regressions.json
+?? ref/props.ts
+?? ref/restrictions.ts
+?? ref/signatures.ts
+?? ref/soundness.ts
+?? ref/soundness/
+?? ref/src/contract.ts
+?? ref/src/kept.ts
+?? ref/src/key.d.ts
+?? ref/src/order.ts
+?? ref/src/pends.ts
+?? ref/src/uses.ts
+?? ref/tsconfig.src.json
+?? ref/typewords.ts
+?? runtime/stream.test.mjs
+?? scenarios/OPEN-infer-13-view-call.md
+?? scenarios/S-action-10.md
+?? scenarios/S-action-11.md
+?? scenarios/S-action-12.md
+?? scenarios/S-action-5.md
+?? scenarios/S-action-6.md
+?? scenarios/S-action-7.md
+?? scenarios/S-action-8.md
+?? scenarios/S-action-9.md
+?? scenarios/S-callback-6.md
+?? scenarios/S-context-3.md
+?? scenarios/S-effect-changes-1.md
+?? scenarios/S-effect-changes-2.md
+?? scenarios/S-effect-receiver.md
+?? scenarios/S-fail-5.md
+?? scenarios/S-fail-6.md
+?? scenarios/S-flush-2.md
+?? scenarios/S-guard-snapshot.md
+?? scenarios/S-infer-10.md
+?? scenarios/S-infer-11.md
+?? scenarios/S-infer-12.md
+?? scenarios/S-infer-13.md
+?? scenarios/S-infer-14.md
+?? scenarios/S-infer-15.md
+?? scenarios/S-infer-8.md
+?? scenarios/S-infer-9.md
+?? scenarios/S-module-55.md
+?? scenarios/S-module-56.md
+?? scenarios/S-module-57.md
+?? scenarios/S-module-58.md
+?? scenarios/S-module-59.md
+?? scenarios/S-module-60.md
+?? scenarios/S-module-61.md
+?? scenarios/S-module-62.md
+?? scenarios/S-module-63.md
+?? scenarios/S-module-64.md
+?? scenarios/S-module-65.md
+?? scenarios/S-module-66.md
+?? scenarios/S-module-67.md
+?? scenarios/S-module-68.md
+?? scenarios/S-module-69.md
+?? scenarios/S-module-70.md
+?? scenarios/S-module-71.md
+?? scenarios/S-module-72.md
+?? scenarios/S-module-73.md
+?? scenarios/S-module-74.md
+?? scenarios/S-module-75.md
+?? scenarios/S-module-76.md
+?? scenarios/S-module-77.md
+?? scenarios/S-refresh-catch.md
+?? scenarios/S-region-10.md
+?? scenarios/S-region-11.md
+?? scenarios/S-region-12.md
+?? scenarios/S-region-13.md
+?? scenarios/S-region-14.md
+?? scenarios/S-region-15.md
+?? scenarios/S-region-16.md
+?? scenarios/S-region-17.md
+?? scenarios/S-region-18.md
+?? scenarios/S-region-19.md
+?? scenarios/S-seed-peek-setup-2.md
+?? scenarios/S-seed-peek-setup-3.md
+?? scenarios/S-seed-peek-setup-4.md
+?? scenarios/S-seed-peek-setup.md
+?? scenarios/S-seed-peek.md
+?? scenarios/S-settled-2.md
+?? scenarios/S-snapshot-1.md
+?? scenarios/S-snapshot-2.md
+?? scenarios/S-snapshot-3.md
+?? scenarios/S-store-9.md
+?? scenarios/S-store-keyed-reorder.md
+?? scenarios/S-surface-11.md
+?? scenarios/S-surface-12.md
+?? solid-next
+?? spec/14-analysis.md
+?? tooling/rx-language-server/DECLARATION-REGISTRY.md
+?? tooling/rx-language-server/bin/verify-browser.js
+?? tooling/rx-language-server/scripts/declare-measure.js
+?? tooling/rx-language-server/scripts/declare-measure/
+?? tooling/rx-language-server/src/evidence.js
+?? tooling/rx-language-server/src/lifecycle.js
+?? tooling/rx-language-server/src/package-entry.js
+?? tooling/rx-language-server/src/split.js
+?? tooling/rx-language-server/src/static.js
+?? tooling/rx-language-server/src/usage.js
+?? tooling/rx-language-server/src/verify-async.js
+?? tooling/rx-language-server/src/verify-browser-page.mjs
+?? tooling/rx-language-server/src/verify-browser.js
+?? tooling/rx-language-server/src/verify-exercise.js
+?? tooling/rx-language-server/src/verify-reactive.js
+?? tooling/rx-language-server/src/watch-fallback.js
+?? tooling/rx-language-server/test/browser.js
+?? tooling/rx-language-server/test/draft-policy.js
+?? tooling/rx-language-server/test/evidence.js
+?? tooling/rx-language-server/test/install.js
+?? tooling/rx-language-server/test/lifecycle.js
+?? tooling/rx-language-server/test/package-binding.js
+?? tooling/rx-language-server/test/split.js
+?? tooling/rx-language-server/test/static.js
+?? tooling/rx-language-server/test/watch.js
+?? tooling/tree-sitter-rx/scripts/
+?? tooling/tree-sitter-rx/test/corpus/cleanup.txt
+?? tooling/tree-sitter-rx/test/corpus/sources.txt

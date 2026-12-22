@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "include": [
+    "words-in-rx.rx",
+    "native-lib.rx"
+  ]
+}

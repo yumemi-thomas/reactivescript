@@ -1,0 +1,17 @@
+// (2026-12-14, after review) The awaited value fails: the setup call waiting on it is never made, and the failure reaches
+// the errored boundary.
+import { fetchProfile, makeBox } from "./api.js"
+component Editor(props: { name: string }) {
+  a = props.name
+  box = makeBox(peek(a))
+  <p class="seed">{box.value}</p>
+}
+component Page() {
+  profile = await fetchProfile(9)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  errored fallback(e) { <p class="seed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

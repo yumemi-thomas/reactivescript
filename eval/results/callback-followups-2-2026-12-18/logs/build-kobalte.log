@@ -1,0 +1,5 @@
+
+> @rx-ports/kobalte@0.1.0 build
+> node ../../compiler/build-lib.mjs
+
+@rx-ports/kobalte built 62 modules (422 files)

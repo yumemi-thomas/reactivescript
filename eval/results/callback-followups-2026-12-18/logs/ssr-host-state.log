@@ -1,0 +1,6 @@
+✓ a sync equation over the library's flag, read in the landed region ("<template id=\"pl-2\"></template><p>wait</p><template id=\"2\"><p>data yes</p></template>", {"tally":0,"ask":0})
+✓ the same equation read in the shell keeps the shell's instant ("<i>no</i><template id=\"pl-4\"></template><p>wait</p><template id=\"4\"><p>data yes</p></template>", {"tally":0,"ask":0})
+✓ an equation over sources only is computed once per render pass ("<p>6 6 6</p>", {"tally":1,"ask":0})
+✓ an awaiting equation is asked once ("<template id=\"pl-4\"></template><p>wait</p><template id=\"4\"><p>a1 data a1</p></template>", {"tally":0,"ask":1})
+
+4 passed, 0 failed

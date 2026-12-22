@@ -1,0 +1,48 @@
+import { control, emptySet, read, toggleControl } from "./signal-platform.js"
+import { defaultEquals } from "./utils"
+
+export interface CreateControllableSignalProps<T> {
+  value?: () => T | undefined
+  defaultValue?: () => T | undefined
+  onChange?: (value: T) => void
+}
+export interface CreateToggleStateProps {
+  isSelected?: () => boolean | undefined
+  defaultIsSelected?: () => boolean | undefined
+  isDisabled?: () => boolean | undefined
+  isReadOnly?: () => boolean | undefined
+  onSelectedChange?: (next: boolean) => void
+}
+export interface ToggleState {
+  isSelected: () => boolean
+  setIsSelected: (next: boolean) => void
+  toggle: () => void
+}
+
+fn changed(previous: unknown, value: unknown): boolean => !defaultEquals(previous, value)
+fn defined<T>(value: T | undefined, initial: () => T | undefined): T | undefined =>
+  value !== undefined ? value : initial()
+fn policy() => { changed, defined }
+export fn createControllableSignal<T>(props: CreateControllableSignalProps<T>) {
+  pair = control<T, T | undefined>(props, policy(), value => value)
+  pair
+}
+export fn createControllableBooleanSignal(props: CreateControllableSignalProps<boolean>) {
+  pair = control<boolean, boolean>(props, policy(), value => value ?? false)
+  pair
+}
+export fn createControllableArraySignal<T>(props: CreateControllableSignalProps<T[]>) {
+  pair = control<T[], T[]>(props, policy(), value => value ?? [])
+  pair
+}
+export fn createControllableSetSignal<T>(props: CreateControllableSignalProps<Set<T>>) {
+  pair = control<Set<T>, Set<T>>(props, policy(), value => value ?? emptySet<T>())
+  pair
+}
+export fn createToggleState(props?: CreateToggleStateProps) {
+  pair = createControllableBooleanSignal({
+    value: props?.isSelected, defaultValue: props?.defaultIsSelected, onChange: props?.onSelectedChange
+  })
+  toggle = toggleControl(peek(pair), () => !read(props?.isReadOnly) && !read(props?.isDisabled))
+  toggle
+}

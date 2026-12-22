@@ -1,0 +1,139 @@
+import { createNativeDroppable } from "./drag-drop"
+import { createServerSafeSignal, INTERNAL_OPTIONS, isServer, tryOnCleanup } from "./utils"
+import { round } from "./date-platform.js"
+import { handler } from "./handler.js"
+import { cell } from "./scheduled-platform.js"
+import { pickFiles, dropRef, uploadRef, store, startRequest, all, controller, aborted, sender } from "./upload-platform.js"
+import { transformFiles } from "./upload-files.js"
+
+export type FileSenderOptions = import("./contracts/upload/index.js").FileSenderOptions
+export type UploadFile = import("./contracts/upload/index.js").UploadFile
+export type FilePickerOptions = import("./contracts/upload/index.js").FilePickerOptions
+export type UserCallback = import("./contracts/upload/index.js").UserCallback
+export type DragEventCallback = import("./contracts/upload/index.js").DragEventCallback
+export type FilePicker = import("./contracts/upload/index.js").FilePicker
+export type FileUploaderDirective = import("./contracts/upload/index.js").FileUploaderDirective
+export type Dropzone<T extends HTMLElement = HTMLElement> = import("./contracts/upload/index.js").Dropzone<T>
+export type DropzoneOptions = import("./contracts/upload/index.js").DropzoneOptions
+export type UploadStatus = import("./contracts/upload/index.js").UploadStatus
+export type UploadProgress = import("./contracts/upload/index.js").UploadProgress
+export type SendFunction = import("./contracts/upload/index.js").SendFunction
+export type FileUploadEntry = import("./contracts/upload/index.js").FileUploadEntry
+export type FileUploader = import("./contracts/upload/index.js").FileUploader
+
+fn selection() {
+  files = createServerSafeSignal<UploadFile[]>([], INTERNAL_OPTIONS)
+  error = createServerSafeSignal<unknown>(null, INTERNAL_OPTIONS)
+  busy = createServerSafeSignal(false, INTERNAL_OPTIONS)
+  receive = handler((items: UploadFile[], callback?: UserCallback) => {
+    files[1](items)
+    error[1](null)
+    busy[1](true)
+    try {
+      await callback?.(items)
+    } catch (reason) {
+      error[1](() => reason)
+    } finally {
+      busy[1](false)
+    }
+  })
+  removeFile = handler((name: string) => { files[1](prev => prev.filter(file => file.name !== name)) })
+  clearFiles = handler(() => { files[1]([]) })
+  { files: files[0], error: error[0], isLoading: busy[0], receive, removeFile, clearFiles }
+}
+
+export fn createFilePicker(options?: FilePickerOptions) {
+  state = selection()
+  previous = cell<UserCallback | undefined>(undefined)
+  selectFiles = handler((callback?: UserCallback) => {
+    if (isServer) return
+    if (callback) previous.write(callback)
+    pickFiles(options?.multiple ?? false, options?.accept ?? "", (files: UploadFile[]) => state.receive(files, previous.read()))
+  })
+  api: FilePicker = { files: state.files, error: state.error, isLoading: state.isLoading, selectFiles,
+    removeFile: state.removeFile, clearFiles: state.clearFiles }
+  api
+}
+export fn createDropzone<T extends HTMLElement = HTMLElement>(options?: DropzoneOptions) {
+  state = selection()
+  onDrop = handler((event: DragEvent) => {
+    state.receive(transformFiles(event.dataTransfer?.files ?? null), options?.onDrop)
+  })
+  drop = createNativeDroppable({ onEnter: options?.onDragEnter, onLeave: options?.onDragLeave, onOver: options?.onDragOver, onDrop })
+  api: Dropzone<T> = { ref: drop.ref, files: state.files, error: state.error, isLoading: state.isLoading,
+    isDragging: drop.isOver, removeFile: state.removeFile, clearFiles: state.clearFiles }
+  api
+}
+export fn dropzone<T extends HTMLElement = HTMLElement>(options?: DropzoneOptions) {
+  state = createDropzone<T>(options)
+  directive = dropRef<T>(peek(state))
+  directive
+}
+export fn fileUploader(options: FileUploaderDirective) {
+  directive = uploadRef((items: UploadFile[]) => {
+    options.setFiles(items)
+    try {
+      await options.userCallback(items)
+    } catch (error) {
+      if (options.onError) options.onError(error)
+      else throw error
+    }
+  })
+  directive
+}
+
+fn uploadStatus(files: readonly FileUploadEntry[]): UploadStatus =>
+  files.length === 0 ? "idle" : files.some(f => f.status === "uploading") ? "uploading" :
+  files.some(f => f.status === "error") ? "error" : files.some(f => f.status === "aborted") ? "aborted" : "success"
+fn progressOf(loaded: number, total: number): UploadProgress =>
+  { loaded, total, percentage: total === 0 ? 0 : round(loaded / total * 100) }
+fn totals(files: readonly FileUploadEntry[]): UploadProgress =>
+  progressOf(files.reduce((sum, f) => sum + f.progress.loaded, 0), files.reduce((sum, f) => sum + f.progress.total, 0))
+fn entry(file: UploadFile): FileUploadEntry =>
+  { file, progress: progressOf(0, 0), status: "uploading", error: null, response: null }
+fn failure(reason: unknown): Partial<FileUploadEntry> =>
+  aborted(reason) ? { status: "aborted", error: null } : { status: "error", error: reason }
+
+// An upload owns its controller array. Late results cannot patch a replacement batch.
+export fn createFileUploader(send: SendFunction) {
+  data = store()
+  batch = cell<AbortController[]>([])
+  abort = handler(() => {
+    for (const task of batch.read()) { task.abort() }
+  })
+  invalidate = handler(() => {
+    // An abort listener may report progress synchronously.
+    let previous = batch.read()
+    batch.write([])
+    for (const task of previous) { task.abort() }
+  })
+  cleanup = tryOnCleanup(invalidate)
+  upload = handler((files: UploadFile[]) => {
+    if (isServer) return []
+    invalidate()
+    let tasks = files.map(() => controller())
+    batch.write(tasks)
+    data.replace(files.map(entry))
+    let results = await all(files, (file, i) => startRequest(send, file, tasks[i].signal,
+      (progress: UploadProgress) => { if (batch.read() === tasks) data.patch(i, { progress }) },
+      (response: unknown) => { if (batch.read() === tasks) data.patch(i, { status: "success", response }) },
+      (error: unknown) => { if (batch.read() === tasks) data.patch(i, failure(error)) }))
+    return results
+  })
+  removeFile = handler((name: string) => {
+    if (isServer) return
+    invalidate()
+    data.remove((item: FileUploadEntry) => item.file.name === name)
+  })
+  clearFiles = handler(() => {
+    if (isServer) return
+    invalidate()
+    data.replace([])
+  })
+  progress = totals(data.files)
+  status = uploadStatus(data.files)
+  api: FileUploader = { upload, files: data.files, progress: () => progress, status: () => status, abort, removeFile, clearFiles }
+  api
+}
+export fn fileSender(url: string, options?: FileSenderOptions) =>
+  sender(url, options?.fieldName ?? "file", options?.headers ?? {}, progressOf)

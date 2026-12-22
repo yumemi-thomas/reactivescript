@@ -1,0 +1,10 @@
+export pure fn keys(input: object | false | null | undefined): string[]
+export pure fn list<T>(input: Iterable<T> | false | null | undefined): T[]
+export pure fn isFunction(value: unknown): boolean
+export pure fn fallbackOf(props: object): (() => View) | undefined
+export pure fn keyed<T, U, K>(items: tracked () => import("./keyed-platform.js").MaybeList<T>, tag: (item: T, index: number) => { item: T, key: K }, render: (item: () => T, index: () => number) => U, fallback?: () => U): ref U[] instantiates
+export pure fn each<T, U>(items: tracked () => readonly T[], render: (item: T, index: () => number) => U, fallback?: () => U): ref U[] instantiates
+export pure fn inputs(key: unknown): any
+export pure fn rerun<T, U>(read: tracked () => T, display: (value: T, previous: T | undefined) => U): ref U instantiates
+export pure fn lookup<T>(value: Record<string, T> | ArrayLike<T> | null | false | undefined, key: string): T
+export pure fn fromMap<K, V>(value: Map<K, V> | null | false | undefined, key: K): V

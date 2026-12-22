@@ -1,0 +1,14 @@
+{
+ "rxc": {
+  "path": "/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/rxc-ec5f7a9115bf",
+  "sha256": "ec5f7a9115bfd397862052a0d6229d240f2406915c39286718e7780559d8fd8b",
+  "from": "/Users/thomas/dev/reactivescript/compiler/target/release/rxc"
+ },
+ "node": "v26.13.0",
+ "platform": "darwin 27.2.0",
+ "args": [
+  "--jobs",
+  "3"
+ ],
+ "started": "2026-12-16T05:11:57.384Z"
+}

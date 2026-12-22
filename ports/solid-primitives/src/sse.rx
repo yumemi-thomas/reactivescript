@@ -1,0 +1,113 @@
+export { json, ndjson, lines, number, safe, pipe } from "./utils"
+export type SSEOptions = import("./contracts/sse/index.js").SSEOptions
+export type SSEReconnectOptions = import("./contracts/sse/index.js").SSEReconnectOptions
+export type SSESourceHandle = import("./contracts/sse/index.js").SSESourceHandle
+export type SSESourceFn = import("./contracts/sse/index.js").SSESourceFn
+export type SSEReadyStateValue = import("./contracts/sse/index.js").SSEReadyStateValue
+export type CreateSSEOptions<T> = import("./contracts/sse/index.js").CreateSSEOptions<T>
+export type SSEReturn<T> = import("./contracts/sse/index.js").SSEReturn<T>
+export type CreateSSEStreamOptions<T> = import("./contracts/sse/index.js").CreateSSEStreamOptions<T>
+fn decodeMessage(options: any, data: any): any => options.transform ? options.transform(data) : data
+export type NotReadyErrorInstance = import("./contracts/sse/index.js").NotReadyError
+export type NotReadyError = NotReadyErrorInstance
+import { access, isServer, createServerSafeSignal, INTERNAL_OPTIONS, noop } from "./utils"
+import { handler, recurring } from "./handler.js"
+import { cell } from "./scheduled-platform.js"
+import { isPending as pending, onSettled as afterSettled, NotReadyError as Waiting, unlimited, stateOf, delay,
+  watchUrl, channel, makeSSE as eventSource, iterable, consume } from "./sse-platform.js"
+
+export NotReadyError = Waiting
+export isPending = pending
+export onSettled = afterSettled
+export makeSSE = eventSource
+export makeSSEAsyncIterable = iterable(decodeMessage)
+export SSEReadyState: { readonly CONNECTING: 0; readonly OPEN: 1; readonly CLOSED: 2 } = { CONNECTING: 0, OPEN: 1, CLOSED: 2 }
+
+fn policy(value?: SSEReconnectOptions | boolean): SSEReconnectOptions =>
+  value === true ? { retries: unlimited, delay: 3000 } : value || {}
+fn ready(value: number): SSEReadyStateValue => value === 0 ? 0 : value === 1 ? 1 : 2
+
+export fn createSSE<T = string>(url: string | (() => string), options?: CreateSSEOptions<T> & { onOpen?: handler (event: Event) => void; onMessage?: handler (event: MessageEvent) => void; onError?: handler (event: Event) => void }) {
+  connection = createServerSafeSignal<SSESourceHandle | undefined>(undefined, INTERNAL_OPTIONS)
+  state = createServerSafeSignal<SSEReadyStateValue>(peek(isServer ? 2 : 0), INTERNAL_OPTIONS)
+  data = channel<T>(peek(options?.initialValue), "SSE awaiting first message")
+  config = policy(options?.reconnect)
+  retries = cell(0)
+  cancel = cell<VoidFunction>(noop)
+  dispose = cell<VoidFunction>(noop)
+  address = cell("")
+  opened = handler((event: Event) => {
+    state[1](1)
+    options?.onOpen?.(event)
+  })
+  message = handler((event: MessageEvent) => {
+    data.send(decodeMessage(options ?? {}, event.data))
+    options?.onMessage?.(event)
+  })
+  openSource = recurring((retry: VoidFunction) => {
+    cancel.read()()
+    let failed = (event: Event) => {
+      state[1](stateOf(event))
+      options?.onError?.(event)
+      if (stateOf(event) !== 2) return
+      if (retries.read() > 0) {
+        retries.write(retries.read() - 1)
+        cancel.write(delay(retry, config.delay ?? 3000))
+      } else data.fail(event)
+    }
+    let connect = options?.source ?? eventSource
+    let pair = connect(address.read(), { withCredentials: options?.withCredentials, events: options?.events,
+      onOpen: opened, onMessage: message, onError: failed })
+    connection[1](() => pair[0])
+    state[1](ready(pair[0].readyState))
+    dispose.write(pair[1])
+  })
+  stop = handler(() => {
+    cancel.read()()
+    cancel.write(noop)
+    dispose.read()()
+    dispose.write(noop)
+  })
+  close = handler(() => {
+    if (isServer) return
+    retries.write(0)
+    stop()
+    connection[1](undefined)
+    state[1](2)
+  })
+  start = handler((next: string) => {
+    stop()
+    address.write(next)
+    retries.write(config.retries ?? 0)
+    openSource()
+  })
+  reconnect = handler(() => {
+    if (isServer) return
+    let next = access(url)
+    close()
+    data.clear()
+    start(next)
+  })
+  first = cell(true)
+  change = handler((next: string) => {
+    if (!first.read()) data.clear()
+    first.write(false)
+    start(next)
+  })
+  watch = watchUrl(() => access(url), change, stop)
+  result: SSEReturn<T> = { source: connection[0], data: data.read, readyState: state[0], close, reconnect }
+  result
+}
+
+export fn createSSEStream<T = string>(url: string | (() => string), options?: CreateSSEStreamOptions<T>) {
+  data = channel<T>(undefined, peek(isServer ? "SSE not available on server" : "SSE stream awaiting first message"))
+  dispose = cell<VoidFunction>(noop)
+  stop = handler(() => { dispose.read()() })
+  start = handler((next: string) => {
+    stop()
+    data.clear()
+    dispose.write(consume<T>(makeSSEAsyncIterable<T>(next, options), data.send, data.fail))
+  })
+  watch = watchUrl(() => access(url), start, stop)
+  data.read
+}

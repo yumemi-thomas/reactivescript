@@ -1,0 +1,100 @@
+[
+  {
+    "id": "control safe: ignore(bump)",
+    "sound": "0",
+    "production": [
+      "shows \"0\""
+    ],
+    "development": [
+      "shows \"0\""
+    ]
+  },
+  {
+    "id": "control (must be refused): invoke(bump)",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "NEW hofAns(identity, bump)",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "NEW hof3(rest closure, bump)",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "OLD viaClos(bump)",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "OLD hofChoice(invoke, bump, true)",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "TYPE generic default Box",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "TYPE { name: string }",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "TYPE conditional naming a function alias",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "control lifetime (must be refused): register(() => n)",
+    "refused": "REGION_ESCAPE"
+  },
+  {
+    "id": "LIFE relayChoice(register, () => n, true)",
+    "refused": "REGION_ESCAPE"
+  },
+  {
+    "id": "LIFE regThunk(() => () => n)",
+    "refused": "REGION_ESCAPE"
+  },
+  {
+    "id": "LIFE relay3((a, ...gs) => register(gs[1]), () => n)",
+    "refused": "REGION_ESCAPE"
+  },
+  {
+    "id": "TYPE { name: string } | null",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "TYPE { length: number } | null",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "OLD a factory's part: effect (m.c) { m.b() }",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "control safe: another instance, effect (k.c) { m.b() }",
+    "sound": "01",
+    "production": [
+      "shows \"01\""
+    ],
+    "development": [
+      "shows \"01\""
+    ]
+  },
+  {
+    "id": "TYPE let c: any at a data parameter",
+    "refused": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  {
+    "id": "control safe: a component lends a reader, its number added",
+    "sound": "14",
+    "production": [
+      "shows \"use0\"",
+      "use → \"use7\"",
+      "use → \"use14\""
+    ],
+    "development": [
+      "shows \"use0\"",
+      "use → \"use7\"",
+      "use → \"use14\""
+    ]
+  }
+]

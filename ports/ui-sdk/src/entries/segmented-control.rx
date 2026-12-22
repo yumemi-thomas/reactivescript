@@ -1,0 +1,11 @@
+export {
+  SegmentedControl, SegmentedControlIndicator, SegmentedControlItem,
+  createSegmentedControlController
+} from "../segmented-control"
+export type {
+  SegmentedControlApi, SegmentedControlChangeOptions, SegmentedControlController,
+  SegmentedControlDirection, SegmentedControlIndicatorProps, SegmentedControlIndicatorState,
+  SegmentedControlItemProps, SegmentedControlItemState, SegmentedControlOptions,
+  SegmentedControlOrientation, SegmentedControlPrimitive, SegmentedControlState,
+  SegmentedControlValueChangeReason
+} from "@ui-sdk/core/segmented-control"

@@ -1,0 +1,10 @@
+import { loadModules } from "/Users/thomas/dev/reactivescript/ref/src/modules.ts"; import { checkModules } from "/Users/thomas/dev/reactivescript/ref/src/check.ts"; import { printSignature } from "/Users/thomas/dev/reactivescript/ref/src/signature.ts";
+const host = { "host.d.rx": "export fn start(): cleanup () => void\nexport const bus: { on(n: string, f: handler () => void): cleanup () => void }" };
+const D = { actionExpr: "action begin() { return start() }", fnExpr: "fn begin() => start()", fnBlock: "fn begin() {\n  let s = start()\n  return s\n}", bus: 'fn begin() => bus.on("a", () => {})', multi: "fn begin() {\n  let a = start(), b = start()\n  return () => { a(); b() }\n}", typed: "action begin(): VoidFunction { return start() }" , rec:"action begin() { return { stop: start() } }"};
+const uses = { drop: "begin()", keep: "let s = begin(); s()", upd: "stop := begin()" };
+for (const [k, d] of Object.entries(D)) for (const where of ["local", "import", "barrel"]) for (const [u, b] of Object.entries(uses)) for (const eff of [0, 1]) {
+  const files = { ...host, "lib.rx": `import { start, bus } from "./host.js"\nexport ${d}`, "two.rx": 'export { begin } from "./lib.rx"',
+   "main.rx": `${where === "local" ? `import { start, bus } from "./host.js"\n${d.startsWith("action") ? "" : d}` : `import { begin } from "./${where === "import" ? "lib" : "two"}.rx"`}\nexport default component App() {\n  source stop: (() => void) | undefined := undefined\n  source open := true\n  ${where === "local" && d.startsWith("action") ? d : ""}\n  ${eff ? `effect (open) { ${b} }` : ""}\n  <button onClick={() => { ${eff ? "" : b} }}>x</button>\n}` };
+  let r; try { r = checkModules(loadModules("main.rx", f => files[f]), true); } catch (e) { console.log(k, where, u, eff, e.message); continue; }
+  console.log(k, where, u, eff ? "effect" : "handler", r.diags.map(x => x.code + ":" + x.line).join() || "ok"); if (u === "drop" && !eff && where === "import" ) console.log("   sig", printSignature(r.sigs.get("lib.rx")).split("\n").filter(Boolean).slice(-2).join(" / ").slice(0, 300));
+}

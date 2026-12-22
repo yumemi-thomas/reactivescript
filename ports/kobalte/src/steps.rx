@@ -1,0 +1,181 @@
+// Port of Kobalte Steps. Tabs owns roving focus and keyboard activation.
+// The step value additionally allows "count", the completed state.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { callHandler, combineStyle, range, stringFallback } from "./dom.js"
+import { numeric } from "./intl.js"
+import { Tabs, TabsList, TabsTrigger } from "./tabs"
+import { Button } from "./button"
+import type { Orientation } from "./selection"
+import type { ButtonProps } from "./button"
+import type { BoxProps } from "./elements"
+import type { ForceProps } from "./form-control"
+
+export type StepState = "complete" | "current" | "incomplete"
+type Check = (index: number) => boolean
+export type StepsProps = Omit<BoxProps, "onChange"> & {
+  count: number
+  value?: number
+  defaultValue?: number
+  onChange?: (next: number) => void
+  orientation?: Orientation
+  linear?: boolean
+  isStepValid?: Check
+  isStepSkippable?: Check
+  onStepComplete?: () => void
+  onStepInvalid?: (details: { step: number }) => void
+}
+export type StepsItemProps = BoxProps & { index: number }
+export type StepsContentProps = StepsItemProps & { forceMount?: boolean }
+export type StepsState = {
+  id: string
+  value: number
+  count: number
+  percent: number
+  orientation: Orientation
+  hasNextStep: boolean
+  hasPrevStep: boolean
+  isCompleted: boolean
+  isStepValid: Check
+  isStepSkippable: Check
+  canChangeStep: Check
+  getItemState: (index: number) => StepState
+  changeStep: (index: number) => void
+  setStep: (index: number) => void
+  goToNextStep: () => void
+  goToPrevStep: () => void
+  resetStep: () => void
+}
+export context steps: StepsState
+export context stepsItem: { index: number }
+
+fn clamp(value: number, upper: number) => value < 0 ? 0 : value > upper ? upper : value
+fn status(index: number, current: number): StepState => index < current ? "complete" : index === current ? "current" : "incomplete"
+fn dataset(state: StepState) => ({
+  "data-current": state === "current" ? "" : undefined,
+  "data-incomplete": state === "incomplete" ? "" : undefined,
+  "data-complete": state === "complete" ? "" : undefined
+})
+fn stepStyle(defaults: Record<string, string>, style: BoxProps["style"]) =>
+  combineStyle(defaults, stringFallback(style) !== undefined ? undefined : style)
+
+export component Steps(props: StepsProps) {
+  { id, count, value, defaultValue, onChange, orientation = "horizontal", linear,
+    isStepValid, isStepSkippable, onStepComplete, onStepInvalid, style, ...rest } = props
+  uid = createUniqueId()
+  name = id ?? "steps-" + uid
+  source controlled := peek(value) !== undefined
+  source current = controlled ? value ?? 0 : peek(defaultValue) ?? 0
+  percent = count <= 0 ? 0 : clamp(current / count * 100, 100)
+  completed = current >= count
+  valid: Check = index => isStepValid?.(index) ?? true
+  skip: Check = index => isStepSkippable?.(index) ?? false
+  allowed: Check = index => index !== current && (!linear || index < current || (index === current + 1 && valid(current)))
+  action setStep(index: number) {
+    let next = clamp(index, count)
+    if (next !== current) {
+      if (!controlled) { current := next }
+      onChange?.(next)
+      if (!completed && next >= count) { onStepComplete?.() }
+    }
+  }
+  action changeStep(index: number) {
+    if (allowed(index)) { setStep(index) }
+    else if (index !== current) { onStepInvalid?.({ step: current }) }
+  }
+  action goToNextStep() {
+    if (!completed) {
+      if (linear && !valid(current)) { onStepInvalid?.({ step: current }) }
+      else { setStep(range(current + 1, count - 1).find(index => !skip(index)) ?? count) }
+    }
+  }
+  action goToPrevStep() {
+    if (current > 0) {
+      setStep(range(1, current - 1).map(i => current - i).find(index => !skip(index)) ?? 0)
+    }
+  }
+  action resetStep() { setStep(defaultValue ?? 0) }
+  provide steps = {
+    id: name, count, orientation, value: current, percent, hasNextStep: !completed,
+    hasPrevStep: current > 0, isCompleted: completed, isStepValid: valid,
+    isStepSkippable: skip, canChangeStep: allowed, getItemState: index => status(index, current),
+    setStep, changeStep, goToNextStep, goToPrevStep, resetStep
+  }
+  <Tabs id={name} value={str(completed ? count - 1 : current)} orientation={orientation}
+    activationMode="manual" onChange={key => { changeStep(numeric(key)) }}
+    style={stepStyle({ "--percent": str(percent) + "%" }, style)} {...rest} />
+}
+
+export component StepsList(props: BoxProps) {
+  p = use steps
+  <TabsList {...props} />
+}
+
+export component StepsItem(props: StepsItemProps) {
+  p = use steps
+  { as: tag = "div", index, ...rest } = props
+  provide stepsItem = { index }
+  <Dynamic component={tag} data-orientation={p.orientation} {...dataset(p.getItemState(index))} {...rest} />
+}
+
+export component StepsTrigger(props: Omit<ButtonProps, "value">) {
+  p = use steps
+  item = use stepsItem
+  { id, ...rest } = props
+  state = p.getItemState(item.index)
+  current = state === "current"
+  <TabsTrigger value={str(item.index)} id={id ?? p.id + "-trigger-" + item.index}
+    data-orientation={p.orientation} data-state={current ? "open" : "closed"} {...dataset(state)}
+    aria-current={current ? "step" : undefined} aria-controls={p.id + "-content-" + item.index} {...rest} />
+}
+
+export component StepsIndicator(props: BoxProps) {
+  p = use steps
+  item = use stepsItem
+  { as: tag = "div", ...rest } = props
+  <Dynamic component={tag} {...dataset(p.getItemState(item.index))} {...rest} />
+}
+
+export component StepsSeparator(props: BoxProps) {
+  p = use steps
+  item = use stepsItem
+  { as: tag = "div", ...rest } = props
+  <Dynamic component={tag} aria-hidden="true" {...dataset(p.getItemState(item.index))} {...rest} />
+}
+
+export component StepsContent(props: StepsContentProps) {
+  p = use steps
+  { as: tag = "div", index, id, forceMount, ...rest } = props
+  current = p.value === index
+  {if forceMount || current {
+    <Dynamic component={tag} id={id ?? p.id + "-content-" + index} data-current={current ? "" : undefined}
+      aria-labelledby={p.id + "-trigger-" + index} {...rest} />
+  }}
+}
+
+export component StepsCompletedContent(props: ForceProps) {
+  p = use steps
+  { as: tag = "div", forceMount, ...rest } = props
+  {if forceMount || p.isCompleted { <Dynamic component={tag} role="status" {...rest} /> }}
+}
+
+export component StepsProgress(props: BoxProps) {
+  p = use steps
+  { as: tag = "div", style, ...rest } = props
+  <Dynamic component={tag} role="progressbar" aria-valuenow={p.value} aria-valuemin={0} aria-valuemax={p.count}
+    data-complete={p.isCompleted ? "" : undefined} style={stepStyle({ width: str(p.percent) + "%" }, style)} {...rest} />
+}
+
+export component StepsPrevTrigger(props: ButtonProps) {
+  p = use steps
+  { onClick, ...rest } = props
+  <Button onClick={(e: MouseEvent) => { callHandler(e, onClick); p.goToPrevStep() }}
+    disabled={!p.hasPrevStep} {...rest} />
+}
+
+export component StepsNextTrigger(props: ButtonProps) {
+  p = use steps
+  { onClick, ...rest } = props
+  <Button onClick={(e: MouseEvent) => { callHandler(e, onClick); p.goToNextStep() }}
+    disabled={!p.hasNextStep} {...rest} />
+}

@@ -1,0 +1,13 @@
+export default component App() {
+  source handlers: (() => number)[] := []
+  source open := true
+  source result := -1
+  action register(read: () => number) { handlers := [...handlers, read] }
+  <div>{if open {
+    source n := 42
+    <button id="register" onClick={() => { register(() => n) }}>register</button>
+  }}</div>
+  <button id="close" onClick={() => { open := false }}>close</button>
+  <button id="invoke" onClick={() => { result := handlers[0]() }}>invoke</button>
+  <output>{result}</output>
+}

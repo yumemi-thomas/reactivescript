@@ -1,0 +1,158 @@
+[
+  {
+    "n": 6,
+    "signature": "b6417fc70566cfb0cba4335fe6985b9800b7362370e342cc34058656f7b54bb4",
+    "checks": [
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            7,
+            "get(…)[…](…): the closure passed captures local (declared in a region that ends sooner), and get(…)[…] keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            19,
+            "v0[…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…] keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "n": 18,
+    "signature": "846bbb5d54243dfbe7053a0354f6db4c3f802e44e1787f4dbff42d85695d9b71",
+    "checks": [
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            7,
+            "get(…)[…](…): the closure passed captures local (declared in a region that ends sooner), and get(…)[…] keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            43,
+            "v0[…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…] keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      }
+    ]
+  }
+]

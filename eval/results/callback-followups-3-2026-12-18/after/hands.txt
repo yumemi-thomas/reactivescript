@@ -1,0 +1,91 @@
+ok   local unsafe action hofW(invoke)                             rust ["EFFECT_WRITES_OWN_SOURCE"] 30ms ref ["EFFECT_WRITES_OWN_SOURCE"] 376ms
+ok   import unsafe action hofW(invoke)                            rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 17ms
+ok   local safe action hofW(ignore)                               rust [] 81ms ref [] 57ms
+ok   import safe action hofW(ignore)                              rust [] 27ms ref [] 46ms
+ok   local safe action hofW(keep): a handler later                rust [] 32ms ref [] 19ms
+ok   import safe action hofW(keep): a handler later               rust [] 49ms ref [] 15ms
+ok   local unsafe action hofW(a closure calling it)               rust ["EFFECT_WRITES_OWN_SOURCE"] 65ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   import unsafe action hofW(a closure calling it)              rust ["EFFECT_WRITES_OWN_SOURCE"] 79ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   local safe action hofW(a closure ignoring it)                rust [] 24ms ref [] 11ms
+ok   import safe action hofW(a closure ignoring it)               rust [] 40ms ref [] 10ms
+ok   local unsafe action hofW(a JS function)                      rust ["EFFECT_WRITES_OWN_SOURCE"] 62ms ref ["EFFECT_WRITES_OWN_SOURCE"] 19ms
+ok   import unsafe action hofW(a JS function)                     rust ["EFFECT_WRITES_OWN_SOURCE"] 83ms ref ["EFFECT_WRITES_OWN_SOURCE"] 23ms
+ok   local safe action hofP(invoke): hands a writer of another source rust [] 26ms ref [] 9ms
+ok   import safe action hofP(invoke): hands a writer of another source rust [] 32ms ref [] 61ms
+ok   local unsafe fn hofWF(invoke)                                rust ["EFFECT_WRITES_OWN_SOURCE"] 48ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   import unsafe fn hofWF(invoke)                               rust ["EFFECT_WRITES_OWN_SOURCE"] 50ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   local safe fn hofWF(ignore)                                  rust [] 32ms ref [] 9ms
+ok   import safe fn hofWF(ignore)                                 rust [] 60ms ref [] 10ms
+ok   local unsafe hofField({ k: invoke }): a hand at a path       rust ["EFFECT_WRITES_OWN_SOURCE"] 29ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import unsafe hofField({ k: invoke }): a hand at a path      rust ["EFFECT_WRITES_OWN_SOURCE"] 49ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local safe hofField({ k: ignore }): the record written there rust [] 45ms ref [] 10ms
+ok   import safe hofField({ k: ignore }): the record written there rust [] 59ms ref [] 7ms
+ok   local unsafe hofField({ k: a choice of ignore or invoke })   rust ["EFFECT_WRITES_OWN_SOURCE"] 28ms ref ["EFFECT_WRITES_OWN_SOURCE"] 43ms
+ok   import unsafe hofField({ k: a choice of ignore or invoke })  rust ["EFFECT_WRITES_OWN_SOURCE"] 34ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local unsafe hofField({ k: ignore, ...{ k: invoke } })       rust ["EFFECT_WRITES_OWN_SOURCE"] 20ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import unsafe hofField({ k: ignore, ...{ k: invoke } })      rust ["EFFECT_WRITES_OWN_SOURCE"] 73ms ref ["EFFECT_WRITES_OWN_SOURCE"] 23ms
+ok   local safe hofField(a let of a record)                       rust [] 69ms ref [] 8ms
+ok   import safe hofField(a let of a record)                      rust [] 103ms ref [] 28ms
+ok   local unsafe hofField(a let of a record)                     rust ["EFFECT_WRITES_OWN_SOURCE"] 63ms ref ["EFFECT_WRITES_OWN_SOURCE"] 10ms
+ok   import unsafe hofField(a let of a record)                    rust ["EFFECT_WRITES_OWN_SOURCE"] 24ms ref ["EFFECT_WRITES_OWN_SOURCE"] 55ms
+ok   local unsafe hofField(a record from a fn)                    rust ["EFFECT_WRITES_OWN_SOURCE"] 16ms ref ["EFFECT_WRITES_OWN_SOURCE"] 45ms
+ok   import unsafe hofField(a record from a fn)                   rust ["EFFECT_WRITES_OWN_SOURCE"] 18ms ref ["EFFECT_WRITES_OWN_SOURCE"] 10ms
+ok   local unsafe hofSecond: a hand at position 1                 rust ["EFFECT_WRITES_OWN_SOURCE"] 120ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import unsafe hofSecond: a hand at position 1                rust ["EFFECT_WRITES_OWN_SOURCE"] 68ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local safe hofSecond: position 1 not called                  rust [] 77ms ref [] 11ms
+ok   import safe hofSecond: position 1 not called                 rust [] 34ms ref [] 9ms
+ok   local unsafe hofChain(invoke): a hand through a forwarding action rust ["EFFECT_WRITES_OWN_SOURCE"] 107ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import unsafe hofChain(invoke): a hand through a forwarding action rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 10ms
+ok   local unsafe hofNest(invoke): a hand of a closure that writes rust ["EFFECT_WRITES_OWN_SOURCE"] 41ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   import unsafe hofNest(invoke): a hand of a closure that writes rust ["EFFECT_WRITES_OWN_SOURCE"] 113ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local safe hofNest(ignore)                                   rust [] 16ms ref [] 5ms
+ok   import safe hofNest(ignore)                                  rust [] 102ms ref [] 9ms
+ok   local unsafe a returned closure's hand                       rust ["EFFECT_WRITES_OWN_SOURCE"] 50ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import unsafe a returned closure's hand                      rust ["EFFECT_WRITES_OWN_SOURCE"] 103ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local unsafe forEach [invoke] block                          rust ["EFFECT_WRITES_OWN_SOURCE"] 23ms ref ["EFFECT_WRITES_OWN_SOURCE"] 168ms
+ok   import unsafe forEach [invoke] block                         rust ["EFFECT_WRITES_OWN_SOURCE"] 16ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   local safe forEach [ignore] block                            rust [] 15ms ref [] 36ms
+ok   import safe forEach [ignore] block                           rust [] 110ms ref [] 10ms
+ok   local unsafe forEach [invoke] expr                           rust ["EFFECT_WRITES_OWN_SOURCE"] 44ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import unsafe forEach [invoke] expr                          rust ["EFFECT_WRITES_OWN_SOURCE"] 64ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local safe forEach [ignore] expr                             rust [] 59ms ref [] 7ms
+ok   import safe forEach [ignore] expr                            rust [] 15ms ref [] 32ms
+ok   local unsafe let block g(invoke)                             rust ["EFFECT_WRITES_OWN_SOURCE"] 164ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import unsafe let block g(invoke)                            rust ["EFFECT_WRITES_OWN_SOURCE"] 31ms ref ["EFFECT_WRITES_OWN_SOURCE"] 32ms
+ok   local safe let block g(ignore)                               rust [] 119ms ref [] 10ms
+ok   import safe let block g(ignore)                              rust [] 54ms ref [] 7ms
+ok   local unsafe let expr g(invoke)                              rust ["EFFECT_WRITES_OWN_SOURCE"] 124ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import unsafe let expr g(invoke)                             rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local safe let expr g(ignore)                                rust [] 122ms ref [] 14ms
+ok   import safe let expr g(ignore)                               rust [] 98ms ref [] 10ms
+ok   local unsafe let block h(bump) calls f                       rust ["EFFECT_WRITES_OWN_SOURCE"] 82ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import unsafe let block h(bump) calls f                      rust ["EFFECT_WRITES_OWN_SOURCE"] 23ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   local safe let block h(() => 0)                              rust [] 104ms ref [] 8ms
+ok   import safe let block h(() => 0)                             rust [] 72ms ref [] 8ms
+ok   local unsafe let block forward h(invoke, bump)               rust ["EFFECT_WRITES_OWN_SOURCE"] 54ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import unsafe let block forward h(invoke, bump)              rust ["EFFECT_WRITES_OWN_SOURCE"] 71ms ref ["EFFECT_WRITES_OWN_SOURCE"] 23ms
+ok   local safe let block forward h(ignore, bump)                 rust [] 31ms ref [] 7ms
+ok   import safe let block forward h(ignore, bump)                rust [] 37ms ref [] 6ms
+ok   local unsafe a choice of ignore or invoke                    rust ["EFFECT_WRITES_OWN_SOURCE"] 106ms ref ["EFFECT_WRITES_OWN_SOURCE"] 31ms
+ok   import unsafe a choice of ignore or invoke                   rust ["EFFECT_WRITES_OWN_SOURCE"] 61ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   local unsafe applyR(hofW): hofW called with a function unseen rust ["EFFECT_WRITES_OWN_SOURCE"] 41ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import unsafe applyR(hofW): hofW called with a function unseen rust ["EFFECT_WRITES_OWN_SOURCE"] 18ms ref ["EFFECT_WRITES_OWN_SOURCE"] 38ms
+ok   local safe applyR(ignore)                                    rust [] 106ms ref [] 7ms
+ok   import safe applyR(ignore)                                   rust [] 13ms ref [] 9ms
+ok   local unsafe giveP(invoke), its answer called                rust ["EFFECT_WRITES_OWN_SOURCE"] 75ms ref ["EFFECT_WRITES_OWN_SOURCE"] 39ms
+ok   import unsafe giveP(invoke), its answer called               rust ["EFFECT_WRITES_OWN_SOURCE"] 47ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local safe giveP(ignore), its answer called                  rust [] 15ms ref [] 7ms
+ok   import safe giveP(ignore), its answer called                 rust [] 80ms ref [] 7ms
+ok   local safe giveP(invoke), its answer not called              rust [] 72ms ref [] 10ms
+ok   import safe giveP(invoke), its answer not called             rust [] 71ms ref [] 7ms
+ok   local unsafe innerW(invoke)                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 77ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import unsafe innerW(invoke)                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 35ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   local safe innerW(ignore)                                    rust [] 98ms ref [] 6ms
+ok   import safe innerW(ignore)                                   rust [] 21ms ref [] 14ms
+ok   local unsafe hofX(invoke, bump)                              rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import unsafe hofX(invoke, bump)                             rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   local unsafe hofXB(invoke, bump)                             rust ["EFFECT_WRITES_OWN_SOURCE"] 117ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import unsafe hofXB(invoke, bump)                            rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 103ms
+ok   local refused, conservatively: hofX(ignore, bump)            rust ["EFFECT_WRITES_OWN_SOURCE"] 16ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import refused, conservatively: hofX(ignore, bump)           rust ["EFFECT_WRITES_OWN_SOURCE"] 60ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+0 bad of 90

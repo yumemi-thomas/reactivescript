@@ -1,0 +1,53 @@
+import type { MaybeAccessor } from "./utils"
+import { access } from "./utils"
+import { ceil } from "./raf-platform.js"
+import { components, int32, roots } from "./range-platform.js"
+
+export type RangeProps = import("./contracts/range/index.js").RangeProps
+type Read = () => number
+type Fallback<T> = { fallback?: () => T }
+type Mode = "number" | "index" | "repeat"
+type RangeSpec = { start: number; end: number; step: number; length: number; reverse: boolean }
+fn abs(n: number): number => n < 0 ? -n : n
+fn count(start: number, end: number, step: number): number => ceil(abs(end - start) / step)
+
+// Value-keyed rows always reconcile in ascending order, including a partial final step.
+fn rangeSpec(start: number, end: number, step: number, length: number, indexed: boolean): RangeSpec =>
+  start <= end ? { start, end, step, length, reverse: false } :
+  indexed ? { start, end, step: -step, length, reverse: false } :
+    { start: start - (length - 1) * step, end: start + step, step, length, reverse: true }
+fn plan(start: number, end: number, step: number, indexed: boolean): RangeSpec =>
+  rangeSpec(start, end, step, count(start, end, step), indexed)
+fn readRange(start: Read, end: Read, step: number, indexed: boolean): RangeSpec | undefined =>
+  step === 0 ? undefined : plan(start(), end(), abs(step), indexed)
+fn lengthSpec(n: number): RangeSpec => plan(0, n < 0 ? 0 : n, 1, true)
+
+fn whole(n: number): number =>
+  n % 1 === 0 || (n < 1 && n + 0.0000000000000002220446049250313 > 1) ? ceil(n) : -1
+fn reuse(mode: Mode, prev: RangeSpec | undefined, i: number, value: number): number =>
+  !prev || prev.length === 0 ? -1 : mode !== "number" ? i :
+  value < prev.start || value >= prev.end ? -1 : whole((value - prev.start) / prev.step)
+
+export fn repeat<T>(times: Read, mapFn: (i: number) => T, options?: Fallback<T>) {
+  length = int32(times())
+  result = roots<T>("repeat", () => lengthSpec(length), mapFn, options?.fallback, reuse)
+  result
+}
+export fn mapRange<T>(start: Read, end: Read, step: Read, mapFn: (n: number) => T, options?: Fallback<T>) {
+  result = roots<T>("number", () => readRange(start, end, step(), false), mapFn, options?.fallback, reuse)
+  result
+}
+export fn indexRange<T>(start: Read, end: Read, step: Read, mapFn: (n: Read) => T, options?: Fallback<T>) {
+  result = roots<T>("index", () => readRange(start, end, step(), true), mapFn, options?.fallback, reuse)
+  result
+}
+export fn createNumericRange(startOrTo: MaybeAccessor<number>, to?: MaybeAccessor<number>, step?: MaybeAccessor<number>) {
+  result = mapRange<number>(() => to === undefined ? 0 : access(startOrTo),
+    () => to === undefined ? access(startOrTo) : access(to), () => access(step ?? 1), n => n)
+  result
+}
+
+views = components(repeat, mapRange, indexRange)
+export IndexRange = views.IndexRange
+export Range = views.Range
+export Repeat = views.Repeat

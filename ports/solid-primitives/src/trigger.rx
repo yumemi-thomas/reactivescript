@@ -1,0 +1,13 @@
+import { Cache, cache, pair } from "./trigger-platform.js"
+
+export type Trigger = [track: VoidFunction, dirty: VoidFunction]
+export TriggerCache = Cache
+fn settings() => { equals: false, ownedWrite: true }
+export fn createTrigger() {
+  trigger = pair(settings())
+  trigger
+}
+export fn createTriggerCache<T>(mapConstructor?: WeakMapConstructor | MapConstructor) {
+  triggers = cache<T>(mapConstructor, settings())
+  triggers
+}

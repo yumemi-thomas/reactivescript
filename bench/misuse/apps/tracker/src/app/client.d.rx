@@ -1,0 +1,2 @@
+// a new Query client of the given class (each call answers another)
+export fn makeClient<C>(QueryClient: new (config: any) => C): C instantiates

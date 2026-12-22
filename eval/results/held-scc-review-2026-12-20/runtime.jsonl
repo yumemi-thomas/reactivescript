@@ -1,0 +1,4 @@
+{"test":"cleanup","safe":false,"after":["EFFECT_WRITES_OWN_SOURCE"],"frames":["0","0","1","2","3","4","5"],"final":[5,0]}
+{"test":"lifetime","safe":false,"after":["REGION_ESCAPE"],"frames":["send","send","send","",""],"alive":false,"held":"function","final":[1,0]}
+{"test":"cleanup","safe":true,"after":[],"frames":["0","0","1","1"],"final":[1,1]}
+{"test":"lifetime","safe":true,"after":[],"frames":["send","send","send","",""],"alive":false,"held":"function","final":[0,1]}

@@ -1,0 +1,19 @@
+import { instantiate } from "./instantiate.js"
+import { makeEventListener } from "./event-listener"
+import { access } from "./utils"
+import { connect } from "./bounds-platform.js"
+
+export type Bounds = import("./contracts/bounds/index.js").Bounds
+export type NullableBounds = import("./contracts/bounds/index.js").NullableBounds
+export type UpdateGuard = import("./contracts/bounds/index.js").UpdateGuard
+export type Options = import("./contracts/bounds/index.js").Options
+
+fn bounds(rect: any): any => { top: rect?.top ?? null, left: rect?.left ?? null, bottom: rect?.bottom ?? null, right: rect?.right ?? null, width: rect?.width ?? null, height: rect?.height ?? null }
+bindings = connect(peek({ makeEventListener, access, bounds }))
+export getElementBounds = bindings.getElementBounds
+
+type CreateElementBoundsFn = typeof import("./contracts/bounds/index.js").createElementBounds
+export fn createElementBounds(...args: Parameters<CreateElementBoundsFn>) {
+  result = instantiate<CreateElementBoundsFn>(peek(bindings.createElementBounds), args)
+  result
+}

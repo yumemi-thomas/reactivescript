@@ -1,0 +1,31 @@
+// The edits of checklist items, done to a checklist and to its card's count
+import { isItemOp } from "./ops.rx"
+import type { Item } from "./api"
+import type { ItemRow, Op, Pair, Row, View } from "./ops.rx"
+
+fn itemApplied(rows: ItemRow[], op: Op): ItemRow[] {
+  twin = op.known == null || op.newId != null ? -1 : rows.findIndex(r => r.id != null && r.text === op.text && !op.known?.includes(r.id))
+  op.kind === "toggle" ? rows.map(r => r.id === op.item ? { ...r, done: op.done } : r)
+    : op.newId == null ? [...rows.filter((r, i) => i !== twin), { rid: op.key, id: null, text: op.text, done: false }]
+    : rows.some(r => r.id === op.newId) ? rows
+    : [...rows, { rid: `i${op.newId}`, id: op.newId, text: op.text, done: false }]
+}
+export fn itemsWith(items: Item[], ops: Op[], card: number): ItemRow[] =>
+  ops.filter(op => isItemOp(op) && op.card === card)
+    .reduce((rows: ItemRow[], op: Op) => itemApplied(rows, op), items.map(i => ({ rid: `i${i.id}`, id: i.id, text: i.text, done: i.done })))
+
+fn counted(row: Row, pairs: Pair[], ops: Op[]): Row {
+  pair = pairs.find(p => p.card === row.id)
+  items = pair == null ? [] : itemsWith(pair.items, ops, pair.card)
+  pair == null ? row : {
+    ...row,
+    done: row.done + items.filter(i => i.done).length - pair.items.filter(i => i.done).length,
+    total: row.total + items.length - pair.items.length,
+  }
+}
+
+export fn countedView(v: View, pairs: Pair[], ops: Op[]): View => ({
+  todo: v.todo == null ? null : v.todo.map(r => counted(r, pairs, ops)),
+  doing: v.doing == null ? null : v.doing.map(r => counted(r, pairs, ops)),
+  done: v.done == null ? null : v.done.map(r => counted(r, pairs, ops)),
+})

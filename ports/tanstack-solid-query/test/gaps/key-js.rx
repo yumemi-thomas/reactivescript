@@ -1,0 +1,9 @@
+// G3, control: the same component against a JS row with `key`/`keyed`.
+import { useJsQuery, fetchIt } from "./api.js"
+component B(props: { id: number }) {
+  q = useJsQuery({ queryKey: ["b"], queryFn: () => fetchIt(props.id) })
+  <p>{q.data}</p>
+}
+export default component App() {
+  {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <B id={1} /> }} }}
+}

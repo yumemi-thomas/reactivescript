@@ -1,0 +1,17 @@
+ 0:10  up 1 day, 16:40, 4 users, load averages: 21.52 41.34 28.53
+nested closures 61          249ms analyze EFFECT_WRITES_OWN_SOURCE | lib analyze accepted | check EFFECT_WRITES_OWN_SOURCE
+nested closures 62            4ms analyze NESTING_TOO_DEEP | lib analyze accepted | check NESTING_TOO_DEEP
+returned closures 83       2548ms analyze EFFECT_WRITES_OWN_SOURCE | lib analyze accepted | check EFFECT_WRITES_OWN_SOURCE
+nested arrays 125             8ms analyze accepted | lib analyze accepted | check accepted
+nested ifs 124                7ms analyze EFFECT_WRITES_OWN_SOURCE | lib analyze accepted | check EFFECT_WRITES_OWN_SOURCE
+parentheses 5000              1ms analyze NESTING_TOO_DEEP | lib analyze accepted | check NESTING_TOO_DEEP
+nested markup 255             9ms analyze accepted | lib analyze accepted | check accepted
+fn chain 128               1123ms analyze EFFECT_WRITES_OWN_SOURCE | lib analyze accepted | check EFFECT_WRITES_OWN_SOURCE
+fn chain 129                 11ms analyze ANALYSIS_TOO_DEEP | lib analyze ANALYSIS_TOO_DEEP | check ANALYSIS_TOO_DEEP
+fn chain 1000                56ms analyze ANALYSIS_TOO_DEEP | lib analyze ANALYSIS_TOO_DEEP | check ANALYSIS_TOO_DEEP
+fn chain 3000               157ms analyze ANALYSIS_TOO_DEEP | lib analyze ANALYSIS_TOO_DEEP | check ANALYSIS_TOO_DEEP
+fn chain 10000              535ms analyze ANALYSIS_TOO_DEEP | lib analyze ANALYSIS_TOO_DEEP | check ANALYSIS_TOO_DEEP
+closure chain 84           2311ms analyze EFFECT_WRITES_OWN_SOURCE | lib analyze accepted | check EFFECT_WRITES_OWN_SOURCE
+closure chain 85           1884ms analyze ANALYSIS_TOO_DEEP | lib analyze accepted | check ANALYSIS_TOO_DEEP
+closure chain 1000         2198ms analyze ANALYSIS_TOO_DEEP | lib analyze accepted | check ANALYSIS_TOO_DEEP
+ 0:10  up 1 day, 16:40, 4 users, load averages: 19.14 40.18 28.26

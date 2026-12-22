@@ -1,0 +1,55 @@
+// Adapted from packages/solid/src/otp-input.tsx.
+import type { Native } from "./part.rx"
+import { otpInput, makeOTPInputController } from "./core.js"
+import { Owner, User, childrenView, fallbackProps } from "./host.js"
+import { splitNames, startingText } from "./text-host.js"
+import type { OTPInputProps, OTPInputSlotProps, OTPInputGroupProps } from "./parts.js"
+import { nearestField, ControlText } from "./field.rx"
+import { WithInput } from "./with-input.rx"
+import { usePrimitive, usePart, Block } from "./part.rx"
+
+context root: Owner
+
+export fn createOTPInputController() {
+  controller = makeOTPInputController()
+  controller
+}
+
+export component OTPInput(props: Native<OTPInputProps>) {
+  {
+    value, defaultValue, onValueChange, onValueCommit, maxLength, pattern,
+    inputMode, textAlign, autoComplete, disabled, readOnly, required,
+    name, form, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  owner = usePrimitive(otpInput, {
+    value, defaultValue, onValueChange, onValueCommit, maxLength, pattern,
+    inputMode, textAlign, autoComplete, disabled: disabled || field?.disabled, readOnly,
+    required, name: name ?? field?.name, form, controller, debug
+  })
+  named = splitNames(peek rest, true)
+  item = usePart(owner, "root", {}, named.root)
+  input = usePart(owner, "control", {}, named.input)
+  initial = startingText(peek input, true)
+  provide root = owner
+  <WithInput slot={item} content={props.children}>
+    <ControlText field={field} slot={initial} />
+  </WithInput>
+}
+
+export component OTPInputGroup(props: Native<OTPInputGroupProps>) {
+  item = usePart(use root, "group", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component OTPInputSlot(props: Native<OTPInputSlotProps>) {
+  { index, ...rest } = props
+  user = fallbackProps(rest, (state: User) => state.char)
+  item = usePart(use root, "slot", { index, id: "" + index }, user)
+  <Block slot={item} children={childrenView(user.children, item.state)} />
+}
+
+export component OTPInputSeparator(props: Native<OTPInputGroupProps>) {
+  item = usePart(use root, "separator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}

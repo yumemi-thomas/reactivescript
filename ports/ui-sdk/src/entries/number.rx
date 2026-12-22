@@ -1,0 +1,29 @@
+// The Solid adapter delegates this whole subpath to Core.
+import {
+  sdkClamp, sdkDecimalsOf, sdkFormatNumber, sdkFormatNumberRange, sdkFormatNumberToParts,
+  sdkFractionOf, sdkIsPartialNumber, sdkMaxOnGrid, sdkNumberFormatter, sdkParseNumber, sdkRoundTo,
+  sdkScrubTo, sdkStepBy, sdkStepFromKey, sdkStepValue, sdkValueAt, sdkWrap
+} from "../utilities.js"
+
+export clamp = sdkClamp
+export decimalsOf = sdkDecimalsOf
+export formatNumber = sdkFormatNumber
+export formatNumberRange = sdkFormatNumberRange
+export formatNumberToParts = sdkFormatNumberToParts
+export fractionOf = sdkFractionOf
+export isPartialNumber = sdkIsPartialNumber
+export maxOnGrid = sdkMaxOnGrid
+export numberFormatter = sdkNumberFormatter
+export parseNumber = sdkParseNumber
+export roundTo = sdkRoundTo
+export scrubTo = sdkScrubTo
+export stepBy = sdkStepBy
+export stepFromKey = sdkStepFromKey
+export stepValue = sdkStepValue
+export valueAt = sdkValueAt
+export wrap = sdkWrap
+
+export type {
+  NumberFormat, NumberKeyOptions, NumberMove, NumberRange, NumberScale, NumberScrub, NumberSnap,
+  StepRange
+} from "@ui-sdk/core/number"

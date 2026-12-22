@@ -1,0 +1,2 @@
+export pure fn connect(bindings: object): object instantiates
+export pure fn startCreateMachine<F extends (...args: any[]) => { to: (...args: any[]) => void }>(factory: F, args: Parameters<F>): { to: (...args: any[]) => void } instantiates

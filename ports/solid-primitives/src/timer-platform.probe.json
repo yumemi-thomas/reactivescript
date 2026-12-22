@@ -1,0 +1,4 @@
+{
+  "derived": {"accessor": true},
+  "clock": {"instantiates": true}
+}

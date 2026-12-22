@@ -1,0 +1,44 @@
+import { handler } from "../handler.js"
+import { endpoint, keys } from "./worker-platform.js"
+
+export type SSEWorkerMessage = import("../contracts/sse/worker.js").SSEWorkerMessage
+export type SSEWorkerTarget = import("../contracts/sse/worker.js").SSEWorkerTarget
+type SSEOptions = import("../contracts/sse/index.js").SSEOptions
+type SSESourceFn = import("../contracts/sse/index.js").SSESourceFn
+type Connection = ReturnType<SSESourceFn>
+
+export fn makeSSEWorker(target: SSEWorkerTarget) {
+  connect: SSESourceFn = handler((url: string, options: SSEOptions) => {
+    let port = endpoint()
+    let id = port.id
+    let receive = (event: MessageEvent<SSEWorkerMessage>) => {
+      let msg = event.data
+      if (msg.id !== id) return
+      if (msg.type === "open") {
+        port.state(1)
+        let opened = port.emit("open")
+        options.onOpen?.(opened)
+      } else if (msg.type === "message") {
+        let message = port.emit(msg.eventType, msg.data)
+        if (msg.eventType === "message") options.onMessage?.(message)
+        else options.events?.[msg.eventType]?.(message)
+      } else if (msg.type === "error") {
+        port.state(msg.readyState)
+        let failed = port.emit("error")
+        options.onError?.(failed)
+      }
+    }
+    let close = () => {
+      port.state(2)
+      target.postMessage({ type: "disconnect", id })
+      target.removeEventListener("message", receive)
+    }
+    port.bind(close)
+    target.addEventListener("message", receive)
+    target.postMessage({ type: "connect", id, url, withCredentials: options.withCredentials,
+      events: options.events ? keys(options.events) : undefined })
+    let pair: Connection = [port.handle, close]
+    return pair
+  })
+  connect
+}

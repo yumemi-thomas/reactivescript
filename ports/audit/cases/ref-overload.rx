@@ -1,0 +1,2 @@
+export fn read(value: number): number
+export fn read(ref value: number): number => value

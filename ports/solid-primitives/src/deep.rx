@@ -1,0 +1,19 @@
+import { instantiate } from "./instantiate.js"
+import { createLazyMemo } from "./memo"
+import { connect } from "./deep-platform.js"
+
+export type AllNestedObjects<T> = import("./contracts/deep/index.js").AllNestedObjects<T>
+export type NestedUpdate<T> = import("./contracts/deep/index.js").NestedUpdate<T>
+export type Static<T = unknown> = import("./contracts/deep/index.js").Static<T>
+
+fn recordValue(value: any): boolean => value !== null && typeof (value) === "object"
+bindings = connect(peek({ createLazyMemo, recordValue }))
+export deepTrack = bindings.deepTrack
+export trackDeep = bindings.trackDeep
+export trackStore = bindings.trackStore
+
+type CaptureStoreUpdatesFn<T extends Static> = typeof import("./contracts/deep/index.js").captureStoreUpdates<T>
+export fn captureStoreUpdates<T extends Static>(...args: Parameters<CaptureStoreUpdatesFn<T>>) {
+  result = instantiate<CaptureStoreUpdatesFn<T>>(peek(bindings.captureStoreUpdates), args)
+  result
+}

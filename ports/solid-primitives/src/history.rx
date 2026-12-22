@@ -1,0 +1,39 @@
+import { timeline, clientCommand } from "./history-platform.js"
+
+export type UndoHistoryOptions = { limit?: number }
+export type UndoHistoryReturn = {
+  canUndo: () => boolean
+  canRedo: () => boolean
+  undo: VoidFunction
+  redo: VoidFunction
+}
+type Capture = () => VoidFunction | false | undefined | null | void
+type Snapshot = (VoidFunction | undefined)[]
+type History = { index: number; entries: Snapshot[] }
+
+fn empty(): History => { index: -1, entries: [] }
+fn first(index: number, limit: number): number => index < limit ? 0 : index + 1 - limit
+fn append(state: History, next: Snapshot, limit: number): History =>
+  next.every(slot => slot === undefined) ? state : {
+    entries: [...state.entries.slice(first(state.index, limit), state.index + 1), next],
+    index: state.index < limit ? state.index + 1 : limit
+  }
+fn available(state: History, delta: number): boolean =>
+  state.index + delta >= 0 && state.index + delta < state.entries.length
+
+// A paused source keeps its slot. Restoring across a pause or an unchanged
+// value must not run that source's callback.
+fn changes(next: Snapshot, prev: Snapshot): Snapshot =>
+  next.filter((setter, i) => !!setter && !!prev[i] && setter !== prev[i])
+type Move = { index: number; calls: Snapshot }
+fn jump(state: History, delta: number): Move =>
+  available(state, delta) ?
+    { index: state.index + delta, calls: changes(state.entries[state.index + delta], state.entries[state.index]) } :
+    { index: state.index, calls: [] }
+
+export fn createUndoHistory(inputs: Capture | Capture[], options?: UndoHistoryOptions) {
+  track = timeline(inputs, empty(), (s, next) => append(s, next, options?.limit ?? 100), jump)
+  action undo() { track.go(-1) }
+  action redo() { track.go(1) }
+  { canUndo: () => available(track.read(), -1), canRedo: () => available(track.read(), 1), undo: clientCommand(undo), redo: clientCommand(redo) }
+}

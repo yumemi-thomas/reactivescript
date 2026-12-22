@@ -1,0 +1,159 @@
+# side=after rxc=5254a352a043 web.js=7846de8d87f5
+
+## doIt drops its answer
+   row: export action doIt(run)
+   a failing action                     source UNCAUGHT_ACTION_FAILURE        installed UNCAUGHT_ACTION_FAILURE        re-exported UNCAUGHT_ACTION_FAILURE        through twice UNCAUGHT_ACTION_FAILURE
+   an action that starts a release      source DISPOSER_DROPPED               installed DISPOSER_DROPPED               re-exported DISPOSER_DROPPED               through twice DISPOSER_DROPPED
+   an action that writes                source ok                             installed ok                             re-exported ok                             through twice ok
+
+## doIt catches it
+   row: export action doIt(run) awaits accepts(["0"])
+   a failing action                     source UNCAUGHT_ACTION_FAILURE        installed UNCAUGHT_ACTION_FAILURE        re-exported UNCAUGHT_ACTION_FAILURE        through twice UNCAUGHT_ACTION_FAILURE
+   an action that starts a release      source DISPOSER_DROPPED               installed DISPOSER_DROPPED               re-exported DISPOSER_DROPPED               through twice DISPOSER_DROPPED
+   an action that writes                source ok                             installed ok                             re-exported ok                             through twice ok
+
+## doIt after an await
+   row: export action doIt(run) awaits accepts(["0"])
+   a failing action                     source UNCAUGHT_ACTION_FAILURE        installed UNCAUGHT_ACTION_FAILURE        re-exported UNCAUGHT_ACTION_FAILURE        through twice UNCAUGHT_ACTION_FAILURE
+   an action that starts a release      source DISPOSER_DROPPED               installed DISPOSER_DROPPED               re-exported DISPOSER_DROPPED               through twice DISPOSER_DROPPED
+   an action that writes                source ok                             installed ok                             re-exported ok                             through twice ok
+
+## doIt never
+   row: export action doIt(run) awaits
+   a failing action                     source UNCAUGHT_ACTION_FAILURE        installed UNCAUGHT_ACTION_FAILURE        re-exported UNCAUGHT_ACTION_FAILURE        through twice UNCAUGHT_ACTION_FAILURE
+   an action that starts a release      source DISPOSER_DROPPED               installed DISPOSER_DROPPED               re-exported DISPOSER_DROPPED               through twice DISPOSER_DROPPED
+   an action that writes                source ok                             installed ok                             re-exported ok                             through twice ok
+
+## doIt: bar built against one way, leaf rebuilt with another
+   drops its answer         -> catches it               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   drops its answer         -> catches it               row changed  STALE_PACKAGE(doIt)
+   drops its answer         -> after an await           rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   drops its answer         -> after an await           row changed  STALE_PACKAGE(doIt)
+   drops its answer         -> never                    rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   drops its answer         -> never                    row changed  STALE_PACKAGE(doIt)
+   catches it               -> drops its answer         rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   catches it               -> drops its answer         row changed  STALE_PACKAGE(doIt)
+   catches it               -> after an await           rebuilt: bar's build same; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   catches it               -> after an await           row same     UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   catches it               -> never                    rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   catches it               -> never                    row changed  STALE_PACKAGE(doIt)
+   after an await           -> drops its answer         rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   after an await           -> drops its answer         row changed  STALE_PACKAGE(doIt)
+   after an await           -> catches it               rebuilt: bar's build same; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   after an await           -> catches it               row same     UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   after an await           -> never                    rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   after an await           -> never                    row changed  STALE_PACKAGE(doIt)
+   never                    -> drops its answer         rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   never                    -> drops its answer         row changed  STALE_PACKAGE(doIt)
+   never                    -> catches it               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   never                    -> catches it               row changed  STALE_PACKAGE(doIt)
+   never                    -> after an await           rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app UNCAUGHT_ACTION_FAILURE ; DISPOSER_DROPPED ; ok
+   never                    -> after an await           row changed  STALE_PACKAGE(doIt)
+
+## Row from a handler
+   row: export component Row(props: {}) shape(roots p; closes-p) drops(["onPick"])
+   an action that writes                source ok                             installed ok                             re-exported ok                             through Twice ok
+   a closure that writes                source ok                             installed ok                             re-exported ok                             through Twice ok
+   an action that starts a release      source DISPOSER_DROPPED               installed DISPOSER_DROPPED               re-exported DISPOSER_DROPPED               through Twice DISPOSER_DROPPED
+   an action that fails                 source UNCAUGHT_ACTION_FAILURE        installed UNCAUGHT_ACTION_FAILURE        re-exported UNCAUGHT_ACTION_FAILURE        through Twice UNCAUGHT_ACTION_FAILURE
+   a closure that reads                 source ok                             installed ok                             re-exported ok                             through Twice ok
+
+## Row while it renders
+   row: export component Row(props: { onPick }) shape(roots p; closes-p) calls([[["","onPick"]],[]])
+   an action that writes                source ACTION_CALLED_IN_OWNED_SCOPE   installed ACTION_CALLED_IN_OWNED_SCOPE   re-exported ACTION_CALLED_IN_OWNED_SCOPE   through Twice ACTION_CALLED_IN_OWNED_SCOPE
+   a closure that writes                source ACTION_CALLED_IN_OWNED_SCOPE   installed ACTION_CALLED_IN_OWNED_SCOPE   re-exported ACTION_CALLED_IN_OWNED_SCOPE   through Twice ACTION_CALLED_IN_OWNED_SCOPE
+   an action that starts a release      source ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED installed ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED re-exported ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED through Twice ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED
+   an action that fails                 source ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE installed ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE re-exported ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE through Twice ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE
+   a closure that reads                 source ok                             installed ok                             re-exported ok                             through Twice ok
+
+## Row in an effect
+   row: export component Row(props: {}) shape(roots p; closes-p) drops(["onPick"])
+   an action that writes                source ok                             installed ok                             re-exported ok                             through Twice ok
+   a closure that writes                source ok                             installed ok                             re-exported ok                             through Twice ok
+   an action that starts a release      source DISPOSER_DROPPED               installed DISPOSER_DROPPED               re-exported DISPOSER_DROPPED               through Twice DISPOSER_DROPPED
+   an action that fails                 source UNCAUGHT_ACTION_FAILURE        installed UNCAUGHT_ACTION_FAILURE        re-exported UNCAUGHT_ACTION_FAILURE        through Twice UNCAUGHT_ACTION_FAILURE
+   a closure that reads                 source ok                             installed ok                             re-exported ok                             through Twice ok
+
+## Row never
+   row: export component Row(props: {}) shape(roots p; closes-p)
+   an action that writes                source ok                             installed ok                             re-exported ok                             through Twice ok
+   a closure that writes                source ok                             installed ok                             re-exported ok                             through Twice ok
+   an action that starts a release      source DISPOSER_DROPPED               installed DISPOSER_DROPPED               re-exported DISPOSER_DROPPED               through Twice DISPOSER_DROPPED
+   an action that fails                 source UNCAUGHT_ACTION_FAILURE        installed UNCAUGHT_ACTION_FAILURE        re-exported UNCAUGHT_ACTION_FAILURE        through Twice UNCAUGHT_ACTION_FAILURE
+   a closure that reads                 source ok                             installed ok                             re-exported ok                             through Twice ok
+
+## Row: bar built against one way, leaf rebuilt with another
+   from a handler           -> while it renders         rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ACTION_CALLED_IN_OWNED_SCOPE ; ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED ; ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE ; ok
+   from a handler           -> while it renders         row changed  STALE_PACKAGE(Row)
+   from a handler           -> in an effect             rebuilt: bar's build same; app ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   from a handler           -> in an effect             row same     ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   from a handler           -> never                    rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   from a handler           -> never                    row changed  STALE_PACKAGE(Row)
+   while it renders         -> from a handler           rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   while it renders         -> from a handler           row changed  STALE_PACKAGE(Row)
+   while it renders         -> in an effect             rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   while it renders         -> in an effect             row changed  STALE_PACKAGE(Row)
+   while it renders         -> never                    rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   while it renders         -> never                    row changed  STALE_PACKAGE(Row)
+   in an effect             -> from a handler           rebuilt: bar's build same; app ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   in an effect             -> from a handler           row same     ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   in an effect             -> while it renders         rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ACTION_CALLED_IN_OWNED_SCOPE ; ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED ; ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE ; ok
+   in an effect             -> while it renders         row changed  STALE_PACKAGE(Row)
+   in an effect             -> never                    rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   in an effect             -> never                    row changed  STALE_PACKAGE(Row)
+   never                    -> from a handler           rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   never                    -> from a handler           row changed  STALE_PACKAGE(Row)
+   never                    -> while it renders         rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ACTION_CALLED_IN_OWNED_SCOPE ; ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED ; ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE ; ok
+   never                    -> while it renders         row changed  STALE_PACKAGE(Row)
+   never                    -> in an effect             rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; DISPOSER_DROPPED ; UNCAUGHT_ACTION_FAILURE
+   never                    -> in an effect             row changed  STALE_PACKAGE(Row)
+
+## defer at once, handler
+   row: export pure fn defer(cb: handler (x: Event) => void) rejects(Error) instantiates value({"effect":"action","owned":true})
+   reads currentTarget later            source ok                             installed ok                             re-exported ok                             through twice ok
+   a closure that reads currentTarget   source EXPIRED_EVENT_FIELD            installed EXPIRED_EVENT_FIELD            re-exported EXPIRED_EVENT_FIELD            through twice EXPIRED_EVENT_FIELD
+   reads type                           source ok                             installed ok                             re-exported ok                             through twice ok
+
+## defer after an await, handler
+   row: export pure fn defer(cb: handler (x: Event) => void) rejects(Error) instantiates value({"effect":"action","awaits":true,"owned":true})
+   reads currentTarget later            source ok                             installed ok                             re-exported ok                             through twice ok
+   a closure that reads currentTarget   source EXPIRED_EVENT_FIELD            installed EXPIRED_EVENT_FIELD            re-exported EXPIRED_EVENT_FIELD            through twice EXPIRED_EVENT_FIELD
+   reads type                           source ok                             installed ok                             re-exported ok                             through twice ok
+
+## defer after an await
+   row: export pure fn defer(cb: (x: Event) => void) rejects(Error) instantiates value({"effect":"action","awaits":true,"owned":true})
+   reads currentTarget later            source ok                             installed ok                             re-exported ok                             through twice ok
+   a closure that reads currentTarget   source REACTIVE_WRITE_IN_OWNED_SCOPE  installed REACTIVE_WRITE_IN_OWNED_SCOPE  re-exported REACTIVE_WRITE_IN_OWNED_SCOPE  through twice EXPIRED_EVENT_FIELD
+   reads type                           source REACTIVE_WRITE_IN_OWNED_SCOPE  installed REACTIVE_WRITE_IN_OWNED_SCOPE  re-exported REACTIVE_WRITE_IN_OWNED_SCOPE  through twice ok
+
+## defer at once
+   row: export pure fn defer(cb: (x: Event) => void) rejects(Error) instantiates value({"effect":"action","owned":true})
+   reads currentTarget later            source ok                             installed ok                             re-exported ok                             through twice ok
+   a closure that reads currentTarget   source REACTIVE_WRITE_IN_OWNED_SCOPE  installed REACTIVE_WRITE_IN_OWNED_SCOPE  re-exported REACTIVE_WRITE_IN_OWNED_SCOPE  through twice EXPIRED_EVENT_FIELD
+   reads type                           source REACTIVE_WRITE_IN_OWNED_SCOPE  installed REACTIVE_WRITE_IN_OWNED_SCOPE  re-exported REACTIVE_WRITE_IN_OWNED_SCOPE  through twice ok
+
+## defer: bar built against one way, leaf rebuilt with another
+   at once, handler         -> after an await, handler  rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   at once, handler         -> after an await, handler  row changed  STALE_PACKAGE(defer)
+   at once, handler         -> after an await           rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   at once, handler         -> after an await           row changed  STALE_PACKAGE(defer)
+   at once, handler         -> at once                  rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   at once, handler         -> at once                  row changed  STALE_PACKAGE(defer)
+   after an await, handler  -> at once, handler         rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   after an await, handler  -> at once, handler         row changed  STALE_PACKAGE(defer)
+   after an await, handler  -> after an await           rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   after an await, handler  -> after an await           row changed  STALE_PACKAGE(defer)
+   after an await, handler  -> at once                  rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   after an await, handler  -> at once                  row changed  STALE_PACKAGE(defer)
+   after an await           -> at once, handler         rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   after an await           -> at once, handler         row changed  STALE_PACKAGE(defer)
+   after an await           -> after an await, handler  rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   after an await           -> after an await, handler  row changed  STALE_PACKAGE(defer)
+   after an await           -> at once                  rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   after an await           -> at once                  row changed  STALE_PACKAGE(defer)
+   at once                  -> at once, handler         rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   at once                  -> at once, handler         row changed  STALE_PACKAGE(defer)
+   at once                  -> after an await, handler  rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   at once                  -> after an await, handler  row changed  STALE_PACKAGE(defer)
+   at once                  -> after an await           rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; app ok ; EXPIRED_EVENT_FIELD
+   at once                  -> after an await           row changed  STALE_PACKAGE(defer)

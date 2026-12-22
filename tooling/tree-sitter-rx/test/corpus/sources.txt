@@ -1,0 +1,647 @@
+========================================
+Generic components and an action's rejects
+========================================
+
+export component Listbox<T, G = never>(props: ListboxProps<T, G>) {
+  source saved := ""
+  action submit(output: T) rejects(Error | Conflict) {
+    await save(output)
+    saved := "ok"
+  }
+  <p>{saved}</p>
+}
+
+---
+
+(program
+  (export_statement
+    (component_declaration
+      (identifier)
+      (type_parameters
+        (type_parameter
+          (type_identifier))
+        (type_parameter
+          (type_identifier)
+          (default_type
+            (predefined_type))))
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (generic_type
+              (type_identifier)
+              (type_arguments
+                (type_identifier)
+                (type_identifier))))))
+      (view_block
+        (source_declaration
+          (identifier)
+          (string))
+        (action_declaration
+          (identifier)
+          (formal_parameters
+            (required_parameter
+              (identifier)
+              (type_annotation
+                (type_identifier))))
+          (rejects_clause
+            (type_identifier)
+            (type_identifier))
+          (statement_block
+            (expression_statement
+              (await_expression
+                (call_expression
+                  (identifier)
+                  (arguments
+                    (identifier)))))
+            (write_statement
+              (identifier)
+              (string
+                (string_fragment)))))
+        (jsx_element
+          (jsx_opening_element
+            (identifier))
+          (jsx_expression
+            (identifier))
+          (jsx_closing_element
+            (identifier)))))))
+
+========================================
+A row list, and a fn body's value after return
+========================================
+
+fn counter(start: number) {
+  source n := start
+  return { get: () => n }
+}
+export default component App() {
+  source ids := [1, 2]
+  rows = for id in ids {
+    c = counter(id)
+    c
+  }
+  <p>{rows.length}</p>
+}
+
+---
+
+(program
+  (fn_declaration
+    (identifier)
+    (formal_parameters
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (predefined_type))))
+    (fn_body
+      (source_declaration
+        (identifier)
+        (identifier))
+      (object
+        (pair
+          (property_identifier)
+          (arrow_function
+            (formal_parameters)
+            (identifier))))))
+  (export_statement
+    (component_declaration
+      (identifier)
+      (formal_parameters)
+      (view_block
+        (source_declaration
+          (identifier)
+          (array
+            (number)
+            (number)))
+        (equation
+          (identifier)
+          (row_list
+            (identifier)
+            (identifier)
+            (row_body
+              (equation
+                (identifier)
+                (call_expression
+                  (identifier)
+                  (arguments
+                    (identifier))))
+              (identifier))))
+        (jsx_element
+          (jsx_opening_element
+            (identifier))
+          (jsx_expression
+            (member_expression
+              (identifier)
+              (property_identifier)))
+          (jsx_closing_element
+            (identifier)))))))
+
+========================================
+The words put before a type are names where a name stands
+========================================
+
+export fn makeTimer(run: handler VoidFunction, schedule: handler Scheduler<T>): VoidFunction => run
+type On = (handler: Handler, key?: string, tracked: boolean) => void
+type Props = [type: string, handler: (event: any) => void, options?: Options]
+type Keys = { [key: string]: number }
+fn pick(xs: string[], key: string) {
+  setup = (key === "a")
+  cleanup = xs.filter(key => key !== "b")
+  io = key => key
+  { setup }
+}
+
+---
+
+(program
+  (export_statement
+    (fn_declaration
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (callback_type
+              (type_identifier))))
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (callback_type
+              (generic_type
+                (type_identifier)
+                (type_arguments
+                  (type_identifier)))))))
+      (type_annotation
+        (type_identifier))
+      (identifier)))
+  (type_alias_declaration
+    (type_identifier)
+    (function_type
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (type_identifier)))
+        (optional_parameter
+          (identifier)
+          (type_annotation
+            (predefined_type)))
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (predefined_type))))
+      (predefined_type)))
+  (type_alias_declaration
+    (type_identifier)
+    (tuple_type
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (predefined_type)))
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (function_type
+            (formal_parameters
+              (required_parameter
+                (identifier)
+                (type_annotation
+                  (predefined_type))))
+            (predefined_type))))
+      (optional_parameter
+        (identifier)
+        (type_annotation
+          (type_identifier)))))
+  (type_alias_declaration
+    (type_identifier)
+    (object_type
+      (index_signature
+        (identifier)
+        (predefined_type)
+        (type_annotation
+          (predefined_type)))))
+  (fn_declaration
+    (identifier)
+    (formal_parameters
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (array_type
+            (predefined_type))))
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (predefined_type))))
+    (fn_body
+      (equation
+        (identifier)
+        (parenthesized_expression
+          (binary_expression
+            (identifier)
+            (string
+              (string_fragment)))))
+      (equation
+        (identifier)
+        (call_expression
+          (member_expression
+            (identifier)
+            (property_identifier))
+          (arguments
+            (arrow_function
+              (identifier)
+              (binary_expression
+                (identifier)
+                (string
+                  (string_fragment)))))))
+      (equation
+        (identifier)
+        (arrow_function
+          (identifier)
+          (identifier)))
+      (object
+        (shorthand_property_identifier)))))
+
+========================================
+Variance annotations and a type predicate
+========================================
+
+type Location<in out TRoute, out TPath> = { route: TRoute; path: TPath }
+export fn isObject(value: any): value is Record<string, unknown> => value !== null
+
+---
+
+(program
+  (type_alias_declaration
+    (type_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier))
+      (type_parameter
+        (type_identifier)))
+    (object_type
+      (property_signature
+        (property_identifier)
+        (type_annotation
+          (type_identifier)))
+      (property_signature
+        (property_identifier)
+        (type_annotation
+          (type_identifier)))))
+  (export_statement
+    (fn_declaration
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (predefined_type))))
+      (type_predicate_annotation
+        (type_predicate
+          (identifier)
+          (generic_type
+            (type_identifier)
+            (type_arguments
+              (predefined_type)
+              (predefined_type)))))
+      (binary_expression
+        (identifier)
+        (null)))))
+
+========================================
+Import types wherever a type stands
+========================================
+
+export pure fn branch<T>(owners: (import("solid-js").Owner | null)[]): T instantiates
+export pure fn managed<T>(pair: [...import("solid-js").Signal<T>, VoidFunction]): { current: ref T }
+export pure fn provide(value: import("./a.js").Context): import("./b.js").Return["Provider"]
+export type PartProps<Tag extends keyof import("@solidjs/web").JSX.IntrinsicElements> = import("./p.js").PartProps<Tag>
+
+---
+
+(program
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (type_parameters
+        (type_parameter
+          (type_identifier)))
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (array_type
+              (parenthesized_type
+                (union_type
+                  (import_type
+                    (import)
+                    (string
+                      (string_fragment))
+                    (type_identifier))
+                  (literal_type
+                    (null))))))))
+      (type_annotation
+        (type_identifier))
+      (row_word)))
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (type_parameters
+        (type_parameter
+          (type_identifier)))
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (tuple_type
+              (rest_type
+                (import_type
+                  (import)
+                  (string
+                    (string_fragment))
+                  (type_identifier)
+                  (type_arguments
+                    (type_identifier))))
+              (type_identifier)))))
+      (type_annotation
+        (object_type
+          (property_signature
+            (property_identifier)
+            (type_annotation
+              (ref_type
+                (ref_modifier)
+                (type_identifier))))))))
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (import_type
+              (import)
+              (string
+                (string_fragment))
+              (type_identifier)))))
+      (type_annotation
+        (lookup_type
+          (import_type
+            (import)
+            (string
+              (string_fragment))
+            (type_identifier))
+          (literal_type
+            (string
+              (string_fragment)))))))
+  (export_statement
+    (type_alias_declaration
+      (type_identifier)
+      (type_parameters
+        (type_parameter
+          (type_identifier)
+          (constraint
+            (index_type_query
+              (import_type
+                (import)
+                (string
+                  (string_fragment))
+                (type_identifier)
+                (type_identifier))))))
+      (import_type
+        (import)
+        (string
+          (string_fragment))
+        (type_identifier)
+        (type_arguments
+          (type_identifier))))))
+
+========================================
+Declaration file rows: io and setup types, uses unless, controls, content shape
+========================================
+
+export pure fn useThing(): { run: io (...args: any[]) => Promise<unknown> } instantiates
+export pure fn pool<A, T>(make: (arg: () => A) => T): setup (arg: A) => T instantiates
+export pure fn useLink(queryClient?: any, opts?: { router?: any }): any uses(client unless queryClient, router unless opts.router)
+export fn frame(fn: handler () => void, ...): number
+export component Select(props: { value?: any; onChange?: handler (v: any) => void }) provides(select) controls(value by onChange default defaultValue, open by onOpenChange)
+export component Panel(props: { title: string }) shape(roots section; children-at section)
+
+---
+
+(program
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (formal_parameters)
+      (type_annotation
+        (object_type
+          (property_signature
+            (property_identifier)
+            (type_annotation
+              (io_type
+                (function_type
+                  (formal_parameters
+                    (required_parameter
+                      (rest_pattern
+                        (identifier))
+                      (type_annotation
+                        (array_type
+                          (predefined_type)))))
+                  (generic_type
+                    (type_identifier)
+                    (type_arguments
+                      (predefined_type)))))))))
+      (row_word)))
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (type_parameters
+        (type_parameter
+          (type_identifier))
+        (type_parameter
+          (type_identifier)))
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (function_type
+              (formal_parameters
+                (required_parameter
+                  (identifier)
+                  (type_annotation
+                    (function_type
+                      (formal_parameters)
+                      (type_identifier)))))
+              (type_identifier)))))
+      (type_annotation
+        (setup_type
+          (function_type
+            (formal_parameters
+              (required_parameter
+                (identifier)
+                (type_annotation
+                  (type_identifier))))
+            (type_identifier))))
+      (row_word)))
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (formal_parameters
+        (optional_parameter
+          (identifier)
+          (type_annotation
+            (predefined_type)))
+        (optional_parameter
+          (identifier)
+          (type_annotation
+            (object_type
+              (property_signature
+                (property_identifier)
+                (type_annotation
+                  (predefined_type)))))))
+      (type_annotation
+        (predefined_type))
+      (uses_clause
+        (context_use
+          (identifier)
+          (identifier))
+        (context_use
+          (identifier)
+          (nested_identifier
+            (identifier)
+            (property_identifier))))))
+  (export_statement
+    (fn_signature
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (callback_type
+              (function_type
+                (formal_parameters)
+                (predefined_type)))))
+        (open_parameters))
+      (type_annotation
+        (predefined_type))))
+  (export_statement
+    (component_signature
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (object_type
+              (property_signature
+                (property_identifier)
+                (type_annotation
+                  (predefined_type)))
+              (property_signature
+                (property_identifier)
+                (type_annotation
+                  (callback_type
+                    (function_type
+                      (formal_parameters
+                        (required_parameter
+                          (identifier)
+                          (type_annotation
+                            (predefined_type))))
+                      (predefined_type)))))))))
+      (provides_clause
+        (identifier))
+      (controls_clause
+        (controlled_prop
+          (property_identifier)
+          (property_identifier)
+          (property_identifier))
+        (controlled_prop
+          (property_identifier)
+          (property_identifier)))))
+  (export_statement
+    (component_signature
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (object_type
+              (property_signature
+                (property_identifier)
+                (type_annotation
+                  (predefined_type)))))))
+      (shape_clause
+        (content_shape
+          (identifier)
+          (identifier))))))
+
+========================================
+A style element with attributes, and server and client imported by name
+========================================
+
+import { limit as limit_, client as client_, server as server_ } from "./names.js"
+component Head(props: { attrs: any; css: string }) {
+  <style {...props.attrs} innerHTML={props.css} />
+}
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (named_imports
+        (import_specifier
+          (identifier)
+          (identifier))
+        (import_specifier
+          (identifier)
+          (identifier))
+        (import_specifier
+          (identifier)
+          (identifier))))
+    (string
+      (string_fragment)))
+  (component_declaration
+    (identifier)
+    (formal_parameters
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (object_type
+            (property_signature
+              (property_identifier)
+              (type_annotation
+                (predefined_type)))
+            (property_signature
+              (property_identifier)
+              (type_annotation
+                (predefined_type)))))))
+    (view_block
+      (jsx_self_closing_element
+        (identifier)
+        (jsx_expression
+          (spread_element
+            (member_expression
+              (identifier)
+              (property_identifier))))
+        (jsx_attribute
+          (property_identifier)
+          (jsx_expression
+            (member_expression
+              (identifier)
+              (property_identifier))))))))
+
+========================================
+A declared component's props are a record type
+:error
+========================================
+
+export component Wardic(props: WardicProps<"div">) uses(wardic)
+
+---
+
+(program)

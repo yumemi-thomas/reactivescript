@@ -1,0 +1,8 @@
+// The Solid adapter delegates this whole subpath to Core.
+import { sdkAgentTools, sdkCreateAgent, sdkRegisterTools } from "../utilities.js"
+
+export agentTools = sdkAgentTools
+export createAgent = sdkCreateAgent
+export registerTools = sdkRegisterTools
+
+export type { AgentAction, AgentChange, AgentComponent, AgentStep, ObservedChange } from "@ui-sdk/core/agent"

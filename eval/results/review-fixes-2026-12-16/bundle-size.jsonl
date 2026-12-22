@@ -1,0 +1,5 @@
+{"program":"examples/todos.rx","modules":1,"before":7111,"gz_before":2469,"now":7444,"gz_now":2653}
+{"program":"examples/shop/main.rx","modules":4,"before":5911,"gz_before":2171,"now":7240,"gz_now":2390}
+{"program":"examples/notes/main.rx","modules":3,"before":9252,"gz_before":2987,"now":11256,"gz_now":3215}
+{"program":"examples/ai2/tracker/main.rx","modules":4,"before":6608,"gz_before":2213,"now":7938,"gz_now":2446}
+{"program":"examples/ai2/settings/main.rx","modules":5,"before":8661,"gz_before":2735,"now":10324,"gz_now":2967}

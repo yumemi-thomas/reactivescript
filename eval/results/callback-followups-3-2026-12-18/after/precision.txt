@@ -1,0 +1,23 @@
+ok   local safe items read through a data parameter, a closure given to find rust [] 165ms ref [] 530ms
+ok   import safe items read through a data parameter, a closure given to find rust [] 131ms ref [] 15ms
+ok   local safe items read through an untyped parameter, a closure given to the builtin find rust [] 186ms ref [] 10ms
+ok   import safe items read through an untyped parameter, a closure given to the builtin find rust [] 14ms ref [] 36ms
+ok   local unsafe the item itself handed the region's closure     rust ["REGION_ESCAPE"] 55ms ref ["REGION_ESCAPE"] 14ms
+ok   import unsafe the item itself handed the region's closure    rust ["REGION_ESCAPE"] 161ms ref ["REGION_ESCAPE"] 5ms
+ok   local unsafe a field of an untyped answer handed the region's closure rust ["REGION_ESCAPE"] 123ms ref ["REGION_ESCAPE"] 7ms
+ok   import unsafe a field of an untyped answer handed the region's closure rust ["REGION_ESCAPE"] 76ms ref ["REGION_ESCAPE"] 8ms
+ok   local safe a field of a data answer is data                  rust [] 19ms ref [] 169ms
+ok   import safe a field of a data answer is data                 rust [] 14ms ref [] 6ms
+ok   local unsafe the item itself called in an effect             rust ["EFFECT_WRITES_OWN_SOURCE"] 64ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import unsafe the item itself called in an effect            rust ["EFFECT_WRITES_OWN_SOURCE"] 133ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe the item read through a data parameter in an effect rust [] 10ms ref [] 6ms
+ok   import safe the item read through a data parameter in an effect rust [] 142ms ref [] 4ms
+ok   local safe a typed closure's data parameter                  rust [] 24ms ref [] 9ms
+ok   import safe a typed closure's data parameter                 rust [] 263ms ref [] 11ms
+ok   import unsafe an importer's own data type of the same name   rust ["EFFECT_WRITES_OWN_SOURCE"] 26ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import safe the same, the answer not called                  rust [] 98ms ref [] 2ms
+ok   local safe an answer of a data parameter searched with a region's closure (edits) rust [] 12ms ref [] 13ms
+ok   import safe an answer of a data parameter searched with a region's closure (edits) rust [] 143ms ref [] 7ms
+ok   local unsafe the same answer from an untyped parameter       rust ["REGION_ESCAPE"] 60ms ref ["REGION_ESCAPE"] 10ms
+ok   import unsafe the same answer from an untyped parameter      rust ["REGION_ESCAPE"] 131ms ref ["REGION_ESCAPE"] 43ms
+0 bad of 22

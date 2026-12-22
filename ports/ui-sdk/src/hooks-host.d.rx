@@ -1,0 +1,23 @@
+export type Loader<T> = import("./hooks-host.js").Loader<T>
+export type Started<T> = import("./hooks-host.js").Started<T>
+export type OptionsView<T> = import("./hooks-host.js").OptionsView<T>
+export type AsyncOptionsOptions = import("@ui-sdk/core/async-options").AsyncOptionsOptions
+export type Preference<T> = import("./hooks-host.js").Preference<T>
+export type PreferenceLike = import("@ui-sdk/core").PreferenceLike
+export type ShortcutHandler = import("@ui-sdk/core/shortcuts").ShortcutHandler
+export const makeAsyncOptions: typeof import("@ui-sdk/core/async-options").createAsyncOptions
+export pure fn startOptions<T>(load: Loader<T>, options?: AsyncOptionsOptions): Started<T> instantiates
+export fn watchOptions<T>(owner: Started<T>, changed: handler () => void): () => void
+export pure fn asyncView<T>(owner: Started<T>, ref state: import("@ui-sdk/core/async-options").AsyncOptionsState<T>): OptionsView<T> instantiates
+export pure fn initialApple(): boolean
+export pure fn isApple(): boolean
+export pure fn readMaybe<T>(value: T | (() => T)): T
+export pure fn formatKeys(keys: string, apple?: boolean): string
+export pure fn accessibleKeys(keys: string, apple?: boolean): string
+export const registerKeys: typeof import("@ui-sdk/core/shortcuts").registerShortcut
+export const registry: typeof import("@ui-sdk/core/shortcuts").shortcuts
+export fn bindKeys(keys: string, handler: ShortcutHandler, options?: import("@ui-sdk/core/shortcuts").ShortcutOptions): () => void
+export pure fn preferencesScript(list: readonly PreferenceLike[]): string
+export pure fn defaults(list: readonly PreferenceLike[]): Record<string, string>
+export fn showPreferences(list: readonly PreferenceLike[], element: HTMLDivElement): () => void
+export fn observePreference<T>(preference: Preference<T>, changed: handler () => void): () => void

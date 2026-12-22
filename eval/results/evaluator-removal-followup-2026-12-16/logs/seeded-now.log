@@ -1,0 +1,38 @@
+== handlers
+seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for their form; 0 parity differences, 0 crashes; 64 that throw on their own left out
+== handlers-s2
+seed 2: 10000 handlers, 4929 unsafe, 0 missed (1401 refused by a restriction alone); 5071 safe, 417 wrongly refused, 1772 refused for their form; 0 parity differences, 0 crashes; 402 that throw on their own left out
+== handlers-s3m
+seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a restriction alone); 5129 safe, 401 wrongly refused, 2235 refused for their form; 0 parity differences, 0 crashes; 369 that throw on their own left out
+== props
+427/469 generated programs (seed 20261215, 400 cases + 25 probes + 44 regressions, crate rxc-run alone): 0 with a refusal missed, 42 with a valid program refused wrongly, 156 refused for how it is written (restrictions.ts), 0 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== props-x2
+9747/10010 generated programs (seed 2, 10000 extended cases + 10 regressions, crate rxc-run alone): 0 with a refusal missed, 263 with a valid program refused wrongly, 3989 refused for how it is written (restrictions.ts), 1316 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== props-x3
+9725/10010 generated programs (seed 3, 10000 extended cases + 10 regressions, crate rxc-run alone): 0 with a refusal missed, 285 with a valid program refused wrongly, 4056 refused for how it is written (restrictions.ts), 1302 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== props-x2027
+9738/10010 generated programs (seed 2027, 10000 extended cases + 10 regressions, crate rxc-run alone): 0 with a refusal missed, 272 with a valid program refused wrongly, 4141 refused for how it is written (restrictions.ts), 1252 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== fh717171
+seed 717171: 10000 handlers, 4951 unsafe, 0 missed (1405 refused by a restriction alone); 5049 safe, 397 wrongly refused, 1715 refused for their form; 0 parity differences, 0 crashes; 431 that throw on their own left out
+== fhm717171
+seed 717171, helpers in a module: 10000 handlers, 4951 unsafe, 0 missed (1405 refused by a restriction alone); 5049 safe, 397 wrongly refused, 2146 refused for their form; 0 parity differences, 0 crashes; 431 that throw on their own left out
+== fh20001
+seed 20001: 10000 handlers, 4940 unsafe, 0 missed (1369 refused by a restriction alone); 5060 safe, 438 wrongly refused, 1709 refused for their form; 0 parity differences, 0 crashes; 390 that throw on their own left out
+== fhm20001
+seed 20001, helpers in a module: 10000 handlers, 4940 unsafe, 0 missed (1369 refused by a restriction alone); 5060 safe, 438 wrongly refused, 2170 refused for their form; 0 parity differences, 0 crashes; 390 that throw on their own left out
+== fh20002
+seed 20002: 10000 handlers, 4986 unsafe, 0 missed (1359 refused by a restriction alone); 5014 safe, 420 wrongly refused, 1606 refused for their form; 0 parity differences, 0 crashes; 369 that throw on their own left out
+== fhm20002
+seed 20002, helpers in a module: 10000 handlers, 4986 unsafe, 0 missed (1359 refused by a restriction alone); 5014 safe, 420 wrongly refused, 2053 refused for their form; 0 parity differences, 0 crashes; 369 that throw on their own left out
+== fh20003
+seed 20003: 10000 handlers, 4971 unsafe, 0 missed (1467 refused by a restriction alone); 5029 safe, 391 wrongly refused, 1756 refused for their form; 0 parity differences, 0 crashes; 418 that throw on their own left out
+== fhm20003
+seed 20003, helpers in a module: 10000 handlers, 4971 unsafe, 0 missed (1467 refused by a restriction alone); 5029 safe, 391 wrongly refused, 2228 refused for their form; 0 parity differences, 0 crashes; 418 that throw on their own left out
+== fpx20001
+9718/10010 generated programs (seed 20001, 10000 extended cases + 10 regressions, crate rxc-run alone): 0 with a refusal missed, 292 with a valid program refused wrongly, 4004 refused for how it is written (restrictions.ts), 1271 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== fpx20002
+9707/10010 generated programs (seed 20002, 10000 extended cases + 10 regressions, crate rxc-run alone): 0 with a refusal missed, 303 with a valid program refused wrongly, 4095 refused for how it is written (restrictions.ts), 1253 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== fresh-p818181
+1479/1569 generated programs (seed 818181, 1500 cases + 25 probes + 44 regressions, crate rxc-run alone): 0 with a refusal missed, 90 with a valid program refused wrongly, 513 refused for how it is written (restrictions.ts), 0 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== fresh-p919191
+1489/1569 generated programs (seed 919191, 1500 cases + 25 probes + 44 regressions, crate rxc-run alone): 0 with a refusal missed, 80 with a valid program refused wrongly, 526 refused for how it is written (restrictions.ts), 0 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences

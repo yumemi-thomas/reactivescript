@@ -1,0 +1,80 @@
+// The tracker: a list, an issue, a form, on one page that composes Kobalte (tabs, text field, button) and Solid
+// Primitives (lifecycle) hosts from the installed ports. Markers (`data-check`) are buttons whose text changes on a
+// click: the shared hydration check proves each is adopted and live.
+import { Tabs, TabsList, TabsTrigger, TextField, TextFieldLabel, TextFieldInput, TextFieldErrorMessage, Button } from "@rx-ports/kobalte"
+import { isHydrated, createIsMounted } from "@rx-ports/solid-primitives/lifecycle"
+import { route, filter, issues, count, selected, detail, saveError, saved, go, setFilter, open, rename, add } from "./issues.rx"
+
+component Counter(props: { name: string }) {
+  source n := 0
+  <button data-check={props.name} onClick={() => { n := n + 1 }}>{props.name} {n}</button>
+}
+
+component List() {
+  <section id="list">
+    <button id="f-open" onClick={() => { setFilter("open") }}>open</button>
+    <button id="f-closed" onClick={() => { setFilter("closed") }}>closed</button>
+    <button id="f-all" onClick={() => { setFilter("all") }}>all</button>
+    {errored fallback(e) { <p id="list-error">{e.message}</p> } {
+      {loading fallback { <p id="list-loading">loading {filter}</p> } {
+        <ul id="issues" data-filter={filter}>
+          {for issue in issues {
+            <li><a id={"open-" + issue.id} href="#" onClick={() => { open(issue.id) }}>#{issue.id} {issue.title}</a></li>
+          }}
+        </ul>
+        <p id="count">{count} shown</p>
+      }}
+    }}
+  </section>
+}
+
+component Detail() {
+  source draft := ""
+  <section id="detail">
+    {errored fallback(e) { <p id="detail-error">{e.message}</p> } {
+    {loading fallback { <p id="detail-loading">loading #{selected}</p> } {
+      {if detail {
+        <h2 id="title">#{detail.id} {detail.title}</h2>
+        <TextField id="rename" value={draft} onChange={next => { draft := next }} validationState={saveError == "" ? "valid" : "invalid"}>
+          <TextFieldLabel>Title</TextFieldLabel>
+          <TextFieldInput id="rename-input" />
+          <TextFieldErrorMessage id="rename-error">{saveError}</TextFieldErrorMessage>
+        </TextField>
+        <Button id="save" onClick={() => { rename(detail.id, draft) }}>Save</Button>
+      } else {
+        <p id="missing">no issue #{selected}</p>
+      }}
+    }}
+    }}
+  </section>
+}
+
+component NewIssue() {
+  source title := ""
+  <section id="new">
+    <TextField id="create" value={title} onChange={next => { title := next }}>
+      <TextFieldLabel>New title</TextFieldLabel>
+      <TextFieldInput id="create-input" />
+    </TextField>
+    <Button id="create-submit" onClick={() => { add(title) }}>Create</Button>
+    <p id="create-error">{saveError}</p>
+  </section>
+}
+
+export default component App() {
+  mounted = createIsMounted()
+  <div id="app">
+    <p id="hydration">{isHydrated() ? "hydrated" : "server"} {mounted ? "mounted" : "unmounted"}</p>
+    <Counter name="top" />
+    <Tabs id="nav" value={route} onChange={next => { go(next) }}>
+      <TabsList>
+        <TabsTrigger id="tab-list" value="list">Issues</TabsTrigger>
+        <TabsTrigger id="tab-issue" value="issue">Issue</TabsTrigger>
+        <TabsTrigger id="tab-new" value="new">New</TabsTrigger>
+      </TabsList>
+    </Tabs>
+    <p id="saved">saved {saved}</p>
+    {if route == "list" { <List /> } else if route == "issue" { <Detail /> } else { <NewIssue /> }}
+    <Counter name="bottom" />
+  </div>
+}

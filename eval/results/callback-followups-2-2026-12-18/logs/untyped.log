@@ -1,0 +1,5 @@
+load { 8.39 9.05 8.83 }
+examples/todos.rx | crate CPU ms before 10 after 10 | reference ms before 37 after 41
+eval/results/callback-followups-2-2026-12-18/untyped/todos-untyped-sources.rx | crate CPU ms before 10 after 80 | reference ms before 34 after 106
+eval/results/callback-followups-2-2026-12-18/untyped/todos-untyped.rx | crate CPU ms before 10 after 130 | reference ms before 33 after 144
+load { 8.39 9.05 8.83 }

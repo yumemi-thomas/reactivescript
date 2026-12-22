@@ -244,6 +244,7 @@
   "component"
   "action"
   "effect"
+  "changes"
   "fn"
   "context"
   "provide"
@@ -277,14 +278,24 @@
   "nests"
   "joins"
   "methods"
+  "cleanup"
+  "keeps"
+  "relays"
   "under"
   "later"
   "root"
   "shape"
   "handler"
   "tracked"
+  "key"
+  "keyed"
   "pending"
   "catches"
+  "io"
+  "setup"
+  "unless"
+  "controls"
+  "by"
 ] @keyword
 
 (side) @keyword
@@ -293,6 +304,7 @@
 (ref_modifier) @keyword
 (signal_modifier) @keyword
 (draft_modifier) @keyword
+(open_parameters) @punctuation.special
 (row_word) @keyword
 
 ; `:=` writes and seeds, `->` a first value
@@ -366,8 +378,11 @@
 
 ; A row's contexts, as where they are declared
 
-(uses_clause
+(context_use
   name: (identifier) @constant)
+
+(context_use
+  unless: (identifier) @variable.parameter)
 
 (provides_clause
   name: (identifier) @constant)

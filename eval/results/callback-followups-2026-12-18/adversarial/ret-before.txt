@@ -1,0 +1,95 @@
+BAD  local feedback defer(bump)()                                 rust [] 10ms ref [] 37ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback defer(bump)()                                rust [] 9ms ref [] 14ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback let d = defer(bump); d()                      rust [] 9ms ref [] 10ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback let d = defer(bump); d()                     rust [] 9ms ref [] 9ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback let d = defer(bump); let e = d; e()           rust [] 9ms ref [] 9ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback let d = defer(bump); let e = d; e()          rust [] 8ms ref [] 9ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback wrap(bump)()                                  rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback wrap(bump)()                                 rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback defer2(bump)()                                rust [] 9ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback defer2(bump)()                               rust [] 8ms ref [] 8ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback defer(defer(bump))()                          rust [] 8ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback defer(defer(bump))()                         rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback curry(bump)()()                               rust [] 8ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback curry(bump)()()                              rust [] 10ms ref [] 8ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback mkRec(bump).run()                             rust [] 8ms ref [] 9ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback mkRec(bump).run()                            rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback let r = mkRec(bump); r.run()                  rust [] 9ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback let r = mkRec(bump); r.run()                 rust [] 10ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback d0()                                          rust [] 8ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback d0()                                         rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback let d = defer(bump); invoke(d)                rust [] 8ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback let d = defer(bump); invoke(d)               rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback apply(defer(bump))                            rust [] 9ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback apply(defer(bump))                           rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback [defer(bump)].forEach(f => f())               rust [] 8ms ref [] 9ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback [defer(bump)].forEach(f => f())              rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback defer(defer(bump))()()                        rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback defer(defer(bump))()()                       rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback defer(() => bump())()                         rust [] 8ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback defer(() => bump())()                        rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback defer(() => apply(bump))()                    rust [] 10ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback defer(() => apply(bump))()                   rust [] 9ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback apply(() => defer(bump)())                    rust [] 8ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback apply(() => defer(bump)())                   rust [] 10ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback let d = defer(bump); apply(() => d())         rust [] 8ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback let d = defer(bump); apply(() => d())        rust [] 9ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback ({ k: defer(bump) }).k()                      rust [] 9ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback ({ k: defer(bump) }).k()                     rust [] 9ms ref [] 8ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback invoke(defer(bump))                           rust [] 8ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback invoke(defer(bump))                          rust [] 8ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback defer3(invoke, bump)()                        rust [] 8ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback defer3(invoke, bump)()                       rust [] 9ms ref [] 8ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback let d = defer3(invoke, bump); d()             rust [] 8ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback let d = defer3(invoke, bump); d()            rust [] 8ms ref [] 8ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local feedback let g = defer; g(bump)()                      rust [] 9ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import feedback let g = defer; g(bump)()                     rust [] 9ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+ok   local control defer(bump)                                    rust [] 9ms ref [] 6ms
+ok   import control defer(bump)                                   rust [] 8ms ref [] 6ms
+ok   local control let d = defer(bump)                            rust [] 7ms ref [] 6ms
+ok   import control let d = defer(bump)                           rust [] 9ms ref [] 6ms
+ok   local control defer(() => 0)()                               rust [] 8ms ref [] 6ms
+ok   import control defer(() => 0)()                              rust [] 9ms ref [] 6ms
+ok   local control later(defer(bump))                             rust [] 8ms ref [] 6ms
+ok   import control later(defer(bump))                            rust [] 9ms ref [] 7ms
+ok   local control deferIgnore(bump)()                            rust [] 8ms ref [] 5ms
+ok   import control deferIgnore(bump)()                           rust [] 9ms ref [] 6ms
+ok   local control curry(bump)()                                  rust [] 9ms ref [] 5ms
+ok   import control curry(bump)()                                 rust [] 8ms ref [] 7ms
+ok   local control mkRec(bump).skip()                             rust [] 8ms ref [] 5ms
+ok   import control mkRec(bump).skip()                            rust [] 9ms ref [] 6ms
+ok   local control let d = defer(bump); later(d)                  rust [] 10ms ref [] 5ms
+ok   import control let d = defer(bump); later(d)                 rust [] 9ms ref [] 6ms
+ok   local control let d = defer(bump); let e = () => d()         rust [] 8ms ref [] 6ms
+ok   import control let d = defer(bump); let e = () => d()        rust [] 9ms ref [] 6ms
+ok   local control wrap(() => 0)()                                rust [] 8ms ref [] 6ms
+ok   import control wrap(() => 0)()                               rust [] 9ms ref [] 6ms
+ok   local control defer3(ignore, bump)()                         rust [] 8ms ref [] 6ms
+ok   import control defer3(ignore, bump)()                        rust [] 8ms ref [] 6ms
+ok   local control defer3(invoke, () => 0)()                      rust [] 9ms ref [] 6ms
+ok   import control defer3(invoke, () => 0)()                     rust [] 8ms ref [] 5ms
+ok   local control act2(bump)                                     rust [] 8ms ref [] 6ms
+ok   import control act2(bump)                                    rust [] 8ms ref [] 6ms
+ok   local control h2(bump)                                       rust [] 9ms ref [] 5ms
+ok   import control h2(bump)                                      rust [] 8ms ref [] 7ms
+ok   local control mkRec2(bump).mk()                              rust [] 9ms ref [] 5ms
+ok   import control mkRec2(bump).mk()                             rust [] 8ms ref [] 6ms
+ok   local control handed(defer(bump))                            rust [] 8ms ref [] 6ms
+ok   import control handed(defer(bump))                           rust [] 9ms ref [] 6ms
+ok   local control let d = defer(bump); let o = { d }             rust [] 8ms ref [] 5ms
+ok   import control let d = defer(bump); let o = { d }            rust [] 9ms ref [] 7ms
+ok   local retain keepVia(register, () => n)()                    rust ["REGION_ESCAPE"] 8ms ref ["REGION_ESCAPE"] 11ms
+ok   import retain keepVia(register, () => n)()                   rust ["REGION_ESCAPE"] 9ms ref ["REGION_ESCAPE"] 7ms
+ok   local retain let r = keepVia(register, () => n); r()         rust ["REGION_ESCAPE"] 9ms ref ["REGION_ESCAPE"] 8ms
+ok   import retain let r = keepVia(register, () => n); r()        rust ["REGION_ESCAPE"] 9ms ref ["REGION_ESCAPE"] 6ms
+ok   local retain-control keepVia(register, () => 9)()            rust [] 10ms ref [] 7ms
+ok   import retain-control keepVia(register, () => 9)()           rust [] 9ms ref [] 8ms
+ok   local retain uncalled keepVia(register, () => n)             rust ["REGION_ESCAPE"] 8ms ref ["REGION_ESCAPE"] 6ms
+ok   import retain uncalled keepVia(register, () => n)            rust ["REGION_ESCAPE"] 9ms ref ["REGION_ESCAPE"] 7ms
+BAD  local cleanup return defer(bump)                             rust [] 8ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import cleanup return defer(bump)                            rust [] 9ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local cleanup return let d                                   rust [] 8ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import cleanup return let d                                  rust [] 9ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+ok   local cleanup control return defer(() => 0)                  rust [] 9ms ref [] 7ms
+ok   import cleanup control return defer(() => 0)                 rust [] 9ms ref [] 13ms
+50 bad of 94

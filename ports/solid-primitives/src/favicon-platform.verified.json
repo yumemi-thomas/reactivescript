@@ -1,0 +1,70 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module favicon-platform.js": "6b7b7b7928131ea0",
+    "probe": "none",
+    "fixture": "5456bba5830b53ac",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "49e46bc0cef08258": {
+      "line": 4,
+      "status": "ok",
+      "what": "watch: effect delivery and cleanup"
+    },
+    "0ebf60607810f0ac": {
+      "line": 1,
+      "status": "unverified",
+      "what": "Link: the export not checked by running"
+    },
+    "ca77df1478b83976": {
+      "line": 2,
+      "status": "unverified",
+      "what": "bind: the export not checked by running"
+    },
+    "92a2260b05615bb8": {
+      "line": 3,
+      "status": "unverified",
+      "what": "resolved: the export not checked by running; resolved: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a1da1f4b81ec94f6": {
+      "line": 5,
+      "status": "unverified",
+      "what": "animate: the export not checked by running; animate: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; animate: callback step (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "c70ce6e2ca7c1bcc": {
+      "line": 6,
+      "status": "unverified",
+      "what": "animation: the export not checked by running; animation: callback step (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a06bf99daa6ddde5": {
+      "line": 7,
+      "status": "unverified",
+      "what": "schemeReader: the export not checked by running"
+    },
+    "88606684e56f6f1c": {
+      "line": 8,
+      "status": "unverified",
+      "what": "listenScheme: the export not checked by running; listenScheme: callback update (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "4f68ca04bf818c39": {
+      "line": 9,
+      "status": "unverified",
+      "what": "schemeController: the export not checked by running; schemeController: callback scheme (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; schemeController: callback update (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "03d17ede6f53a1a3": {
+      "line": 10,
+      "status": "unverified",
+      "what": "draw: the export not checked by running"
+    },
+    "84d3587592e91c54": {
+      "line": 11,
+      "status": "unverified",
+      "what": "paint: the export not checked by running; paint: callback apply (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

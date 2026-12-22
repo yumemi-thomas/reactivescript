@@ -1,7 +1,7 @@
 {
   "name": "@reactivescript/language-server",
   "version": "0.3.1",
-  "description": "The .rx language server (spec/11 CP-8): Volar over the crate's TSX projection, TypeScript's answers mapped back onto .rx, the crate's own diagnostics; rx-tsc type-checks .rx from the command line.",
+  "description": "Native tsrs content mapper, ReactiveScript language server and rx-tsc type checker",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -22,22 +22,28 @@
     "src"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=22.13"
   },
   "scripts": {
-    "test": "node test/run.js && node test/incremental.js && node test/tsc.js && node test/declare.js && node test/generate.js && node test/verify.js && node test/overlay.js",
+    "test": "node test/timeout.js && node test/run.js && node test/incremental.js && node test/tsc.js && node test/tsrs.js && node test/watch.js && node test/split.js && node test/declare.js && node test/evidence.js && node test/generate.js && node test/refresh.js && node test/draft-policy.js && node test/verify.js && node test/overlay.js && node test/static.js && node test/package-binding.js && node test/lifecycle.js",
     "prepack": "node scripts/wasm.js"
   },
   "dependencies": {
-    "@volar/language-core": "2.4.30",
-    "@volar/language-server": "2.4.30",
-    "@volar/typescript": "2.4.30",
     "semver": "^7.8.6",
-    "typescript": "^6.0.3",
-    "volar-service-typescript": "0.0.71",
-    "vscode-uri": "^3.0.8"
+    "tsrs": "7.1.0",
+    "vscode-jsonrpc": "10.0.0",
+    "vscode-languageserver-textdocument": "1.0.12",
+    "vscode-uri": "^3.2.0"
   },
-  "devDependencies": {
-    "@volar/test-utils": "2.4.30"
+  "typescript": {
+    "contentMapper": {
+      "extensions": [
+        ".rx"
+      ],
+      "exec": [
+        "node",
+        "bin/mapper.js"
+      ]
+    }
   }
 }

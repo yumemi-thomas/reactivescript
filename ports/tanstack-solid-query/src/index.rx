@@ -1,0 +1,101 @@
+// @tanstack/solid-query 6.0.0-rc.6 for ReactiveScript.
+import type { DefaultError, InfiniteData, QueryKey, QueryObserverResult } from "@tanstack/query-core"
+import { QueryClient as Client } from "./client.js"
+import {
+  QueryClientContext as ClientContext, IsRestoringContext as RestoringContext, FLIGHT_DATA_SOURCE as FLIGHT,
+  useQueryClient as clientFromContext, useIsRestoring as restoring,
+} from "./context.js"
+import { dehydrateSettled as settled } from "./settled.js"
+import { queryOptions as identityQuery, infiniteQueryOptions as identityInfinite, mutationOptions as identityMutation } from "./options.js"
+import {
+  CancelledError as CoreCancelledError, InfiniteQueryObserver as CoreInfiniteQueryObserver, Mutation as CoreMutation,
+  MutationCache as CoreMutationCache, MutationObserver as CoreMutationObserver, QueriesObserver as CoreQueriesObserver,
+  Query as CoreQuery, QueryCache as CoreQueryCache, QueryObserver as CoreQueryObserver,
+  dataTagErrorSymbol as coreDataTagErrorSymbol, dataTagSymbol as coreDataTagSymbol, defaultScheduler as coreDefaultScheduler,
+  defaultShouldDehydrateMutation as coreDefaultShouldDehydrateMutation, defaultShouldDehydrateQuery as coreDefaultShouldDehydrateQuery,
+  dehydrate as coreDehydrate, dehydrateQuery as coreDehydrateQuery, environmentManager as coreEnvironmentManager,
+  experimental_streamedQuery as coreStreamedQuery, focusManager as coreFocusManager, hashKey as coreHashKey,
+  hydrate as coreHydrate, isCancelledError as coreIsCancelledError, isServer as coreIsServer,
+  keepPreviousData as coreKeepPreviousData, matchMutation as coreMatchMutation, matchQuery as coreMatchQuery,
+  noop as coreNoop, notifyManager as coreNotifyManager, onlineManager as coreOnlineManager,
+  partialMatchKey as corePartialMatchKey, replaceEqualDeep as coreReplaceEqualDeep, shouldThrowError as coreShouldThrowError,
+  skipToken as coreSkipToken, timeoutManager as coreTimeoutManager, unsetMarker as coreUnsetMarker,
+} from "./core.js"
+
+export { useQuery, useInfiniteQuery } from "./query.rx"
+export { useQueries } from "./queries.rx"
+export { useMutation } from "./mutation.rx"
+export { useIsFetching, useIsMutating, useMutationState } from "./aggregates.rx"
+export { QueryClientProvider } from "./provider.rx"
+
+// A class export is a value row plus a same-named type: RX has no class rows
+// here, and without the type a TS consumer could not write `: QueryClient`.
+export QueryClient = Client
+export type QueryClient = import("./client.js").QueryClient
+export QueryClientContext = ClientContext
+export IsRestoringContext = RestoringContext
+export FLIGHT_DATA_SOURCE = FLIGHT
+// reads the provider's client only when given none (context.d.rx, MO-12e): its signature says so to its callers
+export fn useQueryClient(queryClient?: import("@tanstack/query-core").QueryClient): import("@tanstack/query-core").QueryClient {
+  client = clientFromContext(queryClient)
+  client
+}
+export fn useIsRestoring() => restoring()
+export dehydrateSettled = settled
+export queryOptions: typeof import("./options.js").queryOptions = identityQuery
+export infiniteQueryOptions: typeof import("./options.js").infiniteQueryOptions = identityInfinite
+export mutationOptions: typeof import("./options.js").mutationOptions = identityMutation
+
+// @tanstack/query-core, re-exported as upstream does.
+export CancelledError = CoreCancelledError
+export type CancelledError = import("@tanstack/query-core").CancelledError
+export InfiniteQueryObserver = CoreInfiniteQueryObserver
+export type InfiniteQueryObserver<TQueryFnData = unknown, TError = DefaultError, TData = InfiniteData<TQueryFnData>, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> = import("@tanstack/query-core").InfiniteQueryObserver<TQueryFnData, TError, TData, TQueryKey, TPageParam>
+export Mutation = CoreMutation
+export type Mutation<TData = unknown, TError = DefaultError, TVariables = unknown, TOnMutateResult = unknown> = import("@tanstack/query-core").Mutation<TData, TError, TVariables, TOnMutateResult>
+export MutationCache = CoreMutationCache
+export type MutationCache = import("@tanstack/query-core").MutationCache
+export MutationObserver = CoreMutationObserver
+export type MutationObserver<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> = import("@tanstack/query-core").MutationObserver<TData, TError, TVariables, TOnMutateResult>
+export QueriesObserver = CoreQueriesObserver
+export type QueriesObserver<TCombinedResult = Array<QueryObserverResult>> = import("@tanstack/query-core").QueriesObserver<TCombinedResult>
+export Query = CoreQuery
+export type Query<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = import("@tanstack/query-core").Query<TQueryFnData, TError, TData, TQueryKey>
+export QueryCache = CoreQueryCache
+export type QueryCache = import("@tanstack/query-core").QueryCache
+export QueryObserver = CoreQueryObserver
+export type QueryObserver<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = import("@tanstack/query-core").QueryObserver<TQueryFnData, TError, TData, TQueryData, TQueryKey>
+export dataTagErrorSymbol: typeof import("@tanstack/query-core").dataTagErrorSymbol = coreDataTagErrorSymbol
+export type dataTagErrorSymbol = import("@tanstack/query-core").dataTagErrorSymbol
+export dataTagSymbol: typeof import("@tanstack/query-core").dataTagSymbol = coreDataTagSymbol
+export type dataTagSymbol = import("@tanstack/query-core").dataTagSymbol
+export defaultScheduler: typeof import("@tanstack/query-core").defaultScheduler = coreDefaultScheduler
+export defaultShouldDehydrateMutation: typeof import("@tanstack/query-core").defaultShouldDehydrateMutation = coreDefaultShouldDehydrateMutation
+export defaultShouldDehydrateQuery: typeof import("@tanstack/query-core").defaultShouldDehydrateQuery = coreDefaultShouldDehydrateQuery
+export dehydrate: typeof import("@tanstack/query-core").dehydrate = coreDehydrate
+export dehydrateQuery: typeof import("@tanstack/query-core").dehydrateQuery = coreDehydrateQuery
+export environmentManager: typeof import("@tanstack/query-core").environmentManager = coreEnvironmentManager
+export experimental_streamedQuery: typeof import("@tanstack/query-core").experimental_streamedQuery = coreStreamedQuery
+export focusManager: typeof import("@tanstack/query-core").focusManager = coreFocusManager
+export hashKey: typeof import("@tanstack/query-core").hashKey = coreHashKey
+export hydrate: typeof import("@tanstack/query-core").hydrate = coreHydrate
+export isCancelledError: typeof import("@tanstack/query-core").isCancelledError = coreIsCancelledError
+export isServer: typeof import("@tanstack/query-core").isServer = coreIsServer
+export keepPreviousData: typeof import("@tanstack/query-core").keepPreviousData = coreKeepPreviousData
+export matchMutation: typeof import("@tanstack/query-core").matchMutation = coreMatchMutation
+export matchQuery: typeof import("@tanstack/query-core").matchQuery = coreMatchQuery
+export noop: typeof import("@tanstack/query-core").noop = coreNoop
+export notifyManager: typeof import("@tanstack/query-core").notifyManager = coreNotifyManager
+export onlineManager: typeof import("@tanstack/query-core").onlineManager = coreOnlineManager
+export partialMatchKey: typeof import("@tanstack/query-core").partialMatchKey = corePartialMatchKey
+export replaceEqualDeep: typeof import("@tanstack/query-core").replaceEqualDeep = coreReplaceEqualDeep
+export shouldThrowError: typeof import("@tanstack/query-core").shouldThrowError = coreShouldThrowError
+export skipToken: typeof import("@tanstack/query-core").skipToken = coreSkipToken
+export timeoutManager: typeof import("@tanstack/query-core").timeoutManager = coreTimeoutManager
+export unsetMarker: typeof import("@tanstack/query-core").unsetMarker = coreUnsetMarker
+
+// Types, as upstream index.ts: this package's own, then query-core's (theirs
+// shadowed where this package declares the same name).
+export type { DefinedUseBaseQueryResult, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InfiniteQueryOptions, MutationOptions, QueryOptions, UseBaseMutationResult, UseBaseQueryOptions, UseBaseQueryResult, UseInfiniteQueryOptions, UseInfiniteQueryResult, UseMutateFunction, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult, QueryObserverOptions, DefaultOptions, QueryClientConfig, InfiniteQueryObserverOptions, DefinedInitialDataOptions, UndefinedInitialDataOptions, DefinedInitialDataInfiniteOptions, UndefinedInitialDataInfiniteOptions, QueryClientProviderProps } from "./types.js"
+export type { AnyDataTag, CancelOptions, DataTag, DefaultError, DefaultedInfiniteQueryObserverOptions, DefaultedQueryObserverOptions, DefinedInfiniteQueryObserverResult, DefinedQueryObserverResult, DehydrateOptions, DehydratedState, DistributiveOmit, EnsureInfiniteQueryDataOptions, EnsureQueryDataOptions, FetchInfiniteQueryOptions, FetchNextPageOptions, FetchPreviousPageOptions, FetchQueryOptions, FetchStatus, GetNextPageParamFunction, GetPreviousPageParamFunction, HydrateOptions, InferDataFromTag, InferErrorFromTag, InfiniteData, InfiniteQueryExecuteOptions, InfiniteQueryObserverBaseResult, InfiniteQueryObserverLoadingErrorResult, InfiniteQueryObserverLoadingResult, InfiniteQueryObserverPendingResult, InfiniteQueryObserverPlaceholderResult, InfiniteQueryObserverRefetchErrorResult, InfiniteQueryObserverResult, InfiniteQueryObserverSuccessResult, InfiniteQueryPageParamsOptions, InitialDataFunction, InitialPageParam, InvalidateOptions, InvalidateQueryFilters, ManagedTimerId, MutateFunction, MutateFunctionRest, MutateOptions, MutationCacheConfig, MutationCacheNotifyEvent, MutationFilters, MutationFunction, MutationFunctionContext, MutationKey, MutationMeta, MutationObserverBaseResult, MutationObserverErrorResult, MutationObserverIdleResult, MutationObserverLoadingResult, MutationObserverOptions, MutationObserverResult, MutationObserverSuccessResult, MutationScope, MutationState, MutationStatus, NetworkMode, NonUndefinedGuard, NotifyEvent, NotifyEventType, NotifyOnChangeProps, OmitKeyof, Override, PlaceholderDataFunction, QueriesObserverOptions, QueriesPlaceholderDataFunction, QueryBooleanOption, QueryCacheConfig, QueryCacheNotifyEvent, QueryExecuteOptions, QueryFilters, QueryFunction, QueryFunctionContext, QueryKey, QueryKeyHashFunction, QueryKeyWithDataTag, QueryMeta, QueryObserverBaseResult, QueryObserverLoadingErrorResult, QueryObserverLoadingResult, QueryObserverPendingResult, QueryObserverPlaceholderResult, QueryObserverRefetchErrorResult, QueryObserverResult, QueryObserverSuccessResult, QueryPersister, QueryState, QueryStatus, RefetchOptions, RefetchQueryFilters, Register, ResetOptions, ResultOptions, SetDataOptions, SkipToken, StaleTime, StaleTimeFunction, ThrowOnError, TimeoutCallback, TimeoutProvider, UnsetMarker, Updater, WithRequired } from "@tanstack/query-core"
+export type { FocusManager, OnlineManager, TimeoutManager } from "./types.js"

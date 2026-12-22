@@ -1,0 +1,11 @@
+import makeModule from "@rx-ports/solid-primitives/refs";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const Ref = api.Ref();
+export const Refs = api.Refs();
+export const defaultElementPredicate = api.defaultElementPredicate();
+export const getFirstChild = api.getFirstChild;
+export const getResolvedElements = api.getResolvedElements;
+export const mergeRefs = api.mergeRefs();
+export const resolveElements = api.resolveElements();
+export const resolveFirst = api.resolveFirst();

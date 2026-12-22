@@ -1,0 +1,81 @@
+// Adapted from packages/solid/src/tooltip.tsx.
+import type { Native } from "./part.rx"
+import { tooltip, tooltipArrow, tooltipShortcut, makeTooltipController } from "./core.js"
+import { Owner, childrenView, formattedProps, uniqueId, withFeature } from "./host.js"
+import { Popup, Hint, register, targetOf } from "./popup-host.js"
+import type {
+  TooltipProps, TooltipTriggerProps, TooltipContentProps, TooltipArrowProps, TooltipShortcutProps
+} from "./parts.js"
+import { usePrimitive, usePart, Block, ButtonElement, Inline } from "./part.rx"
+import { inherited, PopupLocation } from "./popup.rx"
+
+context root: Popup
+context nearest: Owner | null = null
+context hint: Hint
+
+export fn createTooltipController<Payload = unknown>() {
+  controller = makeTooltipController<Payload>()
+  controller
+}
+
+export component Tooltip(props: TooltipProps) {
+  {
+    open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, delay,
+    closeDelay, disabled, toggleable, closeOnPress, type, shortcut, controller, debug
+  } = props
+  options = {
+    open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, delay,
+    closeDelay, disabled, toggleable, closeOnPress, type, shortcut, controller, debug
+  }
+  owner = usePrimitive(tooltip, options)
+  effect (controller, owner) { return register($0, $1) }
+  provide root = { owner, container: props.container }
+  provide nearest = owner
+  provide hint = { owner }
+  {props.children}
+}
+
+export component TooltipTrigger(props: Native<TooltipTriggerProps>) {
+  { controller, payload, ...rest } = props
+  parent = use nearest
+  target = targetOf(controller) ?? parent
+  provide hint = { owner: parent ?? target }
+  {if target != null {
+    id = uniqueId()
+    item = usePart(target, "trigger", { id, payload }, rest)
+    <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    state = { open: false }
+    item = { part: null, attrs: { type: "button" }, state, user: rest, present: true }
+    <ButtonElement slot={item} children={childrenView(props.children, state)} />
+  }}
+}
+
+export component TooltipContent<Payload = unknown>(props: Native<TooltipContentProps<Payload>>) {
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, container, ...rest } = props
+  popup = use root
+  target = container ?? popup.container ?? (use inherited)
+  named = { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor }
+  item = usePart(popup.owner, "content", named, rest)
+  // Keep the description in the accessibility tree before the first hover.
+  <PopupLocation container={target}>
+    <Block slot={item} children={childrenView(props.children, item.state)} />
+  </PopupLocation>
+}
+
+export component TooltipArrow(props: Native<TooltipArrowProps>) {
+  owner = withFeature(peek (use root).owner, tooltipArrow)
+  item = usePart(owner, "arrow", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component TooltipShortcut(props: Native<TooltipShortcutProps>) {
+  { shortcut, ...rest } = props
+  target = (use hint).owner
+  {if target != null {
+    owner = withFeature(peek target, tooltipShortcut)
+    user = formattedProps(rest)
+    item = usePart(owner, "shortcut", { shortcut }, user)
+    <Inline slot={item} children={childrenView(user.children, item.state)} />
+  }}
+}

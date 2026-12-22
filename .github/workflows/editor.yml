@@ -1,5 +1,5 @@
 # The editor tools (spec/11 CP-8e): build the crate natively and as WebAssembly, run the language server's LSP tests on
-# both the server and the extension's bundle, and package the VS Code extension (one .vsix for every platform) and the
+# both the server and the extension's bundle, and package the VS Code extension (one .vsix per native target) and the
 # language server's npm package.
 #
 # Releases are by version (tooling/RELEASING.md), once the repository variable RELEASES is `on`. On main:
@@ -13,9 +13,9 @@ name: editor
 on:
   push:
     branches: [main]
-    paths: ["bench/editor.mjs", "compiler/**", "tooling/**", "runtime/**", "ref/compile/rt-*.ts", ".github/workflows/editor.yml"]
+    paths: ["bench/editor.mjs", "scripts/tsrs-probe.cjs", "compiler/**", "tooling/**", "runtime/**", "ref/compile/rt-*.ts", ".github/workflows/editor.yml"]
   pull_request:
-    paths: ["bench/editor.mjs", "compiler/**", "tooling/**", "runtime/**", "ref/compile/rt-*.ts", ".github/workflows/editor.yml"]
+    paths: ["bench/editor.mjs", "scripts/tsrs-probe.cjs", "compiler/**", "tooling/**", "runtime/**", "ref/compile/rt-*.ts", ".github/workflows/editor.yml"]
   workflow_dispatch:
 
 jobs:
@@ -34,7 +34,7 @@ jobs:
           version: 11.1.1   # solid-next's packageManager
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
       - name: rxc and its WebAssembly build
         run: |
           cargo build --release --manifest-path compiler/Cargo.toml
@@ -51,6 +51,10 @@ jobs:
           node test/incremental.js
           RXC=$GITHUB_WORKSPACE/compiler/target/release/rxc node test/run.js
           node test/tsc.js
+          node test/tsrs.js
+          node test/split.js
+          node test/watch.js
+          node ../../scripts/tsrs-probe.cjs "$(node -p 'require("./src/native.js").backend().binary')"
       - name: Check editor work counts in a large workspace
         run: node bench/editor.mjs
       - name: Package the extension
@@ -62,6 +66,17 @@ jobs:
       - name: Pack the language server
         working-directory: tooling/rx-language-server
         run: npm pack
+      # linux-x64 was exercised above. Keep esbuild on the runner's platform
+      # and change only the optional native dependency copied into the VSIX.
+      - name: Package the remaining native targets
+        working-directory: tooling/vscode-rx
+        run: |
+          for triple in darwin-arm64 darwin-x64 linux-arm64-glibc linux-arm64-musl linux-x64-musl win32-arm64 win32-x64; do
+            IFS=- read -r os cpu libc <<< "$triple"
+            (cd ../rx-language-server && npm ci --ignore-scripts --os="$os" --cpu="$cpu" --libc="${libc:-glibc}")
+            npm run package
+          done
+          test "$(find . -maxdepth 1 -name '*.vsix' | wc -l)" -eq 8
       - uses: actions/upload-artifact@v4
         with:
           name: vsix
@@ -103,7 +118,7 @@ jobs:
           name: npm
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
       - run: npm install -g npm@latest # trusted publishing needs npm 11.5.1 or later
       - run: npm publish ./*.tgz --access public
@@ -132,7 +147,7 @@ jobs:
           name: vsix
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
       # the Marketplace takes a Microsoft Entra identity (no token) when the repository has AZURE_CLIENT_ID and
       # AZURE_TENANT_ID, else the secret VSCE_PAT (an Azure DevOps token: global ones end 2026-12-01)
       - name: Sign in to Microsoft Entra (OIDC)
@@ -149,7 +164,10 @@ jobs:
       # `on` and the `solidjs` namespace lists this workflow as a trusted publisher, else the secret OVSX_PAT
       - name: Open VSX
         if: vars.OVSX_TRUSTED == 'on' || env.OVSX_PAT != ''
-        run: npx --yes ovsx@^1.4.0 publish ./*.vsix ${{ vars.OVSX_TRUSTED == 'on' && '--trusted-publishing' || '-p "$OVSX_PAT"' }}
+        run: |
+          for vsix in ./*.vsix; do
+            npx --yes ovsx@^1.4.0 publish "$vsix" ${{ vars.OVSX_TRUSTED == 'on' && '--trusted-publishing' || '-p "$OVSX_PAT"' }}
+          done
       - name: Tag
         if: vars.AZURE_CLIENT_ID != '' || env.VSCE_PAT != '' || vars.OVSX_TRUSTED == 'on' || env.OVSX_PAT != ''
         run: git tag "vscode-v$V" && git push origin "vscode-v$V"

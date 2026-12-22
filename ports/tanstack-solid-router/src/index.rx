@@ -1,0 +1,230 @@
+// @tanstack/solid-router 2.0.0-rc.12's entry (index.tsx at the pin), as RX. The hooks and the components that render
+// elements are this package's RX modules (hooks.rx, components.rx, link.rx). The rest is upstream's JavaScript, kept
+// (src/upstream/, build.mjs), and given on here by name: a function through a function, a component through a
+// component, a class or constant as a value. (`.rx` re-exports only native modules, 09 MO-6c, so each is a wrapper;
+// an RX app that hands route components to `createRoute` imports it from "@rx-ports/tanstack-solid-router/api",
+// whose declarations say what the router renders, MO-11o.)
+export { useRouter, useRouterState, useMatch, useParams, useSearch, useLoaderData, useLoaderDeps, useRouteContext, useLocation, useCanGoBack, useMatches, useParentMatches, useChildMatches } from "./hooks.rx"
+export { useHydrated, ClientOnly, ErrorComponent, DefaultGlobalNotFound, ScriptOnce, Asset, useNavigate, Navigate } from "./components.rx"
+export { Link } from "./link.rx"
+
+// upstream index.tsx's type exports, as it writes them (build.mjs checks this list against the pinned source)
+export type {
+  DeferredPromiseState, DeferredPromise, ParsedLocation, RemoveTrailingSlashes, RemoveLeadingSlashes,
+  ActiveOptions, ResolveRelativePath, RootRouteId, AnyPathParams, ResolveParams, ResolveOptionalParams,
+  ResolveRequiredParams, SearchSchemaInput, AnyContext, RouteContext, PreloadableObj, RoutePathOptions,
+  StaticDataRouteOption, RoutePathOptionsIntersection, UpdatableStaticRouteOption, MetaDescriptor,
+  RouteLinkEntry, ParseParamsFn, SearchFilter, ResolveId, InferFullSearchSchema,
+  InferFullSearchSchemaInput, ErrorRouteProps, ErrorComponentProps, NotFoundRouteProps, TrimPath,
+  TrimPathLeft, TrimPathRight, StringifyParamsFn, ParamsOptions, InferAllParams, InferAllContext,
+  LooseReturnType, LooseAsyncReturnType, ContextReturnType, ContextAsyncReturnType, ResolveLoaderData,
+  ResolveRouteContext, SearchSerializer, SearchParser, TrailingSlashOption, Manifest, RouterManagedTag,
+  ControlledPromise, Constrain, Expand, MergeAll, Assign, IntersectAssign, ResolveValidatorInput,
+  ResolveValidatorOutput, AnyValidator, DefaultValidator, ValidatorFn, AnySchema, AnyValidatorAdapter,
+  AnyValidatorFn, AnyValidatorObj, ResolveValidatorInputFn, ResolveValidatorOutputFn,
+  ResolveSearchValidatorInput, ResolveSearchValidatorInputFn, Validator, ValidatorAdapter,
+  ValidatorObj, NavigateFn, BuildLocationFn, InferDescendantToPaths, RelativeToPath,
+  RelativeToParentPath, RelativeToCurrentPath, Register, AbsoluteToPath, RelativeToPathAutoComplete,
+  NavigateOptions, ToOptions, ToMaskOptions, ToSubOptions, ResolveRoute, SearchParamOptions,
+  PathParamOptions, ToPathOption, LinkOptions, MakeOptionalPathParams, AnyRouterWithContext,
+  ParseRoute, RoutesById, RouteById, RouteIds, RoutesByPath, RouteByPath, RoutePaths, FullSearchSchema,
+  AllParams, AllLoaderData, FullSearchSchemaInput, AllContext, CommitLocationOptions, MatchLocation,
+  ResolveFullSearchSchema, ResolveFullSearchSchemaInput, ResolveAllParamsFromParent,
+  RouteContextParameter, BeforeLoadContextParameter, ResolveAllContext, FullSearchSchemaOption,
+  MakeRemountDepsOptionsUnion, RemountDepsOptions, FileRouteTypes, FileRoutesByPath, UseNavigateResult,
+  AnyRedirect, Redirect, RedirectOptions, ResolvedRedirect, RouteOptions, FileBaseRouteOptions,
+  BaseRouteOptions, UpdatableRouteOptions, RouteLoaderFn, LoaderFnContext, MakeRouteMatch,
+  MakeRouteMatchUnion, RouteMatch, AnyRouteMatch, RouteContextFn, RouteContextOptions,
+  BeforeLoadContextOptions, ContextOptions, RootRouteOptions, AnyRouteWithContext, LazyRouteOptions,
+  AnyRoute, ResolveFullPath, RouteConstraints, RouterState, ListenerFn, BuildNextOptions, AnyRouter,
+  RegisteredRouter, RouterEvents, RouterEvent, RouterListener, MatchRouteOptions, RouteMask,
+  RouterContextOptions, RouterOptions, RouterConstructorOptions, ControllablePromise, CreateFileRoute,
+  CreateLazyFileRoute, AnySerializationAdapter, SerializationAdapter, SerializableExtensions,
+  NotFoundError, ValidateFromPath, ValidateToPath, ValidateSearch, ValidateParams, InferFrom, InferTo,
+  InferMaskTo, InferMaskFrom, ValidateNavigateOptions, ValidateNavigateOptionsArray,
+  ValidateRedirectOptions, ValidateRedirectOptionsArray, ValidateId, InferStrict, InferShouldThrow,
+  InferSelected, ValidateUseSearchResult, ValidateUseParamsResult, LocationRewrite,
+  LocationRewriteFunction
+} from "@tanstack/router-core"
+export type {
+  BlockerFn, HistoryLocation, RouterHistory, ParsedPath, HistoryState
+} from "@tanstack/history"
+export type {
+  AwaitOptions
+} from "./upstream/awaited.js"
+export type {
+  UseLinkPropsOptions, ActiveLinkOptions, LinkProps, LinkComponent, LinkComponentProps,
+  CreateLinkProps
+} from "./upstream/link.js"
+export type {
+  UseMatchRouteOptions, MakeMatchRouteOptions
+} from "./upstream/Matches.js"
+export type {
+  AnyRootRoute, SolidNode, AsyncRouteComponent, RouteComponent, ErrorRouteComponent,
+  NotFoundRouteComponent
+} from "./upstream/route.js"
+export type {
+  RouterProps
+} from "./upstream/RouterProvider.js"
+export type {
+  UseBlockerOpts, ShouldBlockFn
+} from "./upstream/useBlocker.js"
+export type {
+  ValidateLinkOptions, ValidateUseSearchOptions, ValidateUseParamsOptions, ValidateLinkOptionsArray
+} from "./upstream/typePrimitives.js"
+
+import { createRouter as jsCreateRouter, Router as JsRouter, RouteApi as JsRouteApi, getRouteApi as jsGetRouteApi, Route as JsRoute, createRoute as jsCreateRoute, RootRoute as JsRootRoute, rootRouteWithContext as jsRootRouteWithContext, createRootRoute as jsCreateRootRoute, createRootRouteWithContext as jsCreateRootRouteWithContext, createRouteMask as jsCreateRouteMask, NotFoundRoute as JsNotFoundRoute, FileRoute as JsFileRoute, createFileRoute as jsCreateFileRoute, FileRouteLoader as JsFileRouteLoader, LazyRoute as JsLazyRoute, createLazyRoute as jsCreateLazyRoute, createLazyFileRoute as jsCreateLazyFileRoute, lazyRouteComponent as jsLazyRouteComponent, useAwaited as jsUseAwaited, Await as JsAwait, CatchBoundary as JsCatchBoundary, useLinkProps as jsUseLinkProps, createLink as jsCreateLink, linkOptions as jsLinkOptions, Matches as JsMatches, useMatchRoute as jsUseMatchRoute, MatchRoute as JsMatchRoute, Match as JsMatch, Outlet as JsOutlet, RouterProvider as JsRouterProvider, RouterContextProvider as JsRouterContextProvider, useElementScrollRestoration as jsUseElementScrollRestoration, ScrollRestoration as JsScrollRestoration, useBlocker as jsUseBlocker, Block as JsBlock, CatchNotFound as JsCatchNotFound, HeadContent as JsHeadContent, useTags as jsUseTags, Scripts as JsScripts } from "./api.js"
+import { defer as coreDefer, isMatch as coreIsMatch, joinPaths as coreJoinPaths, cleanPath as coreCleanPath, trimPathLeft as coreTrimPathLeft, trimPathRight as coreTrimPathRight, trimPath as coreTrimPath, resolvePath as coreResolvePath, interpolatePath as coreInterpolatePath, rootRouteId as coreRootRouteId, defaultParseSearch as coreDefaultParseSearch, defaultStringifySearch as coreDefaultStringifySearch, parseSearchWith as coreParseSearchWith, stringifySearchWith as coreStringifySearchWith, functionalUpdate as coreFunctionalUpdate, replaceEqualDeep as coreReplaceEqualDeep, deepEqual as coreDeepEqual, createControlledPromise as coreCreateControlledPromise, retainSearchParams as coreRetainSearchParams, stripSearchParams as coreStripSearchParams, createSerializationAdapter as coreCreateSerializationAdapter, redirect as coreRedirect, isRedirect as coreIsRedirect, DEFAULT_PROTOCOL_ALLOWLIST as coreDefaultProtocolAllowlist, lazyFn as coreLazyFn, SearchParamError as CoreSearchParamError, notFound as coreNotFound, isNotFound as coreIsNotFound, composeRewrites as coreComposeRewrites } from "@tanstack/router-core"
+import { createHistory as coreCreateHistory, createBrowserHistory as coreCreateBrowserHistory, createHashHistory as coreCreateHashHistory, createMemoryHistory as coreCreateMemoryHistory } from "@tanstack/history"
+import type { Accessor } from "solid-js"
+import type { ComponentProps } from "@solidjs/web"
+import type { AnyContext, AnyRoute, AnyRouter, NotFoundError, ScrollRestorationOptions, FileRoutesByPath, AssetCrossOriginConfig, DeferredPromise, Expand, ParsedLocation, ParseRoute, Register, RegisteredRouter, ResolveFullPath, ResolveId, ResolveParams, ResolveRoute, RootRouteOptions, RouteConstraints, RouteOptions, RoutePaths, RouterConstructorOptions, RouterCore, RouterManagedTag, ScrollRestorationEntry, TrailingSlashOption } from "@tanstack/router-core"
+import type { HistoryAction, RouterHistory } from "@tanstack/history"
+import type { UseLinkPropsOptions } from "./upstream/link.js"
+import type { UseMatchRouteOptions, MakeMatchRouteOptions } from "./upstream/Matches.js"
+import type { RouterProps } from "./upstream/RouterProvider.js"
+import type { ErrorRouteComponent } from "./upstream/route.js"
+import type { AwaitOptions } from "./upstream/awaited.js"
+import type { UseBlockerOpts } from "./upstream/useBlocker.js"
+import type { Route as RouteType, RootRoute as RootRouteType, AnyRootRoute } from "./upstream/route.js"
+
+// props given on as they are, typed as what upstream's component takes (TypeScript cannot relate two generic props
+// types, which upstream's own wrappers cast)
+fn loose(props: any): any => props
+
+// upstream's own types that it does not export (useBlocker.d.ts at the pin), for useBlocker's overloads
+type ShouldBlockFnLocation<out TRouteId, out TFullPath, out TAllParams, out TFullSearchSchema> = { routeId: TRouteId; fullPath: TFullPath; pathname: string; params: TAllParams; search: TFullSearchSchema }
+type MakeShouldBlockFnLocationUnion<TRouter extends AnyRouter = RegisteredRouter, TRoute extends AnyRoute = ParseRoute<TRouter["routeTree"]>> = TRoute extends any ? ShouldBlockFnLocation<TRoute["id"], TRoute["fullPath"], TRoute["types"]["allParams"], TRoute["types"]["fullSearchSchema"]> : never
+type BlockerResolver<TRouter extends AnyRouter = RegisteredRouter> = { status: "blocked"; current: MakeShouldBlockFnLocationUnion<TRouter>; next: MakeShouldBlockFnLocationUnion<TRouter>; action: HistoryAction; proceed: () => void; reset: () => void } | { status: "idle"; current: undefined; next: undefined; action: undefined; proceed: undefined; reset: undefined }
+type LegacyBlockerFn = () => Promise<any> | any
+type LegacyBlockerOpts = { blockerFn?: LegacyBlockerFn; condition?: boolean | any }
+type MatchRouteFn<TRouter extends AnyRouter> = <const TFrom extends string = string, const TTo extends string | undefined = undefined, const TMaskFrom extends string = TFrom, const TMaskTo extends string = "">(opts: UseMatchRouteOptions<TRouter, TFrom, TTo, TMaskFrom, TMaskTo>) => Accessor<false | Expand<ResolveRoute<TRouter, TFrom, TTo>["types"]["allParams"]>>
+type SearchAccessor<T> = import("solid-js").SourceAccessor<T>
+
+// a class is a value and a type, as upstream's (the value is given on below)
+export type Router<TRouteTree extends AnyRoute, TTrailingSlashOption extends TrailingSlashOption = 'never', TDefaultStructuralSharingOption extends boolean = false, TRouterHistory extends RouterHistory = RouterHistory, TDehydrated extends Record<string, any> = Record<string, any>> = import("./upstream/router.js").Router<TRouteTree, TTrailingSlashOption, TDefaultStructuralSharingOption, TRouterHistory, TDehydrated>
+export type RouteApi<TId, TRouter extends AnyRouter = RegisteredRouter> = import("./upstream/route.js").RouteApi<TId, TRouter>
+export type Route<TRegister = unknown, TParentRoute extends RouteConstraints['TParentRoute'] = AnyRoute, TPath extends RouteConstraints['TPath'] = '/', TFullPath extends RouteConstraints['TFullPath'] = ResolveFullPath<TParentRoute, TPath>, TCustomId extends RouteConstraints['TCustomId'] = string, TId extends RouteConstraints['TId'] = ResolveId<TParentRoute, TCustomId, TPath>, TSearchValidator = undefined, TParams = ResolveParams<TPath>, TRouterContext = AnyContext, TRouteContextFn = AnyContext, TBeforeLoadFn = AnyContext, TLoaderDeps extends Record<string, any> = {}, TLoaderFn = undefined, TChildren = unknown, TFileRouteTypes = unknown, TSSR = unknown, TMiddlewares = unknown, THandlers = undefined> = import("./upstream/route.js").Route<TRegister, TParentRoute, TPath, TFullPath, TCustomId, TId, TSearchValidator, TParams, TRouterContext, TRouteContextFn, TBeforeLoadFn, TLoaderDeps, TLoaderFn, TChildren, TFileRouteTypes, TSSR, TMiddlewares, THandlers>
+export type RootRoute<TRegister = Register, TSearchValidator = undefined, TRouterContext = {}, TRouteContextFn = AnyContext, TBeforeLoadFn = AnyContext, TLoaderDeps extends Record<string, any> = {}, TLoaderFn = undefined, TChildren = unknown, TFileRouteTypes = unknown, TSSR = unknown, THandlers = undefined> = import("./upstream/route.js").RootRoute<TRegister, TSearchValidator, TRouterContext, TRouteContextFn, TBeforeLoadFn, TLoaderDeps, TLoaderFn, TChildren, TFileRouteTypes, TSSR, THandlers>
+export type NotFoundRoute<TRegister, TParentRoute extends AnyRootRoute, TRouterContext = AnyContext, TRouteContextFn = AnyContext, TBeforeLoadFn = AnyContext, TSearchValidator = undefined, TLoaderDeps extends Record<string, any> = {}, TLoaderFn = undefined, TChildren = unknown, TSSR = unknown, THandlers = undefined> = import("./upstream/route.js").NotFoundRoute<TRegister, TParentRoute, TRouterContext, TRouteContextFn, TBeforeLoadFn, TSearchValidator, TLoaderDeps, TLoaderFn, TChildren, TSSR, THandlers>
+export type FileRoute<TFilePath extends keyof FileRoutesByPath, TParentRoute extends AnyRoute = FileRoutesByPath[TFilePath]['parentRoute'], TId extends RouteConstraints['TId'] = FileRoutesByPath[TFilePath]['id'], TPath extends RouteConstraints['TPath'] = FileRoutesByPath[TFilePath]['path'], TFullPath extends RouteConstraints['TFullPath'] = FileRoutesByPath[TFilePath]['fullPath']> = import("./upstream/fileRoute.js").FileRoute<TFilePath, TParentRoute, TId, TPath, TFullPath>
+export type LazyRoute<TRoute extends AnyRoute> = import("./upstream/fileRoute.js").LazyRoute<TRoute>
+export type SearchParamError = import("@tanstack/router-core").SearchParamError
+
+// router-core and history (index.tsx re-exports them)
+export defer: typeof import("@tanstack/router-core").defer = coreDefer
+export isMatch: typeof import("@tanstack/router-core").isMatch = coreIsMatch
+export joinPaths: typeof import("@tanstack/router-core").joinPaths = coreJoinPaths
+export cleanPath: typeof import("@tanstack/router-core").cleanPath = coreCleanPath
+export trimPathLeft: typeof import("@tanstack/router-core").trimPathLeft = coreTrimPathLeft
+export trimPathRight: typeof import("@tanstack/router-core").trimPathRight = coreTrimPathRight
+export trimPath: typeof import("@tanstack/router-core").trimPath = coreTrimPath
+export resolvePath: typeof import("@tanstack/router-core").resolvePath = coreResolvePath
+export interpolatePath: typeof import("@tanstack/router-core").interpolatePath = coreInterpolatePath
+export rootRouteId = coreRootRouteId
+export defaultParseSearch: typeof import("@tanstack/router-core").defaultParseSearch = coreDefaultParseSearch
+export defaultStringifySearch: typeof import("@tanstack/router-core").defaultStringifySearch = coreDefaultStringifySearch
+export parseSearchWith: typeof import("@tanstack/router-core").parseSearchWith = coreParseSearchWith
+export stringifySearchWith: typeof import("@tanstack/router-core").stringifySearchWith = coreStringifySearchWith
+export functionalUpdate: typeof import("@tanstack/router-core").functionalUpdate = coreFunctionalUpdate
+export replaceEqualDeep: typeof import("@tanstack/router-core").replaceEqualDeep = coreReplaceEqualDeep
+export deepEqual: typeof import("@tanstack/router-core").deepEqual = coreDeepEqual
+export createControlledPromise: typeof import("@tanstack/router-core").createControlledPromise = coreCreateControlledPromise
+export retainSearchParams: typeof import("@tanstack/router-core").retainSearchParams = coreRetainSearchParams
+export stripSearchParams: typeof import("@tanstack/router-core").stripSearchParams = coreStripSearchParams
+export createSerializationAdapter: typeof import("@tanstack/router-core").createSerializationAdapter = coreCreateSerializationAdapter
+export redirect: typeof import("@tanstack/router-core").redirect = coreRedirect
+export isRedirect: typeof import("@tanstack/router-core").isRedirect = coreIsRedirect
+export DEFAULT_PROTOCOL_ALLOWLIST: typeof import("@tanstack/router-core").DEFAULT_PROTOCOL_ALLOWLIST = coreDefaultProtocolAllowlist
+export lazyFn: typeof import("@tanstack/router-core").lazyFn = coreLazyFn
+export SearchParamError: typeof import("@tanstack/router-core").SearchParamError = CoreSearchParamError
+export notFound: typeof import("@tanstack/router-core").notFound = coreNotFound
+export isNotFound: typeof import("@tanstack/router-core").isNotFound = coreIsNotFound
+export composeRewrites: typeof import("@tanstack/router-core").composeRewrites = coreComposeRewrites
+export createHistory: typeof import("@tanstack/history").createHistory = coreCreateHistory
+export createBrowserHistory: typeof import("@tanstack/history").createBrowserHistory = coreCreateBrowserHistory
+export createHashHistory: typeof import("@tanstack/history").createHashHistory = coreCreateHashHistory
+export createMemoryHistory: typeof import("@tanstack/history").createMemoryHistory = coreCreateMemoryHistory
+
+// the kept upstream modules
+export fn createRouter<TRouteTree extends AnyRoute, TTrailingSlashOption extends TrailingSlashOption = "never", TDefaultStructuralSharingOption extends boolean = false, TRouterHistory extends RouterHistory = RouterHistory, TDehydrated extends Record<string, any> = Record<string, any>>(options: undefined extends number ? "strictNullChecks must be enabled in tsconfig.json" : RouterConstructorOptions<TRouteTree, TTrailingSlashOption, TDefaultStructuralSharingOption, TRouterHistory, TDehydrated>): RouterCore<TRouteTree, TTrailingSlashOption, TDefaultStructuralSharingOption, TRouterHistory, TDehydrated>
+export fn createRouter(options: any): any {
+  router = jsCreateRouter(options)
+  router
+}
+export Router: typeof import("./upstream/router.js").Router = JsRouter
+export RouteApi: typeof import("./upstream/route.js").RouteApi = JsRouteApi
+export getRouteApi: typeof import("./upstream/route.js").getRouteApi = jsGetRouteApi
+export Route: typeof import("./upstream/route.js").Route = JsRoute
+export fn createRoute<TRegister = unknown, TParentRoute extends RouteConstraints['TParentRoute'] = AnyRoute, TPath extends RouteConstraints['TPath'] = '/', TFullPath extends RouteConstraints['TFullPath'] = ResolveFullPath<TParentRoute, TPath>, TCustomId extends RouteConstraints['TCustomId'] = string, TId extends RouteConstraints['TId'] = ResolveId<TParentRoute, TCustomId, TPath>, TSearchValidator = undefined, TParams = ResolveParams<TPath>, TRouteContextFn = AnyContext, TBeforeLoadFn = AnyContext, TLoaderDeps extends Record<string, any> = {}, TLoaderFn = undefined, TChildren = unknown, TSSR = unknown, THandlers = undefined>(options: RouteOptions<TRegister, TParentRoute, TId, TCustomId, TFullPath, TPath, TSearchValidator, TParams, TLoaderDeps, TLoaderFn, AnyContext, TRouteContextFn, TBeforeLoadFn, TSSR, THandlers>): RouteType<TRegister, TParentRoute, TPath, TFullPath, TCustomId, TId, TSearchValidator, TParams, AnyContext, TRouteContextFn, TBeforeLoadFn, TLoaderDeps, TLoaderFn, TChildren, unknown, TSSR, THandlers>
+export fn createRoute(options: any): any {
+  route = jsCreateRoute(options)
+  route
+}
+export RootRoute: typeof import("./upstream/route.js").RootRoute = JsRootRoute
+export rootRouteWithContext: typeof import("./upstream/route.js").rootRouteWithContext = jsRootRouteWithContext
+export fn createRootRoute<TRegister = Register, TSearchValidator = undefined, TRouterContext = {}, TRouteContextFn = AnyContext, TBeforeLoadFn = AnyContext, TLoaderDeps extends Record<string, any> = {}, TLoaderFn = undefined, TSSR = unknown, THandlers = undefined>(options?: RootRouteOptions<TRegister, TSearchValidator, TRouterContext, TRouteContextFn, TBeforeLoadFn, TLoaderDeps, TLoaderFn, TSSR, THandlers>): RootRouteType<TRegister, TSearchValidator, TRouterContext, TRouteContextFn, TBeforeLoadFn, TLoaderDeps, TLoaderFn, unknown, unknown, TSSR, THandlers>
+export fn createRootRoute(options?: any): any {
+  route = jsCreateRootRoute(options)
+  route
+}
+export createRootRouteWithContext: typeof import("./upstream/route.js").createRootRouteWithContext = jsCreateRootRouteWithContext
+export createRouteMask: typeof import("./upstream/route.js").createRouteMask = jsCreateRouteMask
+export NotFoundRoute: typeof import("./upstream/route.js").NotFoundRoute = JsNotFoundRoute
+export FileRoute: typeof import("./upstream/fileRoute.js").FileRoute = JsFileRoute
+export createFileRoute: typeof import("./upstream/fileRoute.js").createFileRoute = jsCreateFileRoute
+export FileRouteLoader: typeof import("./upstream/fileRoute.js").FileRouteLoader = JsFileRouteLoader
+export LazyRoute: typeof import("./upstream/fileRoute.js").LazyRoute = JsLazyRoute
+export createLazyRoute: typeof import("./upstream/fileRoute.js").createLazyRoute = jsCreateLazyRoute
+export createLazyFileRoute: typeof import("./upstream/fileRoute.js").createLazyFileRoute = jsCreateLazyFileRoute
+export lazyRouteComponent: typeof import("./upstream/lazyRouteComponent.js").lazyRouteComponent = jsLazyRouteComponent
+export fn useAwaited<T>(options: AwaitOptions<T>): [data: T, promise: DeferredPromise<T>]
+export fn useAwaited(options: { promise: Promise<any> }): any {
+  awaited = jsUseAwaited(options)
+  awaited
+}
+export component Await<T>(props: AwaitOptions<T> & { fallback?: View; children: (result: T) => View }) { <JsAwait promise={props.promise} fallback={props.fallback}>{view (result) { {props.children(result)} }}</JsAwait> }
+export component CatchBoundary(props: { getResetKey: () => unknown; children?: View; errorComponent?: ErrorRouteComponent; onCatch?: (error: Error) => void }) { <JsCatchBoundary {...props} /> }
+export fn useLinkProps<TRouter extends AnyRouter = RegisteredRouter, TFrom extends RoutePaths<TRouter["routeTree"]> | string = string, TTo extends string = "", TMaskFrom extends RoutePaths<TRouter["routeTree"]> | string = TFrom, TMaskTo extends string = "">(ref options: UseLinkPropsOptions<TRouter, TFrom, TTo, TMaskFrom, TMaskTo>): ComponentProps<"a">
+export fn useLinkProps(ref options: any): any {
+  linkProps = jsUseLinkProps(options)
+  linkProps
+}
+export createLink: typeof import("./upstream/link.js").createLink = jsCreateLink
+export linkOptions: typeof import("./upstream/link.js").linkOptions = jsLinkOptions
+export component Matches(props: {}) { <JsMatches /> }
+export fn useMatchRoute<TRouter extends AnyRouter = RegisteredRouter>(): MatchRouteFn<TRouter>
+export fn useMatchRoute(): any {
+  matchRoute = jsUseMatchRoute()
+  matchRoute
+}
+export component MatchRoute<TRouter extends AnyRouter = RegisteredRouter, const TFrom extends string = string, const TTo extends string | undefined = undefined, const TMaskFrom extends string = TFrom, const TMaskTo extends string = "">(props: MakeMatchRouteOptions<TRouter, TFrom, TTo, TMaskFrom, TMaskTo>) { <JsMatchRoute {...loose(props)} /> }
+export component Match(props: { routeId: string }) { <JsMatch routeId={props.routeId} /> }
+export component Outlet(props: {}) { <JsOutlet /> }
+export component RouterProvider<TRouter extends AnyRouter = RegisteredRouter, TDehydrated extends Record<string, any> = Record<string, any>>(props: RouterProps<TRouter, TDehydrated>) { <JsRouterProvider {...props} /> }
+export component RouterContextProvider<TRouter extends AnyRouter = RegisteredRouter, TDehydrated extends Record<string, any> = Record<string, any>>(props: RouterProps<TRouter, TDehydrated> & { children: () => View }) {
+  { children, ...rest } = props
+  <JsRouterContextProvider {...rest}>{view () { {children()} }}</JsRouterContextProvider>
+}
+export fn useElementScrollRestoration(options: ({ id: string; getElement?: () => Window | Element | undefined | null } | { id?: string; getElement: () => Window | Element | undefined | null }) & { getKey?: (location: ParsedLocation) => string }): ScrollRestorationEntry | undefined
+export fn useElementScrollRestoration(options: any): any {
+  entry = jsUseElementScrollRestoration(options)
+  entry
+}
+export component ScrollRestoration(props: ScrollRestorationOptions) { <JsScrollRestoration {...props} /> }
+export fn useBlocker<TRouter extends AnyRouter = RegisteredRouter, TWithResolver extends boolean = false>(options: UseBlockerOpts<TRouter, TWithResolver>): TWithResolver extends true ? Accessor<BlockerResolver<TRouter>> : void
+export fn useBlocker(options?: LegacyBlockerOpts): Accessor<BlockerResolver>
+export fn useBlocker(options?: LegacyBlockerFn, condition?: boolean | any): Accessor<BlockerResolver>
+export fn useBlocker(options?: any, condition?: any): any {
+  blocker = jsUseBlocker(options, condition)
+  blocker
+}
+export component Block(props: { shouldBlockFn?: (args: any) => boolean | Promise<boolean>; enableBeforeUnload?: boolean | (() => boolean); disabled?: boolean; withResolver?: boolean; children?: View }) { <JsBlock {...props} /> }
+export component CatchNotFound(props: { fallback?: (error: NotFoundError) => View; onCatch?: (error: NotFoundError) => void; children: View }) { <JsCatchNotFound {...props} /> }
+export component HeadContent(props: { assetCrossOrigin?: AssetCrossOriginConfig }) { <JsHeadContent {...props} /> }
+export fn useTags(assetCrossOrigin?: AssetCrossOriginConfig): SearchAccessor<RouterManagedTag[]>
+export fn useTags(assetCrossOrigin?: any): any {
+  tags = jsUseTags(assetCrossOrigin)
+  tags
+}
+export component Scripts(props: {}) { <JsScripts /> }

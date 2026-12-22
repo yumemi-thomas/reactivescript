@@ -1,0 +1,137 @@
+// Kobalte Meter and Progress. Their shared range and label are computed once.
+// Portions derived from React Spectrum (Apache-2.0, Copyright 2020 Adobe). See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { combineStyle } from "./dom.js"
+import { createNumberFormatter } from "./i18n"
+import type { BoxProps } from "./elements"
+
+export type ValueLabelParams = { value: number; min: number; max: number }
+export type MeterProps = BoxProps & {
+  value?: number
+  minValue?: number
+  maxValue?: number
+  getValueLabel?: (params: ValueLabelParams) => string
+}
+export type ProgressProps = MeterProps & { indeterminate?: boolean }
+export type MeterState = {
+  id: string
+  value: number
+  valuePercent: number
+  valueLabel: string | undefined
+  indeterminate: boolean
+  labelId: string | undefined
+  register: (id: string | undefined) => void
+}
+export context meter: MeterState
+export context progress: MeterState
+
+fn createMeter(ref props: ProgressProps, prefix: string) {
+  uid = createUniqueId()
+  id = props.id ?? prefix + "-" + uid
+  min = props.minValue ?? 0
+  max = props.maxValue ?? 100
+  raw = props.value ?? 0
+  bounded = raw < min ? min : raw
+  value = bounded > max ? max : bounded
+  valuePercent = (value - min) / (max - min)
+  source labelId: string | undefined := undefined
+  action register(next: string | undefined) { labelId := next }
+  formatter = createNumberFormatter({ style: "percent" })
+  indeterminate = props.indeterminate ?? false
+  valueLabel = indeterminate ? undefined : props.getValueLabel ? props.getValueLabel({ value, min, max }) : formatter().format(valuePercent)
+  attrs = {
+    id,
+    "aria-valuenow": indeterminate ? undefined : value,
+    "aria-valuemin": min,
+    "aria-valuemax": max,
+    "aria-valuetext": valueLabel,
+    "aria-labelledby": labelId
+  }
+  { id, value, valuePercent, valueLabel, indeterminate, labelId, register, attrs }
+}
+
+fn progressData(p: MeterState) => ({
+  "data-progress": p.indeterminate ? undefined : p.valuePercent === 1 ? "complete" : "loading",
+  "data-indeterminate": p.indeterminate ? "" : undefined
+})
+
+fn registerLabel(ref p: MeterState, ref id: string | undefined) {
+  name = id ?? p.id + "-label"
+  effect (name, p.register) {
+    $1($0)
+    return () => { $1(undefined) }
+  }
+  name
+}
+
+export component Meter(props: MeterProps) {
+  { as: tag = "div", value, minValue, maxValue, getValueLabel, role, ...rest } = props
+  state = createMeter(props, "meter")
+  provide meter = state
+  <Dynamic component={tag} role={role || "meter"} {...rest} {...state.attrs} />
+}
+
+export component MeterLabel(props: BoxProps) {
+  p = use meter
+  { as: tag = "span", id, ...rest } = props
+  name = registerLabel(p, id)
+  <Dynamic component={tag} id={name} {...rest} />
+}
+
+export component MeterTrack(props: BoxProps) {
+  p = use meter
+  { as: tag = "div", ...rest } = props
+  <Dynamic component={tag} {...rest} />
+}
+
+export component MeterFill(props: BoxProps) {
+  p = use meter
+  { as: tag = "div", style, ...rest } = props
+  css = combineStyle({ "--kb-meter-fill-width": p.valuePercent * 100 + "%" }, style)
+  <Dynamic component={tag} style={css} {...rest} />
+}
+
+export component MeterValueLabel(props: BoxProps) {
+  p = use meter
+  { as: tag = "div", children, ...rest } = props
+  <Dynamic component={tag} {...rest}>{p.valueLabel ?? ""}</Dynamic>
+}
+
+export component Progress(props: ProgressProps) {
+  { as: tag = "div", value, minValue, maxValue, getValueLabel, role, indeterminate, ...rest } = props
+  state = createMeter(props, "progress")
+  provide progress = state
+  provide meter = state
+  <Dynamic component={tag} role={role || "progressbar"} {...progressData(state)} {...rest} {...state.attrs} />
+}
+
+export component ProgressLabel(props: BoxProps) {
+  p = use progress
+  { as: tag = "span", id, ...rest } = props
+  name = registerLabel(p, id)
+  <Dynamic component={tag} id={name} {...progressData(p)} {...rest} />
+}
+
+export component ProgressTrack(props: BoxProps) {
+  p = use progress
+  { as: tag = "div", ...rest } = props
+  <Dynamic component={tag} {...progressData(p)} {...rest} />
+}
+
+export component ProgressFill(props: BoxProps) {
+  p = use progress
+  { as: tag = "div", style, ...rest } = props
+  width = p.valuePercent * 100 + "%"
+  css = combineStyle({
+    "--kb-meter-fill-width": width,
+    "--kb-progress-fill-width": p.indeterminate ? undefined : width
+  }, style)
+  <Dynamic component={tag} style={css} {...progressData(p)} {...rest} />
+}
+
+export component ProgressValueLabel(props: BoxProps) {
+  p = use progress
+  { as: tag = "div", children, ...rest } = props
+  <Dynamic component={tag} {...progressData(p)} {...rest}>{p.valueLabel ?? ""}</Dynamic>
+}

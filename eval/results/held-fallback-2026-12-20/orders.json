@@ -1,0 +1,58 @@
+{
+  "before": "56bddd3f684ed125c35a264cd1e2c1528fff6170ade25032bc9ab29364c1aa46",
+  "after": "ac5c312868b1e62622bfbd93ffd00bd64073a36c10ee67d5da78ce21e59030ea",
+  "writeSafe": {
+    "inputs": 432,
+    "matches": 432,
+    "changed": [],
+    "refused": 0,
+    "diags": 0,
+    "sigs": 1008,
+    "panics": 0
+  },
+  "writeUnsafe": {
+    "inputs": 432,
+    "matches": 432,
+    "changed": [],
+    "refused": 432,
+    "diags": 432,
+    "sigs": 1008,
+    "panics": 0
+  },
+  "mutateSafe": {
+    "inputs": 432,
+    "matches": 432,
+    "changed": [],
+    "refused": 0,
+    "diags": 0,
+    "sigs": 1008,
+    "panics": 0
+  },
+  "mutateUnsafe": {
+    "inputs": 432,
+    "matches": 432,
+    "changed": [],
+    "refused": 432,
+    "diags": 432,
+    "sigs": 1008,
+    "panics": 0
+  },
+  "retainSafe": {
+    "inputs": 432,
+    "matches": 432,
+    "changed": [],
+    "refused": 0,
+    "diags": 0,
+    "sigs": 1008,
+    "panics": 0
+  },
+  "retainUnsafe": {
+    "inputs": 432,
+    "matches": 432,
+    "changed": [],
+    "refused": 432,
+    "diags": 432,
+    "sigs": 1008,
+    "panics": 0
+  }
+}

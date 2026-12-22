@@ -1,0 +1,82 @@
+
+> @rx-ports/ui-sdk@0.1.0 test
+> node test.mjs
+
+@rx-ports/ui-sdk built 127 modules (866 files)
+UI SDK 68/68 subpaths, 59 RX implementations and 9 Core forwards
+Core forwards agent, color, date, gesture, history, image, number, observe, text-match
+✓ 456 values and 894 types at the root match the published exports
+✓ 1 strict TypeScript consumer suite(s)
+✓ native context propagation between root and subpath imports
+✓ native ReactiveScript consumer, client mount
+✓ buttons, client mount and cleanup match @ui-sdk/solid
+✓ calendar, client mount and cleanup match @ui-sdk/solid
+✓ carousel, client mount and cleanup match @ui-sdk/solid
+✓ colors, client mount and cleanup match @ui-sdk/solid
+✓ controls, client mount and cleanup match @ui-sdk/solid
+✓ cropping, client mount and cleanup match @ui-sdk/solid
+✓ customParts, client mount and cleanup match @ui-sdk/solid
+✓ dataLists, client mount and cleanup match @ui-sdk/solid
+✓ datePicker, client mount and cleanup match @ui-sdk/solid
+✓ dates, client mount and cleanup match @ui-sdk/solid
+✓ dialog, client mount and cleanup match @ui-sdk/solid
+✓ disclosures, client mount and cleanup match @ui-sdk/solid
+✓ displays, client mount and cleanup match @ui-sdk/solid
+✓ events, client mount and cleanup match @ui-sdk/solid
+✓ external, client mount and cleanup match @ui-sdk/solid
+✓ forms, client mount and cleanup match @ui-sdk/solid
+✓ helpers, client mount and cleanup match @ui-sdk/solid
+✓ hints, client mount and cleanup match @ui-sdk/solid
+✓ lists, client mount and cleanup match @ui-sdk/solid
+✓ navigationMenu, client mount and cleanup match @ui-sdk/solid
+✓ paged, client mount and cleanup match @ui-sdk/solid
+✓ pages, client mount and cleanup match @ui-sdk/solid
+✓ panels, client mount and cleanup match @ui-sdk/solid
+✓ popupParts, client mount and cleanup match @ui-sdk/solid
+✓ portal, client mount and cleanup match @ui-sdk/solid
+✓ radios, client mount and cleanup match @ui-sdk/solid
+✓ ratings, client mount and cleanup match @ui-sdk/solid
+✓ scrolling, client mount and cleanup match @ui-sdk/solid
+✓ sheets, client mount and cleanup match @ui-sdk/solid
+✓ sliders, client mount and cleanup match @ui-sdk/solid
+✓ tabs, client mount and cleanup match @ui-sdk/solid
+✓ textInputs, client mount and cleanup match @ui-sdk/solid
+✓ toggles, client mount and cleanup match @ui-sdk/solid
+✓ toolbar, client mount and cleanup match @ui-sdk/solid
+✓ viewport, client mount and cleanup match @ui-sdk/solid
+✓ native ReactiveScript consumer, SSR and hydration
+✓ buttons, SSR and hydration and cleanup match @ui-sdk/solid
+✓ calendar, SSR and hydration and cleanup match @ui-sdk/solid
+✓ carousel, SSR and hydration and cleanup match @ui-sdk/solid
+✓ colors, SSR and hydration and cleanup match @ui-sdk/solid
+✓ controls, SSR and hydration and cleanup match @ui-sdk/solid
+✓ cropping, SSR and hydration and cleanup match @ui-sdk/solid
+✓ customParts, SSR and hydration and cleanup match @ui-sdk/solid
+✓ dataLists, SSR and hydration and cleanup match @ui-sdk/solid
+✓ datePicker, SSR and hydration and cleanup match @ui-sdk/solid
+✓ dates, SSR and hydration and cleanup match @ui-sdk/solid
+✓ dialog, SSR and hydration and cleanup match @ui-sdk/solid
+✓ disclosures, SSR and hydration and cleanup match @ui-sdk/solid
+✓ displays, SSR and hydration and cleanup match @ui-sdk/solid
+✓ events, SSR and hydration and cleanup match @ui-sdk/solid
+✓ external, SSR and hydration and cleanup match @ui-sdk/solid
+✓ forms, SSR and hydration and cleanup match @ui-sdk/solid
+✓ helpers, SSR and hydration and cleanup match @ui-sdk/solid
+✓ hints, SSR and hydration and cleanup match @ui-sdk/solid
+✓ lists, SSR and hydration and cleanup match @ui-sdk/solid
+✓ navigationMenu, SSR and hydration and cleanup match @ui-sdk/solid
+✓ paged, SSR and hydration and cleanup match @ui-sdk/solid
+✓ pages, SSR and hydration and cleanup match @ui-sdk/solid
+✓ panels, SSR and hydration and cleanup match @ui-sdk/solid
+✓ popupParts, SSR and hydration and cleanup match @ui-sdk/solid
+✓ portal, SSR and hydration and cleanup match @ui-sdk/solid
+✓ radios, SSR and hydration and cleanup match @ui-sdk/solid
+✓ ratings, SSR and hydration and cleanup match @ui-sdk/solid
+✓ scrolling, SSR and hydration and cleanup match @ui-sdk/solid
+✓ sheets, SSR and hydration and cleanup match @ui-sdk/solid
+✓ sliders, SSR and hydration and cleanup match @ui-sdk/solid
+✓ tabs, SSR and hydration and cleanup match @ui-sdk/solid
+✓ textInputs, SSR and hydration and cleanup match @ui-sdk/solid
+✓ toggles, SSR and hydration and cleanup match @ui-sdk/solid
+✓ toolbar, SSR and hydration and cleanup match @ui-sdk/solid
+✓ viewport, SSR and hydration and cleanup match @ui-sdk/solid

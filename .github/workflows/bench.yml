@@ -12,6 +12,12 @@ on:
     paths: ["compiler/**", "ref/**", "runtime/**", "tooling/rx-language-server/**", "bench/**", ".github/workflows/bench.yml"]
   workflow_dispatch:
 
+# A newer run of this workflow on the same PR supersedes the previous SHA.
+# Pushes and manual runs each keep their own group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   bench:
     runs-on: ubuntu-latest

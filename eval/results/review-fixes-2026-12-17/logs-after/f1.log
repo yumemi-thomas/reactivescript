@@ -1,0 +1,34 @@
+# side=after rxc=b57f5de9bdb7 web.js=7846de8d87f5
+after [deve] worker 3000 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":3069,"p":"3000|1"}  
+after [deve] MessageChannel 3000 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":3075,"p":"3000|1"}  
+after [deve] cached awaits 1500 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":1055,"p":"1500|1"}  
+after [deve] WebSocket log pane 2000 at 4x (postTask): {"postTask":true,"finished":true,"ms":4375,"p":"2000|1"}  
+after [deve] worker 3000 at 1 ms (no postTask): {"postTask":false,"finished":true,"ms":1063,"p":"3000|1"}  
+after [deve] MessageChannel 3000 at 1 ms (no postTask): {"postTask":false,"finished":true,"ms":1080,"p":"3000|1"}  
+after [deve] cached awaits 1500 at 1 ms (no postTask): {"postTask":false,"finished":true,"ms":1054,"p":"1500|1"}  
+after [deve] WebSocket log pane 2000 at 4x (no postTask): {"postTask":false,"finished":true,"ms":3216,"p":"2000|1"}  
+after [prod] worker 3000 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":3065,"p":"3000|1"}  
+after [prod] MessageChannel 3000 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":3065,"p":"3000|1"}  
+after [prod] cached awaits 1500 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":1047,"p":"1500|1"}  
+after [prod] WebSocket log pane 2000 at 4x (postTask): {"postTask":true,"finished":true,"ms":4379,"p":"2000|1"}  
+after [prod] worker 3000 at 1 ms (no postTask): {"postTask":false,"finished":true,"ms":1060,"p":"3000|1"}  
+after [prod] MessageChannel 3000 at 1 ms (no postTask): {"postTask":false,"finished":true,"ms":1079,"p":"3000|1"}  
+after [prod] cached awaits 1500 at 1 ms (no postTask): {"postTask":false,"finished":true,"ms":1037,"p":"1500|1"}  
+after [prod] WebSocket log pane 2000 at 4x (no postTask): {"postTask":false,"finished":true,"ms":2741,"p":"2000|1"}  
+after [deve] loop prop onFlush (postTask): {"stopped":true,"ticks":633209,"after":633209,"ranMs":2103} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 
+after [deve] loop keyed remount (postTask): {"stopped":true,"ticks":378143,"after":378143,"ranMs":2023} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <Shown> › value › <For> › <V$K> › effect","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, thro 
+after [deve] loop prop onFlush (no postTask): {"stopped":true,"ticks":576876,"after":576876,"ranMs":2102} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 
+after [deve] loop keyed remount (no postTask): {"stopped":true,"ticks":337155,"after":337155,"ranMs":2021} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 
+after [prod] loop prop onFlush (postTask): {"stopped":true,"ticks":785201,"after":785201,"ranMs":2101} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 
+after [prod] loop keyed remount (postTask): {"stopped":true,"ticks":425674,"after":425674,"ranMs":2024} 
+      PROBLEMS(1) ["Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own"] 
+after [prod] loop prop onFlush (no postTask): {"stopped":true,"ticks":695925,"after":695925,"ranMs":2103} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+after [prod] loop keyed remount (no postTask): {"stopped":true,"ticks":463846,"after":463846,"ranMs":2018} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: effects or callbacks kept restarting one another, through over 1000 updates in a second without the browser getting a turn and then for over a second of turns. Check effect inputs, onFlush, onSettled and callbacks that write their own","Error: REACTI 
+f1: every burst finished with the page answering, every loop stopped, with and without postTask

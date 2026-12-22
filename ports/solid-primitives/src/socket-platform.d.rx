@@ -1,0 +1,10 @@
+export const infinite: number
+export pure fn attach(socket: WebSocket): void instantiates
+export pure fn buffered(url: string, protocols: import("./socket-platform.js").Protocol, queue: import("./websocket.js").WSMessage[], ready: (state: number) => boolean): { send: (...args: never[]) => void; close: () => void } instantiates
+export pure fn connect(url: string, protocols: import("./socket-platform.js").Protocol, config: { delay: number; retries: number; ready: Function }): { send: (...args: never[]) => void; close: () => void; reconnect: () => void } instantiates
+export pure fn heartbeat(socket: import("./websocket.js").ReconnectingWebSocket, message: import("./websocket.js").WSMessage, plan: (note: import("./socket-platform.js").Note) => { after: number; next: string } | undefined): { send: (...args: never[]) => void; close: () => void; reconnect: () => void } instantiates
+export pure fn observe(ws: WebSocket, states: object): ref number instantiates
+export pure fn incoming<T>(ws: WebSocket): ref T | undefined instantiates
+export pure fn messages<T>(ws: WebSocket): AsyncIterable<T>
+export pure fn data<T, U>(stream: AsyncIterable<T>, transform: (msg: T) => U): ref U instantiates
+export pure fn patch<S extends object, T>(ws: WebSocket, initial: S, apply: handler (draft: S, value: T) => void): [S, (...args: never[]) => void] instantiates

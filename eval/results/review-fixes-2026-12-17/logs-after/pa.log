@@ -1,0 +1,35 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after BAD direct                                                 PROP_AFTER_AWAIT@10 
+after BAD alias let n = props.note then n.id (kept → snapshot ok) ok 
+after BAD alias let p = props                                    PROP_AFTER_AWAIT@10 
+after BAD template                                               PROP_AFTER_AWAIT@10 
+after BAD eq alias                                               PROP_AFTER_AWAIT@10 
+after BAD component fn helper const                              REACTIVE_WRITE_IN_OWNED_SCOPE@6 
+after BAD local closure before await                             PROP_AFTER_AWAIT@10 
+after BAD closure passed to module fn after await                PROP_AFTER_AWAIT@11 
+after BAD module action given props                              UNCAUGHT_ACTION_FAILURE@3 
+after BAD .then closure                                          PROMISE_CALLBACK@7 
+after BAD timer closure                                          PROP_AFTER_AWAIT@7 
+after BAD onFlush                                                ok 
+after BAD finally                                                PROP_AFTER_AWAIT@10 
+after BAD in write updater after                                 PROP_AFTER_AWAIT@10 
+after BAD if cond                                                PROP_AFTER_AWAIT@10 
+after BAD destructure                                            PROP_AFTER_AWAIT@10 
+after BAD effect async                                           SNAPSHOT_IN_EFFECT@6,PROP_AFTER_AWAIT@9 
+after BAD for await loop                                         PROP_AFTER_AWAIT@10 
+after BAD second action called after                             PROP_AFTER_AWAIT@10,UNCAUGHT_ACTION_FAILURE@6 
+after BAD called twice: handler calls send() after await         PARSE@7 
+after OK snapshot                                                ok 
+after OK callback                                                ok 
+after OK callback optional arg                                   ok 
+after OK peek                                                    ok 
+after OK early return                                            ok 
+after OK early return nl                                         ok 
+after OK else branch                                             ok 
+after OK throw branch                                            UNBOUND@8,UNCAUGHT_ACTION_FAILURE@7 
+after OK args of the await                                       ok 
+after OK own props passed as first arg of second                 UNCAUGHT_ACTION_FAILURE@6 
+after OK other() helper also called fresh & refuses?             PARSE@7 
+after OK new timer handler                                       ok 
+after OK callback prop getter                                    ok 
+after OK static prop locked                                      PROP_AFTER_AWAIT@10 

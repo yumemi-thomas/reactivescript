@@ -1,0 +1,2258 @@
+{
+ "app": "formisch",
+ "mode": "permissive",
+ "title": "Formisch (upstream @formisch/solid 1.3.0, /v2)",
+ "boundaries": {
+  "@formisch/solid/v2": "js-package",
+  "valibot": "js-package",
+  "./api.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/rxc-ec5f7a9115bf",
+ "generated": {
+  "removed": [
+   {
+    "kind": "local",
+    "spec": "./api.js",
+    "file": "api.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@formisch/solid/v2",
+    "file": "rx-types/@formisch/solid/v2.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "valibot",
+    "file": "rx-types/valibot.d.rx"
+   }
+  ],
+  "packages": [
+   {
+    "spec": "@formisch/solid/v2",
+    "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+    "status": "written",
+    "covers": [
+     "Field",
+     "FieldArray",
+     "Form",
+     "createForm",
+     "getInput",
+     "insert",
+     "isDirty",
+     "move",
+     "remove",
+     "reset",
+     "setErrors",
+     "setInput"
+    ]
+   },
+   {
+    "spec": "valibot",
+    "file": "node_modules/.rx-types/valibot.d.rx",
+    "status": "written",
+    "covers": [
+     "array",
+     "email",
+     "maxLength",
+     "minLength",
+     "nonEmpty",
+     "object",
+     "pipe",
+     "string"
+    ]
+   }
+  ],
+  "locals": [
+   {
+    "spec": "./api.js",
+    "file": "api.d.rx",
+    "status": "written",
+    "cli": "rx-declare",
+    "notes": []
+   }
+  ],
+  "drafts": {
+   "node_modules/.rx-types/@formisch/solid/v2.d.rx": "//@ generated @formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@formisch/solid/v2.d.rx, which comes first (MO-8k):\n// npx rx-declare @formisch/solid/v2 --out rx-types/@formisch/solid/v2.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @formisch/solid/v2's TypeScript types for what this app imports: Field, FieldArray, Form, createForm, getInput, insert, isDirty, move and 4 more (12 of 31 value exports). `--all` drafts every export.\n// 15 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @formisch/solid ^1.3.0\n//@ covers Field FieldArray Form createForm getInput insert isDirty move remove reset setErrors setInput\nexport component Field(props: { of: any; path: any; children: (store: any) => View })\nexport component FieldArray(props: { of: any; path: any; children: (store: any) => View })\n// TODO Form: onSubmit: called later, outside any computation? mark it `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\nexport component Form(props: { action?: any; autocomplete?: any; encoding?: any; enctype?: any; method?: any; name?: any; rel?: any; target?: any; accept?: any; innerText?: string | number | undefined; accesskey?: any; autocapitalize?: any; autocorrect?: any; contenteditable?: any; dir?: any; draggable?: any; enterkeyhint?: any; exportparts?: any; hidden?: any; inert?: boolean | \"\" | undefined; inputmode?: any; is?: any; lang?: any; popover?: any; spellcheck?: any; title?: any; translate?: any; virtualkeyboardpolicy?: any; writingsuggestions?: any; itemid?: any; itemprop?: any; itemref?: any; itemscope?: boolean | \"\" | undefined; itemtype?: any; about?: any; datatype?: any; inlist?: any; prefix?: any; property?: any; resource?: any; typeof?: any; vocab?: any; contextmenu?: any; innerHTML?: string | undefined; textContent?: string | number | undefined; autofocus?: boolean | \"\" | undefined; class?: any; elementtiming?: any; id?: any; nonce?: any; part?: any; slot?: any; style?: any; tabindex?: any; ref?: any; children: View; $ServerOnly?: boolean | undefined; $key?: string | number | undefined; onAbort?: any; onAnimationCancel?: any; onAnimationEnd?: any; onAnimationIteration?: any; onAnimationStart?: any; onAuxClick?: any; onBeforeCopy?: any; onBeforeCut?: any; onBeforeInput?: any; onBeforeMatch?: any; onBeforePaste?: any; onBeforeToggle?: any; onBeforeXRSelect?: any; onBlur?: any; onCancel?: any; onCanPlay?: any; onCanPlayThrough?: any; onChange?: any; onClick?: any; onClose?: any; onCommand?: any; onCompositionEnd?: any; onCompositionStart?: any; onCompositionUpdate?: any; onContentVisibilityAutoStateChange?: any; onContextLost?: any; onContextMenu?: any; onContextRestored?: any; onCopy?: any; onCueChange?: any; onCut?: any; onDblClick?: any; onDrag?: any; onDragEnd?: any; onDragEnter?: any; onDragExit?: any; onDragLeave?: any; onDragOver?: any; onDragStart?: any; onDrop?: any; onDurationChange?: any; onEmptied?: any; onEnded?: any; onError?: any; onFocus?: any; onFocusIn?: any; onFocusOut?: any; onFormData?: any; onFullscreenChange?: any; onFullscreenError?: any; onGotPointerCapture?: any; onInput?: any; onInvalid?: any; onKeyDown?: any; onKeyPress?: any; onKeyUp?: any; onLoad?: any; onLoadedData?: any; onLoadedMetadata?: any; onLoadStart?: any; onLostPointerCapture?: any; onMouseDown?: any; onMouseEnter?: any; onMouseLeave?: any; onMouseMove?: any; onMouseOut?: any; onMouseOver?: any; onMouseUp?: any; onPaste?: any; onPause?: any; onPlay?: any; onPlaying?: any; onPointerCancel?: any; onPointerDown?: any; onPointerEnter?: any; onPointerLeave?: any; onPointerMove?: any; onPointerOut?: any; onPointerOver?: any; onPointerRawUpdate?: any; onPointerUp?: any; onProgress?: any; onRateChange?: any; onReset?: any; onResize?: any; onScroll?: any; onScrollEnd?: any; onScrollSnapChange?: any; onScrollSnapChanging?: any; onSecurityPolicyViolation?: any; onSeeked?: any; onSeeking?: any; onSelect?: any; onSelectionChange?: any; onSelectStart?: any; onSlotChange?: any; onStalled?: any; onSuspend?: any; onTimeUpdate?: any; onToggle?: any; onTouchCancel?: any; onTouchEnd?: any; onTouchMove?: any; onTouchStart?: any; onTransitionCancel?: any; onTransitionEnd?: any; onTransitionRun?: any; onTransitionStart?: any; onVolumeChange?: any; onWaiting?: any; onWheel?: any; role?: any; of: any; onSubmit: (...args: any[]) => any })\n// TODO createForm: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO createForm: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn createForm(config: any): any instantiates\n// TODO getInput: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO getInput: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn getInput(form: any): any\n// TODO insert: does it change `form` or `config` in place? mark that parameter `draft form`, and a store's draft is given to it as it is (MO-10i)\nexport fn insert(form: any, config: any): void\n// TODO isDirty: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO isDirty: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn isDirty(form: any): boolean\n// TODO move: does it change `form` or `config` in place? mark that parameter `draft form`, and a store's draft is given to it as it is (MO-10i)\nexport fn move(form: any, config: any): void\n// TODO remove: does it change `form` or `config` in place? mark that parameter `draft form`, and a store's draft is given to it as it is (MO-10i)\nexport fn remove(form: any, config: any): void\n// TODO reset: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO reset: does it change `form` in place? mark that parameter `draft form`, and a store's draft is given to it as it is (MO-10i)\nexport fn reset(form: any): void\n// TODO setErrors: does it change `form` in place? mark that parameter `draft form`, and a store's draft is given to it as it is (MO-10i)\nexport fn setErrors(form: any, config: any): void\n// TODO setInput: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO setInput: does it change `form` or `config` in place? mark that parameter `draft form`, and a store's draft is given to it as it is (MO-10i)\nexport fn setInput(form: any, config: any): void\n",
+   "node_modules/.rx-types/valibot.d.rx": "//@ generated valibot@1.6.0 (MO-8l, draft 7, types c430e3c37e49): drafted from valibot's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/valibot.d.rx, which comes first (MO-8k):\n// npx rx-declare valibot --out rx-types/valibot.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from valibot's TypeScript types for what this app imports: array, email, maxLength, minLength, nonEmpty, object, pipe, string (8 of 324 value exports). `--all` drafts every export.\n// 23 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for valibot ^1.6.0\n//@ covers array email maxLength minLength nonEmpty object pipe string\n// TODO array: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO array: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO array: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn array(item: any): any\n// TODO email: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO email: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO email: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn email(): any\n// TODO maxLength: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO maxLength: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO maxLength: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn maxLength(requirement: any): any\n// TODO minLength: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO minLength: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO minLength: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn minLength(requirement: any): any\n// TODO nonEmpty: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO nonEmpty: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO nonEmpty: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn nonEmpty(): any\n// TODO object: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO object: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO object: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn object(entries: any): any\n// TODO pipe: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO pipe: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn pipe(schema: any, item1: any): any\n// TODO string: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO string: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO string: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn string(): any\n",
+   "api.d.rx": "//@ generated ./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)\n// Drafted by rx-declare from ./api.js's TypeScript types for what this app imports: fetchProfile, saveProfile, initials (3 of 5 value exports; main.rx). `--all` drafts every export.\n// 3 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n// Evidence lines say what reading ./api.js's installed code (not running it) showed, 1 file read; a row carries only what makes it stricter (uses, instantiates).\n//@ covers Profile fetchProfile initials saveProfile\n// TODO fetchProfile: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (api.js:9); throws Error (api.js:12)\nexport fn fetchProfile(...): Promise<unknown>\n// TODO saveProfile: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (api.js:15); throws Error, Taken (api.js:17, api.js:18), and calls 1 function it could not follow, which may throw anything\nexport fn saveProfile(...): Promise<unknown>\n// TODO initials: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn initials(...)\nexport type Profile\nexport error Taken\n"
+  }
+ },
+ "control": {
+  "rx": [],
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 9,
+    "msg": "IO_IN_REACTIVE [IO-2] object(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/valibot.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 9,
+    "msg": "IO_IN_REACTIVE [IO-2] pipe(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/valibot.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 9,
+    "msg": "IO_IN_REACTIVE [IO-2] string(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/valibot.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 9,
+    "msg": "IO_IN_REACTIVE [IO-2] minLength(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/valibot.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 9,
+    "msg": "IO_IN_REACTIVE [IO-2] email(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/valibot.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 9,
+    "msg": "IO_IN_REACTIVE [IO-2] array(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/valibot.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 9,
+    "msg": "IO_IN_REACTIVE [IO-2] nonEmpty(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/valibot.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 9,
+    "msg": "IO_IN_REACTIVE [IO-2] maxLength(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/valibot.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 16,
+    "msg": "SNAPSHOT_ARGUMENT [E-10] createForm(…): the argument for value parameter config reads schema and would be snapshotted — declare the parameter `ref`, or pass peek(…) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (does it read the parameter again later? declare it `ref`; a method that leaves an instance the same goes in `methods(…)`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 18,
+    "msg": "IO_IN_REACTIVE [IO-2] isDirty(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 19,
+    "msg": "IO_IN_REACTIVE [IO-2] getInput(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 60,
+    "msg": "IO_IN_REACTIVE [IO-2] initials(…) is io and is called in reactive scope (R-io-3) — but only by ./api.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 64,
+    "msg": "IO_IN_REACTIVE [IO-2] fetchProfile(…) is io and is called in reactive scope (R-io-3) — but only by ./api.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 21,
+    "msg": "status := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { status := … })` (EF-8); to show it now and take it back when the work ends, `guess status := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 32,
+    "msg": "ACTION_CALLED_IN_OWNED_SCOPE [IO-2] <Form> props.onSubmit is called in reactive scope but was given an action — call it inside a handler instead — but only by @formisch/solid/v2's generated draft, which leaves this undecided (is the prop called later, outside any computation? mark it `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [],
+   "status": 0
+  },
+  "strict": {
+   "status": 1,
+   "errors": 0,
+   "rx": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 9,
+     "msg": "IO_IN_REACTIVE [IO-2] object(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 10,
+     "msg": "IO_IN_REACTIVE [IO-2] pipe(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a c"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 10,
+     "msg": "IO_IN_REACTIVE [IO-2] string(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 10,
+     "msg": "IO_IN_REACTIVE [IO-2] minLength(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 11,
+     "msg": "IO_IN_REACTIVE [IO-2] pipe(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a c"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 11,
+     "msg": "IO_IN_REACTIVE [IO-2] string(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 11,
+     "msg": "IO_IN_REACTIVE [IO-2] email(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a "
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 12,
+     "msg": "IO_IN_REACTIVE [IO-2] pipe(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a c"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 12,
+     "msg": "IO_IN_REACTIVE [IO-2] array(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a "
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 12,
+     "msg": "IO_IN_REACTIVE [IO-2] object(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 12,
+     "msg": "IO_IN_REACTIVE [IO-2] pipe(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a c"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 12,
+     "msg": "IO_IN_REACTIVE [IO-2] string(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 12,
+     "msg": "IO_IN_REACTIVE [IO-2] nonEmpty(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller "
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 12,
+     "msg": "IO_IN_REACTIVE [IO-2] maxLength(…) is io and is called in reactive scope (R-io-3) — but only by valibot's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 16,
+     "msg": "SNAPSHOT_ARGUMENT [E-10] createForm(…): the argument for value parameter config reads schema and would be snapshotted — declare the parameter `ref`, or pass peek(…) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (does it read the parameter again later? declare it `re"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 18,
+     "msg": "IO_IN_REACTIVE [IO-2] isDirty(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once p"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 19,
+     "msg": "IO_IN_REACTIVE [IO-2] getInput(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once "
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 60,
+     "msg": "IO_IN_REACTIVE [IO-2] initials(…) is io and is called in reactive scope (R-io-3) — but only by ./api.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 64,
+     "msg": "IO_IN_REACTIVE [IO-2] fetchProfile(…) is io and is called in reactive scope (R-io-3) — but only by ./api.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per ca"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 32,
+     "msg": "ACTION_CALLED_IN_OWNED_SCOPE [IO-2] <Form> props.onSubmit is called in reactive scope but was given an action — call it inside a handler instead — but only by @formisch/solid/v2's generated draft, which leaves this undecided (is the prop called later, outside any computation? mark it `handler (…) =>"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 9,
+     "msg": "Field: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 10,
+     "msg": "FieldArray: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proo"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 12,
+     "msg": "Form: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 15,
+     "msg": "createForm: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proo"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 18,
+     "msg": "getInput: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 20,
+     "msg": "insert: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 23,
+     "msg": "isDirty: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof o"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 25,
+     "msg": "move: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 27,
+     "msg": "remove: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 30,
+     "msg": "reset: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 32,
+     "msg": "setErrors: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "line": 35,
+     "msg": "setInput: v2.d.rx is a generated draft (@formisch/solid@1.3.0 (MO-8l, draft 7, types 909c96bd0833): drafted from @formisch/solid/v2's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/valibot.d.rx",
+     "line": 12,
+     "msg": "array: valibot.d.rx is a generated draft (valibot@1.6.0 (MO-8l, draft 7, types c430e3c37e49): drafted from valibot's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` make"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/valibot.d.rx",
+     "line": 16,
+     "msg": "email: valibot.d.rx is a generated draft (valibot@1.6.0 (MO-8l, draft 7, types c430e3c37e49): drafted from valibot's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` make"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/valibot.d.rx",
+     "line": 20,
+     "msg": "maxLength: valibot.d.rx is a generated draft (valibot@1.6.0 (MO-8l, draft 7, types c430e3c37e49): drafted from valibot's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/valibot.d.rx",
+     "line": 24,
+     "msg": "minLength: valibot.d.rx is a generated draft (valibot@1.6.0 (MO-8l, draft 7, types c430e3c37e49): drafted from valibot's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/valibot.d.rx",
+     "line": 28,
+     "msg": "nonEmpty: valibot.d.rx is a generated draft (valibot@1.6.0 (MO-8l, draft 7, types c430e3c37e49): drafted from valibot's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` m"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/valibot.d.rx",
+     "line": 32,
+     "msg": "object: valibot.d.rx is a generated draft (valibot@1.6.0 (MO-8l, draft 7, types c430e3c37e49): drafted from valibot's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` mak"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/valibot.d.rx",
+     "line": 35,
+     "msg": "pipe: valibot.d.rx is a generated draft (valibot@1.6.0 (MO-8l, draft 7, types c430e3c37e49): drafted from valibot's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` makes"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/valibot.d.rx",
+     "line": 39,
+     "msg": "string: valibot.d.rx is a generated draft (valibot@1.6.0 (MO-8l, draft 7, types c430e3c37e49): drafted from valibot's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` mak"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 7,
+     "msg": "fetchProfile: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `tru"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 9,
+     "msg": "saveProfile: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trus"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 11,
+     "msg": "initials: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 13,
+     "msg": "Taken: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` m"
+    }
+   ]
+  },
+  "runtime": {
+   "compiled": true,
+   "checks": [
+    {
+     "name": "mount: the form shows the loaded profile",
+     "ok": true
+    },
+    {
+     "name": "mount: two tags and the initials preview",
+     "ok": true
+    },
+    {
+     "name": "validate: a short name is refused on submit, nothing is saved",
+     "ok": true
+    },
+    {
+     "name": "dirty: an edit marks the form dirty and the preview follows",
+     "ok": true
+    },
+    {
+     "name": "array: a tag is added and moved up",
+     "ok": true
+    },
+    {
+     "name": "array: the first tag is removed",
+     "ok": true
+    },
+    {
+     "name": "submit: the save lands, the form resets clean, the app hears of it",
+     "ok": true
+    },
+    {
+     "name": "submit: the server got the edited values in order",
+     "ok": true
+    },
+    {
+     "name": "refusal: the server's refusal shows on the email field",
+     "ok": true
+    },
+    {
+     "name": "setInput: the example button fills the name",
+     "ok": true
+    },
+    {
+     "name": "identity: another profile gets its own form with its own values",
+     "ok": true
+    },
+    {
+     "name": "identity: back on the first profile, the form shows what was saved",
+     "ok": true
+    }
+   ],
+   "problems": [],
+   "error": null,
+   "stopped": null
+  }
+ },
+ "controls": [
+  {
+   "id": "fc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 55,
+     "last": 55
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 56,
+     "last": 57
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 19
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 18,
+     "msg": "SNAPSHOT_ARGUMENT [E-10] createForm(…): the argument for value parameter config reads schema and would be snapshotted — declare the parameter `ref`, or pass peek(…) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (does it read the parameter again later? declare it `ref`; a method that leaves an instance the same goes in `methods(…)`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": true,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 27,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 19,
+     "last": 21
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 20,
+     "msg": "IO_IN_REACTIVE [IO-2] getInput(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": true,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 34,
+     "last": 34
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 20,
+     "last": 21
+    },
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 50
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "f01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 33,
+     "last": 33
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "Type '\"nmae\"' is not assignable to type '\"name\" | \"email\" | \"tags\"'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 34,
+      "msg": "Type '{}' is not assignable to type 'string | number | string[] | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "mount: the form shows the loaded profile",
+     "mount: two tags and the initials preview",
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "Type '{ children: (field: FieldStore<FormSchema, [\"email\"]>) => Element; path: [\"email\"]; }' is not assignable to type 'IntrinsicAttributes & FieldProps<FormSchema, [\"email\"]>'. Property 'of' is missing in type '{ children: (field: FieldStore<FormSchema, [\"email\"]>) => Element; path: [\"email\"]; }' but required in type 'FieldProps<FormSchema, [\"email\"]>'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 38,
+      "msg": "Type '{}' is not assignable to type 'string | number | string[] | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "mount: the form shows the loaded profile",
+     "mount: two tags and the initials preview",
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 34,
+     "last": 34
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 41,
+     "last": 41
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 41,
+      "msg": "Type '\"name\"' is not assignable to type '\"tags\"'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "mount: the form shows the loaded profile",
+     "mount: two tags and the initials preview",
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 44
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 44,
+      "msg": "Type 'string' is not assignable to type 'number'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 45,
+      "msg": "Type '{}' is not assignable to type 'string | number | string[] | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [],
+    "missing": [
+     "mount: the form shows the loaded profile",
+     "mount: two tags and the initials preview",
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [
+     {
+      "type": "pageerror",
+      "text": "TypeError: Cannot read properties of undefined (reading 'elements')"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "Object literal may only specify known properties, and '\"name\"' does not exist in type '{ label?: string | undefined; }'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 28,
+     "last": 28
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2820",
+      "file": "main.rx",
+      "line": 28,
+      "msg": "Type '\"mail\"' is not assignable to type '\"name\" | \"email\" | \"tags\"'. Did you mean '\"email\"'?",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 56,
+     "last": 56
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 11,
+     "last": 11
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2769",
+      "file": "main.rx",
+      "line": 11,
+      "msg": "No overload matches this call. Overload 1 of 21, '(schema: StringSchema<undefined>, item1: BaseSchema<string, unknown, BaseIssue<unknown>> | BaseValidation<string, unknown, BaseIssue<unknown>> | BaseTransformation<...> | BaseMetadata<...>): SchemaWithPipe<...>', gave the following error. Argument of type '{ <TInput$1 extends string>(): EmailAction<TInput$1, undefined>; <TInput$1 extends string, const TMessage extends ErrorMessage<EmailIssue<TInput$1>> | undefined>(message: TMessage): EmailAction<TInput$1, TMessage>; }' is not assignable to parameter of type 'BaseSchema<string, unknown, BaseIssue<unknown>> | BaseValidation<string, unknown, BaseIssue<unknown>> | BaseTransformation<string, unknown, BaseIssue<unknown>> | BaseMetadata<...>'. Overload 2 of 21, '(schema: StringSchema<undefined>, ...items: readonly PipeItem<string, string, BaseIssue<unknown>>[]): SchemaWithPipe<readonly [StringSchema<undefined>, ...PipeItem<string, string, BaseIssue<...>>[]]>', gave the following error. Argument of type '{ <TInput$1 extends string>(): EmailAction<TInput$1, undefined>; <TInput$1 extends string, const TMessage extends ErrorMessage<EmailIssue<TInput$1>> | undefined>(message: TMessage): EmailAction<TInput$1, TMessage>; }' is not assignable to parameter of type 'PipeItem<string, string, BaseIssue<unknown>>'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 32,
+      "msg": "Type '(output: Profile) => Promise<void>' is not assignable to type 'SubmitEventHandler<ObjectSchema<{ readonly name: SchemaWithPipe<readonly [StringSchema<undefined>, MinLengthAction<string, 2, \"At least 2 characters\">]>; readonly email: SchemaWithPipe<...>; readonly tags: SchemaWithPipe<...>; }, undefined>>'. Types of parameters 'output' and 'output' are incompatible. Type '{ name: string; readonly email: unknown; tags: { label: string; }[]; }' is not assignable to type 'Profile'. Types of property 'email' are incompatible. Type 'unknown' is not assignable to type 'string'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "VIEW_FN_EXPECTED",
+      "rule": "MO-11k",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "<Field>'s children are a function of what it renders: write them as `{view (item) { … }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "VIEW_FN_EXPECTED",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "<Field>'s children are a function of what it renders: write them as `{view (item) { … }}` (MO-11k)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "VIEW_FN_EXPECTED"
+   }
+  },
+  {
+   "id": "f11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 18,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 19,
+     "msg": "IO_IN_REACTIVE [IO-2] setInput(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": true,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "identity: another profile gets its own form with its own values",
+      "got": "AnnBoup×add tagexamplesaveunsaved changesEPlast saved: Ann Lee"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 18,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 19,
+     "msg": "IO_IN_REACTIVE [IO-2] reset(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": true,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 49,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "SC-4",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "onClick={remove(…)} calls remove(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onClick={() => { remove(…) }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "Type 'void' is not assignable to type 'EventHandlerUnion<HTMLButtonElement, MouseEvent, EventHandler<HTMLButtonElement, MouseEvent>> | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "onClick={remove(…)} calls remove(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onClick={() => { remove(…) }}` (SC-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "f14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 55,
+     "last": 55
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 55,
+      "msg": "createForm(…) declares state: bind it, `x = createForm(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 55,
+      "msg": "createForm(…) declares state: bind it, `x = createForm(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "f15",
+   "kind": "case",
+   "redrafted": [
+    {
+     "kind": "package",
+     "spec": "@formisch/solid/v2",
+     "file": "node_modules/.rx-types/@formisch/solid/v2.d.rx",
+     "covers": [
+      "Field",
+      "FieldArray",
+      "Form",
+      "createForm",
+      "getInput",
+      "insert",
+      "isDirty",
+      "move",
+      "remove",
+      "reset",
+      "setErrors",
+      "setInput",
+      "validate"
+     ]
+    }
+   ],
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 4,
+     "last": 4
+    },
+    {
+     "file": "main.rx",
+     "first": 18,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 19,
+     "msg": "IO_IN_REACTIVE [IO-2] validate(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": true,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 32,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "SC-4",
+      "file": "main.rx",
+      "line": 32,
+      "msg": "onSubmit={save(…)} calls save(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { save(…) }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 32,
+      "msg": "Type 'Promise<void>' is not assignable to type 'SubmitEventHandler<ObjectSchema<{ readonly name: SchemaWithPipe<readonly [StringSchema<undefined>, MinLengthAction<string, 2, \"At least 2 characters\">]>; readonly email: SchemaWithPipe<...>; readonly tags: SchemaWithPipe<...>; }, undefined>>'. Type 'Promise<void>' provides no match for the signature '(output: { name: string; email: string; tags: { label: string; }[]; }, event: SubmitEvent): unknown'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 32,
+      "msg": "onSubmit={save(…)} calls save(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { save(…) }}` (SC-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "f17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 21,
+     "last": 23
+    },
+    {
+     "file": "main.rx",
+     "first": 26,
+     "last": 27
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "a refused save is not announced as saved",
+      "got": "last saved: Zed Zed"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 22,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 20,
+      "msg": "action save can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 20,
+      "msg": "action save can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "f19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 22,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [
+     {
+      "name": "submit: the server got the edited values in order"
+     }
+    ],
+    "missing": [
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [
+     {
+      "type": "pageerror",
+      "text": "Taken: taken@example.com is taken"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 23,
+     "last": 24
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "after a refused save the form still says it has unsaved changes",
+      "got": "no changes"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 24,
+     "last": 24
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 65,
+     "last": 65
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "identity: another profile gets its own form with its own values",
+      "got": "AnnBoup×up×add tagexamplesavetaken@example.com is takenunsaved changesEPlast saved: Ann Lee"
+     },
+     {
+      "name": "identity: back on the first profile, the form shows what was saved",
+      "got": "AnnBoup×up×add tagexamplesavetaken@example.com is takenunsaved changesEPlast saved: Ann Lee"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "rule": "W-1a",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "props.profile.tags.push(…) changes a prop of props in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "props.profile.tags.push(…) changes a prop of props in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports) (W-1a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "MUTATION_IN_PLACE"
+   }
+  },
+  {
+   "id": "f25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 42,
+     "msg": "IO_IN_REACTIVE [IO-2] getInput(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": true,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 16,
+     "last": 16
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "mount: two tags and the initials preview",
+      "got": "AnnBoadd tagexamplesaveno changesAlast saved:"
+     }
+    ],
+    "missing": [
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "locator.fill: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "f27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 18
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "mount: the form shows the loaded profile",
+      "got": "AnnBoadd tagexamplesaveno changeslast saved:"
+     },
+     {
+      "name": "mount: two tags and the initials preview",
+      "got": "AnnBoadd tagexamplesaveno changeslast saved:"
+     }
+    ],
+    "missing": [
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "locator.fill: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "f28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 34,
+     "last": 34
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 39
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 38,
+     "msg": "IO_IN_REACTIVE [IO-2] setInput(…) is io and is called in reactive scope (R-io-3) — but only by @formisch/solid/v2's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@formisch/solid/v2.d.rx); accepted until decided because /Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/permissive/formisch/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": true,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 19,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "source shown := … reads form outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "source shown := … reads form outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 996582,
+ "at": "2026-12-16T05:41:46.213Z"
+}

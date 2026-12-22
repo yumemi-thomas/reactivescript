@@ -1,0 +1,2287 @@
+{
+ "app": "query",
+ "mode": "generated",
+ "title": "TanStack Query (upstream @tanstack/solid-query 6.0.0-rc.6)",
+ "boundaries": {
+  "@tanstack/solid-query": "js-package",
+  "./api.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/rxc-ec5f7a9115bf",
+ "generated": {
+  "removed": [
+   {
+    "kind": "local",
+    "spec": "./api.js",
+    "file": "api.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@tanstack/solid-query",
+    "file": "rx-types/@tanstack/solid-query.d.rx"
+   }
+  ],
+  "packages": [
+   {
+    "spec": "@tanstack/solid-query",
+    "file": "node_modules/.rx-types/@tanstack/solid-query.d.rx",
+    "status": "written",
+    "covers": [
+     "QueryClientProvider",
+     "useIsFetching",
+     "useMutation",
+     "useQuery",
+     "useQueryClient"
+    ]
+   }
+  ],
+  "locals": [
+   {
+    "spec": "./api.js",
+    "file": "api.d.rx",
+    "status": "written",
+    "cli": "rx-declare",
+    "notes": []
+   }
+  ],
+  "drafts": {
+   "node_modules/.rx-types/@tanstack/solid-query.d.rx": "//@ generated @tanstack/solid-query@6.0.0-rc.6 (MO-8l, draft 7, types 3f2878058ed1): drafted from @tanstack/solid-query's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@tanstack/solid-query.d.rx, which comes first (MO-8k):\n// npx rx-declare @tanstack/solid-query --out rx-types/@tanstack/solid-query.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @tanstack/solid-query's TypeScript types for what this app imports: useQuery, useIsFetching, useMutation, useQueryClient, QueryClientProvider (5 of 56 value exports). `--all` drafts every export.\n// 13 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @tanstack/solid-query ^6.0.0-rc.6\n//@ covers QueryClientProvider useIsFetching useMutation useQuery useQueryClient\n// TODO: the module's contexts (QueryClientContext, IsRestoringContext): name each with `export context <name>` and add uses(<name>) to the hooks that read it (MO-12)\n// TODO useQuery: which context does this hook read? add uses(<context>) (MO-12b)\n// TODO useQuery: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO useQuery: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn useQuery(ref options: any, ref queryClient?: any): any\n// TODO useIsFetching: which context does this hook read? add uses(<context>) (MO-12b)\n// TODO useIsFetching: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn useIsFetching(ref filters?: any, ref queryClient?: any): ref number\n// TODO useMutation: which context does this hook read? add uses(<context>) (MO-12b)\n// TODO useMutation: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO useMutation: `mutate` answers a promise: a command (a save, a send) or a question (a read)? if calling it writes, mark it `mutate: io (…) => …`, so a call while a view computes is refused (S-module-69); a read stays as it is\n// TODO useMutation: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn useMutation(ref options: any, ref queryClient?: any): any\n// TODO useQueryClient: which context does this hook read? add uses(<context>) (MO-12b)\n// TODO useQueryClient: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn useQueryClient(queryClient?: any): any instantiates\n// TODO QueryClientProvider: does it provide a context to its children? add provides(<context>) (MO-12c)\nexport component QueryClientProvider(props: { client: any; children?: View })\n",
+   "api.d.rx": "//@ generated ./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)\n// Drafted by rx-declare from ./api.js's TypeScript types for what this app imports: fetchTodos, fetchTodo, addTodo, renameTodo, toggleTodo, makeClient, track (7 of 12 value exports; main.rx). `--all` drafts every export.\n// 5 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n// Evidence lines say what reading ./api.js's installed code (not running it) showed, 1 file read; a row carries only what makes it stricter (uses, instantiates).\n//@ covers Tag Todo addTodo fetchTodo fetchTodos makeClient renameTodo toggleTodo track\n// TODO fetchTodos: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (api.js:15); throws Error (api.js:18), and calls 4 functions it could not follow, which may throw anything\nexport fn fetchTodos(...): Promise<unknown>\n// TODO fetchTodo: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (api.js:21); throws NotFound (api.js:25), and calls 2 functions it could not follow, which may throw anything\nexport fn fetchTodo(...): Promise<unknown>\n// TODO addTodo: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (api.js:28); throws Refused (api.js:30), and calls 3 functions it could not follow, which may throw anything\nexport fn addTodo(...): Promise<unknown>\n// TODO renameTodo: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (api.js:35); throws NotFound, Refused (api.js:38, api.js:39), and calls 3 functions it could not follow, which may throw anything\nexport fn renameTodo(...): Promise<unknown>\n// TODO toggleTodo: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (api.js:43); throws NotFound (api.js:46), and calls 2 functions it could not follow, which may throw anything\nexport fn toggleTodo(...): Promise<unknown>\n// makeClient: evidence: instantiates: it creates new QueryClient when called (api.js:51)\nexport fn makeClient(...) instantiates\nexport fn track(...)\nexport type Tag\nexport type Todo\nexport error NotFound\nexport error Refused\n"
+  }
+ },
+ "control": {
+  "rx": [
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 15,
+    "msg": "fetchTodos(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 16,
+    "msg": "toggleTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 16,
+    "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 36,
+    "msg": "fetchTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 39,
+    "msg": "renameTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 39,
+    "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 59,
+    "msg": "addTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 59,
+    "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   }
+  ],
+  "advice": [
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 64,
+    "msg": "problem := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { problem := … })` (EF-8); to show it now and take it back when the work ends, `guess problem := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 15,
+     "msg": "fetchTodos(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 17,
+     "msg": "toggleTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 18,
+     "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 36,
+     "msg": "fetchTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 40,
+     "msg": "renameTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 41,
+     "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 46,
+     "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 60,
+     "msg": "addTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 61,
+     "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    }
+   ],
+   "status": 1
+  },
+  "strict": {
+   "status": 1,
+   "errors": 0,
+   "rx": [
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 15,
+     "msg": "fetchTodos(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store,"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 17,
+     "msg": "toggleTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store,"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 18,
+     "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 36,
+     "msg": "fetchTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, "
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 40,
+     "msg": "renameTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store,"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 41,
+     "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 46,
+     "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 60,
+     "msg": "addTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a "
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 61,
+     "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-query.d.rx",
+     "line": 13,
+     "msg": "useQuery: solid-query.d.rx is a generated draft (@tanstack/solid-query@6.0.0-rc.6 (MO-8l, draft 7, types 3f2878058ed1): drafted from @tanstack/solid-query's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and n"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-query.d.rx",
+     "line": 16,
+     "msg": "useIsFetching: solid-query.d.rx is a generated draft (@tanstack/solid-query@6.0.0-rc.6 (MO-8l, draft 7, types 3f2878058ed1): drafted from @tanstack/solid-query's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-query.d.rx",
+     "line": 21,
+     "msg": "useMutation: solid-query.d.rx is a generated draft (@tanstack/solid-query@6.0.0-rc.6 (MO-8l, draft 7, types 3f2878058ed1): drafted from @tanstack/solid-query's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, an"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-query.d.rx",
+     "line": 24,
+     "msg": "useQueryClient: solid-query.d.rx is a generated draft (@tanstack/solid-query@6.0.0-rc.6 (MO-8l, draft 7, types 3f2878058ed1): drafted from @tanstack/solid-query's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact,"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-query.d.rx",
+     "line": 26,
+     "msg": "QueryClientProvider: solid-query.d.rx is a generated draft (@tanstack/solid-query@6.0.0-rc.6 (MO-8l, draft 7, types 3f2878058ed1): drafted from @tanstack/solid-query's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 7,
+     "msg": "fetchTodos: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trust"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 9,
+     "msg": "fetchTodo: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `truste"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 11,
+     "msg": "addTodo: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted`"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 13,
+     "msg": "renameTodo: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trust"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 15,
+     "msg": "toggleTodo: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trust"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 17,
+     "msg": "makeClient: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trust"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 18,
+     "msg": "track: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` m"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 21,
+     "msg": "NotFound: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "api.d.rx",
+     "line": 22,
+     "msg": "Refused: api.d.rx is a generated draft (./api.js (rx-declare): drafted from ./api.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted`"
+    }
+   ]
+  },
+  "runtime": null
+ },
+ "controls": [
+  {
+   "id": "qc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 88,
+     "last": 88
+    },
+    {
+     "file": "main.rx",
+     "first": 93,
+     "last": 94
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 16
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 50
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 31,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 13,
+     "last": 19
+    },
+    {
+     "file": "main.rx",
+     "first": 33,
+     "last": 33
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 22,
+      "msg": "toggleTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 65,
+      "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 10
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 23,
+      "msg": "toggleTodo(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 67,
+      "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 83
+    },
+    {
+     "file": "main.rx",
+     "first": 95,
+     "last": 95
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "IO_IN_REACTIVE|main.rx|renameTodo(…) is io and is called in reactive scope (R-io-#) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 7
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 61,
+      "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 62
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 62,
+      "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 39
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc10",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 64,
+     "last": 66
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc11",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "IO_IN_REACTIVE|main.rx|renameTodo(…) is io and is called in reactive scope (R-io-#) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 7
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 61,
+      "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc13",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 97,
+     "last": 97
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "qc12",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "q01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 81,
+     "last": 83
+    },
+    {
+     "file": "main.rx",
+     "first": 89,
+     "last": 89
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 94,
+     "last": 94
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "makeClient(…) declares state: bind it, `x = makeClient(…)` (RG-6)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "makeClient(…) declares state: bind it, `x = makeClient(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 80
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 81,
+     "last": 81
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 81,
+      "msg": "Type '{ children: Element[]; queryClient: QueryClient; }' is not assignable to type 'IntrinsicAttributes & QueryClientProviderProps'. Property 'queryClient' does not exist on type 'IntrinsicAttributes & QueryClientProviderProps'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "rule": "E-5a",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "`peek props.tag` is kept where it is read, but props.tag is a prop: the parent can change it — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek props.tag`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "`peek props.tag` is kept where it is read, but props.tag is a prop: the parent can change it — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek props.tag` (E-5a)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 43,
+     "last": 44
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 20,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 61
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "LIST_NOT_OWN",
+      "rule": "W-1b",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "ts.sort(…) changes a list in place, and `ts` is not a list this function made: whoever else holds it sees the change, and no reader of a source is told — `ts.toSorted(…)` answers a sorted copy, or copy it first (`let own = [...ts]`); a JavaScript module that owns the list declares the method that changes it, and a value that is no list is given its type (`let a: Animation = …`)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "LIST_NOT_OWN",
+      "file": "main.rx",
+      "line": 15,
+      "msg": "ts.sort(…) changes a list in place, and `ts` is not a list this function made: whoever else holds it sees the change, and no reader of a source is told — `ts.toSorted(…)` answers a sorted copy, or copy it first (`let own = [...ts]`); a JavaScript module that owns the list declares the method that changes it, and a value that is no list is given its type (`let a: Animation = …`) (W-1b)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q15",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 62
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 62,
+      "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 97,
+     "last": 97
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 40
+    },
+    {
+     "file": "main.rx",
+     "first": 49,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 39,
+      "msg": "source heading := … reads todo outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 39,
+      "msg": "source heading := … reads todo outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 23,
+     "last": 26
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "EFFECT_RELAY_TEAR",
+      "rule": "C-3a",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "the apply block writes rows from what the effect fired for ($0): state derived through an effect is one instant late — the frame in between shows the new value beside the old rows, and the server, which runs no apply block, never computes it — write the equation, `rows = …` (or `source rows = …`, ST-5, if it is also written by hand; `pre rows` for a value built on its last one), or write rows from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: `peek(…)`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "EFFECT_RELAY_TEAR",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "the apply block writes rows from what the effect fired for ($0): state derived through an effect is one instant late — the frame in between shows the new value beside the old rows, and the server, which runs no apply block, never computes it — write the equation, `rows = …` (or `source rows = …`, ST-5, if it is also written by hand; `pre rows` for a value built on its last one), or write rows from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: `peek(…)` (C-3a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 89,
+     "last": 91
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 96,
+     "last": 96
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 46,
+     "last": 46
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 64,
+     "last": 66
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 63,
+      "msg": "action submit can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 63,
+      "msg": "action submit can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "a statement-bodied closure given to useQuery(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [
+     "IO_IN_REACTIVE|main.rx|fetchTodo(…) is io and is called in reactive scope (R-io-#) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "Property 'title' does not exist on type 'void'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "Property 'done' does not exist on type 'void'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "a statement-bodied closure given to useQuery(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "PROMISE_CALLBACK",
+      "rule": "AC-1i",
+      "file": "main.rx",
+      "line": 36,
+      "msg": ".catch(…) on a promise: its callback runs whenever the promise settles, after any later run's, outside any action, so an older answer can land last — await it in a statement of an action (`let v = await …`, a later run's answer wins) or ask in an equation (`v = await …`)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS18047",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "'todo.data' is possibly 'null'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS18047",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "'todo.data' is possibly 'null'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "PROMISE_CALLBACK",
+      "file": "main.rx",
+      "line": 36,
+      "msg": ".catch(…) on a promise: its callback runs whenever the promise settles, after any later run's, outside any action, so an older answer can land last — await it in a statement of an action (`let v = await …`, a later run's answer wins) or ask in an equation (`v = await …`) (AC-1i)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "IO_IN_REACTIVE|main.rx|renameTodo(…) is io and is called in reactive scope (R-io-#) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 7
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "Type '(input: { id: number; title: string; }) => void' is not assignable to type 'MutationFunction<Todo, { id: number; title: string; }>'. Type 'void' is not assignable to type 'Promise<Todo>'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 61,
+      "msg": "a statement-bodied closure given to useMutation(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 46,
+     "last": 46
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 48,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 48,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 23,
+     "last": 24
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 23,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 31,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2801",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "This condition will always return true since this 'Promise<import(\"/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/ws/node_modules/@tanstack/query-core/build/modern/hydration-9_kOYxJM\").Pt<import(\"/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/stage/generated/query/api\").Todo[], E...' is always defined.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q31",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 27,
+     "last": 27
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 27,
+      "msg": "useMutation(…) declares state: bind it, `x = useMutation(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 27,
+      "msg": "useMutation(…) declares state: bind it, `x = useMutation(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q32",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 51,
+     "last": 52
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "useQuery(…) declares state: bind it, `x = useQuery(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "useQuery(…) declares state: bind it, `x = useQuery(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q33",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "a statement-bodied closure given to useQuery(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [
+     "IO_IN_REACTIVE|main.rx|fetchTodo(…) is io and is called in reactive scope (R-io-#) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "a statement-bodied closure given to useQuery(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q34",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 16
+    },
+    {
+     "file": "main.rx",
+     "first": 16,
+     "last": 16
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 16,
+      "msg": "a statement-bodied closure given to useQuery(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 16,
+      "msg": "a statement-bodied closure given to useQuery(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @tanstack/solid-query's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q35",
+   "kind": "case",
+   "redrafted": [
+    {
+     "kind": "local",
+     "spec": "./api.js",
+     "file": "api.d.rx"
+    }
+   ],
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 5,
+     "last": 5
+    },
+    {
+     "file": "main.rx",
+     "first": 81,
+     "last": 81
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q36",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 15
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q37",
+   "kind": "case",
+   "redrafted": [
+    {
+     "kind": "local",
+     "spec": "./api.js",
+     "file": "api.d.rx"
+    }
+   ],
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 5,
+     "last": 5
+    },
+    {
+     "file": "main.rx",
+     "first": 10,
+     "last": 10
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 10,
+      "msg": "inBrowser(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 10,
+      "msg": "inBrowser(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q38",
+   "kind": "case",
+   "redrafted": [
+    {
+     "kind": "local",
+     "spec": "./api.js",
+     "file": "api.d.rx"
+    }
+   ],
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 5,
+     "last": 5
+    },
+    {
+     "file": "main.rx",
+     "first": 80,
+     "last": 80
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 80,
+      "msg": "inBrowser(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 9
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 80,
+      "msg": "inBrowser(…) is io and is called in reactive scope (R-io-3) — this rests on ./api.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q39",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 51,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "Object literal may only specify known properties, and '\"name\"' does not exist in type '{ id: number; title: string; }'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "q40",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 8
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2769",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: DefinedInitialDataOptions<Todo, Error, Todo, readonly unknown[]>, queryClient?: (() => QueryClient) | undefined): DefinedUseQueryResult<Todo, Error>', gave the following error. Type 'string' is not assignable to type 'readonly unknown[]'. Overload 2 of 2, '(options: UndefinedInitialDataOptions<Todo, Error, Todo, readonly unknown[]>, queryClient?: (() => QueryClient) | undefined): Override<...>', gave the following error. Type 'string' is not assignable to type 'readonly unknown[]'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE"
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 64738,
+ "at": "2026-12-16T05:13:02.167Z"
+}

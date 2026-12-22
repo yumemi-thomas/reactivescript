@@ -1,0 +1,13 @@
+[deve] setup acquires then fails: ["1/1/0","x 0/1/1","","kx"]  
+[deve] apply acquires then acquisition throws: ["1/1/0","k 1/2/2","x 1/2/2","","kx"]  
+[deve] apply returns wrong type: ["0/0/0","k 0/0/0","","kxEF-5a: cleanup call must return a release function"]  
+[deve] rapid reruns same tick: ["2/4/2","0/4/4"]  
+[deve] held: rerun while pending answer: ["1/1/0","h 1/1/0","k 1/2/1","x 0/2/2","ask a","kx"]  
+[deve] rejecting action, finally releases, closed: ["1/1/0","0/1/1","ask a,caught"]  
+[prod] setup acquires then fails: ["1/1/0","x 0/1/1","","kx"]  
+[prod] apply acquires then acquisition throws: ["1/1/0","k 1/2/2","x 1/2/2","","kx"]  
+[prod] apply returns wrong type: ["0/0/0","k 0/0/0","","kxEF-5a: cleanup call must return a release function"]  
+[prod] rapid reruns same tick: ["2/4/2","0/4/4"]  
+[prod] held: rerun while pending answer: ["1/1/0","h 1/1/0","k 1/2/1","x 0/2/2","ask a","kx"]  
+[prod] rejecting action, finally releases, closed: ["1/1/0","0/1/1","ask a,caught"]  
+SSR setup acquisition: c undefined 0/1/1

@@ -1,0 +1,85 @@
+// Kobalte SpinButton and its keyboard and announcement behavior, shared
+// by NumberField. Portions based on React Spectrum, Apache-2.0, Copyright
+// 2020 Adobe. See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { isNaNValue } from "./intl.js"
+import { callHandler, combineStyle } from "./dom.js"
+import { appendMessage, clearMessages, destroyRegion } from "./live-region.js"
+import { hiddenStyle } from "./form-control"
+import type { BoxProps } from "./elements"
+import type { FormProps } from "./form-control"
+
+export type Assertiveness = "assertive" | "polite"
+export DATA_LIVE_ANNOUNCER_ATTR = "data-live-announcer"
+export action announce(message: string, mode?: Assertiveness, timeout?: number) {
+  appendMessage(message, mode ?? "assertive", timeout ?? 7000, hiddenStyle())
+}
+export action clearAnnouncer(mode?: Assertiveness) {
+  if (!mode || mode === "assertive") { clearMessages("assertive") }
+  if (!mode || mode === "polite") { clearMessages("polite") }
+}
+export action destroyAnnouncer() { destroyRegion() }
+
+export type SpinButtonIntlTranslations = { empty: string }
+export SPIN_BUTTON_INTL_TRANSLATIONS = { empty: "Empty" }
+type SpinActions = {
+  onIncrement?: () => void
+  onDecrement?: () => void
+  onIncrementPage?: () => void
+  onDecrementPage?: () => void
+  onDecrementToMin?: () => void
+  onIncrementToMax?: () => void
+}
+export type SpinButtonProps = BoxProps & FormProps & SpinActions & {
+  translations?: SpinButtonIntlTranslations
+  value?: string | number
+  textValue?: string
+  minValue?: number
+  maxValue?: number
+}
+
+fn command(key: string, handlers: SpinActions) =>
+  key === "PageUp" ? handlers.onIncrementPage ?? handlers.onIncrement :
+  key === "PageDown" ? handlers.onDecrementPage ?? handlers.onDecrement :
+  key === "ArrowUp" || key === "Up" ? handlers.onIncrement :
+  key === "ArrowDown" || key === "Down" ? handlers.onDecrement :
+  key === "Home" ? handlers.onDecrementToMin : key === "End" ? handlers.onIncrementToMax : undefined
+
+export fn createSpinner(ref value: string | number | undefined, ref textValue: string | undefined, ref translations: SpinButtonIntlTranslations | undefined, ref readOnly: boolean | undefined, ref handlers: SpinActions) {
+  // VoiceOver reads a Unicode minus even before a currency symbol. An
+  // explicitly empty value needs spoken text to avoid a spurious percent.
+  text = textValue === "" ? (translations ?? SPIN_BUTTON_INTL_TRANSLATIONS).empty :
+    (textValue || "" + value).replace("-", "−")
+  source focused := false
+  action focus() { focused := true }
+  action blur() { focused := false }
+  action key(e: KeyboardEvent) {
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && !readOnly) {
+      let run = command(e.key, handlers)
+      if (run) { e.preventDefault(); run() }
+    }
+  }
+  effect (text) {
+    if (peek(focused)) {
+      clearAnnouncer("assertive")
+      announce($0)
+    }
+  }
+  { text, focus, blur, key }
+}
+
+export component SpinButton(props: SpinButtonProps) {
+  { as: tag = "div", value, textValue, style, translations, minValue, maxValue, validationState,
+    onIncrement, onIncrementPage, onIncrementToMax, onDecrement, onDecrementPage, onDecrementToMin,
+    onKeyDown, onFocus, onBlur, ...rest } = props
+  spin = createSpinner(value, textValue, translations, props.readOnly, props)
+  <Dynamic component={tag} role="spinbutton" style={combineStyle({ "touch-action": "none" }, style)}
+    aria-valuenow={!isNaNValue(value) ? value : undefined} aria-valuetext={spin.text}
+    aria-valuemin={minValue} aria-valuemax={maxValue}
+    aria-required={props.required ? "true" : undefined} aria-disabled={props.disabled ? "true" : undefined}
+    aria-readonly={props.readOnly ? "true" : undefined} aria-invalid={validationState === "invalid" ? "true" : undefined}
+    {...rest}
+    onKeyDown={(e: KeyboardEvent) => { callHandler(e, onKeyDown); spin.key(e) }}
+    onFocus={(e: FocusEvent) => { callHandler(e, onFocus); spin.focus() }}
+    onBlur={(e: FocusEvent) => { callHandler(e, onBlur); spin.blur() }} />
+}

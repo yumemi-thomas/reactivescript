@@ -1,0 +1,4 @@
+{
+  "delay": { "timer": "timeout", "owner": false },
+  "watchUrl": { "change": "start", "cleanup": "stop", "initial": true }
+}

@@ -1,0 +1,8 @@
+// The Solid adapter delegates this whole subpath to Core.
+import { sdkCreateHistory, sdkDescribeEntry, sdkStageChanges } from "../utilities.js"
+
+export createHistory = sdkCreateHistory
+export describeEntry = sdkDescribeEntry
+export stageChanges = sdkStageChanges
+
+export type { HistoryEntry, HistoryOptions, StagedChange } from "@ui-sdk/core/history"

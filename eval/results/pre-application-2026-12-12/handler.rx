@@ -1,0 +1,13 @@
+component Child(props: { onRegister: (read: () => number) => void }) {
+  source n := 42
+  <button onClick={() => { props.onRegister(() => n) }}>register</button>
+}
+export default component App() {
+  source handlers: (() => number)[] := []
+  source open := true
+  <div>{if open {
+    <Child onRegister={(read) => { handlers := [...handlers, read] }}/>
+  }}</div>
+  <button onClick={() => { open := false }}>close</button>
+  <output>{handlers.length}</output>
+}

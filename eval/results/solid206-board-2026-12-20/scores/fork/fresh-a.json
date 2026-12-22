@@ -1,0 +1,14 @@
+{
+  "stack": "fork",
+  "id": "fresh-a",
+  "check": {
+    "ok": false,
+    "out": "$DESKS/eval/work/fork/fresh-a/src/main.rx:176:7: error EFFECT_RELAY_TEAR [C-3a] the apply block writes active from what the effect fired for ($0): state derived through an effect is one instant late — the frame in between shows the new value beside the old active, and the server, which runs no apply block, never computes it — write the equation, `active = …` (or `source active = …`, ST-5, if it is also written by hand; `pre active` for a value built on its last one), or write active from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: `peek(…)`\n$DESKS/eval/work/fork/fresh-a/src/main.rx:156:17: advice WRITE_BEFORE_AWAIT [AC-1c] nextCard := … is in one change with createCard(…), an action that awaits, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { nextCard := … })` (EF-8); to show it now and take it back when the work ends, `guess nextCard := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for.\n$DESKS/eval/work/fork/fresh-a/src/main.rx:273:23: advice WRITE_BEFORE_AWAIT [AC-1c] nextItem := … is in one change with createItem(…), an action that awaits, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { nextItem := … })` (EF-8); to show it now and take it back when the work ends, `guess nextItem := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for.\n",
+    "ms": 27
+  },
+  "build": {
+    "ok": false,
+    "stage": "compile",
+    "output": "$DESKS/eval/work/fork/fresh-a/src/main.rx:176:7: error EFFECT_RELAY_TEAR [C-3a] the apply block writes active from what the effect fired for ($0): state derived through an effect is one instant late — the frame in between shows the new value beside the old active, and the server, which runs no apply block, never computes it — write the equation, `active = …` (or `source active = …`, ST-5, if it is also written by hand; `pre active` for a value built on its last one), or write active from the event that changes what it is computed from; a reading taken once on purpose — a measurement of the page as it is now — says so: `peek(…)`\n"
+  }
+}

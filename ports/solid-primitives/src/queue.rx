@@ -1,0 +1,107 @@
+import { cell } from "./scheduled-platform.js"
+import { INTERNAL_OPTIONS, createServerSafeSignal } from "./utils"
+import { handler, recurring } from "./handler.js"
+import { plain, sorted, take, makePriorityQueue as prioritize, job, invalidLimit } from "./queue-platform.js"
+
+export type Queue<T> = import("./contracts/queue/index.js").Queue<T>
+export type ReactiveQueue<T> = import("./contracts/queue/index.js").ReactiveQueue<T>
+export type Task<T> = import("./contracts/queue/index.js").Task<T>
+export type ReactiveTaskQueue<T> = import("./contracts/queue/index.js").ReactiveTaskQueue<T>
+export type ReactiveConcurrentTaskQueue<T> = import("./contracts/queue/index.js").ReactiveConcurrentTaskQueue<T>
+
+type Compare<T> = (a: T, b: T) => number
+fn firstItem<T>(arr: T[]): T | undefined => arr[0]
+fn lastItem<T>(arr: T[]): T | undefined => arr[arr.length - 1]
+fn dropFirst<T>(arr: T[]): T[] => arr.length === 0 ? arr : arr.slice(1)
+fn append<T>(arr: T[], values: T[], compare?: Compare<T>): T[] =>
+  compare ? sorted([...arr, ...values], compare) : [...arr, ...values]
+
+export fn makeQueue<T>(initial?: T[]) {
+  items = cell<T[]>(peek([...(initial ?? [])]))
+  add = handler((...values: T[]) => { items.write([...items.read(), ...values]) })
+  push = handler((compare: Compare<T>, ...values: T[]) => { items.write([...items.read(), ...values].sort(compare)) })
+  remove = handler(() => {
+    let first = firstItem(items.read())
+    items.write(items.read().slice(1))
+    return first
+  })
+  clear = handler(() => { items.write([]) })
+  q = plain<T>(() => items.read()[0], () => lastItem(items.read()), () => items.read().length, () => items.read().length === 0, add, push, remove, clear)
+  q
+}
+
+fn reactiveQueue<T>(initial: T[], compare?: Compare<T>) {
+  state = createServerSafeSignal<T[]>(initial, INTERNAL_OPTIONS)
+  first = firstItem(state[0]())
+  last = lastItem(state[0]())
+  size = state[0]().length
+  empty = size === 0
+  add = handler((...values: T[]) => { state[1](prev => append(prev, values, compare)) })
+  push = handler((order: Compare<T>, ...values: T[]) => { state[1](prev => append(prev, values, order)) })
+  remove = handler(() => { return take(state[1], dropFirst) })
+  clear = handler(() => { state[1]([]) })
+  api = { queue: state[0], first: () => first, last: () => last, size: () => size, isEmpty: () => empty, add, push, remove, clear }
+  api
+}
+
+export fn createQueue<T>(initial?: T[]) {
+  queue = reactiveQueue<T>(peek([...(initial ?? [])]))
+  queue
+}
+export fn createPriorityQueue<T>(compare: Compare<T>, initial?: T[]) {
+  queue = reactiveQueue<T>(peek(sorted(initial ?? [], compare)), compare)
+  queue
+}
+export makePriorityQueue = prioritize
+
+type Pending<T> = { promise: Promise<T>; start: (done: VoidFunction) => void; cancel: (message: string) => void }
+fn validLimit(n: number): number =>
+  n >= 1 && n % 1 === 0 ? n : invalidLimit(`createConcurrentTaskQueue: concurrency must be a finite integer >= 1, got ${n}`)
+
+// The pending list and slot count need synchronous reads between enqueues.
+// Only their public projections wait for Solid's next flush.
+fn scheduler<T>(limit: number) {
+  waiting = cell<Pending<T>[]>([])
+  running = cell(0)
+  size = createServerSafeSignal(0, INTERNAL_OPTIONS)
+  count = createServerSafeSignal(0, INTERNAL_OPTIONS)
+  drain = recurring((resume: VoidFunction) => {
+    let pending = waiting.read()
+    if (running.read() >= limit || pending.length === 0) return
+    let next = pending[0]
+    if (!next) return
+    waiting.write(pending.slice(1))
+    running.write(running.read() + 1)
+    size[1](waiting.read().length)
+    count[1](running.read())
+    next.start(() => {
+      running.write(running.read() - 1)
+      count[1](running.read())
+      resume()
+    })
+  })
+  enqueue = handler((task: Task<T>) => {
+    let entry = job<T>(task)
+    waiting.write([...waiting.read(), entry])
+    size[1](waiting.read().length)
+    drain()
+    return entry.promise
+  })
+  clear = handler(() => {
+    let pending = waiting.read()
+    waiting.write([])
+    size[1](0)
+    for (const entry of pending) { entry.cancel("Queue cleared") }
+  })
+  { size: size[0], active: count[0], enqueue, clear }
+}
+
+export fn createTaskQueue<T>() {
+  pool = scheduler<T>(1)
+  active = pool.active() > 0
+  { size: pool.size, active: () => active, enqueue: pool.enqueue, clear: pool.clear }
+}
+export fn createConcurrentTaskQueue<T>(concurrency: number) {
+  pool = scheduler<T>(validLimit(concurrency))
+  pool
+}

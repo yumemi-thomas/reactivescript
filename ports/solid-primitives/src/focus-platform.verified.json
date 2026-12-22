@@ -1,0 +1,101 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "types": "781156e0d870",
+    "module focus-platform.js": "29d1f764a1010a11",
+    "probe": "none",
+    "fixture": "90e347e64c4157dc",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "b3e0602e0266ec12": {
+      "line": 11,
+      "status": "ok",
+      "what": "focusListeners: delivery outside tracking, cancellation and disposal including owner cleanup"
+    },
+    "4ef8bf9123cc66ac": {
+      "line": 1,
+      "status": "unverified",
+      "what": "walk: the export not checked by running; walk: pure not checked by running: give it in a probe, or mark the row `trusted`; walk: callback filter (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "f123feffcd4066f7": {
+      "line": 2,
+      "status": "unverified",
+      "what": "displayed: the export not checked by running; displayed: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "908b592bf7feff67": {
+      "line": 3,
+      "status": "unverified",
+      "what": "radio: the export not checked by running; radio: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "cdac4e994eef1854": {
+      "line": 4,
+      "status": "unverified",
+      "what": "siblings: the export not checked by running; siblings: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "96e3f2bcaf1baa1a": {
+      "line": 6,
+      "status": "unverified",
+      "what": "read: the export not checked by running; read: pure not checked by running: give it in a probe, or mark the row `trusted`; read: callback value (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "83985d60b1bbf063": {
+      "line": 7,
+      "status": "unverified",
+      "what": "element: the export not checked by running; element: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "7d1781acf1da21fd": {
+      "line": 8,
+      "status": "unverified",
+      "what": "typeOfInput: the export not checked by running; typeOfInput: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "6a109ddf61274e37": {
+      "line": 9,
+      "status": "unverified",
+      "what": "deferFocus: the export not checked by running"
+    },
+    "8ac167d68c8c4200": {
+      "line": 10,
+      "status": "unverified",
+      "what": "directive: the export not checked by running; directive: callback accept (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "26569519044f046d": {
+      "line": 12,
+      "status": "unverified",
+      "what": "focusState: the export not checked by running"
+    },
+    "648fac7cab3b8506": {
+      "line": 13,
+      "status": "unverified",
+      "what": "press: the export not checked by running"
+    },
+    "09f2a81aa802bcf1": {
+      "line": 14,
+      "status": "unverified",
+      "what": "pressRef: the export not checked by running"
+    },
+    "c874ccc84df2c969": {
+      "line": 15,
+      "status": "unverified",
+      "what": "group: the export not checked by running; group: callback build (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; group: callback defaults (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a80b372da3172d37": {
+      "line": 16,
+      "status": "unverified",
+      "what": "groupKeys: the export not checked by running; groupKeys: callback key (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "aad984cf04e08ba0": {
+      "line": 17,
+      "status": "unverified",
+      "what": "restore: the export not checked by running; restore: callback enabled (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "51f49a0979692f55": {
+      "line": 18,
+      "status": "unverified",
+      "what": "trap: the export not checked by running; trap: callback targets (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; trap: callback restoreEnabled (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

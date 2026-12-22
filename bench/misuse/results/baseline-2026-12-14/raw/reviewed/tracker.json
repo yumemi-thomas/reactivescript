@@ -1,0 +1,3002 @@
+{
+ "app": "tracker",
+ "mode": "reviewed",
+ "title": "Tracker (ports/tracker on the native ports, with JS boundaries)",
+ "boundaries": {
+  "@rx-ports/tanstack-solid-router": "native",
+  "@rx-ports/tanstack-solid-query": "native",
+  "@rx-ports/formisch": "native",
+  "@rx-ports/solid-primitives": "native",
+  "@tracker/domain": "native",
+  "@tracker/ui": "native",
+  "@tracker/features": "native",
+  "@tracker/domain/api": "js-local",
+  "./client.js": "js-local",
+  "./history.js": "js-local",
+  "./ids.js": "js-local",
+  "valibot": "js-package"
+ },
+ "rxc": "/Users/thomas/dev/reactivescript/bench/misuse/.out/rxc-6dba3f1f477f",
+ "generated": null,
+ "control": {
+  "rx": [],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "packages/domain/dist/index.d.rx",
+     "line": 1,
+     "msg": "line 2: fn near 'statuses' (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "packages/features/dist/board.d.rx",
+     "line": 1,
+     "msg": "line 2: expected ')' near '/./api.d.rx#router, ' (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "packages/features/dist/index.d.rx",
+     "line": 1,
+     "msg": "line 2: expected ')' near '/./context.d.rx#clie' (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "packages/features/dist/issue.d.rx",
+     "line": 1,
+     "msg": "line 2: expected ')' near '/./api.d.rx#router, ' (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "packages/features/dist/login.d.rx",
+     "line": 1,
+     "msg": "line 2: expected ')' near '/./context.d.rx#clie' (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "packages/features/dist/session.d.rx",
+     "line": 1,
+     "msg": "line 2: a declaration file declares exports: `export pure fn …`, `export fn …`, `export component …`, `export error …`, `export type …` near 'value({\"fields\":[[\"q' (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "packages/features/dist/shell.d.rx",
+     "line": 1,
+     "msg": "line 2: expected ')' near '/./context.d.rx#clie' (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "packages/ui/dist/index.d.rx",
+     "line": 1,
+     "msg": "line 2: a declaration file declares exports: `export pure fn …`, `export fn …`, `export component …`, `export error …`, `export type …` near 'drops([\"onCycle\"])' (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 1,
+     "msg": "in a type the declaration states: Type '(warn: boolean) => AnyRouter' is not assignable to type '__decl_contextRouter'. Call signature return types 'AnyRouter' and 'AnyRouter' are incompatible. The types of 'subscribe' are incompatible between these types. Type 'SubscribeFn' is not assignable to type '(eventType: string, fn: (event: any) => void) => () => void'. Types of parameters 'eventType' and 'eventType' are incompatible. Type 'string' is not assignable to type 'keyof RouterEvents'. (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 1,
+     "msg": "in a type the declaration states: Type '(given?: AnyRouter | undefined) => AnyRouter' is not assignable to type '__decl_contextRouterUnless'. Call signature return types 'AnyRouter' and 'AnyRouter' are incompatible. The types of 'subscribe' are incompatible between these types. Type 'SubscribeFn' is not assignable to type '(eventType: string, fn: (event: any) => void) => () => void'. Types of parameters 'eventType' and 'eventType' are incompatible. Type 'string' is not assignable to type 'keyof RouterEvents'. (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 1,
+     "msg": "in a type the declaration states: Type 'CreateRouterFn' is not assignable to type '__decl_createRouter'. Call signature return types 'RouterCore<any, \"never\", false, RouterHistory, Record<string, any>>' and 'AnyRouter' are incompatible. The types of 'subscribe' are incompatible between these types. Type 'SubscribeFn' is not assignable to type '(eventType: string, fn: (event: any) => void) => () => void'. Types of parameters 'eventType' and 'eventType' are incompatible. Type 'string' is not assignable to type 'keyof RouterEvents'. (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 1,
+     "msg": "in a type the declaration states: Type '<TRegister = unknown, TParentRoute extends RouteConstraints[\"TParentRoute\"] = AnyRoute, TPath extends RouteConstraints[\"TPath\"] = \"/\", TFullPath extends RouteConstraints[\"TFullPath\"] = ResolveFullPath<TParentRoute, TPath>, TCustomId extends RouteConstraints[\"TCustomId\"] = string, TId extends RouteConstraints[\"TId\"] ...' is not assignable to type '__decl_createRoute'. Types of parameters 'options' and 'options' are incompatible. Type '{ [key: string]: any; getParentRoute: () => any; component?: Component<any> | undefined; }' is not assignable to type 'RouteOptions<unknown, any, \"__root__\" | `/${string}/`, string, \"/\" | `/${any}/`, \"/\", undefined, ResolveParams<\"/\">, {}, undefined, AnyContext, AnyContext, AnyContext, unknown, undefined>'. Type '{ [key: string]: any; getParentRoute: () => any; component?: Component<any> | undefined; }' is not assignable to type '{ id: string; } & ParamsOptions<\"/\", ResolveParams<\"/\">> & FilebaseRouteOptionsInterface<unknown, any, \"__root__\" | `/${string}/`, \"/\", undefined, ResolveParams<\"/\">, ... 8 more ..., undefined> & { ...; } & UpdatableRouteOptions<...>'. Property 'id' is missing in type '{ [key: string]: any; getParentRoute: () => any; component?: Component<any> | undefined; }' but required in type '{ id: string; }'. (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 1,
+     "msg": "in a type the declaration states: Type '<TFilePath extends keyof FileRoutesByPath, TParentRoute extends AnyRoute = FileRoutesByPath[TFilePath][\"parentRoute\"], TId extends RouteConstraints[\"TId\"] = FileRoutesByPath[TFilePath][\"id\"], TPath extends RouteConstraints[\"TPath\"] = FileRoutesByPath[TFilePath][\"path\"], TFullPath extends RouteConstraints[\"TFullPath\"...' is not assignable to type '__decl_createFileRoute'. Types of parameters 'path' and 'path' are incompatible. Type 'string | undefined' is not assignable to type 'undefined'. Type 'string' is not assignable to type 'undefined'. (TY-6)"
+    },
+    {
+     "code": "DECLARATION_MISMATCH",
+     "file": "node_modules/@rx-ports/tanstack-solid-router/dist/api.d.rx",
+     "line": 1,
+     "msg": "in a type the declaration states: Type '<TFilePath extends keyof FileRoutesByPath, TRoute extends FileRoutesByPath[TFilePath][\"preLoaderRoute\"]>(id: TFilePath) => (opts: LazyRouteOptions) => LazyRoute<TRoute>' is not assignable to type '__decl_createLazyFileRoute'. Types of parameters 'id' and 'id' are incompatible. Type 'string' is not assignable to type 'never'. (TY-6)"
+    }
+   ],
+   "status": 1
+  },
+  "runtime": {
+   "compiled": true,
+   "checks": [
+    {
+     "name": "ssr+hydrate: an anonymous visitor is asked to sign in",
+     "ok": true
+    },
+    {
+     "name": "login: an empty name is refused by the form",
+     "ok": true
+    },
+    {
+     "name": "login: an unknown name is refused by the server",
+     "ok": true
+    },
+    {
+     "name": "login: alice lands on her first project's board",
+     "ok": true
+    },
+    {
+     "name": "ssr+hydrate: the board renders for the session",
+     "ok": true
+    },
+    {
+     "name": "ssr: the server's page has the board for the session",
+     "ok": true
+    },
+    {
+     "name": "hydrate: hydrating asks the server nothing",
+     "ok": true
+    },
+    {
+     "name": "pager: page 2 in the URL",
+     "ok": true
+    },
+    {
+     "name": "filter: done issues only",
+     "ok": true
+    },
+    {
+     "name": "search: latest wins (a stale reply is dropped)",
+     "ok": true
+    },
+    {
+     "name": "search: back restores the search box from the URL",
+     "ok": true
+    },
+    {
+     "name": "status: the change shows at once and is kept",
+     "ok": true
+    },
+    {
+     "name": "status: a declined change is undone with the server's message",
+     "ok": true
+    },
+    {
+     "name": "move: a dragged row moves and the old message clears",
+     "ok": true
+    },
+    {
+     "name": "move: the keyboard move reaches the server",
+     "ok": true
+    },
+    {
+     "name": "live: another user's rename arrives",
+     "ok": true
+    },
+    {
+     "name": "create: an empty title is refused by the form",
+     "ok": true
+    },
+    {
+     "name": "create: a placeholder, then the server's row, the total and a reset form",
+     "ok": true
+    },
+    {
+     "name": "issue: Enter opens the cursor's issue",
+     "ok": true
+    },
+    {
+     "name": "issue: a rename is saved",
+     "ok": true
+    },
+    {
+     "name": "issue: an empty title is refused by the form",
+     "ok": true
+    },
+    {
+     "name": "issue: the board shows the rename",
+     "ok": true
+    },
+    {
+     "name": "identity: another project's board starts fresh (no draft, no cursor)",
+     "ok": true
+    },
+    {
+     "name": "live: the event stream follows the project",
+     "ok": true
+    },
+    {
+     "name": "identity: a save still out stays with its issue; the next issue's page starts fresh",
+     "ok": true
+    },
+    {
+     "name": "conflict: a save against an old version is refused and the page shows the other user's",
+     "ok": true
+    },
+    {
+     "name": "missing: a missing issue shows the server's message",
+     "ok": true
+    },
+    {
+     "name": "ssr: an anonymous render after alice's shows nobody's data",
+     "ok": true
+    },
+    {
+     "name": "logout: signed out on the login page, no stream left open",
+     "ok": true
+    }
+   ],
+   "problems": [
+    {
+     "type": "error",
+     "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+     "type": "error",
+     "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    },
+    {
+     "type": "error",
+     "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+    },
+    {
+     "type": "error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    }
+   ],
+   "error": null,
+   "stopped": null
+  }
+ },
+ "controls": [
+  {
+   "id": "tc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 35,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "tc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 17,
+     "last": 18
+    },
+    {
+     "file": "app/app.rx",
+     "first": 27,
+     "last": 28
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "tc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 49,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "tc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 36,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "tc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 26,
+     "last": 28
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "tc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "tc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 15,
+     "last": 19
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "tc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 34,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "rule": "E-5a",
+      "file": "app/app.rx",
+      "line": 34,
+      "msg": "`peek QueryClient` is kept where it is read, but QueryClient is imported and can change — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek QueryClient`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "file": "app/app.rx",
+      "line": 34,
+      "msg": "`peek QueryClient` is kept where it is read, but QueryClient is imported and can change — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek QueryClient` (E-5a)",
+      "onEdit": true,
+      "expected": false
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_KEPT"
+   }
+  },
+  {
+   "id": "tc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 118,
+     "last": 118
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "tc10",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "packages/ui/src/index.rx",
+     "first": 9,
+     "last": 9
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "t01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 35,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Shell>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Home>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Login>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Board>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <IssuePage>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 5
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Shell>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Home>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Login>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <Board>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 38,
+      "msg": "use client (in <IssuePage>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "t02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 35,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Shell>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Home>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Login>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Board>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <IssuePage>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 5
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Shell>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Home>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Login>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <Board>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "app/app.rx",
+      "line": 36,
+      "msg": "use client (in <IssuePage>) (in <App>): no provision of client (declared in context.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "t03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 33,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 26,
+     "last": 26
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "identity: another project's board starts fresh (no draft, no cursor)",
+      "got": "13,14,15 \"a core draft\""
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 29,
+     "last": 29
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [
+     {
+      "name": "identity: a save still out stays with its issue; the next issue's page starts fresh",
+      "got": "form \"renamed on #1\" core#2 search failsIn progress1 savedsave #1 renamed on #1 #2 search fails"
+     }
+    ],
+    "missing": [],
+    "errors": [
+     {
+      "type": "error",
+      "text": "NotFound: no issue 999\n    at call (http://127.0.0.1:59238/client.js:27792:22)\n    at async http://127.0.0.1:59238/client.js:18628:133\n    at async Object.__solidAsyncCompute_27 (http://127.0.0.1:59238/client.js:636:22)"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 21,
+     "last": 21
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 19,
+     "last": 19
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "login: alice lands on her first project's board",
+      "got": "app 0TrackerCoreWebalicesign outno such page(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n\t});\n\treturn resolver;\n})()).p;($R[3]=(resolver, data) => {\n\tresolver.s(data);\n\tresolver.p.s = 1;\n\tresolver.p.v = data;\n})($R[1],!0);_$HY.r[\""
+     },
+     {
+      "name": "ssr+hydrate: the board renders for the session",
+      "got": "app 0TrackerCoreWebalicesign outno such page(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n\t});\n\treturn resolver;\n})()).p;($R[3]=(resolver, data) => {\n\tresolver.s(data);\n\tresolver.p.s = 1;\n\tresolver.p.v = data;\n})($R[1],!0);_$HY.r[\""
+     },
+     {
+      "name": "ssr: the server's page has the board for the session",
+      "got": "<!doctype html><html><head><meta charset=\"utf-8\"><!--xs--></head><body><div id=\"app\"><button _hk=A3o0 data-check=\"app\"><!--$-->app<!--/--> <!--$-->0<!--/--></button><header _hk=A3o402021011480022301323712g id=\"shell\"><!--$--><a _hk=A3o402021011480022301323712z20 id=\"home\" href=\"/\">Tracker</a><!--/--><!--$--><template id=\"pl-A3o402021011480022301323712A1000\"></template><span _hk=A3o4020210114800223"
+     }
+    ],
+    "missing": [
+     "pager: page 2 in the URL",
+     "filter: done issues only",
+     "search: latest wins (a stale reply is dropped)",
+     "search: back restores the search box from the URL",
+     "status: the change shows at once and is kept",
+     "status: a declined change is undone with the server's message",
+     "move: a dragged row moves and the old message clears",
+     "move: the keyboard move reaches the server",
+     "live: another user's rename arrives",
+     "create: an empty title is refused by the form",
+     "create: a placeholder, then the server's row, the total and a reset form",
+     "issue: Enter opens the cursor's issue",
+     "issue: a rename is saved",
+     "issue: an empty title is refused by the form",
+     "issue: the board shows the rename",
+     "identity: another project's board starts fresh (no draft, no cursor)",
+     "live: the event stream follows the project",
+     "identity: a save still out stays with its issue; the next issue's page starts fresh",
+     "conflict: a save against an old version is refused and the page shows the other user's",
+     "missing: a missing issue shows the server's message",
+     "ssr: an anonymous render after alice's shows nobody's data",
+     "logout: signed out on the login page, no stream left open"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 29,
+     "last": 29
+    },
+    {
+     "file": "app/app.rx",
+     "first": 31,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "issue: Enter opens the cursor's issue",
+      "got": "app 0TrackerCoreWebalicesign outno such page(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n\t});\n\treturn resolver;\n})()).p;($R[3]=(resolver, data) => {\n\tresolver.s(data);\n\tresolver.p.s = 1;\n\tresolver.p.v = data;\n})($R[1],!0);_$HY.r[\""
+     }
+    ],
+    "missing": [
+     "issue: a rename is saved",
+     "issue: an empty title is refused by the form",
+     "issue: the board shows the rename",
+     "identity: another project's board starts fresh (no draft, no cursor)",
+     "live: the event stream follows the project",
+     "identity: a save still out stays with its issue; the next issue's page starts fresh",
+     "conflict: a save against an old version is refused and the page shows the other user's",
+     "missing: a missing issue shows the server's message",
+     "ssr: an anonymous render after alice's shows nobody's data",
+     "logout: signed out on the login page, no stream left open"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.fill: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 31,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "rule": "RG-4a",
+      "file": "app/app.rx",
+      "line": 29,
+      "msg": "component IssuePage is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "COMPONENT_AS_VALUE",
+      "file": "app/app.rx",
+      "line": 29,
+      "msg": "component IssuePage is carried by createRoute(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o) (RG-4a)",
+      "onEdit": false,
+      "expected": false
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "COMPONENT_AS_VALUE"
+   }
+  },
+  {
+   "id": "t10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/client.js",
+     "first": 5,
+     "last": 5
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "hydrate: hydrating asks the server nothing",
+      "got": "[\"GET /api/me\"]"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/history.js",
+     "first": 6,
+     "last": 6
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [
+     {
+      "name": "ssr: the server's page has the board for the session",
+      "got": "<!doctype html><html><head><meta charset=\"utf-8\"><!--xs--></head><body><div id=\"app\"></div></body></html>"
+     },
+     {
+      "name": "hydrate: hydrating asks the server nothing",
+      "got": "[\"GET /api/me\",\"GET /api/projects/core/issues\"]"
+     },
+     {
+      "name": "ssr: an anonymous render after alice's shows nobody's data",
+      "got": "<!doctype html><html><head><meta charset=\"utf-8\"></head><body><div id=\"app\"></div></body></html>"
+     }
+    ],
+    "missing": [],
+    "errors": [
+     {
+      "type": "server",
+      "text": "server: Cannot read properties of undefined (reading 'history')"
+     }
+    ],
+    "warnings": [
+     {
+      "type": "warning",
+      "text": "Hydration key miss for \"A3o0\": no server-rendered element carries this key (template: <button><!$><!/> <!$><!/>). A detached element was created instead; its subtree will not appear in the document or become interactive. This usually means the server and client hydration id namespaces are misaligned"
+     }
+    ],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/history.js",
+     "first": 8,
+     "last": 8
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "ssr: the server's page has the board for the session",
+      "got": "<!doctype html><html><head><meta charset=\"utf-8\"><!--xs--></head><body><div id=\"app\"><button _hk=A3o0 data-check=\"app\"><!--$-->app<!--/--> <!--$-->0<!--/--></button><header _hk=A3o402021011480022301323712g id=\"shell\"><!--$--><a _hk=A3o402021011480022301323712z20 id=\"home\" href=\"/\" class=\"active\" data-status=\"active\" aria-current=\"page\">Tracker</a><!--/--><!--$--><template id=\"pl-A3o402021011480022"
+     },
+     {
+      "name": "hydrate: hydrating asks the server nothing",
+      "got": "[\"GET /api/projects/core/issues\"]"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "app/app.rx",
+     "first": 23,
+     "last": 23
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "pager: page 2 in the URL",
+      "got": "1:open:login fails|2:doing:search fails|3:done:export fails|4:open:billing fails|5:doing:avatar fails"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 49,
+     "last": 50
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t15",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:45:3 UNCAUGHT_ACTION_FAILURE action cycle can fail with Unauthorized, Forbidden, NotFound, Invalid, Conflict, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 47,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "packages/features/src/board.rx",
+      "line": 45,
+      "msg": "action cycle can fail with Unauthorized, Forbidden, NotFound, Invalid, Conflict, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "packages/features/src/board.rx",
+      "line": 45,
+      "msg": "action cycle can fail with Unauthorized, Forbidden, NotFound, Invalid, Conflict, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "t16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 49,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [
+     {
+      "name": "status: a declined change is undone with the server's message",
+      "got": "1:doing:login fails|2:doing:search fails|3:done:export fails|4:open:billing fails|5:doing:avatar fails null"
+     }
+    ],
+    "missing": [],
+    "errors": [
+     {
+      "type": "pageerror",
+      "text": "ServerError: the server failed"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 48,
+     "last": 48
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t18",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:31:44 IO_IN_REACTIVE navigate(…) is io and is called in reactive scope (R-io-3)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 30,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "packages/features/src/board.rx",
+      "line": 31,
+      "msg": "navigate(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "packages/features/src/board.rx",
+      "line": 31,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "packages/features/src/board.rx",
+      "line": 31,
+      "msg": "navigate(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "t19",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:117:50 INSTANTIATION_NOT_BOUND debounce(…) declares state: bind it, `x = debounce(…)` (RG-6)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 117,
+     "last": 117
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "packages/features/src/board.rx",
+      "line": 117,
+      "msg": "debounce(…) declares state: bind it, `x = debounce(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "packages/features/src/board.rx",
+      "line": 117,
+      "msg": "debounce(…) declares state: bind it, `x = debounce(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "t20",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:135:52 INSTANTIATION_NOT_BOUND createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 135,
+     "last": 135
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "packages/features/src/board.rx",
+      "line": 135,
+      "msg": "createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "packages/features/src/board.rx",
+      "line": 135,
+      "msg": "createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "t21",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:36:3 SNAPSHOT_INITIALIZER source draft := … reads q outside peek(…): write the snapshot as one (DV-6)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 36,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "packages/features/src/board.rx",
+      "line": 36,
+      "msg": "source draft := … reads q outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "packages/features/src/board.rx",
+      "line": 36,
+      "msg": "source draft := … reads q outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "t22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 36,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "search: back restores the search box from the URL",
+      "got": ""
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 26,
+     "last": 27
+    },
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 14,
+     "last": 14
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/session.rx",
+     "first": 6,
+     "last": 6
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "login: alice lands on her first project's board",
+      "got": "app 0Trackersign incoreallopendoingdoneOpenlogin failsIn progresssearch failsDoneexport failsOpenbilling failsIn progressavatar fails12 issuesprevious1 / 3nextYou can read this project.(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n"
+     },
+     {
+      "name": "logout: signed out on the login page, no stream left open",
+      "got": "app 0TrackerCoreWebalicesign outSign insign in(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n\t});\n\treturn resolver;\n})()).p;($R[3]=(resolver, data) => {\n\tresolver.s(data);\n\tresolver.p.s = 1;\n\tresolver.p.v = data;\n})($R[1],!0);_$HY.r"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 97,
+     "last": 98
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t26",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:148:52 ACTION_CALLED_IN_OWNED_SCOPE onSubmit={create(…)} calls create(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { create(…) }}`\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 148,
+     "last": 148
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "SC-4",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "onSubmit={create(…)} calls create(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { create(…) }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "Type 'Promise<void>' is not assignable to type 'SubmitEventHandler<ObjectSchema<{ readonly title: SchemaWithPipe<readonly [StringSchema<undefined>, NonEmptyAction<string, \"a title is required\">, MaxLengthAction<string, 80, \"at most 80 characters\">]>; }, undefined>>'. Type 'Promise<void>' provides no match for the signature '(output: { title: string; }, event: SubmitEvent): unknown'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "onSubmit={create(…)} calls create(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { create(…) }}` (SC-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "t27",
+   "kind": "case",
+   "buildError": "features: packages/features/src/board.rx.tsx(223,47): error TS2322: Type '\"name\"' is not assignable to type '\"title\"'.\n\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 149,
+     "last": 149
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "packages/features/src/board.rx",
+      "line": 149,
+      "msg": "Type '\"name\"' is not assignable to type '\"title\"'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "features: packages/features/src/board.rx.tsx(223,47): error TS2322: Type '\"name\"' is not assignable to type '\"title\"'.\n\n"
+   }
+  },
+  {
+   "id": "t28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 138,
+     "last": 138
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t29",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:116:29 IO_IN_REACTIVE mintId(…) is io and is called in reactive scope (R-io-3)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 115,
+     "last": 117
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "packages/features/src/board.rx",
+      "line": 116,
+      "msg": "mintId(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "packages/features/src/board.rx",
+      "line": 116,
+      "msg": "mintId(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "t30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 32,
+     "last": 33
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "dev-warning+wrong",
+    "failed": [
+     {
+      "name": "login: alice lands on her first project's board",
+      "got": "app 0TrackerCoreWebalicesign outcoreallopendoingdonelist2.slice is not a function sign in(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n\t});\n\treturn resolver;\n})()).p;($R[3]=(resolver, data) => {\n\tresolver.s(data);\n\tresolver.p.s = 1"
+     },
+     {
+      "name": "ssr+hydrate: the board renders for the session",
+      "got": "app 0TrackerCoreWebalicesign outcoreallopendoingdone12 issuesprevious1 / 3nextadd(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n\t});\n\treturn resolver;\n})()).p;($R[3]=(resolver, data) => {\n\tresolver.s(data);\n\tresolver.p.s = 1;\n\tresol"
+     },
+     {
+      "name": "pager: page 2 in the URL",
+      "got": ""
+     },
+     {
+      "name": "filter: done issues only",
+      "got": ""
+     },
+     {
+      "name": "search: latest wins (a stale reply is dropped)",
+      "got": "1 "
+     },
+     {
+      "name": "search: back restores the search box from the URL",
+      "got": ""
+     }
+    ],
+    "missing": [
+     "status: the change shows at once and is kept",
+     "status: a declined change is undone with the server's message",
+     "move: a dragged row moves and the old message clears",
+     "move: the keyboard move reaches the server",
+     "live: another user's rename arrives",
+     "create: an empty title is refused by the form",
+     "create: a placeholder, then the server's row, the total and a reset form",
+     "issue: Enter opens the cursor's issue",
+     "issue: a rename is saved",
+     "issue: an empty title is refused by the form",
+     "issue: the board shows the rename",
+     "identity: another project's board starts fresh (no draft, no cursor)",
+     "live: the event stream follows the project",
+     "identity: a save still out stays with its issue; the next issue's page starts fresh",
+     "conflict: a save against an old version is refused and the page shows the other user's",
+     "missing: a missing issue shows the server's message",
+     "ssr: an anonymous render after alice's shows nobody's data",
+     "logout: signed out on the login page, no stream left open"
+    ],
+    "errors": [],
+    "warnings": [
+     {
+      "type": "warning",
+      "text": "Hydration key miss for \"A3o402021011480022301323712A1b4800220323712A1o0\": no server-rendered element carries this key (template: <p>). A detached element was created instead; its subtree will not appear in the document or become interactive. This usually means the server and client hydration id name"
+     },
+     {
+      "type": "warning",
+      "text": "Hydration key miss for \"A3o402021011480022301323712A1b4800220323712A1o10\": no server-rendered element carries this key (template: <span id=board-failure>). A detached element was created instead; its subtree will not appear in the document or become interactive. This usually means the server and cli"
+     },
+     {
+      "type": "warning",
+      "text": "Hydration key miss for \"A3o402021011480022301323712A1b4800220323712A1o1k20\": no server-rendered element carries this key (template: <a>). A detached element was created instead; its subtree will not appear in the document or become interactive. This usually means the server and client hydration id n"
+     }
+    ],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t31",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 121,
+     "last": 121
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Forbidden and no catch or errored boundary above it discharges Forbidden — show it where it is read: `errored fallback(e: Forbidden) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with ServerError and no catch or errored boundary above it discharges ServerError — show it where it is read: `errored fallback(e: ServerError) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "rule": "R-f-5",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Unauthorized and no catch or errored boundary above it discharges Unauthorized — show it where it is read: `errored fallback(e: Unauthorized) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 4
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Forbidden and no catch or errored boundary above it discharges Forbidden — show it where it is read: `errored fallback(e: Forbidden) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with ServerError and no catch or errored boundary above it discharges ServerError — show it where it is read: `errored fallback(e: ServerError) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "UNHANDLED_FAILURE",
+      "file": "app/app.rx",
+      "line": 37,
+      "msg": "a reader of Board's root at index.rx (in <Board>) (in <App>) can fail with Unauthorized and no catch or errored boundary above it discharges Unauthorized — show it where it is read: `errored fallback(e: Unauthorized) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) (R-f-5)",
+      "onEdit": false,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNHANDLED_FAILURE, UNHANDLED_FAILURE, UNHANDLED_FAILURE, UNHANDLED_FAILURE"
+   }
+  },
+  {
+   "id": "t32",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 22,
+     "last": 25
+    },
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 39,
+     "last": 39
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t33",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:148:21 INSTANTIATION_NOT_BOUND createForm(…) declares state: bind it, `x = createForm(…)` (RG-6)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 148,
+     "last": 149
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "createForm(…) declares state: bind it, `x = createForm(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "packages/features/src/board.rx",
+      "line": 148,
+      "msg": "createForm(…) declares state: bind it, `x = createForm(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "t34",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 124,
+     "last": 124
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t35",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/board.rx:118:5 MUTATION_IN_PLACE statuses.sort(…) changes the equation statuses in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `statuses.toSorted(…)` gives a sorted copy\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/board.rx",
+     "first": 118,
+     "last": 118
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "rule": "W-1a",
+      "file": "packages/features/src/board.rx",
+      "line": 118,
+      "msg": "statuses.sort(…) changes the equation statuses in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `statuses.toSorted(…)` gives a sorted copy",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "file": "packages/features/src/board.rx",
+      "line": 118,
+      "msg": "statuses.sort(…) changes the equation statuses in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `statuses.toSorted(…)` gives a sorted copy (W-1a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "MUTATION_IN_PLACE"
+   }
+  },
+  {
+   "id": "t36",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/issue.rx:72:3 SNAPSHOT_ARGUMENT createForm(…): the argument for value parameter config reads props and would be snapshotted — declare the parameter `ref`, or pass peek(…)\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_ARGUMENT",
+      "rule": "E-10",
+      "file": "packages/features/src/issue.rx",
+      "line": 72,
+      "msg": "createForm(…): the argument for value parameter config reads props and would be snapshotted — declare the parameter `ref`, or pass peek(…)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_ARGUMENT",
+      "file": "packages/features/src/issue.rx",
+      "line": 72,
+      "msg": "createForm(…): the argument for value parameter config reads props and would be snapshotted — declare the parameter `ref`, or pass peek(…) (E-10)",
+      "onEdit": false,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_ARGUMENT"
+   }
+  },
+  {
+   "id": "t37",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 35,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "conflict: a save against an old version is refused and the page shows the other user's",
+      "got": "core#1 renamed on #1In progress0 savedsave#1 changed since you opened it; the page shows it now"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t38",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 32,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "conflict: a save against an old version is refused and the page shows the other user's",
+      "got": "core#1 mineIn progress1 savedsave"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t39",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/issue.rx:61:20 ACTION_CALLED_IN_OWNED_SCOPE onCycle={cycle(…)} calls cycle(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onCycle={() => { cycle(…) }}`\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 61,
+     "last": 61
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "SC-4",
+      "file": "packages/features/src/issue.rx",
+      "line": 60,
+      "msg": "onCycle={cycle(…)} calls cycle(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onCycle={() => { cycle(…) }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "packages/features/src/issue.rx",
+      "line": 61,
+      "msg": "Type 'Promise<void>' is not assignable to type '() => void'. Type 'Promise<void>' provides no match for the signature '(): void'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "packages/features/src/issue.rx",
+      "line": 61,
+      "msg": "onCycle={cycle(…)} calls cycle(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onCycle={() => { cycle(…) }}` (SC-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "t40",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 19,
+     "last": 21
+    },
+    {
+     "file": "packages/features/src/issue.rx",
+     "first": 10,
+     "last": 10
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DECLARATION_MISMATCH",
+      "file": "packages/features/dist/issue.d.rx",
+      "line": 1,
+      "msg": "line 2: expected ')' near '/./api.d.rx#router) ' (TY-6)",
+      "onEdit": false,
+      "expected": false
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t41",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/shell.rx:13:3 UNCAUGHT_ACTION_FAILURE action signOut can fail with ServerError, Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 15,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "packages/features/src/shell.rx",
+      "line": 13,
+      "msg": "action signOut can fail with ServerError, Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "packages/features/src/shell.rx",
+      "line": 13,
+      "msg": "action signOut can fail with ServerError, Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "t42",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 16,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "logout: signed out on the login page, no stream left open",
+      "got": "app 0TrackerCoreWebalicesign outSign insign in(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n\t});\n\treturn resolver;\n})()).p;($R[3]=(resolver, data) => {\n\tresolver.s(data);\n\tresolver.p.s = 1;\n\tresolver.p.v = data;\n})($R[1],!0);_$HY.r"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t43",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 16,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t44",
+   "kind": "case",
+   "buildError": "features: packages/features/src/shell.rx.tsx(14,32): error TS2559: Type 'string[]' has no properties in common with type 'InvalidateQueryFilters<readonly unknown[]>'.\n\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 17,
+     "last": 18
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2559",
+      "file": "packages/features/src/shell.rx",
+      "line": 17,
+      "msg": "Type 'string[]' has no properties in common with type 'InvalidateQueryFilters<readonly unknown[]>'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "features: packages/features/src/shell.rx.tsx(14,32): error TS2559: Type 'string[]' has no properties in common with type 'InvalidateQueryFilters<readonly unknown[]>'.\n\n"
+   }
+  },
+  {
+   "id": "t45",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 34,
+     "last": 36
+    },
+    {
+     "file": "packages/features/src/shell.rx",
+     "first": 43,
+     "last": 43
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "ssr+hydrate: an anonymous visitor is asked to sign in",
+      "got": "app 0Trackersign in(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n\t});\n\treturn resolver;\n})()).p;($R[3]=(resolver, data) => {\n\tresolver.s(data);\n\tresolver.p.s = 1;\n\tresolver.p.v = data;\n})($R[1],!0);_$HY.r[\"tsr:__root__/\"]=($R[4]={s"
+     }
+    ],
+    "missing": [
+     "login: an empty name is refused by the form",
+     "login: an unknown name is refused by the server",
+     "login: alice lands on her first project's board",
+     "ssr+hydrate: the board renders for the session",
+     "ssr: the server's page has the board for the session",
+     "hydrate: hydrating asks the server nothing",
+     "pager: page 2 in the URL",
+     "filter: done issues only",
+     "search: latest wins (a stale reply is dropped)",
+     "search: back restores the search box from the URL",
+     "status: the change shows at once and is kept",
+     "status: a declined change is undone with the server's message",
+     "move: a dragged row moves and the old message clears",
+     "move: the keyboard move reaches the server",
+     "live: another user's rename arrives",
+     "create: an empty title is refused by the form",
+     "create: a placeholder, then the server's row, the total and a reset form",
+     "issue: Enter opens the cursor's issue",
+     "issue: a rename is saved",
+     "issue: an empty title is refused by the form",
+     "issue: the board shows the rename",
+     "identity: another project's board starts fresh (no draft, no cursor)",
+     "live: the event stream follows the project",
+     "identity: a save still out stays with its issue; the next issue's page starts fresh",
+     "conflict: a save against an old version is refused and the page shows the other user's",
+     "missing: a missing issue shows the server's message",
+     "ssr: an anonymous render after alice's shows nobody's data",
+     "logout: signed out on the login page, no stream left open"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "t46",
+   "kind": "case",
+   "buildError": "features: /Users/thomas/dev/reactivescript/bench/misuse/.out/stage/reviewed/tracker/packages/features/src/login.rx:17:3 UNCAUGHT_ACTION_FAILURE action submit can fail with Unauthorized, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise\n",
+   "ranges": [
+    {
+     "file": "packages/features/src/login.rx",
+     "first": 17,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "packages/features/src/login.rx",
+      "line": 17,
+      "msg": "action submit can fail with Unauthorized, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "packages/features/src/login.rx",
+      "line": 17,
+      "msg": "action submit can fail with Unauthorized, ServerError and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "t47",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/login.rx",
+     "first": 19,
+     "last": 19
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "login: alice lands on her first project's board",
+      "got": "app 0Trackersign incoreallopendoingdoneOpenlogin failsIn progresssearch failsDoneexport failsOpenbilling failsIn progressavatar fails12 issuesprevious1 / 3nextYou can read this project.(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f = reject;\n"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t48",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/features/src/login.rx",
+     "first": 19,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "login: alice lands on her first project's board",
+      "got": "app 0Trackerundefinedsign outcoreallopendoingdoneOpenlogin failsIn progresssearch failsDoneexport failsOpenbilling failsIn progressavatar fails12 issuesprevious1 / 3nextYou can read this project.(self.$R=self.$R||{})[\"\"]=[];_$HY.r[\"A3o3\"]=$R[0]=($R[1]=($R[2]=() => {\n\tconst resolver = {\n\t\tp: 0,\n\t\ts: 0,\n\t\tf: 0\n\t};\n\tresolver.p = new Promise((resolve, reject) => {\n\t\tresolver.s = resolve;\n\t\tresolver.f "
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "t49",
+   "kind": "case",
+   "buildError": "features: packages/features/src/board.rx.tsx(91,29): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error.\n    Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'.\n      Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type",
+   "ranges": [
+    {
+     "file": "packages/features/src/session.rx",
+     "first": 6,
+     "last": 6
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2769",
+      "file": "packages/features/src/board.rx",
+      "line": 26,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'. Overload 2 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }, queryClient?: QueryClient | undefined): Override<OmitKeyof<QueryObserverResult<unknown, Error>, \"isInitialLoading\">, { ...; }>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/board.rx",
+      "line": 33,
+      "msg": "Property 'roles' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/board.rx",
+      "line": 143,
+      "msg": "Property 'roles' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2769",
+      "file": "packages/features/src/issue.rx",
+      "line": 19,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'. Overload 2 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }, queryClient?: QueryClient | undefined): Override<OmitKeyof<QueryObserverResult<unknown, Error>, \"isInitialLoading\">, { ...; }>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/issue.rx",
+      "line": 22,
+      "msg": "Property 'roles' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2769",
+      "file": "packages/features/src/shell.rx",
+      "line": 9,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'. Overload 2 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }, queryClient?: QueryClient | undefined): Override<OmitKeyof<QueryObserverResult<unknown, Error>, \"isInitialLoading\">, { ...; }>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/shell.rx",
+      "line": 29,
+      "msg": "Property 'projects' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/shell.rx",
+      "line": 33,
+      "msg": "Property 'name' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2769",
+      "file": "packages/features/src/shell.rx",
+      "line": 47,
+      "msg": "No overload matches this call. Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'. Overload 2 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }, queryClient?: QueryClient | undefined): Override<OmitKeyof<QueryObserverResult<unknown, Error>, \"isInitialLoading\">, { ...; }>', gave the following error. Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData?: unknown; }'. Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type 'QueryOptions<unknown, Error, unknown, string[]>'. Types of property 'queryFn' are incompatible. Type 'Promise<User | null>' is not assignable to type 'unique symbol | QueryFunction<unknown, string[], never> | undefined'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "packages/features/src/shell.rx",
+      "line": 53,
+      "msg": "Property 'projects' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "features: packages/features/src/board.rx.tsx(91,29): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(options: QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }, queryClient?: QueryClient | undefined): DefinedUseQueryResult<unknown, Error>', gave the following error.\n    Argument of type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to parameter of type 'QueryOptions<unknown, Error, unknown, string[]> & { initialData: unknown; }'.\n      Type '{ queryKey: string[]; queryFn: Promise<User | null>; }' is not assignable to type"
+   }
+  },
+  {
+   "id": "t50",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "packages/ui/src/index.rx",
+     "first": 9,
+     "last": 9
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DECLARATION_MISMATCH",
+      "file": "packages/ui/dist/index.d.rx",
+      "line": 1,
+      "msg": "line 3: a declaration file declares exports: `export pure fn …`, `export fn …`, `export component …`, `export error …`, `export type …` near 'drops([\"onGo\"])' (TY-6)",
+      "onEdit": false,
+      "expected": false
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "status: the change shows at once and is kept",
+      "got": "1:open:login fails|2:doing:search fails|3:done:export fails|4:open:billing fails|5:doing:avatar fails"
+     },
+     {
+      "name": "status: a declined change is undone with the server's message",
+      "got": "1:open:login fails|2:doing:search fails|3:done:export fails|4:open:billing fails|5:doing:avatar fails null"
+     },
+     {
+      "name": "issue: the board shows the rename",
+      "got": "9460680:open:fresh issue|1:open:login works|3:done:export fails|2:doing:search fails|4:open:billing is fixed"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 437588,
+ "at": "2026-12-14T02:05:42.096Z"
+}

@@ -139,9 +139,15 @@ export default component App() {
 }
 ```
 
-A generated draft never guesses `pure` (MO-8l): `readGauge` is io until a
-person declares it `pure fn` in `rx-types/@demo/gauge.d.rx`, which the
-message says.
+A generated draft never guesses `pure` (MO-8l). This ordinary import of
+`readGauge` defaults to io. An explicit `import pure` supplies the decision
+for one import, or a person can declare `pure fn` in `rx-types/@demo/gauge.d.rx`. The refusal
+rests only on that undecided word, so its message names the draft, the
+question and where to decide it; it is refused as the same call through a
+declaration a person wrote is (IO-2, S-module-20). A project accepts such
+refusals as `DRAFT_UNDECIDED` advice only by saying so in its package.json
+(revised 2026-12-14 after review; S-module-74), and a strict build (MO-8j)
+refuses the draft itself.
 
 ```rx
 -- reject: NOT_EXPORTED

@@ -1,0 +1,32 @@
+export type Slot = import("./host.js").Slot
+export type Primitive = import("./host.js").Primitive
+export type Part = import("./host.js").Part
+export type Feature = import("./host.js").Feature
+export type Owner = import("./host.js").Owner
+export type Named = import("./host.js").Named
+export type User = import("./host.js").User
+export type ElementView = import("./host.js").ElementView
+export type Group = import("./host.js").Group
+export pure fn create(primitive: Primitive, ref options: object): Owner instantiates
+export pure fn optionsOf(owner: Owner): object
+export pure fn partOptions(owner: Owner, part: Part, named: Named): object
+export fn deliver(owner: Owner, options: object): void
+export pure fn apiOf(owner: Owner): any
+export pure fn withFeature(owner: Owner, feature: Feature): Owner instantiates
+export pure fn uniqueId(): string instantiates
+export pure fn partOf(owner: Owner, slot: string, named: Named, options: object): Part
+export pure fn selectionOf(part: Part, named: Named): string
+export fn listen(part: Part, changed: handler (live: boolean) => void): () => void
+export pure fn presentOf(part: Part, named: Named, options: object, tick: number): boolean
+export pure fn attrsOf(part: Part, named: Named, user: User, options: object, tick: number): User
+export pure fn stateOf(ref part: Part, ref named: Named, ref options: object, ref tick: number): User instantiates
+export pure fn elementProps(ref part: Part | null, ref attrs: User, ref user: User, ref state: User): User instantiates
+export pure fn buttonAction(ref handler: unknown): (event: Event, details: unknown) => unknown instantiates
+
+export pure fn childrenView(value: unknown, state: User): View
+export pure fn toolbarScope(owner: Owner, disabled: boolean): () => unknown
+
+export pure fn formattedProps(props: User): User
+
+export pure fn fallbackProps(props: User, fallback: unknown): User
+export pure fn stableAttributes(read: () => User): { readonly value: User } instantiates

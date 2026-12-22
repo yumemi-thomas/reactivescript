@@ -1,0 +1,13 @@
+import type { AnyRouter } from '@tanstack/router-core';
+import type { JSX } from '@solidjs/web';
+export declare const renderRouterToStream: ({ request, router, responseHeaders, children, manifest, }: {
+    request: Request;
+    router: AnyRouter;
+    responseHeaders: Headers;
+    children: () => JSX.Element;
+    manifest?: unknown;
+}) => Promise<{
+    response: Response;
+    serverSsrCleanup: 'stream';
+    dispose: (reason?: unknown) => undefined;
+}>;

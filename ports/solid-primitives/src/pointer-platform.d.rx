@@ -1,0 +1,5 @@
+export pure fn handlers(config: object, rules: object): void instantiates
+export pure fn perPointer(config: object, rules: object): void instantiates
+export pure fn pointerPositionSignal(config: object, rules: object): ref import("./pointer.js").PointerStateWithActive instantiates
+export pure fn pointerList(config: object, rules: object): ref (() => import("./pointer.js").PointerListItem)[] instantiates
+export pure fn directive<T>(input: T, read: (() => unknown) | undefined, hover: boolean, rules: object): void | ((node: Element) => void) instantiates

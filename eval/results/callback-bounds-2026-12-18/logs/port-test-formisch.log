@@ -1,0 +1,121 @@
+
+> @rx-ports/formisch@0.1.0 test
+> node test/link.mjs && node upstream.mjs && node test/native.mjs && node test/split.mjs && node test/gaps.mjs && npm run test:props
+
+original types: 0 diagnostics
+
+original
+
+ RUN  v4.1.12 /Users/thomas/dev/reactivescript/ports/formisch/.cache/original/frameworks/solid-2
+
+ ✓ |client| src/utils/unwrap/unwrap.test.ts (2 tests) 5ms
+ ✓ |server| src/index.ssr.test.tsx (1 test) 12ms
+ ✓ |client| src/components/Field/Field.test.tsx (3 tests) 38ms
+ ✓ |client| src/primitives/createForm/createForm.test.tsx (4 tests) 90ms
+ ✓ |client| src/components/FieldArray/FieldArray.test.tsx (3 tests) 42ms
+ ✓ |client| src/primitives/useFieldArray/useFieldArray.test.tsx (6 tests) 98ms
+ ✓ |client| src/components/Form/Form.test.tsx (3 tests) 267ms
+stderr | src/primitives/useField/useField.test.tsx > useField > element registration > should not duplicate element registration after an array reorder
+[STRICT_READ_UNTRACKED] Reactive value read directly in <Row> will not update. Move it into a tracking scope (JSX, a memo, or an effect's compute function).
+  in <Test> › <For> › <Row>
+  at http://localhost:3000/src/primitives/useField/useField.test.tsx:458:29
+[STRICT_READ_UNTRACKED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/strict-read-untracked
+[STRICT_READ_UNTRACKED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#strict_read_untracked — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#strict_read_untracked
+[STRICT_READ_UNTRACKED] Reactive value read directly in <Row> will not update. Move it into a tracking scope (JSX, a memo, or an effect's compute function).
+  in <Test> › <For> › <Row>
+  at http://localhost:3000/src/primitives/useField/useField.test.tsx:458:29
+
+ ✓ |client| src/primitives/useField/useField.test.tsx (17 tests) 398ms
+
+ Test Files  8 passed (8)
+      Tests  39 passed (39)
+   Start at  09:23:13
+   Duration  2.79s (transform 7.53s, setup 6.67s, import 3.79s, tests 949ms, environment 6.32s)
+
+JSON report written to /Users/thomas/dev/reactivescript/ports/formisch/.cache/original.json
+@rx-ports/formisch built 1 modules (19 files)
+rx types: 0 diagnostics
+✓ adapter declarations checked, negative control rejected
+
+rx
+
+ RUN  v4.1.12 /Users/thomas/dev/reactivescript/ports/formisch/.cache/rx/frameworks/solid-2
+
+ ✓ |server| src/index.ssr.test.tsx (1 test) 12ms
+ ✓ |client| src/utils/unwrap/unwrap.test.ts (2 tests) 3ms
+ ✓ |client| src/components/FieldArray/FieldArray.test.tsx (3 tests) 38ms
+ ✓ |client| src/components/Field/Field.test.tsx (3 tests) 48ms
+ ✓ |client| src/primitives/createForm/createForm.test.tsx (4 tests) 91ms
+ ✓ |client| src/primitives/useFieldArray/useFieldArray.test.tsx (6 tests) 99ms
+ ✓ |client| src/components/Form/Form.test.tsx (3 tests) 154ms
+stderr | src/primitives/useField/useField.test.tsx > useField > element registration > should not duplicate element registration after an array reorder
+[STRICT_READ_UNTRACKED] Reactive value read directly in <Row> will not update. Move it into a tracking scope (JSX, a memo, or an effect's compute function).
+  in <Test> › <For> › <Row>
+  at http://localhost:3000/src/primitives/useField/useField.test.tsx:458:29
+[STRICT_READ_UNTRACKED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/strict-read-untracked
+[STRICT_READ_UNTRACKED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#strict_read_untracked — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#strict_read_untracked
+[STRICT_READ_UNTRACKED] Reactive value read directly in <Row> will not update. Move it into a tracking scope (JSX, a memo, or an effect's compute function).
+  in <Test> › <For> › <Row>
+  at http://localhost:3000/src/primitives/useField/useField.test.tsx:458:29
+
+ ✓ |client| src/primitives/useField/useField.test.tsx (17 tests) 310ms
+
+ Test Files  8 passed (8)
+      Tests  39 passed (39)
+   Start at  09:23:27
+   Duration  2.74s (transform 7.59s, setup 7.10s, import 3.64s, tests 755ms, environment 5.45s)
+
+JSON report written to /Users/thomas/dev/reactivescript/ports/formisch/.cache/rx.json
+✓ all 93 exports of @formisch/solid/v2 1.3.0, same value/type kinds
+original: 39 passed, 0 failed, 0 skipped/todo of 39
+rx: 39 passed, 0 failed, 0 skipped/todo of 39
+✓ all 39 outcomes match
+✓ rx-tsc over the native consumer
+✓ streamed SSR of the native consumer
+✓ native consumer, client mount: blur and input validation, field array, focus on submit, save, rejected save as the form's error, reset, disposal
+✓ native consumer, SSR and hydration: blur and input validation, field array, focus on submit, save, rejected save as the form's error, reset, disposal
+✓ split: the row names the projection before `types`, which names JavaScript's view
+✓ split: a dependent split package builds over it (both published-type checks)
+✓ split: published declarations resolve with only direct dependencies and peers
+✓ split: plain strict TypeScript: the factory and types check, every named value use is refused
+✓ split: under verbatimModuleSyntax the named import itself is refused (TS1485)
+✓ split: with rx-projection (RX tools) the named values check as the projection
+✓ split: ...and without it each is refused (TS1362 only)
+✓ split: the named import fails at run time on the server build
+✓ split: the factories run on the server build
+✓ split: the named import fails at run time on the browser build
+✓ split: the factories run on the browser build
+✓ split: rx-tsc checks an .rx module over the named projection
+✓ split: rx-tsc refuses a TS host file's named value import (it runs against the factory)
+split: 13 passed, 0 failed
+✓ a writing method (reset) where a value is computed: refused (IO_IN_REACTIVE)
+✓ a field's onInput (an action) called while computing: refused (ACTION_CALLED_IN_OWNED_SCOPE)
+✓ a handler writing a form flag: refused (WRITE_TO_NON_SOURCE)
+✓ useField made in a view expression: refused (INSTANTIATION_NOT_BOUND)
+✓ useField made in a map callback: refused (a row list or <Field> per row instead) (INSTANTIATION_NOT_BOUND)
+✓ a kept peek of form.isValid: refused (SNAPSHOT_KEPT)
+✓ a submit handler that lets a failure out undeclared: refused (UNCAUGHT_ACTION_FAILURE)
+✓ control: a submit action declaring rejects(Error), handed to Form (handleSubmit awaits it) (compiles)
+✓ control: the native consumer (compiles)
+
+> @rx-ports/formisch@0.1.0 test:props
+> SUITE=original vitest run --config test/props/vitest.config.mjs && SUITE=rx vitest run --config test/props/vitest.config.mjs
+
+
+ RUN  v4.1.12 /Users/thomas/dev/reactivescript/ports/formisch/.cache/original/frameworks/solid-2
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  09:24:03
+   Duration  1.85s (transform 769ms, setup 141ms, import 848ms, tests 14ms, environment 691ms)
+
+
+ RUN  v4.1.12 /Users/thomas/dev/reactivescript/ports/formisch/.cache/rx/frameworks/solid-2
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  09:24:06
+   Duration  1.47s (transform 610ms, setup 120ms, import 683ms, tests 14ms, environment 496ms)
+

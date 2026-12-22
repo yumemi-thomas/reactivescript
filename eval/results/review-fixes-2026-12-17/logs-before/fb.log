@@ -1,0 +1,19 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+-- production postTask
+before [prod] worker 3000 cost0: {"postTask":true,"p":"3000|1","applied":3001,"ms":61}  
+before [prod] worker 3000 cost1ms: {"postTask":true,"p":"3000|1","applied":3001,"ms":3058}  
+before [prod] MessageChannel 3000 cost0: {"postTask":true,"p":"3000|1","applied":3001,"ms":47}  
+before [prod] MessageChannel 3000 cost1ms: {"postTask":true,"p":"3000|1","applied":3001,"ms":3070}  
+before [prod] cached 1500 cost0: {"postTask":true,"p":"1500|1","applied":1501,"ms":26}  
+before [prod] cached 1500 cost1ms: {"postTask":true,"p":"1000|0","applied":1000,"ms":16044} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+-- production delete Scheduler.prototype.postTask
+before [prod] worker 3000 cost0: {"postTask":false,"p":"3000|1","applied":3001,"ms":86}  
+before [prod] worker 3000 cost1ms: {"postTask":false,"p":"1000|0","applied":1000,"ms":15027} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [prod] MessageChannel 3000 cost0: {"postTask":false,"p":"3000|1","applied":3001,"ms":51}  
+before [prod] MessageChannel 3000 cost1ms: {"postTask":false,"p":"1002|0","applied":1002,"ms":15035} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [prod] cached 1500 cost0: {"postTask":false,"p":"1500|1","applied":1501,"ms":38}  
+before [prod] cached 1500 cost1ms: {"postTask":false,"p":"1000|0","applied":1000,"ms":16044} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  

@@ -1,0 +1,85 @@
+// A native ReactiveScript consumer of the router port, installed by its package name: a root layout with links, a
+// list with loader data and a search parameter, head tags rendered by <Asset> in route components (in the body, moved
+// into document.head, removed with the route), a detail page with path params, a navigation from a handler, and a
+// not-found page. test/native.mjs renders it with the server runtime (the router's provider loads the matches and
+// transfers them through Solid's hydration registry), then hydrates it and mounts it fresh in Chromium.
+import { RouterProvider, Asset, Outlet, Link, useParams, useSearch, useLoaderData, useNavigate, useRouter, useRouterState } from "@rx-ports/tanstack-solid-router"
+// The JS factories carry the route components. The installed RX provider forwards
+// its props to the host, so those components are checked under its context (MO-11o).
+import { createRouter, createRootRoute, createRoute } from "@rx-ports/tanstack-solid-router/api"
+import { request, pageHistory } from "./backend.js"
+
+component Counter(props: { name: string }) {
+  source n := 0
+  <button data-check={props.name} onClick={() => { n := n + 1 }}>{props.name} {n}</button>
+}
+
+component Root() {
+  path = useRouterState({ select: (s: any) => s.location.pathname })
+  <nav>
+    <Link id="to-home" to="/">home</Link>
+    <Link id="to-posts" to="/posts">posts</Link>
+    <Link id="to-post-2" to="/posts/$id" params={{ id: "2" }}>post 2</Link>
+    <Link id="to-nowhere" to="/nowhere">nowhere</Link>
+  </nav>
+  <p id="path">{path}</p>
+  <Counter name="root" />
+  <Outlet />
+}
+
+component Home() {
+  <Asset tag="title" children="Home" />
+  <Asset tag="meta" attrs={{ name: "description", content: "the home page" }} />
+  <h1 id="page">home</h1>
+}
+
+component Posts() {
+  posts = useLoaderData({ from: "/posts" })
+  search = useSearch({ from: "/posts" })
+  navigate = useNavigate()
+  router = useRouter()
+  <Asset tag="title" children="Posts" />
+  <Asset tag="meta" attrs={{ name: "description", content: "the posts" }} />
+  <Asset tag="link" attrs={{ rel: "icon", href: "/posts.ico" }} />
+  <Asset tag="style" attrs={{ media: "all" }} children="#posts { color: rgb(1, 2, 3) }" />
+  <h1 id="page">posts {search.q ?? "all"}</h1>
+  <ul id="posts">
+    {for post in posts { <li>{post.title}</li> }}
+  </ul>
+  <button id="filter" onClick={() => { navigate({ to: "/posts", search: { q: "second" } }) }}>filter</button>
+  <button id="reload" onClick={() => { router.invalidate() }}>reload</button>
+  <Outlet />
+}
+
+component PostPage() {
+  params = useParams({ from: "/posts/$id" })
+  post = useLoaderData({ from: "/posts/$id" })
+  <h2 id="post">{params.id}: {post ?? "none"}</h2>
+  <Counter name="post" />
+}
+
+component Missing() {
+  <p id="missing">no such page</p>
+}
+
+rootRoute = createRootRoute({ component: Root, notFoundComponent: Missing })
+homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home })
+postsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/posts",
+  validateSearch: (s: Record<string, unknown>) => ({ q: typeof s.q === "string" ? s.q : undefined }),
+  loaderDeps: (o: { search: { q?: string } }) => ({ q: o.search.q }),
+  loader: (o: { deps: { q?: string } }) => request(o.deps.q ? "posts:" + o.deps.q : "posts"),
+  component: Posts,
+})
+postRoute = createRoute({
+  getParentRoute: () => postsRoute,
+  path: "$id",
+  loader: (o: { params: { id: string } }) => request("post:" + o.params.id),
+  component: PostPage,
+})
+history = pageHistory()
+router = createRouter({ routeTree: rootRoute.addChildren([homeRoute, postsRoute.addChildren([postRoute])]), history: history })
+export default component App() {
+  <RouterProvider router={router} />
+}

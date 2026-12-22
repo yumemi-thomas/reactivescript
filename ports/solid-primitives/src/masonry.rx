@@ -1,0 +1,11 @@
+import { asAccessor } from "./utils"
+import { connect } from "./masonry-platform.js"
+
+export type MasonryItemData<T> = import("./contracts/masonry/index.js").MasonryItemData<T>
+export type MasonryOptions<TSource, TElement> = import("./contracts/masonry/index.js").MasonryOptions<TSource, TElement>
+export type MasonryOptionsNoElements<TSource> = import("./contracts/masonry/index.js").MasonryOptionsNoElements<TSource>
+
+fn shortest(heights: number[]): number => heights.reduce((best: number, height: number, i: number) => height < heights[best] ? i : best, 0)
+fn padding(index: number, size: number, total: number, current: number): number => index === size - 1 ? total - current : 0
+bindings = connect(peek({ asAccessor, shortest, padding }))
+export createMasonry = bindings.createMasonry

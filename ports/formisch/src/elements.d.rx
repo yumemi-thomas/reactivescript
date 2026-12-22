@@ -1,0 +1,11 @@
+// A field store's registered elements (elements.js): adding one, and
+// dropping the disconnected ones after the current render. Both write the
+// store, so both are io. Elements are not reactive state: nothing reads them
+// in a view.
+export fn registerElement(internalFieldStore: import("./internals.js").InternalFieldStore, element: any): void
+export fn releaseElements(internalFieldStore: import("./internals.js").InternalFieldStore): void
+export fn registerForm(internalFormStore: import("./internals.js").InternalFormStore, element: any): void
+// useField's element props: one object for the field's life whose `name` reads the accessor when read (a getter), so
+// it follows the field's path; `autofocus` is kept as given; the handlers are kept for the element to call, never
+// called here.
+export pure fn fieldProps(ref name: string, autofocus: boolean, register: handler (element: any) => void, onFocus: handler () => void, onInput: handler (event: any) => void, onChange: handler () => void, onBlur: handler () => void): import("./types.js").FieldElementProps

@@ -1,0 +1,27 @@
+{
+  "name": "@reactivescript/edits",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pending edits over a server's answer: each shown at once, refused on its own, and dropped when a newer answer holds it.",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    }
+  },
+  "devDependencies": {
+    "tsrs": "7.1.0"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "^2.0.4"
+  }
+}

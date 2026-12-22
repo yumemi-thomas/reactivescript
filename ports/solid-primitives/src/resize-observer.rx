@@ -1,0 +1,81 @@
+import type { Callback, Targets } from "./resize-platform.js"
+import { browser, current, element, listen, observer, observeMany, refs, round, viewport } from "./resize-platform.js"
+
+export type Size = { width: number; height: number }
+export type ResizeHandler<T extends Element = Element> =
+  (rect: DOMRectReadOnly, target: T, entry: ResizeObserverEntry & { readonly target: T }) => void
+export type SizeWithClient = Size & { clientWidth: number; clientHeight: number }
+export type NullableSize = SizeWithClient | { width: null; height: null; clientWidth: null; clientHeight: null }
+export type VisualViewportState = Size & { offsetTop: number; offsetLeft: number; pageTop: number; pageLeft: number; scale: number }
+export type VisualViewportOptions = { raf?: boolean }
+
+export fn makeResizeObserver<T extends Element>(callback: handler Callback<T>, options?: ResizeObserverOptions) {
+  api = observer(callback, options)
+  api
+}
+
+type Diff = { add: Element[]; remove: Element[] }
+fn difference(a: Element[], b: Element[]): Element[] => a.filter(el => !b.includes(el))
+fn diff(next: Element[], prev: Element[]): Diff =>
+  { add: difference(next, prev), remove: difference(prev, next) }
+fn changed(rect: DOMRectReadOnly, prior?: Size): Size | undefined =>
+  prior && prior.width === round(rect.width) && prior.height === round(rect.height) ?
+    undefined : { width: round(rect.width), height: round(rect.height) }
+
+export fn createResizeObserver<T extends Element>(targets: Targets<T>, onResize: ResizeHandler<T>, options?: ResizeObserverOptions) {
+  update = observeMany(onResize, options, changed, diff)
+  effect (refs(targets)) { update($0) }
+  undefined
+}
+
+fn windowSize(win: Window | undefined): Size =>
+  { width: win?.innerWidth ?? 0, height: win?.innerHeight ?? 0 }
+export fn getWindowSize(): Size => windowSize(browser())
+export fn createWindowSize() {
+  size = viewport(false, false, false, windowSize(undefined), getWindowSize)
+  size
+}
+export fn useWindowSize() {
+  size = viewport(false, false, true, windowSize(undefined), getWindowSize)
+  size
+}
+
+fn visual(win: Window | undefined, view: VisualViewport | null | undefined): VisualViewportState =>
+  view ? {
+    width: view.width, height: view.height, offsetTop: view.offsetTop, offsetLeft: view.offsetLeft,
+    pageTop: view.pageTop, pageLeft: view.pageLeft, scale: view.scale
+  } : {
+    ...windowSize(win), pageTop: win?.scrollY || 0, pageLeft: win?.scrollX || 0,
+    offsetTop: 0, offsetLeft: 0, scale: 1
+  }
+export fn getVisualViewport(): VisualViewportState => visual(browser(), browser()?.visualViewport)
+export fn makeVisualViewportListener(callback: (state: VisualViewportState) => void, options?: VisualViewportOptions) {
+  clear = listen(true, !!options?.raf, getVisualViewport, callback)
+  clear
+}
+export fn createVisualViewport(options?: VisualViewportOptions) {
+  state = viewport(true, !!options?.raf, false, visual(undefined, null), getVisualViewport)
+  state
+}
+export fn useVisualViewport() {
+  state = viewport(true, false, true, visual(undefined, null), getVisualViewport)
+  state
+}
+
+type MaybeElement = Element | false | null | undefined
+fn dimensions(element: Element, rect: DOMRectReadOnly): SizeWithClient =>
+  { width: rect.width, height: rect.height, clientWidth: element.clientWidth, clientHeight: element.clientHeight }
+export fn getElementSize(target: Element): SizeWithClient
+export fn getElementSize(target: MaybeElement): NullableSize
+export fn getElementSize(target: MaybeElement): NullableSize =>
+  browser() && target ? dimensions(target, target.getBoundingClientRect()) :
+    { width: null, height: null, clientWidth: null, clientHeight: null }
+
+export fn createElementSize(target: Element): Readonly<SizeWithClient>
+export fn createElementSize(target: () => MaybeElement): Readonly<NullableSize>
+export fn createElementSize(target: Element | (() => MaybeElement)) {
+  state = element(target, getElementSize)
+  effect (current(target)) { return state.watch($0) }
+  size = state.size
+  size
+}

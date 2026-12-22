@@ -1,0 +1,10 @@
+//@ for @kobalte/core ^2.1.0
+// Kobalte's Tabs in rows, as `rx-declare --run --dom @kobalte/core/tabs` drafts it, kept to the root and its dotted parts. Reviewed by
+// hand: the root's onChange is called later (`handler`), and the root provides the parts' contexts (each part throws outside it).
+export context tabs
+// controls(value by onChange default defaultValue): Kobalte's documented controlled/uncontrolled pair (MO-11t), added 2026-12-14
+export component Tabs(props: { value?: string | undefined; defaultValue?: string | undefined; onChange?: handler (...args: any[]) => any; orientation?: any; activationMode?: any; disabled?: boolean | undefined; id?: string | undefined; as?: any }) provides(tabs) controls(value by onChange default defaultValue)
+export component Tabs.Content(props: { value: string; forceMount?: boolean | undefined; id?: string | undefined; ref?: any; as?: any }) uses(tabs)
+export component Tabs.Indicator(props: { style?: any; as?: any }) uses(tabs)
+export component Tabs.List(props: { ref?: any; onKeyDown?: any; onMouseDown?: any; onFocusIn?: any; onFocusOut?: any; as?: any }) uses(tabs)
+export component Tabs.Trigger(props: { value: string; disabled?: boolean | undefined; id?: string | undefined; ref?: any; type?: "button" | undefined; onPointerDown?: any; onPointerUp?: any; onClick?: any; onKeyDown?: any; onMouseDown?: any; onFocus?: any; as?: any }) uses(tabs)

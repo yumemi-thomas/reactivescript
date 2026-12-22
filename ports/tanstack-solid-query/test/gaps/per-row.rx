@@ -1,0 +1,12 @@
+// G8 control: `ids.map(id => useQuery(…))` re-runs on every change of ids, so
+// a factory called there stays refused. Rows are a row list (row-list.rx).
+import { QueryClientProvider, useQuery } from "@rx-ports/tanstack-solid-query"
+import { fetchIt } from "./api.js"
+fn rows(ids: number[]) => ids.map((id: number) => useQuery({ queryKey: ["r", id], queryFn: () => fetchIt(id) }))
+component L(props: { ids: number[] }) {
+  all = rows(props.ids)
+  <p>{props.ids.length}</p>
+}
+export default component App(props: { client: any }) {
+  <QueryClientProvider client={props.client}><L ids={[1, 2]} /></QueryClientProvider>
+}

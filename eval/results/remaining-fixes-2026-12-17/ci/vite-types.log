@@ -1,0 +1,3 @@
+✓ rx({ wholeProgram: true }) and its other options type-check through @reactivescript/compiler/vite
+✓ a wrong option is a type error
+✓ an unknown option is a type error

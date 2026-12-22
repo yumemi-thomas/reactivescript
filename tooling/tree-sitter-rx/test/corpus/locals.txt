@@ -1,0 +1,108 @@
+================================================================================
+A module's const, a fn that computes with statements, and a regular expression
+================================================================================
+
+const WORD = /^[a-z]+$/
+export const STEPS: number[] = [1, 2]
+fn label(text: string): string {
+  if (text == "") { return "empty" }
+  const kind = WORD.test(text) ? "word" : "other"
+  let shown = kind
+  return shown
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (const_declaration
+    (identifier)
+    (regex
+      (regex_pattern)))
+  (export_statement
+    (const_declaration
+      (identifier)
+      (type_annotation
+        (array_type
+          (predefined_type)))
+      (array
+        (number)
+        (number))))
+  (fn_declaration
+    (identifier)
+    (formal_parameters
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (predefined_type))))
+    (type_annotation
+      (predefined_type))
+    (fn_body
+      (if_statement
+        (parenthesized_expression
+          (binary_expression
+            (identifier)
+            (string)))
+        (statement_block
+          (return_statement
+            (string
+              (string_fragment)))))
+      (const_declaration
+        (identifier)
+        (ternary_expression
+          (call_expression
+            (member_expression
+              (identifier)
+              (property_identifier))
+            (arguments
+              (identifier)))
+          (string
+            (string_fragment))
+          (string
+            (string_fragment))))
+      (lexical_declaration
+        (variable_declarator
+          (identifier)
+          (identifier)))
+      (identifier))))
+
+================================================================================
+A local given its next value
+================================================================================
+
+action save() {
+  let state = "sent"
+  try { state = await ask(1) } catch (e) { state = "refused" }
+  out := state
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (action_declaration
+    (identifier)
+    (formal_parameters)
+    (statement_block
+      (lexical_declaration
+        (variable_declarator
+          (identifier)
+          (string
+            (string_fragment))))
+      (try_statement
+        (statement_block
+          (assignment_statement
+            (identifier)
+            (await_expression
+              (call_expression
+                (identifier)
+                (arguments
+                  (number))))))
+        (catch_clause
+          (identifier)
+          (statement_block
+            (assignment_statement
+              (identifier)
+              (string
+                (string_fragment))))))
+      (write_statement
+        (identifier)
+        (identifier)))))

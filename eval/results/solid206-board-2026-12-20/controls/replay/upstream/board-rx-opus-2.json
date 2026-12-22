@@ -1,0 +1,52 @@
+{
+  "stack": "upstream",
+  "id": "board-rx-opus-2",
+  "check": {
+    "ok": true,
+    "out": "src/main.rx: ok\n",
+    "ms": 35
+  },
+  "visible": [],
+  "hidden": [],
+  "hidden-overlap": [],
+  "hidden-limit": [],
+  "holds": [],
+  "kept": [],
+  "fuzz": [],
+  "limit": [
+    {
+      "seed": 19,
+      "step": 24,
+      "kind": "count",
+      "detail": "card \"#10 Bravo 1 · 0/0\", progress \"0/1 done\"",
+      "trail": [
+        "other: #1 into Doing",
+        "tab archive",
+        "tab board",
+        "add Bravo 1",
+        "fail fetchCards:done",
+        "tab archive",
+        "land fetchCards:todo",
+        "land fetchCards:doing",
+        "tab board",
+        "land addCard:todo,Bravo 1",
+        "land fetchCards:todo",
+        "up #10",
+        "select #10",
+        "rename Bravo",
+        "land fetchChecklist:10",
+        "select #10",
+        "land fetchCards:doing",
+        "select #10",
+        "rename Alpha",
+        "up #1",
+        "land fetchArchived:",
+        "add-item ship 2",
+        "left #3",
+        "up #2"
+      ]
+    }
+  ],
+  "defects": 1,
+  "gradeMs": 343873
+}

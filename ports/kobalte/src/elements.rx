@@ -1,0 +1,84 @@
+// Port of Kobalte LinkRoot and SeparatorRoot.
+// Portions derived from React Spectrum (Apache-2.0, Copyright 2020 Adobe). See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { combineStyle } from "./dom.js"
+import type { Orientation } from "./selection"
+
+export type BoxProps = Omit<import("@solidjs/web").JSX.HTMLAttributes<HTMLElement>, "id" | "style"> & {
+  as?: keyof HTMLElementTagNameMap
+  id?: string
+  style?: import("@solidjs/web").JSX.CSSProperties | string
+}
+
+export type LinkProps = BoxProps & {
+  href?: string
+  disabled?: boolean
+  target?: string
+  rel?: string
+  download?: string | boolean
+  hreflang?: string
+  ping?: string
+  referrerpolicy?: ReferrerPolicy
+  type?: string
+}
+export type SeparatorProps = BoxProps & { orientation?: Orientation }
+
+export component Link(props: LinkProps) {
+  { as: tag = "a", disabled, href, ...rest } = props
+  <Dynamic component={tag} role={tag !== "a" || disabled ? "link" : undefined}
+    tabindex={tag !== "a" && !disabled ? 0 : undefined}
+    href={disabled ? undefined : href}
+    aria-disabled={disabled ? "true" : undefined}
+    data-disabled={disabled ? "" : undefined}
+    {...rest} />
+}
+
+export component Separator(props: SeparatorProps) {
+  { as: tag = "hr", orientation = "horizontal", ...rest } = props
+  <Dynamic component={tag} role={tag !== "hr" ? "separator" : undefined}
+    aria-orientation={orientation === "vertical" ? "vertical" : undefined}
+    data-orientation={orientation} {...rest} />
+}
+
+export type DividerProps = SeparatorProps & { inset?: string }
+export type BadgeProps = BoxProps & { textValue?: string }
+
+export component Divider(props: DividerProps) {
+  { as: tag = "div", inset, ...rest } = props
+  <Separator as={tag} data-inset={inset} {...rest} />
+}
+
+export component Alert(props: BoxProps) {
+  { as: tag = "div", ...rest } = props
+  <Dynamic component={tag} role="alert" {...rest} />
+}
+
+export component Badge(props: BadgeProps) {
+  { as: tag = "span", textValue, ...rest } = props
+  <Dynamic component={tag} role="status" {...rest} aria-label={props["aria-label"] ?? textValue} />
+}
+
+// Adapted from Kobalte's Skeleton and Mantine's style rules.
+// MIT Licensed, Copyright (c) 2021 Vitaly Rtishchev.
+export type SkeletonProps = BoxProps & {
+  visible?: boolean
+  width?: number
+  height?: number
+  circle?: boolean
+  radius?: number
+  animate?: boolean
+}
+
+export component Skeleton(props: SkeletonProps) {
+  { as: tag = "div", id, visible = true, animate = true, circle, width, height, radius, style, ...rest } = props
+  uid = createUniqueId()
+  size = circle ? height : width
+  css = combineStyle({
+    "border-radius": circle ? "9999px" : radius ? radius + "px" : undefined,
+    width: size ? size + "px" : "100%",
+    height: height ? height + "px" : "auto"
+  }, style)
+  <Dynamic component={tag} id={id ?? "skeleton-" + uid} role="group" data-animate={animate || undefined}
+    data-visible={visible || undefined} style={css} {...rest} />
+}

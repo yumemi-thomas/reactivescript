@@ -58,15 +58,6 @@ only place a `catch` may stand, R-f-4.) Instants 5–7: behind their fallbacks t
 readers of `value` hold nothing (H-4) and recover with the answer (D-41);
 `other`'s reader holds the change until `q` lands.
 
-## Divergences (DV-25)
-
-- hydrated "Frames" instant 6: `zzznone`
-
-Solid 2.0.1 regressed here (DV-25, `ref/oracle/repros/dv25-errored-reask.mjs`): a reader coming out of an error state
-does not hold the change, so the screen shows the new input beside the old fallback while the question is in flight.
-rc.21 held it, as the spec rules; the spec frames stand. On 2.0.3 (99db9bce4) the client runners show the ruled frame
-here; the hydrated page still does not, and S-module-1 and the plain-Solid repro still show the regression.
-
 ## Rejected variants
 
 ```rx

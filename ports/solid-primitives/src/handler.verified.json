@@ -1,0 +1,21 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module handler.js": "f9e849f29dc1e51e",
+    "probe": "d647c4d65d479e94",
+    "runner": "b9bb23e2be61cb3c"
+  },
+  "rows": {
+    "a1b425c9e20ff0c5": {
+      "line": 1,
+      "status": "ok",
+      "what": "handler: exported, a function; handler: callback is not kept: once the call, its result and its owner are gone, it is collected (O-4a); handler: callback callback holds: the library calls it outside tracking, as a handler"
+    },
+    "3f796adcdb4f4994": {
+      "line": 2,
+      "status": "ok",
+      "what": "recurring: exported, a function; recurring: callback is not kept: once the call, its result and its owner are gone, it is collected (O-4a); recurring: callback callback holds: the library calls it outside tracking, as a handler"
+    }
+  }
+}

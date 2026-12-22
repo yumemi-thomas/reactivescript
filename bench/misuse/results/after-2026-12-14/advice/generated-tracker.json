@@ -1,0 +1,38 @@
+[
+ {
+  "id": "t23",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "packages/features/src/board.rx",
+    "line": 26,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] fetchMe(…) is io and is called in reactive scope (R-io-3) — but only by @tracker/domain/api's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@tracker/domain/api.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "t29",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "packages/features/src/board.rx",
+    "line": 116,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] mintId(…) is io and is called in reactive scope (R-io-3) — but only by ./ids.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./ids.js, its `//@ generated` line removed); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "t40",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "packages/features/src/issue.rx",
+    "line": 19,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] fetchMe(…) is io and is called in reactive scope (R-io-3) — but only by @tracker/domain/api's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@tracker/domain/api.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ }
+]

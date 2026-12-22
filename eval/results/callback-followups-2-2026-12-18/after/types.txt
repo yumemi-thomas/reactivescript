@@ -1,0 +1,27 @@
+ok   local unsafe given, a function alias                         rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 28ms
+ok   import unsafe given, a function alias                        rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local unsafe given, an alias of a function alias             rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   import unsafe given, an alias of a function alias            rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe given, a record alias with a function           rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import unsafe given, a record alias with a function          rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe given, an interface with a method               rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe given, an interface with a method              rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local accepted, as before: given, a type from elsewhere      rust [] 6ms ref [] 3ms
+ok   import accepted, as before: given, a type from elsewhere     rust [] 7ms ref [] 2ms
+ok   local safe given, a data alias                               rust [] 8ms ref [] 3ms
+ok   import safe given, a data alias                              rust [] 5ms ref [] 2ms
+ok   local safe given, an alias of a data alias                   rust [] 5ms ref [] 3ms
+ok   import safe given, an alias of a data alias                  rust [] 5ms ref [] 5ms
+ok   local safe given, literals                                   rust [] 8ms ref [] 1ms
+ok   import safe given, literals                                  rust [] 5ms ref [] 2ms
+ok   local unsafe source, a record alias with a function          rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe source, a record alias with a function         rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local unsafe source, an interface with a method              rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe source, an interface with a method             rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local unsafe source, a function type                         rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe source, a function type                        rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local safe source, a function type                           rust [] 4ms ref [] 2ms
+ok   import safe source, a function type                          rust [] 8ms ref [] 2ms
+ok   local safe source, a record alias, another field             rust [] 5ms ref [] 2ms
+ok   import safe source, a record alias, another field            rust [] 6ms ref [] 2ms
+0 bad of 26

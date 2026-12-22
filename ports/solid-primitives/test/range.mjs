@@ -1,0 +1,10 @@
+import makeModule from "@rx-ports/solid-primitives/range";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const IndexRange = api.IndexRange();
+export const Range = api.Range();
+export const Repeat = api.Repeat();
+export const createNumericRange = (...args) => api.createNumericRange(...args)();
+export const indexRange = (...args) => api.indexRange(...args)();
+export const mapRange = (...args) => api.mapRange(...args)();
+export const repeat = (...args) => api.repeat(...args)();

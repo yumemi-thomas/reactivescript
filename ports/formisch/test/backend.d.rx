@@ -1,0 +1,2 @@
+// Saving to the test backend (backend.js): a write, answered once the test lets it.
+export fn save<T>(key: string, value: T): Promise<T>

@@ -1,0 +1,3 @@
+// `send` runs later, when analytics hands the plugin an event (its page/track/identify handlers): a handler (MO-10g)
+export pure fn forward(send: handler (payload: import("../contracts/analytics/types.js").AnyPayload) => Promise<unknown>): (args: { payload: import("../contracts/analytics/types.js").AnyPayload }) => void
+export pure fn wrapData(send: (input: { data: import("../contracts/analytics/types.js").AnyPayload }) => Promise<void>): (payload: import("../contracts/analytics/types.js").AnyPayload) => Promise<void>

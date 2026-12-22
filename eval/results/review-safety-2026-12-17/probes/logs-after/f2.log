@@ -1,0 +1,152 @@
+[deve] taken keyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] taken keyed stay no: [[],"failed 1","1",[]]  
+[deve] taken keyed switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] taken keyed switch no: [[],"failed 1","1",[]]  
+[deve] taken keyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] taken keyed close no: [[],"failed 1","1",[]]  
+[deve] taken keyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] taken keyed same no: [[],"failed 1","1",[]]  
+[deve] taken keyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] taken keyed close+switch no: [[],"failed 1","1",[]]  
+[deve] taken unkeyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken unkeyed stay no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken unkeyed switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken unkeyed switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken unkeyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken unkeyed close no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken unkeyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken unkeyed same no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken unkeyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken unkeyed close+switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row stay no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row close no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row same no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] taken row close+switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek keyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] peek keyed stay no: [[],"failed 1","1",[]]  
+[deve] peek keyed switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  
+[deve] peek keyed switch no: [[],"failed 2","1",[]]  
+[deve] peek keyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] peek keyed close no: [[],"failed 1","1",[]]  
+[deve] peek keyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] peek keyed same no: [[],"failed 1","1",[]]  
+[deve] peek keyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] peek keyed close+switch no: [[],"failed 1","1",[]]  
+[deve] peek unkeyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek unkeyed stay no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek unkeyed switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[deve] peek unkeyed switch no: [[],"failed 2","1",[]]  advice DRAFT_IDENTITY
+[deve] peek unkeyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek unkeyed close no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek unkeyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek unkeyed same no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek unkeyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek unkeyed close+switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row stay no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row switch no: [[],"failed 2","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row close no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row same no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row close+switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[deve] peek row close+switch no: [[],"failed 2","1",[]]  advice DRAFT_IDENTITY
+[deve] timer keyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] timer keyed switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  
+[deve] timer keyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] timer keyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] timer keyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[deve] timer unkeyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] timer unkeyed switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[deve] timer unkeyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] timer unkeyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] timer unkeyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] timer row stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] timer row switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[deve] timer row close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] timer row same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[deve] timer row close+switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[prod] taken keyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] taken keyed stay no: [[],"failed 1","1",[]]  
+[prod] taken keyed switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] taken keyed switch no: [[],"failed 1","1",[]]  
+[prod] taken keyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] taken keyed close no: [[],"failed 1","1",[]]  
+[prod] taken keyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] taken keyed same no: [[],"failed 1","1",[]]  
+[prod] taken keyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] taken keyed close+switch no: [[],"failed 1","1",[]]  
+[prod] taken unkeyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken unkeyed stay no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken unkeyed switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken unkeyed switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken unkeyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken unkeyed close no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken unkeyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken unkeyed same no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken unkeyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken unkeyed close+switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row stay no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row close no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row same no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] taken row close+switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek keyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] peek keyed stay no: [[],"failed 1","1",[]]  
+[prod] peek keyed switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  
+[prod] peek keyed switch no: [[],"failed 2","1",[]]  
+[prod] peek keyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] peek keyed close no: [[],"failed 1","1",[]]  
+[prod] peek keyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] peek keyed same no: [[],"failed 1","1",[]]  
+[prod] peek keyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] peek keyed close+switch no: [[],"failed 1","1",[]]  
+[prod] peek unkeyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek unkeyed stay no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek unkeyed switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[prod] peek unkeyed switch no: [[],"failed 2","1",[]]  advice DRAFT_IDENTITY
+[prod] peek unkeyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek unkeyed close no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek unkeyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek unkeyed same no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek unkeyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek unkeyed close+switch no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row stay no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row switch no: [[],"failed 2","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row close no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row same no: [[],"failed 1","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row close+switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[prod] peek row close+switch no: [[],"failed 2","1",[]]  advice DRAFT_IDENTITY
+[prod] timer keyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] timer keyed switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  
+[prod] timer keyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] timer keyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] timer keyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  
+[prod] timer unkeyed stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] timer unkeyed switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[prod] timer unkeyed close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] timer unkeyed same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] timer unkeyed close+switch ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] timer row stay ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] timer row switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+[prod] timer row close ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] timer row same ok: [[[1,"DRAFT"]],"saved 1","1",[]]  advice DRAFT_IDENTITY
+[prod] timer row close+switch ok: [[[2,"DRAFT"]],"saved 2","1",[]]  advice DRAFT_IDENTITY
+✗ refused cleanup reads the note [["PARSE",4,"expected '}' near '(\"bye \" + props.note'"]]
+✗ refused cleanup reads the note [["PARSE",4,"expected '}' near '(\"bye \" + props.note'"]]

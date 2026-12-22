@@ -1,0 +1,189 @@
+// Adapted from packages/solid/src/autocomplete.tsx and list-items.tsx.
+import { autocomplete, makeAutocompleteController } from "./core.js"
+import { Owner, childrenView, uniqueId } from "./host.js"
+import { childCount, markChild, ChildCount, hasType, isString, hasChildren } from "./list-host.js"
+import { Container, register, sheetTarget } from "./popup-host.js"
+import { inherited, PopupLocation, SheetViewport } from "./popup.rx"
+import { header, SearchInput, SearchHeader } from "./search.rx"
+import { nearestField } from "./field.rx"
+import { usePrimitive, usePart, Block, ButtonElement, Inline, LabelElement } from "./part.rx"
+import type { Native, Renderable } from "./part.rx"
+import type { AutocompleteArrowView, AutocompleteClearView, AutocompleteContentView, AutocompleteEmptyView,
+  AutocompleteInputView, AutocompleteItemIconView, AutocompleteItemTextView, AutocompleteItemView,
+  AutocompleteListView, AutocompleteProps, AutocompleteStatusView, AutocompleteTriggerView,
+  MenuBlockView, SearchLabelView } from "./parts.js"
+
+context root: Owner
+context nearest: Owner | null = null
+context explicit: ChildCount | null = null
+context location: Container
+context groupId: string
+context nearestGroup: string | undefined = undefined
+context current: { value: string; label?: string }
+context itemKey: string | undefined = undefined
+
+export fn createAutocompleteController() {
+  controller = makeAutocompleteController()
+  controller
+}
+export component Autocomplete(props: AutocompleteProps) {
+  { children, container, ...options } = props
+  field = use nearestField
+  owner = usePrimitive(autocomplete, { ...options, name: props.name ?? field?.name, disabled: props.disabled || field?.disabled })
+  effect (props.controller, owner) { return register($0, $1) }
+  sheet = sheetTarget()
+  provide header = sheet
+  count = childCount()
+  provide root = owner
+  provide nearest = owner
+  provide explicit = count
+  provide location = container
+  {children}
+  {if props.items && !count.present() {
+    provide explicit = null
+    <AutocompleteContent />
+  }}
+}
+
+
+export component AutocompleteLabel(props: Native<SearchLabelView>) {
+  item = usePart(use root, "label", {}, props)
+  <LabelElement slot={item} children={childrenView(props.children, item.state)} />
+}
+export component AutocompleteInput(props: Renderable<AutocompleteInputView>) {
+  <SearchInput owner={use root} user={props} />
+}
+export component AutocompleteTrigger(props: Native<AutocompleteTriggerView>) {
+  owner = use root
+  item = usePart(owner, "trigger", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+export component AutocompleteContent(props: Native<AutocompleteContentView>) {
+  own = markChild(use explicit)
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, keepMounted, container, ...rest } = props
+  target = container ?? (use location) ?? (use inherited)
+  owner = use root
+  item = usePart(owner, "content", { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, keepMounted }, rest)
+
+  {if item.present {
+    <PopupLocation container={target}>
+      <SheetViewport owner={owner}>
+        <Block slot={item}>
+          <SearchHeader owner={owner} />
+          {if hasChildren(props) { {childrenView(props.children, item.state)} } else {
+            {if item.state.items { <AutocompleteList /> }}
+          }}
+        </Block>
+      </SheetViewport>
+    </PopupLocation>
+  }}
+}
+export component AutocompleteList(props: Native<AutocompleteListView>) {
+
+  item = usePart(use root, "list", {}, props)
+  content = props.children
+  <Block slot={item}>
+    {if content != undefined { {childrenView(content, item.state)} } else {
+      <AutocompleteItems items={item.state.items ?? []} />
+    }}
+  </Block>
+}
+export component AutocompleteItem(props: Native<AutocompleteItemView>) {
+  { value, label, keywords, disabled, index, ...rest } = props
+  owner = use root
+  id = value
+  item = usePart(owner, "item", { value, label, keywords, disabled, index, group: use nearestGroup }, rest)
+  provide current = { value: id, label }
+  provide itemKey = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component AutocompleteClear(props: Native<AutocompleteClearView>) {
+  { keepMounted, ...rest } = props
+  owner = use root
+  item = usePart(owner, "clear", { keepMounted }, rest)
+  {if item.present { <ButtonElement slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component AutocompleteItemText(props: Native<AutocompleteItemTextView>) {
+  item = use current
+  text = isString(props.children) ? props.children : (item.label ?? item.value)
+  owner = use root
+  part = usePart(owner, "item-text", { id: item.value, text }, props)
+  <Inline slot={part}>
+    {if typeof props.children == "function" { {childrenView(props.children, part.state)} } else {
+      {for segment in part.state.segments {
+        {if segment.match { <mark>{segment.text}</mark> } else { {segment.text} }}
+      }}
+    }}
+  </Inline>
+}
+
+export component AutocompleteItemIcon(props: Native<AutocompleteItemIconView>) {
+  { mirror, ...rest } = props
+  id = uniqueId()
+  owner = use root
+  part = usePart(owner, "item-icon", { id, item: use itemKey, mirror }, rest)
+  <Inline slot={part} children={childrenView(props.children, part.state)} />
+}
+export component AutocompleteGroup(props: Native<MenuBlockView>) {
+  generated = uniqueId()
+  id = props.id || generated
+  item = usePart(use root, "group", { id }, props)
+  provide groupId = id
+  provide nearestGroup = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component AutocompleteGroupLabel(props: Native<MenuBlockView>) {
+  group = use groupId
+  item = usePart(use root, "group-label", { group, id: props.id ?? group }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component AutocompleteSeparator(props: Native<MenuBlockView>) {
+  item = usePart(use root, "separator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component AutocompleteEmpty(props: Native<AutocompleteEmptyView>) {
+  owner = use root
+  item = usePart(owner, "empty", {}, props)
+  <Block slot={item}>
+    {if item.state.empty || typeof props.children == "function" { {childrenView(props.children, item.state)} }}
+  </Block>
+}
+
+export component AutocompleteStatus(props: Native<AutocompleteStatusView>) {
+  owner = use root
+  item = usePart(owner, "status", {}, props)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component AutocompleteArrow(props: Native<AutocompleteArrowView>) {
+  owner = use root
+  item = usePart(owner, "arrow", {}, props)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+component AutocompleteRow(props: { entry: string | import("@ui-sdk/core/autocomplete").ListItem<string> }) {
+  row = props.entry
+  {if isString(row) {
+    <AutocompleteItem value={row}>{row}</AutocompleteItem>
+  } else {
+    <AutocompleteItem value={row.value} label={row.label} disabled={row.disabled} keywords={row.keywords}>{row.label}</AutocompleteItem>
+  }}
+}
+
+export component AutocompleteItems(props: { items: import("@ui-sdk/core/autocomplete").ListData<string> }) {
+  {for entry in props.items {
+    {if hasType(entry) {
+      {if entry.type == "separator" {
+        <AutocompleteSeparator />
+      } else {
+        <AutocompleteGroup>
+          {if entry.label {
+            <AutocompleteGroupLabel>{entry.label}</AutocompleteGroupLabel>
+          }}
+          {for row in entry.items { <AutocompleteRow entry={row} /> }}
+        </AutocompleteGroup>
+      }}
+    } else {
+      <AutocompleteRow entry={entry} />
+    }}
+  }}
+}
+

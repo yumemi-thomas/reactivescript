@@ -1,0 +1,5 @@
+// the near neighbour: a shallow copy is a new array, reversed in place legitimately (accepted)
+import { roles } from "./list.js"
+export default component App() {
+  <p>{[...roles].reverse().join(", ")}</p>
+}

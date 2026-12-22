@@ -1,0 +1,6 @@
+
+> crate
+> node --experimental-strip-types crate.ts --editor
+
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (01d55a07f9abc15d)
+1681/1681 programs: incremental editor results agree with fresh editor and compiler runs

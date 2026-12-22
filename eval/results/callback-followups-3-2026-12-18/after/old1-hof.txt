@@ -1,0 +1,27 @@
+ok   local hof(invoke, bump)                                      rust ["EFFECT_WRITES_OWN_SOURCE"] 32ms ref ["EFFECT_WRITES_OWN_SOURCE"] 435ms
+ok   import hof(invoke, bump)                                     rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 19ms
+ok   local hofF(invoke, bump)                                     rust ["EFFECT_WRITES_OWN_SOURCE"] 130ms ref ["EFFECT_WRITES_OWN_SOURCE"] 31ms
+ok   import hofF(invoke, bump)                                    rust ["EFFECT_WRITES_OWN_SOURCE"] 68ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local hofK({ k: invoke }, bump)                              rust ["EFFECT_WRITES_OWN_SOURCE"] 134ms ref ["EFFECT_WRITES_OWN_SOURCE"] 121ms
+ok   import hofK({ k: invoke }, bump)                             rust ["EFFECT_WRITES_OWN_SOURCE"] 20ms ref ["EFFECT_WRITES_OWN_SOURCE"] 17ms
+ok   local got({ get: () => bump })                               rust ["EFFECT_WRITES_OWN_SOURCE"] 51ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   import got({ get: () => bump })                              rust ["EFFECT_WRITES_OWN_SOURCE"] 91ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local got2({ get: () => bump })                              rust ["EFFECT_WRITES_OWN_SOURCE"] 213ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import got2({ get: () => bump })                             rust ["EFFECT_WRITES_OWN_SOURCE"] 78ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local viaPick({ k: bump })                                   rust ["EFFECT_WRITES_OWN_SOURCE"] 23ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import viaPick({ k: bump })                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 78ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local viaSame(bump)                                          rust ["EFFECT_WRITES_OWN_SOURCE"] 123ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import viaSame(bump)                                         rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local wrapped({ k: bump })                                   rust ["EFFECT_WRITES_OWN_SOURCE"] 95ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   import wrapped({ k: bump })                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 42ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local wrapped2(bump)                                         rust ["EFFECT_WRITES_OWN_SOURCE"] 55ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import wrapped2(bump)                                        rust ["EFFECT_WRITES_OWN_SOURCE"] 29ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   local control hof(invoke, () => 0)                           rust [] 64ms ref [] 8ms
+ok   import control hof(invoke, () => 0)                          rust [] 54ms ref [] 9ms
+ok   local control hofK({ k: invoke, o: bump }, () => 0)          rust [] 56ms ref [] 8ms
+ok   import control hofK({ k: invoke, o: bump }, () => 0)         rust [] 33ms ref [] 7ms
+ok   local control got({ get: () => () => 0, o: bump })           rust [] 24ms ref [] 50ms
+ok   import control got({ get: () => () => 0, o: bump })          rust [] 100ms ref [] 7ms
+ok   local control viaPick({ k: () => 0, o: bump })               rust [] 11ms ref [] 5ms
+ok   import control viaPick({ k: () => 0, o: bump })              rust [] 28ms ref [] 6ms
+0 bad of 26

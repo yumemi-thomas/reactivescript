@@ -1,0 +1,10 @@
+import type { Todo } from "./api.ts"
+export source count := 0
+source current: Todo | null := null
+export action pick(t: Todo) { current := () => t }
+export default component App() {
+  effect (count, current) { let title = $1?.title.trim() }
+  <div>{if count >= 0 { source sel := ""
+    tagged = current?.tags.find(x => x == sel)
+    <button onClick={() => { sel := "a" }}>{tagged}</button> }}</div>
+}

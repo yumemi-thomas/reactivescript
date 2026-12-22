@@ -1,0 +1,26 @@
+import { frames, output } from "./tween-platform.js"
+import { server } from "./scheduled-platform.js"
+
+export type TweenProps = { duration?: number; ease?: (t: number) => number }
+fn linear(t: number) => t
+
+export fn createTween(target: () => number, options: TweenProps) {
+  source current := peek(server ? 0 : target())
+  duration = options.duration ?? 100
+  ease = options.ease ?? linear
+  action tick(initial: number, next: number, elapsed: number, resume: VoidFunction) {
+    if (elapsed < duration) {
+      current := initial + ease(elapsed / duration) * (next - initial)
+      resume()
+    } else {
+      current := target()
+    }
+  }
+  effect changes (server ? 0 : target()) {
+    let initial = peek(current)
+    let next = $0
+    return frames((elapsed, resume) => tick(initial, next, elapsed, resume))
+  }
+  result = output(server ? target : () => current)
+  result
+}

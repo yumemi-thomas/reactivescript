@@ -62,6 +62,17 @@ by default — see the list at the end.
   (or its question's answer) for the whole request. An effect's compute
   half is reactive scope — whether the server computes it is unobservable
   (Solid's server does; an input's failure is an answer there too, E-12).
+  An equation is read where the view reads it: a read in a later turn of
+  the server's render (a `loading` region landing) computes it again, so it
+  answers from what its inputs are then. No `.rx` source changes, so this
+  matters only for JS state a library writes on the server when its own
+  question lands (a query's flags): the client, taking over with that
+  answer, computes the later value, and the HTML must too (SV-3c). An
+  awaiting equation is a question and is asked once (SV-3b); within one
+  turn an equation is computed once. (G10, 2026-12-13;
+  `compiler/test/ssr-host-state.mjs`.) What a read in the shell sees is
+  the shell's instant: a library whose fields must wait for its answer on
+  the server makes their reads wait (upstream Solid Query's `serverMeta`).
 - **SV-2b.** So the served frame is the mount **before** any effect's
   writes. A program whose effects write at the mount (an effect chain,
   EF-5) shows the pre-effect frame from the server and the effect's frame
@@ -141,7 +152,14 @@ by default — see the list at the end.
   declare `NotFound` declare two classes (as two contexts, MO-7). A JS module's
   class (`export error C` in its `.d.rx`) is the JS class itself, on both
   sides, identified by its declaration: the compiler writes it at the
-  import (`jsClass(NotFound, "app/people.d.rx#NotFound")`). That identity
+  import (`jsClass(NotFound, "app/people.d.rx#NotFound")`), for every class
+  the declaration declares, whether or not the program names it: one it
+  does not name is read from the module's namespace, and one the module
+  does not export is no class there (revised 2026-12-14: only a named class
+  was written, so a program that awaited `fetchPerson` under an untyped
+  boundary, or a library compiled apart from the app that named it, was
+  sent Solid's generic error on the server while a fresh client showed the
+  class's message; `rxc` and ref, `every_declared_error_class_is_registered_named_or_not`). That identity
   is read from the declaration's own place and nothing else (ruled
   2026-11-22): a package's specifier; or, for the app's own `.d.rx`, the
   nearest `package.json` above it that has a name, then the path below it
@@ -316,12 +334,21 @@ The ideal SV-3c points at: nothing the program can say computes one thing
 on the server and another in the browser. What is left is assertions an
 author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
 
-- **SV-7a (Inside `.rx`).** Already so: there are no globals (`Math`,
-  `Date` and `window` are `UNBOUND` until imported), reactive scope has no
-  io (R-io-3), and every answer the mount used is the server's (SV-3b). So
-  an equation is a function of its inputs, and its inputs — initializers,
-  props, provisions, answers — are the same on both sides. The only way out
-  of the language is an import.
+- **SV-7a (Inside `.rx`).** RX has no ambient access to the host's
+  globals. `Date`, `window` and `Math.random` are unbound. Both builds
+  provide the same scalar operations (S-core-2). `Math` accepts a named
+  selection of `abs`, `ceil`, `floor`, `round`, `sign`, `trunc`, `min`,
+  `max`, `PI` or `E`. The functions take only numbers. `Infinity` and
+  `NaN` are values. `Boolean` tests truthiness. `String` and `Number`
+  convert primitives, with JavaScript's results on omission. The types
+  exclude symbols from `Number`. Its four predicates `isFinite`, `isNaN`,
+  `isInteger` and `isSafeInteger` use JavaScript's non-coercing tests.
+  Even through untyped code the runtime
+  refuses to run an object's conversion hooks. A binding in scope takes
+  precedence, with the ordinary checks on that binding.
+  Reactive scope has no io (R-io-3), and every answer the mount used is
+  the server's (SV-3b). Computations on initializers, props, provisions
+  and answers have the same inputs on both sides.
 - **SV-7b (Client questions).** An equation that awaits `client` JS (12
   SF-5b) is not asked on the server. Its reader shows what holds it there:
   under a `loading` region, the fallback; with a first paint (`-> v`, R-7),
@@ -340,13 +367,28 @@ author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
   also gives the same result on both machines is the author's assertion
   too (CN-5), and when it does not — `toLocaleString` with the server's
   locale and time zone is the classic case — Solid's runtime reports
-  `HYDRATION_MISMATCH` (bin R) where the structure differs. (Measured
-  2026-11-22, `bench/tasks/ssr-divergence`: where only a text differs —
-  the usual case for a formatted value — Solid 2.0's development build
-  adopts the server's node and says nothing, so that mismatch is silent.
-  The ruling stands: `pure` is the one unchecked word, and a run-time
-  comparison of every text would be a check the language does not add;
-  the benchmark records the variant as a known limit.) The language's remedies are the ones it
+  `HYDRATION_MISMATCH` (bin R) where the structure differs.
+  *A text (2026-12-13).* Where only a text differs — the usual case for a
+  formatted value — Solid 2.0 adopts the server's text node without
+  comparing it (measured 2026-11-22, `bench/tasks/ssr-divergence`;
+  reduced to plain Solid in `eval/results/pre-application-2026-12-12/
+  followup/hydration-text-plain`), so the page kept the server's text and
+  nothing said so. A development build now compares it: DOM output takes
+  its `insert` from the runtime (`__rt.hole`, wired as each module
+  starts), and the first value of each text hole — a string or a number
+  in a hole whose nodes are all text — is compared with the server's text
+  when Solid would adopt it (the page is hydrating and the hole's parent
+  is being claimed). A difference warns `HYDRATION_MISMATCH` with both
+  texts, and the page takes the browser's text, which later writes update
+  as before. What HTML's parser does to a text (`\r\n` to `\n`, the
+  first newline of a `<pre>`) is not a difference. A view in a hole is
+  Solid's structural check. A production build keeps Solid's `insert`:
+  nothing is compared and the server's text stays, as before. `pure`
+  stays the author's assertion; this reports it when it fails at run
+  time, in development. Executable: `compiler/test/ssr-text.mjs` (texts
+  that agree in every hole shape, a streamed fragment, client updates,
+  the warning and the browser's text, production unchanged) and the
+  benchmark's variant. The language's remedies are the ones it
   already has: what depends on the browser is `client` JS (a client
   question, SV-7b), and a locale or a time zone can be an argument the
   server receives.
@@ -354,7 +396,7 @@ author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
   such call's result during the mount and the browser adopt it — one
   serialized value per call, so a long list of formatted cells doubles
   its payload — with a `stable` declaration to opt hot functions out. The
-  first version does nothing beyond Solid.
+  first version adds only the development comparison above.
 - **SV-7d (Structure).** The browser re-parses the server's HTML, and
   nesting HTML forbids changes the tree it builds (text in a `<tr>`, a
   `<div>` in a `<p>`). Solid's compiler refuses it within a template; the
@@ -434,8 +476,9 @@ and `HYDRATION_MISMATCH` then names which one.
   A `## Before hydration` table drives the served page as a user would —
   `click "<selector>"`, `input "<selector>" "<text>"` — before a `hydrate`
   row takes it over, then checks each frame (SV-3e).
-- **Not exercised yet:** `HYDRATION_MISMATCH` (no scenario imports a
-  nondeterministic `pure` function).
+- **Not exercised by a scenario:** `HYDRATION_MISMATCH` (no scenario
+  imports a nondeterministic `pure` function). A text's is run in Chromium
+  by `compiler/test/ssr-text.mjs` and the benchmark's `ssr-divergence`.
 
 ## Decisions (all ruled; the last open ones 2026-10-26)
 
@@ -453,5 +496,7 @@ and `HYDRATION_MISMATCH` then names which one.
 
 Ruled 2026-10-24 for SV-7: **the first version follows Solid's defaults and
 adds nothing at run time**; where more could be done it is written down as
-not adopted (SV-7c's recording). The static checks (SV-7b's hold, SV-7d's
+not adopted (SV-7c's recording). Amended 2026-12-13: a development build
+compares a hydrated text with the server's (SV-7c, *A text*); a production
+build still adds nothing. The static checks (SV-7b's hold, SV-7d's
 content model) cost nothing at run time and stay.

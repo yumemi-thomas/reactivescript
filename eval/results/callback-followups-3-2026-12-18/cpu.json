@@ -1,0 +1,81 @@
+{
+ "files": 4234,
+ "kept": 3996,
+ "versionOrError": 238,
+ "differing": [],
+ "cpuMs": {
+  "before": 176240,
+  "after": 187290
+ },
+ "wallMs": {
+  "before": 322836,
+  "after": 330285
+ },
+ "mostSlowedFiles": [
+  {
+   "file": "bench/misuse/.out/completion-2-probes/build-31nLch/solid-primitives/src/utils/colors.rx",
+   "beforeCpu": 150,
+   "afterCpu": 240,
+   "delta": 90
+  },
+  {
+   "file": "bench/misuse/.out/native-final/build-FxVyg7/solid-primitives/src/storage.rx",
+   "beforeCpu": 280,
+   "afterCpu": 370,
+   "delta": 90
+  },
+  {
+   "file": "bench/misuse/.out/native-probes/build-aPGzfq/solid-primitives/src/props.rx",
+   "beforeCpu": 1190,
+   "afterCpu": 1260,
+   "delta": 70
+  },
+  {
+   "file": "bench/misuse/.out/completion-final/build-xaPc6Q/solid-primitives/src/spring.rx",
+   "beforeCpu": 360,
+   "afterCpu": 420,
+   "delta": 60
+  },
+  {
+   "file": "bench/misuse/.out/native-final/build-FxVyg7/solid-primitives/src/spring.rx",
+   "beforeCpu": 410,
+   "afterCpu": 460,
+   "delta": 50
+  },
+  {
+   "file": "bench/misuse/.out/native-probes/build-dyHu5L/solid-primitives/src/utils/colors.rx",
+   "beforeCpu": 190,
+   "afterCpu": 240,
+   "delta": 50
+  },
+  {
+   "file": "bench/misuse/.out/completion-2-probes/build-bsAY84/solid-primitives/src/props.rx",
+   "beforeCpu": 1970,
+   "afterCpu": 2010,
+   "delta": 40
+  },
+  {
+   "file": "bench/misuse/.out/completion-2-probes/build-bsAY84/solid-primitives/src/storage.rx",
+   "beforeCpu": 250,
+   "afterCpu": 290,
+   "delta": 40
+  },
+  {
+   "file": "bench/misuse/.out/completion-2/build-j1hhYf/solid-primitives/src/props.rx",
+   "beforeCpu": 1980,
+   "afterCpu": 2020,
+   "delta": 40
+  },
+  {
+   "file": "bench/misuse/.out/completion-final-probes/build-KHQyOt/solid-primitives/src/storage.rx",
+   "beforeCpu": 390,
+   "afterCpu": 430,
+   "delta": 40
+  }
+ ],
+ "totalWallMs": 660713,
+ "load": [
+  "{ 18.94 32.83 26.82 }",
+  "{ 6.89 22.43 28.39 }"
+ ]
+}

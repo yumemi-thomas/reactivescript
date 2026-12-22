@@ -1,0 +1,5 @@
+{
+  "instance": {"observer": "IntersectionObserver", "owner": false},
+  "replaceObserver": {"observer": "IntersectionObserver", "owner": false},
+  "entryStore": {"instantiates": true}
+}

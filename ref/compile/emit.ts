@@ -3,30 +3,64 @@
 // Lexical scopes become JS scopes: every region is a JS function, every declaration a `const`. Names are mangled
 // (`v$x` the value or accessor, `w$x` a source's writer, `p$x` a companion `pre` memo). The decisions are the
 // oracle's (ref/oracle/lower.ts); this file only makes them at compile time.
-import { instantiates, factoryFields, viewValue, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
+import { BUILTINS, SCALAR_BUILTINS } from "../src/prelude.ts";
+import { instantiates, factoryFields, viewValue, componentKeyOf, literal, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
 import { runtimeOrder, singleModule, type ModuleSet } from "../src/modules.ts";
-import { innerCatches, nonTailAwaits, viewReaders } from "../src/awaits.ts";
-import { inferredAction } from "../src/infer.ts";
+import { innerCatches, nonTailAwaits, PROMISE_ALL, viewReaders } from "../src/awaits.ts";
+import { first } from "../src/locals.ts";
+import { valueOrder } from "../src/order.ts";
+import { inferredAction, scalarType } from "../src/infer.ts";
+import { flat, kept } from "../src/kept.ts";
+import { abiCheck } from "./abi.ts";
 import { transform } from "@solidjs/compiler";
-import { checkModules, unwrapServer, litKey, argCalls } from "../src/check.ts";
+import { checkModules, unwrapServer, litKey, argCalls, keyedPath } from "../src/check.ts";
 import { isPrims } from "../src/prims.ts";
-import type { Shape, JsDecl } from "../src/parse.ts";
+import { type Shape, type JsDecl } from "../src/parse.ts";
+import { peeks } from "../src/ast.ts";
+import { noteSettled, provenSettled } from "../src/pends.ts";
+
+/** RG-6d: a member path from a name (`a.b?.c`), which reads and computes nothing else. */
+const isPath = (e: Expr): boolean => e.k === "id" || (e.k === "member" && isPath(e.o));
 
 export class CompileError extends Error { name = "CompileError"; }
 type FnDecl = Extract<Decl, { k: "fn" }>;
 type Kind = "acc" | "src" | "val" | "fn" | "ifn" | "jfn" | "act" | "comp";
-type Bind = { kind: Kind; props?: boolean; view?: boolean; js: string; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; sigs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[] };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
+type Bind = { kind: Kind; target?: { name: string; used: boolean }; cleanup?: boolean; props?: boolean; view?: boolean; js: string; w?: string; fn?: FnDecl; prev?: string; client?: boolean; refs?: boolean[]; sigs?: boolean[]; shape?: Shape; inst?: string; draft?: boolean; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]>; jsFn?: boolean; draftArgs?: number[] };   // MO-10i: draft, a library's draft (a callback's parameter, or a turn of a loop over a path of one): a place, read as a copy; drafts, partDrafts: a JS fn's draft callbacks, and its result's function parts that take them   // MO-10: jfn, a declared JS primitive (refs, shape); inst: an instance's raw result   // client: `client` JS (12 SF-5b)
+
+/** RG-1c: whether anything in a narrowing region can read what it narrows after the region is gone — a closure, an
+ *  `await`, a declaration other than an equation, a component or a render prop, or a call handed its accessor (an RX fn
+ *  that takes one, a JS primitive that takes a signal). Without any, the region is Solid's `Show`: nothing is copied as it
+ *  closes. The crate's `may_read_late`. */
+function mayReadLate(decls: Decl[], body: Markup[], env: Env): boolean {
+  const plain = (d: { k: string }) => d.k === "eq" || d.k === "typedecl";
+  const late = (x: unknown): boolean => {
+    if (Array.isArray(x)) return x.some(late);
+    if (!x || typeof x !== "object") return false;
+    const n = x as Record<string, unknown>;
+    for (const key of ["decls", "tDecls", "fDecls"]) if (Array.isArray(n[key]) && !(n[key] as { k: string }[]).every(plain)) return true;
+    if (n.k === "fn" || n.k === "serverfn" || n.k === "await" || n.k === "mview") return true;
+    if (n.k === "el" && typeof n.tag === "string" && (/^[A-Z]/.test(n.tag) || n.tag.includes("."))) return true;
+    if (n.k === "call" && (n.f as Expr).k === "id") {
+      const b = env.lookup((n.f as Extract<Expr, { k: "id" }>).name);
+      if (b && (b.kind === "ifn" || b.kind === "act" || b.kind === "comp" || (b.kind === "fn" || b.kind === "jfn") &&
+        [...b.refs ?? [], ...b.sigs ?? [], ...(b.fn?.params ?? []).map(p => !!(p as { ref?: boolean }).ref)].some(Boolean))) return true;
+    }
+    return Object.values(n).some(late);
+  };
+  return !decls.every(plain) || late(decls) || late(body);
+}
 
 class Env {
   vars = new Map<string, Bind>(); parent: Env | null;
+  /** E-4 (2026-12-15, runtime-first): the block's names proven settled as it is set up, and every name it declares (`noteSettled`) */
+  settled = new Set<string>(); declared = new Set<string>();
   constructor(parent: Env | null) { this.parent = parent; }
   lookup(n: string): Bind | undefined { return this.vars.get(n) ?? this.parent?.lookup(n); }
   /** The declaring frame of `n` (for companion `pre` memos). */
   frame(n: string): Env | undefined { return this.vars.has(n) ? this : this.parent?.frame(n); }
 }
-type Ctx = { imp: boolean; untracked?: boolean; gen?: boolean; async?: boolean; tail?: boolean; self?: string; effect?: boolean; dyn?: boolean };
+type Ctx = { imp: boolean; untracked?: boolean; gen?: boolean; passThrough?: Expr; async?: boolean; tail?: boolean; self?: string; effect?: boolean; dyn?: boolean };
 
-const BUILTINS = new Set(["len", "str", "map", "filter", "sum", "fail", "fetch", "every", "indexOf"]);
 const isHandler = (a: string) => /^on[A-Z:]/.test(a) || a === "ref";   // `ref`: called once with the element
 const J = (v: unknown) => v === undefined ? "undefined" : JSON.stringify(v);
 const mg = (n: string) => `v$${n}`;
@@ -53,19 +87,28 @@ function usage(p: Program | Program[], extra: Stmt[][] = []): Usage {
   walk(p); walk(extra);
   return u;
 }
-/** Free names of an expression, for ordering declarations (JS consts have a temporal dead zone; memos compute eagerly). */
-function deps(e: unknown, self: string, out = new Set<string>()): Set<string> {
-  if (!e || typeof e !== "object") return out;
-  if (Array.isArray(e)) { e.forEach(x => deps(x, self, out)); return out; }
-  const o = e as Record<string, any>;
-  if (o.k === "id") out.add(o.name);
-  if (o.k === "pre" && o.name !== self) out.add(o.name);
-  if (o.k === "write" || o.k === "optimistic") out.add(o.target.name);
-  for (const [k, v] of Object.entries(o)) if (k !== "k") deps(v, self, out);
-  return out;
-}
-
 // ---------------------------------------------------------------- the module
+/** E-4 (2026-12-14): `x = f(…)` over a declared primitive, in a component or fn, with a value argument that peeks the
+ *  component's props and a result with no `ref` part: made by its first reader once its arguments have answered (`__rt.instance`, f22). A result
+ *  with `ref` parts is made in place, its parts bound as the component is set up. (emit.rs `waiting_instance`) */
+function waitingInstance(e: Expr, env: Env): boolean {
+  if (e.k !== "call" || e.f.k !== "id") return false;
+  const f = env.lookup(e.f.name);
+  // (2026-12-14, after review) an RX fn that instantiates (`ifn`) is a setup call too: its value parameters are read as it is made
+  if (f?.kind === "ifn") {
+    const ps = f.fn!.params; const fixed = ps.at(-1)?.rest ? ps.length - 1 : ps.length;
+    return env.parent !== null && e.args.some((a, i) => !(i < fixed && ps[i].ref) && !provenSettled(a, env));
+  }
+  if (f?.kind !== "jfn") return false;
+  const sh = f.shape;
+  const plain = sh !== "comp";   // (2026-12-14, after review) a result with `ref` parts as one without: its parts are read through the instance
+  // (2026-12-15, runtime-first) any value argument not proven settled (`provenSettled`): whatever it may read as the
+  // component is set up — a prop, an alias of one, an instance made from one, an `await`, a closure some call reaches. A
+  // `ref` argument is a memo the library reads, not a read here.
+  const refs = (f as { refs?: boolean[] }).refs ?? [];
+  return plain && env.parent !== null && e.args.some((a, i) => !refs[i] && !provenSettled(a, env));
+}
+// E-4: `noteSettled` and `provenSettled` are ref/src/pends.ts's, shared with the oracle (emit.rs `note_settled`).
 export function compile(p: Program, opts: { extraStmts?: Stmt[][] } = {}): string { return compileModules(singleModule(p), opts).files.get("main.mjs")!; }
 
 /** 09 MO-1: one ES module per `.rx` module. A dependency's module is a factory over the app (`__rt.module` runs it once per app,
@@ -75,7 +118,11 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][] } =
   const out = (path: string) => path === set.entry ? "main.mjs" : set.order.includes(path) ? `m${set.order.indexOf(path)}.mjs` : `${path.split("/").pop()!.replace(/\.rx$/, "")}.mjs`;
   const live = runtimeOrder(set);
   const g = new Gen(usage(live.map(path => set.programs.get(path)!), opts.extraStmts), { set, out });
-  g.setups = checkModules(set).setups;
+  { const c = checkModules(set); g.calculations = c.calculations; g.cleanup = c.cleanup; g.setups = c.setups; g.later = c.later;
+    // EF-7b/7c (2026-12-14): the checker's void callback positions (callbackPositions) — a declared fn, through an alias of it or
+    // of the callback's type, a method of a JS result or an `.rx` hook's, a field of a record literal: an expression closure
+    // gets a block body; a statement closure or a literal is as written; any other function goes as its void twin
+    for (const a of c.voids) { if (a.k === "fn") { if (!a.stmts) g.voidClosures.add(a); } else if (a.k !== "lit" && a.k !== "spread") g.voidArgs.add(a); } }
   const files = new Map<string, string>();
   for (const path of live) {
     const p = set.programs.get(path)!; g.beginModule(path, p.decls);
@@ -84,8 +131,9 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][] } =
       const imp = p.decls.find(d => d.k === "import" && d.resolved === dep);
       return imp?.k === "import" && set.signatures?.has(dep) && !/^[./]/.test(imp.from) ? imp.from : "./" + out(dep);
     };
+    const abi = abiCheck(g.file);
     const head = `// compiled by ReactiveScript ref/compile from ${path.split("/").pop()} — do not edit\n${deps.map(d => `import ${g.depVar(d)} from ${J(spec(d))};`).join("\n")}${deps.length ? "\n" : ""}`;
-    if (path === set.entry) { const body = g.block(p.decls, p.view, new Env(null), 2, undefined, true); files.set(out(path), `${head}${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function main(__rt) {\n  const __B = __rt.B;\n  return () => {\n${body}\n  };\n}\n`); }
+    if (path === set.entry) { const body = g.block(p.decls, p.view, new Env(null), 2, undefined, true); files.set(out(path), `${head}${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function main(__rt) {\n  ${abi}\n  const __B = __rt.b;\n  return () => {\n${body}\n  };\n}\n`); }
     else {
       const exported = p.decls.filter(d => (d as { exported?: boolean }).exported && "name" in d && d.k !== "typedecl").map(d => (d as { name: string }).name);
       const isComp = (n: string) => p.decls.some(d => d.k === "component" && d.name === n) || madeComponent(p, n, set.declarations);   // MO-11j
@@ -94,17 +142,19 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][] } =
         for (const n of d.names) fields.push(`${J(n.alias)}: __i${g.modIndex(d.resolved)}[${J(n.name)}]`);
       }
       const body = g.block(p.decls, [], new Env(null), 1, `{ ${fields.join(", ")} }`);
-      files.set(out(path), `${head}${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function module(__rt) {\n  const __B = __rt.B;\n${body}\n}\n`);
+      files.set(out(path), `${head}${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function module(__rt) {\n  ${abi}\n  const __B = __rt.b;\n${body}\n}\n`);
     }
   }
   return { files, entry: out(set.entry), css: g.css.join("\n") };   // CSS-4: the modules' stylesheets, beside their JavaScript
 }
 /** Handler rows and resolve values in scenarios: statements over names looked up at run time (rt.lookup). */
-export function compileDynamic(stmts: Stmt[]): string { const g = new Gen(usage({ decls: [], view: [] }, [stmts])); const env = new Env(null); return inferredAction(stmts) ? g.stmts([{ k: "action", body: stmts }], env, { imp: true, dyn: true }, 0) : g.stmts(stmts, env, { imp: true, dyn: true }, 0); }   // AC-1b: a handler row is a handler's body
+export function compileDynamic(stmts: Stmt[]): string { const g = new Gen(usage({ decls: [], view: [] }, [stmts])); const env = new Env(null); g.keepIn(stmts, [], env); return inferredAction(stmts) ? g.stmts([{ k: "action", body: stmts }], env, { imp: true, dyn: true }, 0) : g.stmts(stmts, env, { imp: true, dyn: true }, 0); }   // AC-1b: a handler row is a handler's body
 export function compileDynamicExpr(e: Expr): string { const g = new Gen(usage({ decls: [], view: [] })); return g.expr(e, new Env(null), { imp: true, dyn: true }); }
 
 class Gen {
+  calculations = new Set<Expr>();
   setups = new Map<Expr, "native" | "host">();
+  later: ReadonlySet<Expr> = new Set();   // 07 §3: the calls that answer later (the checker's), lifted as awaits are
   u: Usage;
   file = "main.rx"; css: string[] = [];
   top: string[] = [];                                   // module-level code: hoisted server functions and the module's error classes
@@ -113,16 +163,21 @@ class Gen {
   private sfSeq = 0;
   /** Begin a module: what a hoisted server function may name at module level (SF-3: imports, error classes, server fns). */
   beginModule(path: string, decls: Decl[]) {
+    this.targetId = 0;
     this.file = path; this.top = []; this.modDecls = decls; this.serverNames = new Map();
     this.sfSeq = this.hoistSeq = 0;
     this.argCalls = new Map(); argCalls(decls, this.argCalls);
     for (const d of decls) if (d.k === "server" || (d.k === "eq" && unwrapServer(d.e))) this.serverNames.set(d.name, `sf$${d.name}`);
     // a package's JS (\`@solidjs/web/server-functions\`): a real import at module level, where a hoisted server fn's wrappers are
+    const seen = new Set<string>();
     for (const d of decls) if (d.k === "import" && !d.typeOnly && !d.resolved && !d.from.startsWith(".")) {
       if (!d.names.length) { this.top.push(`import ${J(d.from)};`); continue; }   // 07 §1a: for its effect
       const isType = (n: string) => !!d.declared && !!this.mods?.set.declarations?.get(d.declared)?.some(y => y.kind === "type" && y.name === n);   // a type its declaration file declares binds nothing: the JS module exports no such name
-      const names = d.names.filter(n => !BUILTINS.has(n.name) && n.name !== "log" && !isType(n.name));
+      const names = d.names.filter(n => !isType(n.name));
       if (names.length) this.top.push(`import { ${names.map(n => `${n.name} as w$${n.alias}`).join(", ")} } from ${J(d.from)};`);
+      // SV-5a: the error classes its declaration declares that the program does not name, by the module's namespace (a
+      // class the module does not export is no class there, not a link error)
+      if (unnamedErrors(d).length && !seen.has(d.from)) { seen.add(d.from); this.top.push(`import * as ${errorsNs(d.from)} from ${J(d.from)};`); }
     }
   }
   /** 12 SF-7a: a server fn as Solid's \`"use server"\` function at module level — it may name only its parameters, its locals
@@ -149,18 +204,18 @@ class Gen {
     const env = new Env(null); const pre: string[] = [];
     for (const x of this.modDecls) {
       if (x.k === "import" && !x.resolved) for (const { name, alias } of x.names) {
-        if (name === "log" || BUILTINS.has(name)) continue;
         if (!x.from.startsWith(".")) { env.vars.set(alias, { kind: "val", js: `w$${alias}` }); continue; }   // a package's: module level
         env.vars.set(alias, { kind: "val", js: mg(alias) });
+        if (x.from === "./prelude" && (name === "log" || BUILTINS.has(name))) { pre.push(`const ${mg(alias)} = __B.${name};`); continue; }
         pre.push(`const ${mg(alias)} = ${x.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : `__rt.api(${J(name)})`};`);
       }
       if (x.k === "error") { env.vars.set(x.name, { kind: "val", js: mg(x.name) }); pre.push(`const ${mg(x.name)} = g$${x.name}(__rt);`); }
       if (x.k === "server" || (x.k === "eq" && unwrapServer(x.e))) env.vars.set(x.name, { kind: "val", js: this.serverNames.get(x.name)! });
-      if (x.k === "fn" && !instantiates(x)) env.vars.set(x.name, { kind: "fn", js: mg(x.name), fn: x });   // a value fn (SF-3: it reads nothing reactive)
+      if (x.k === "fn" && !instantiates(x, this.calculations)) env.vars.set(x.name, { kind: "fn", js: mg(x.name), fn: x });   // a value fn (SF-3: it reads nothing reactive)
     }
     for (const x of this.modDecls) if (x.k === "fn" && env.vars.get(x.name)?.fn === x) pre.push(this.fn(x, env, 0));   // declared again inside: the body is extracted with it (found by S-app-notes)
-    const body = this.stmts(d.body, this.params(env, d.params), { imp: true, gen: true }, 2);
-    const fn = `async function ${f}(...__a) {\n  "use server";\n  const __rt = globalThis.__rx_app; const __B = __rt.B;\n  ${pre.join("\n  ")}\n  return __rt.serverCall(${J(d.name)}, function* (${d.params.map(mg).join(", ")}) {\n${body}\n  }, __a);\n}`;
+    const body = this.keepIn(d.body, d.params, env, "    ") + this.stmts(d.body, this.params(env, d.params), { imp: true, gen: true }, 2);
+    const fn = `async function ${f}(...__a) {\n  "use server";\n  const __rt = globalThis.__rx_app;\n  ${abiCheck(this.file)}\n  const __B = __rt.b;\n  ${pre.join("\n  ")}\n  return __rt.serverCall(${J(d.name)}, function* (${d.params.map(mg).join(", ")}) {\n${body}\n  }, __a);\n}`;
     if (expression) return fn;
     this.top.push(fn);
     return f;
@@ -188,7 +243,7 @@ class Gen {
     const js = mg(alias);
     if (!d) return { kind: "val", js };
     switch (d.k) {
-      case "fn": return { kind: instantiates(d) ? "ifn" : "fn", js, fn: d };
+      case "fn": return { kind: instantiates(d, this.calculations) ? "ifn" : "fn", js, fn: d };
       case "component": return { kind: "comp", js: cm(alias) };
       case "action": return { kind: "act", js };
       case "eq": if (madeComponent(this.mods!.set.programs.get(path)!, name, this.mods!.set.declarations)) return { kind: "comp", js: cm(alias), shape: "comp" }; return { kind: "acc", js };   // MO-11j: a JS component, applied as JSX's <X />
@@ -230,7 +285,10 @@ class Gen {
         case "el": {
           if (m.tag === "") return `<>${tree(m.children)}</>`;
           const attrs = m.attrs.filter(a => !isHandler(a.name) && a.name !== "...").map(a => a.e.k === "lit" && typeof a.e.v === "string" ? ` ${a.name}="${esc(a.e.v)}"` : a.e.k === "lit" && a.e.v === true ? ` ${a.name}` : ` ${a.name}={0}`).join("") + (m.attrs.some(a => a.name === "...") ? " {...0}" : "");
-          return VOID_TAGS.has(m.tag) ? `<${m.tag}${attrs} />` : `<${m.tag}${attrs}>${tree(m.children)}</${m.tag}>`;
+          // CSS-1a: a `<style>` element is an element here, not a second stylesheet (TSRX takes each <style> as one); the
+          // crate gives the engine the element itself, so only a selector naming `style` could tell the two apart
+          const tag = m.tag === "style" ? "rx-style" : m.tag;
+          return VOID_TAGS.has(tag) ? `<${tag}${attrs} />` : `<${tag}${attrs}>${tree(m.children)}</${tag}>`;
         }
         case "mif": return `{(<>${tree(m.t)}</>)}{(<>${tree(m.f)}</>)}`;
         case "mfor": case "mview": return `{(<>${tree(m.body)}</>)}`;
@@ -245,6 +303,7 @@ class Gen {
     this.css.push(r.css ?? ""); return r.cssHash;
   }
   private block0(decls: Decl[], view: Markup[], env: Env, ind: number, exportsTail?: string): string {
+    noteSettled(decls, env);
     const pad = " ".repeat(ind * 2);
     const out: string[] = [`${pad}const __o = __rt.owner();`];
     // MO-1: each .rx dependency instantiated (once per app), its exports bound by name
@@ -266,58 +325,61 @@ class Gen {
     // names first: hoisted functions and components; every other declaration is a const
     for (const d of decls) {
       if (d.k === "import" && (d.typeOnly || d.resolved)) continue;
-      if (d.k === "import") for (const { name, alias } of d.names) { const x = d.declared ? this.mods?.set.declarations?.get(d.declared)?.find(y => y.name === name) : undefined; const dr = { ...(x?.kind === "fn" ? { ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.draftArgs ? { draftArgs: x.draftArgs } : {}) } : {}), ...(d.resolved ? {} : { jsFn: true }) };   /* MO-10i; jsFn: a JS module's name — a draft it is called with is lent, not given */ env.vars.set(alias, x?.kind === "fn" && x.instantiates ? { kind: "jfn", js: mg(alias), refs: x.refs ?? [], sigs: x.sigs ?? [], shape: x.shape ?? "value", ...dr } : x?.kind === "comp" ? { kind: "comp", js: cm(alias), shape: "comp" } : { kind: "val", js: mg(alias), client: d.side === "client" || d.declaredSide?.[name] === "client", ...dr }); }   // MO-10a; MO-11a: a JS component is a JSX tag
-      if (d.k === "fn") env.vars.set(d.name, { kind: instantiates(d) ? "ifn" : "fn", js: mg(d.name), fn: d });
+      if (d.k === "import") for (const { name, alias } of d.names) { const x = d.declared ? this.mods?.set.declarations?.get(d.declared)?.find(y => y.name === name) : undefined; const dr = { ...(x?.kind === "fn" ? { ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.draftArgs ? { draftArgs: x.draftArgs } : {}) } : {}), ...(d.resolved ? {} : { jsFn: true }) };   /* MO-10i; jsFn: a JS module's name — a draft it is called with is lent, not given */ env.vars.set(alias, x?.kind === "fn" && x.instantiates ? { kind: "jfn", cleanup: x.cleanup, js: mg(alias), refs: x.refs ?? [], sigs: x.sigs ?? [], shape: x.shape ?? "value", ...dr } : x?.kind === "comp" ? { kind: "comp", js: cm(alias), shape: "comp" } : { kind: "val", js: mg(alias), client: d.side === "client" || d.declaredSide?.[name] === "client", ...dr }); }   // MO-10a; MO-11a: a JS component is a JSX tag
+      if (d.k === "fn") env.vars.set(d.name, { kind: instantiates(d, this.calculations) ? "ifn" : "fn", js: mg(d.name), fn: d });
       if (d.k === "component") env.vars.set(d.name, { kind: "comp", js: cm(d.name) });
       if (d.k === "action") env.vars.set(d.name, { kind: "act", js: mg(d.name) });
       if (d.k === "server") env.vars.set(d.name, { kind: "val", js: mg(d.name) });
       if (d.k === "error" || d.k === "context") env.vars.set(d.name, { kind: "val", js: mg(d.name) });
       if (d.k === "source") env.vars.set(d.name, { kind: "src", js: mg(d.name), w: `w$${d.name}`, prev: this.u.prevOf.has(d.name) ? `p$${d.name}` : undefined });
       if (d.k === "eq" && unwrapServer(d.e)) { env.vars.set(d.name, { kind: "val", js: mg(d.name) }); continue; }   // SF-1d: a server fn, not an accessor
-      if (d.k === "eq") { const jf = d.e.k === "call" && d.e.f.k === "id" ? env.lookup(d.e.f.name) : undefined; if (jf?.kind === "jfn" && jf.shape === "comp") { env.vars.set(d.name, { kind: "comp", js: cm(d.name), inst: cm(d.name), shape: "comp" }); continue; } env.vars.set(d.name, { kind: "acc", view: viewValue(d.e, env), js: mg(d.name), w: this.guessedEq(d) ? `w$${d.name}` : undefined, prev: this.u.prevOf.has(d.name) ? `p$${d.name}` : undefined, ...(jf?.kind === "jfn" ? { inst: `r$${d.name}`, shape: jf.shape } : {}), ...this.draftsOfBinding(d.e, env) }); }
+      if (d.k === "eq" && stableView(d, env)) { env.vars.set(d.name, { kind: "val", js: mg(d.name) }); continue; }   // RG-4b: the rest of a plain value is a plain value — Solid's `omit` view, spread as is
+      if (d.k === "eq") { const jf = d.e.k === "call" && d.e.f.k === "id" ? env.lookup(d.e.f.name) : undefined; if (jf?.kind === "jfn" && jf.shape === "comp") { env.vars.set(d.name, { kind: "comp", js: cm(d.name), inst: cm(d.name), shape: "comp" }); continue; } env.vars.set(d.name, { kind: "acc", view: viewValue(d.e, env), js: mg(d.name), w: this.guessedEq(d) ? `w$${d.name}` : undefined, prev: this.u.prevOf.has(d.name) ? `p$${d.name}` : undefined, ...(jf?.kind === "jfn" ? { inst: waitingInstance(d.e, env) ? undefined : `r$${d.name}`, shape: jf.shape } : {}), ...this.draftsOfBinding(d.e, env) }); }
     }
     for (const d of decls) if (d.k === "import" && !d.typeOnly && !d.resolved) for (const { name, alias } of d.names) {
       if (d.declared && this.mods?.set.declarations?.get(d.declared)?.some(y => y.kind === "type" && y.name === name)) continue;   // a type its declaration file declares binds nothing
-      const v = !d.from.startsWith(".") && !BUILTINS.has(name) && name !== "log" ? (d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : `w$${alias}`) /* SV-5a: a declared JS error class, by its declaration's identity */ : name === "log" ? "__B.log" : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : BUILTINS.has(name) ? `__B.${name}` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
+      const v = !d.from.startsWith(".") ? (d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : `w$${alias}`) /* SV-5a: a declared JS error class, by its declaration's identity */ : d.from === "./prelude" && (name === "log" || BUILTINS.has(name)) ? `__B.${name}` : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
       if (!v) throw new CompileError(`${name} from "${d.from}" is not in the scenario prelude`);
       const js = env.lookup(alias)?.kind === "comp" ? cm(alias) : mg(alias);
       out.push(`${pad}const ${js} = ${v};\n${pad}__rt.reg(${J(alias)}, { value: ${js} });`);
+    }
+    // SV-5a: a class its declaration declares is sent as itself whether or not the program names it: a question the program
+    // awaits rejects with it all the same (the program's own boundary is untyped, or another module's)
+    for (const d of decls) if (d.k === "import" && !d.typeOnly && !d.resolved && !d.from.startsWith(".")) for (const name of unnamedErrors(d)) {
+      out.push(`${pad}__rt.jsClass(${errorsNs(d.from)}.${name}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""});`);
     }
     for (const d of decls) if (d.k === "error") {
       const inner = this.params(env, d.params); const make = `__rt.errorClass(${J(d.name)}, ${J(d.params)}, (${d.params.map(mg).join(", ")}) => ${d.msg ? this.expr(d.msg, inner, { imp: false }) : J(d.name)})`;
       if (env.parent) { out.push(`${pad}const ${mg(d.name)} = ${make};   // R-f-1`); continue; }
       // a module's error class is the module's, created once (by whichever app asks first): a server function's body,
       // hoisted to module level (SF-7a), throws the class an action's catch tests
-      this.top.push(`let c$${d.name};\nfunction g$${d.name}(__rt) { const __B = __rt.B; return c$${d.name} ??= ${make}; }`);
+      this.top.push(`let c$${d.name};\nfunction g$${d.name}(__rt) { const __B = __rt.b; return c$${d.name} ??= ${make}; }`);
       out.push(`${pad}const ${mg(d.name)} = g$${d.name}(__rt);   // R-f-1`);
     }
     for (const d of decls) if (d.k === "context") out.push(`${pad}const ${mg(d.name)} = __rt.context(${J(d.name)}, ${d.dflt ? `() => ${this.expr(d.dflt, env, { imp: false })}` : "null"});   // RG-7: the declaration is the context's identity\n${pad}__rt.reg(${J(d.name)}, { value: ${mg(d.name)} });`);
     for (const d of decls) if (d.k === "fn") out.push(this.fn(d, env, ind));
     for (const d of decls) if (d.k === "component") out.push(this.component(d, env, ind));
-    for (const d of decls) if (d.k === "action") out.push(`${pad}const ${mg(d.name)} = __rt.action(function* (${d.params.map(mg).join(", ")}) {\n${this.stmts(d.body, this.params(env, d.params), { imp: true, gen: true }, ind + 1)}\n${pad}});\n${pad}__rt.reg(${J(d.name)}, { value: ${mg(d.name)} });`);
+    // G7: an action that declares `rejects(…)` hands its failure to its caller's promise, not to the app
+    for (const d of decls) if (d.k === "action") out.push(`${pad}const ${mg(d.name)} = __rt.action(function* (${d.params.map(mg).join(", ")}) {\n${this.handler(d.body, this.params(env, d.params), d.params, { imp: true, gen: true }, ind + 1, this.keepIn(d.body, d.params, env, pad + "  ", d.ptypes))}\n${pad}}${d.rejects ? ", true" : ""});\n${pad}__rt.reg(${J(d.name)}, { value: ${mg(d.name)} });`);
     for (const d of decls) if (d.k === "eq" && unwrapServer(d.e)) { const f = this.serverWrapped(d.name, d.e); out.push(`${pad}const ${mg(d.name)} = __rt.serverRef(${J(d.name)}, ${f});   // 12 SF-1d: a wrapped server fn, at module level`); }
     for (const d of decls) if (d.k === "server") { const f = this.serverHoist(d); out.push(`${pad}const ${mg(d.name)} = __rt.serverRef(${J(d.name)}, ${f});   // 12 SF-7a: the call site's (question or request); the function is module-level`); }
-    // values in dependency order (E-7: equations are unordered in the source; C-1 makes this a DAG)
-    const vals = decls.filter(d => d.k === "source" || (d.k === "eq" && !unwrapServer(d.e)) || d.k === "provide");
-    const key = (d: Decl) => d.k === "provide" ? `provide:${d.name}` : (d as { name: string }).name;
-    const local = new Set(vals.filter(d => d.k !== "provide").map(d => (d as { name: string }).name));
-    const done = new Set<string>(); const order: Decl[] = []; const busy = new Set<string>();
-    const visit = (d: Decl) => {
-      const k = key(d); if (done.has(k) || busy.has(k)) return; busy.add(k);
-      const self = d.k === "provide" ? "" : (d as { name: string }).name;
-      for (const n of deps(d.k === "eq" ? d.e : d.k === "source" ? d.init : d.e, self)) if (local.has(n) && n !== self) { const t = vals.find(x => x.k !== "provide" && (x as { name: string }).name === n); if (t) visit(t); }
-      busy.delete(k); done.add(k); order.push(d);
-    };
-    vals.filter(d => d.k === "provide").forEach(visit);   // before any eager read of children
-    vals.forEach(visit);
-    for (const d of order) out.push(this.value(d, env, ind));
+    for (const d of valueOrder(decls)) {
+      if (d.k !== "eq" || !unwrapServer(d.e)) out.push(this.value(d, env, ind));
+    }
     for (const d of decls) if (d.k === "effect") {
       const inner = new Env(env);
       out.push(...this.hoistAll(d.inputs, env, pad));
-      out.push(`${pad}__rt.effect(${d.inputs.length}, () => [${d.inputs.map(i => this.expr(i, env, { imp: false })).join(", ")}], ($p) => __rt.untrack(() => {\n${this.stmts(d.body, inner, { imp: true, effect: true }, ind + 1, true)}\n${pad}}));   // SC-2: the apply reads σ, untracked`);
+      out.push(`${pad}__rt.${d.changes ? "effectChanges" : "effect"}(${d.inputs.length}, () => [${d.inputs.map(i => this.expr(i, env, { imp: false })).join(", ")}], ($p) => __rt.untrack(() => {\n${this.keepIn(d.body, [], env)}${this.stmts(d.body, inner, { imp: true, effect: true }, ind + 1, true)}\n${pad}}));   // SC-2: the apply reads σ, untracked`);
     }
     if (!exportsTail) out.push(...this.hoistAll(viewReaders(view), env, pad));
-    out.push(exportsTail ? `${pad}return ${exportsTail};` : `${pad}return ${this.markup(view, env, ind)};`);
+    // E-4 (2026-12-14): a view below a setup call that waits for a peeked prop waits for it too, in a computation of its
+    // own: a component in it (a JS one: Formisch's `<Form of={form}>`) reads the instance as it is set up, where a pending
+    // read would hold its creator for good (f22; emit.rs)
+    // …when the view reads it as it is set up (`viewReaders`: a component's props among them); a setup call made for its
+    // effects leaves the view as it is
+    const reads = (name: string) => { const walk = (x: unknown): boolean => { if (!x || typeof x !== "object") return false; if (Array.isArray(x)) return x.some(walk); const k = (x as { k?: unknown }).k; if (k === "fn" || k === "serverfn") return false; if (k === "id" && (x as { name: string }).name === name) return true; return Object.values(x).some(walk); }; return viewReaders(view).some(walk); };
+    const waits = exportsTail ? [] : decls.flatMap(d => d.k === "eq" && !d.perRow && waitingInstance(d.e, env) && reads(d.name) ? [`__inst$${env.lookup(d.name)!.js}`] : []);
+    out.push(exportsTail ? `${pad}return ${exportsTail};` : waits.length ? `${pad}return __rt.after([${waits.join(", ")}], () => ${this.markup(view, env, ind)});` : `${pad}return ${this.markup(view, env, ind)};`);
     return out.join("\n");
   }
   private params(env: Env, ps: string[]) { const e = new Env(env); for (const p of ps) e.vars.set(p, { kind: "val", js: mg(p) }); return e; }
@@ -340,19 +402,21 @@ class Gen {
    *  reach it hold (E-11, ref/src/awaits.ts); the equation reads it where the `await` was. */
   private hoisted = new Map<Expr, string>(); private hoistSeq = 0;
   private hoist(name: string | null, e: Expr, env: Env, pad: string, tail = true): string {
-    return nonTailAwaits(e, tail).map(h => {
+    return nonTailAwaits(e, tail, this.later).map(h => {
       const v = `a$${name ?? ""}$${this.hoistSeq++}`;
       const guards = h.guards.map(g => { const x = this.expr(g.e, env, { imp: false }); return g.nullish ? `(${x}) == null` : g.neg ? `!(${x})` : `(${x})`; });
-      const body0 = this.expr(h.node.e, env, { imp: false, tail: true }); const body = h.node.stream ? body0 : `__rt.awaited(${body0})`;
-      this.hoisted.set(h.node, v);
-      const lv = h.node.init ? `__rt.firstPaint(() => ${this.expr(h.node.init, env, { imp: false })})` : "undefined";
-      return `${pad}const ${v} = __rt.memo(${J(name)}, () => ${guards.length ? `(${guards.join(" && ")}) ? ${body} : undefined` : body}, ${this.clientCall(h.node.e, env) ? `__rt.clientQuestion(${lv})` : lv});${name ? `\n${pad}__rt.hoisted(${J(name)}, ${v});` : ""}`;
+      // a call that answers later (07 §3): the memo returns its promise, as `u = load(id)`'s does
+      const n = h.node; const operand = n.k === "await" ? n.e : n;
+      const body0 = this.expr(operand, env, { imp: false, tail: true }); const body = n.k === "call" || n.stream ? body0 : `__rt.awaited(${body0})`;
+      this.hoisted.set(n, v);
+      const lv = n.k === "await" && n.init ? `__rt.firstPaint(() => ${this.expr(n.init, env, { imp: false })})` : "undefined";
+      return `${pad}const ${v} = __rt.memo(${J(name)}, () => ${guards.length ? `(${guards.join(" && ")}) ? ${body} : undefined` : body}, ${this.clientCall(operand, env) ? `__rt.clientQuestion(${lv})` : lv});${name ? `\n${pad}__rt.hoisted(${J(name)}, ${v});` : ""}`;
     }).join("\n");
   }
   /** R-f-4: each catch inside an equation gets one boundary, made once beside it (awaits.ts `innerCatches`). */
   private hoistedCatch = new Map<Expr, string>();
   private hoistCatches(name: string, e: Expr, env: Env, pad: string): string {
-    return innerCatches(e).map(h => {
+    return innerCatches(e, this.later).map(h => {
       const v = `c$${name}$${this.hoistSeq++}`;
       const guards = h.guards.map(g => { const x = this.expr(g.e, env, { imp: false }); return g.nullish ? `(${x}) == null` : g.neg ? `!(${x})` : `(${x})`; });
       const c = h.node; const inner = new Env(env); if (c.name) inner.vars.set(c.name, { kind: "val", js: mg(c.name) });
@@ -369,12 +433,18 @@ class Gen {
     const pad = " ".repeat(ind * 2);
     const prev = b.prev ? `\n${pad}const ${b.prev} = __rt.pre(${b.js});` : "";
     if (d.k === "source") {
-      if (!d.question) return `${pad}const [${b.js}, ${b.w}] = __rt.source(${J(d.name)}, __rt.untrack(() => ${this.expr(d.init, env, { imp: false })})${this.u.optimistic.has(d.name) ? ", true" : d.key !== undefined ? ", false" : ""}${d.key !== undefined ? `, ${J(d.key)}` : ""});\n${pad}__rt.reg(${J(d.name)}, { get: ${b.js}, w: ${b.w} });${prev}`;
+      if (!d.question) return `${pad}const [${b.js}, ${b.w}] = __rt.source(${J(d.name)}, __rt.${peeks(d.init) ? "seed" : "untrack"}(() => ${this.expr(d.init, env, { imp: false })})${this.u.optimistic.has(d.name) ? ", true" : d.key !== undefined ? ", false" : ""}${d.key !== undefined ? `, ${J(d.key)}` : ""});\n${pad}__rt.reg(${J(d.name)}, { get: ${b.js}, w: ${b.w} });${prev}`;
       const lv = this.loadingValue(d.init, env);
       const mode = `{ optimistic: ${this.u.optimistic.has(d.name)}, structured: ${this.u.paths.has(d.name)}, record: ${d.init.k === "rec"}, plain: ${this.u.plain.has(d.name)} }`;
       return `${pad}const [${b.js}, ${b.w}] = __rt.question(${J(d.name)}, (__prev) => ${this.expr(d.init, env, { imp: false, tail: true, self: d.name })}, ${lv}, ${mode}${d.key ? `, ${J(d.key)}` : ""});\n${pad}__rt.reg(${J(d.name)}, { get: ${b.js}, w: ${b.w} });${prev}`;
     }
     if (d.k !== "eq") throw new CompileError("unreachable");
+    if (b.kind === "val" && d.e.k === "omit") return `${pad}const ${b.js} = ${this.expr(d.e, env, { imp: false })};\n${pad}__rt.reg(${J(d.name)}, { get: () => ${b.js} });`;   // RG-4b: a stable rest view, bound once; a conformance read sees it through an accessor
+    if (d.perRow) {                                                                            // RG-2d: the row fn instantiated once per element
+      const inner = new Env(env); inner.vars.set(d.perRow.elem, { kind: "val", js: mg(d.perRow.elem) });
+      if (d.e.k !== "call") throw new CompileError("unreachable");
+      return `${pad}const ${b.js} = __rt.rows(${J(d.name)}, () => ${this.expr(d.perRow.xs, env, { imp: false })}, (${mg(d.perRow.elem)}) => ${this.instantiate(d.e, inner)});\n${pad}__rt.reg(${J(d.name)}, { get: ${b.js} });${prev}`;
+    }
     if (this.guessedEq(d)) {                                                                   // AC-3 over an equation: createOptimistic(fn) / createOptimisticStore(fn, seed) — derived, its setter only guesses
       const lv = this.loadingValue(d.e, env);
       const mode = `{ optimistic: true, structured: ${this.u.paths.has(d.name) || !!d.key}, derived: true, record: ${d.e.k === "rec"} }`;
@@ -392,14 +462,27 @@ class Gen {
       if (setup === "native") return `${pad}const ${b.js} = ${value} ?? (() => undefined);${reg}`;
       return `${pad}const __setup$${b.js} = ${value};\n${pad}const ${b.js} = () => __setup$${b.js};${reg}`;
     }
-    if (d.e.k === "call" && d.e.f.k === "id" && env.lookup(d.e.f.name)?.kind === "ifn") return `${pad}const ${b.js} = ${this.instantiate(d.e, env)};${reg}`;   // RG-6
+    if (d.e.k === "call" && d.e.f.k === "id" && env.lookup(d.e.f.name)?.kind === "ifn") {
+      // E-4 (2026-12-14, after review): given a value that may be pending as the component is set up, made by
+      // `__rt.instance` once it answers (as a JS setup call is); its result is the fn's accessor, read through it
+      if (waitingInstance(d.e, env)) {
+        const [callee, args] = this.instantiateParts(d.e, env);
+        return `${pad}const __inst$${b.js} = __rt.instance(() => [${args.join(", ")}], (__a) => ${callee}(...__a));\n${pad}const ${b.js} = __rt.made(__inst$${b.js});${reg}`;
+      }
+      return `${pad}const ${b.js} = ${this.instantiate(d.e, env)};${reg}`;   // RG-6
+    }
     const fx = this.foreign(d, env, b, pad); if (fx !== null) return b.kind === "comp" ? `${fx}\n${pad}__rt.reg(${J(d.name)}, { value: ${b.js} });` : `${fx}${reg}`;
     if (d.key) return `${pad}const ${b.js} = __rt.keyed(${J(d.name)}, ${J(d.key)}, () => ${this.expr(d.e, env, { imp: false, tail: true })}, ${d.e.k === "rec"});${reg}`;
     if (d.e.k === "catch" && !d.deferred) {                                                    // R-f-4 over a tail await: the flight is an inner memo, read through a boundary
       const c = d.e; const inner = new Env(env); if (c.name) inner.vars.set(c.name, { kind: "val", js: mg(c.name) });
       const x = this.expr(c.e, env, { imp: false, tail: true, self: d.name }); const m = `(__e) => __rt.isA(__e, ${this.classes(c.classes, env)})`, a = `(${c.name ? mg(c.name) : "__e"}) => ${this.expr(c.alt, inner, { imp: false })}`;
       const body = c.e.k === "await" ? `__rt.settle(${x}, ${m}, ${a})` : x;                       // a matching rejection is an answer (R-f-4): caught where it is awaited, not by the boundary
-      return `${pad}const i$${d.name} = __rt.memo(${J(d.name)}, (__prev) => ${body}, ${this.loadingValue(c.e, env)});\n${pad}const ${b.js} = __rt.catchMemo(() => i$${d.name}(), (__e) => __rt.isA(__e, ${this.classes(c.classes, env)}), (${c.name ? mg(c.name) : "__e"}) => ${this.expr(c.alt, inner, { imp: false })});${reg}`;
+      return `${pad}const i$${d.name} = __rt.memo(${J(d.name)}, (__prev) => ${body}, ${this.loadingValue(c.e, env)});\n${pad}const ${b.js} = __rt.catchMemo(() => i$${d.name}(), (__e) => __rt.isA(__e, ${this.classes(c.classes, env)}), (${c.name ? mg(c.name) : "__e"}) => ${this.expr(c.alt, inner, { imp: false })}, i$${d.name});${reg}`;   // its memo: what `refresh` re-asks (AC-4)
+    }
+    // H-9: a named probe of a path and its inline spelling observe the same verdict.
+    if (!d.deferred && d.e.k === "pending") {
+      const path = d.e.e.k === "latest" ? d.e.e.e : d.e.e;
+      if (path.k === "id" || keyedPath(path)) return `${pad}const ${b.js} = () => ${this.expr(d.e, env, { imp: false })};${reg}`;
     }
     const fn = d.deferred ? "deferred" : "memo";
     return `${pad}const ${b.js} = __rt.${fn}(${J(d.name)}, (__prev) => ${this.expr(d.e, env, { imp: false, tail: true, self: d.name })}, ${this.loadingValue(d.e, env)});${reg}`;
@@ -415,16 +498,17 @@ class Gen {
     const lv = this.loadingValue0(e, env); return this.tailClient(e, env) ? `__rt.clientQuestion(${lv})` : lv;
   }
   private loadingValue0(e: Expr, env: Env): string {
+    // A lifted flight owns its first paint, even when its consumer is another memo.
     let init: Expr | undefined;
-    const walk = (x: unknown): void => { if (init || !x || typeof x !== "object") return; if (Array.isArray(x)) { x.forEach(walk); return; } const o = x as Record<string, any>; if (o.k === "fn") return; if (o.k === "await" && o.init) { init = o.init; return; } Object.values(o).forEach(walk); };
+    const walk = (x: unknown): void => { if (init || !x || typeof x !== "object") return; if (Array.isArray(x)) { x.forEach(walk); return; } const o = x as Record<string, any>; if (o.k === "fn" || this.hoisted.has(o as Expr)) return; if (o.k === "await" && o.init) { init = o.init; return; } Object.values(o).forEach(walk); };
     walk(e);
     return init ? `__rt.firstPaint(() => ${this.expr(init, env, { imp: false })})` : "undefined";
   }
   private draftBody(ss: Stmt[], env: Env, ind: number): string {
     const pad = " ".repeat(ind * 2);
     return ss.map(s => {
-      if (s.k === "let") { env.vars.set(s.name, { kind: "val", js: mg(s.name) }); return `${pad}const ${mg(s.name)} = ${this.expr(s.e, env, { imp: false })};`; }
-      if (s.k === "expr") return `${pad}${this.expr(s.e, env, { imp: false })};`;
+      if (s.k === "let") { env.vars.set(s.name, { kind: "val", js: mg(s.name) }); return `${pad}${first(s.e) === s.e ? "const" : "let"} ${mg(s.name)} = ${this.expr(first(s.e), env, { imp: false })};`; }
+      if (s.k === "expr") return `${pad}${s.to !== undefined ? `${mg(s.to)} = ` : ""}${this.expr(s.e, env, { imp: false })};`;
       if (s.k === "write") { const path = s.target.path.map(p => typeof p === "string" ? J(p) : this.expr(p, env, { imp: false })); const last = path.pop()!; return `${pad}{ let __t = v$d; ${path.map(k => `__t = (__t[${k}] ??= {});`).join(" ")} __t[${last}] = ${this.expr(s.e, env, { imp: false })}; }`; }
       throw new CompileError(`${s.k} in a draft block`);
     }).join("\n");
@@ -434,20 +518,41 @@ class Gen {
     const inner = new Env(env);
     for (const p of d.params) inner.vars.set(p.name, { kind: p.ref ? "acc" : "val", js: mg(p.name) });
     const parameters = d.params.map(p => (p.rest ? "..." : "") + mg(p.name)).join(", ");
-    if (!instantiates(d)) return `${pad}function ${mg(d.name)}(${parameters}) { return ${this.expr(d.tail, inner, { imp: false, tail: true })}; }`;
-    // an instantiating fn (RG-6): called once, returns the accessor of its tail
-    const body = this.block0(d.decls, [], inner, ind + 1).split("\n").filter(l => !/^\s*return null;$/.test(l)).join("\n");
+    // E-9b (2026-12-13): a `ref` parameter takes a getter or a value — a JS caller of the module may pass either (as
+    // Solid libraries' `MaybeGetter`) or leave an optional one out; the body reads it through `__rt.refArg`
+    const refs = d.params.filter(p => p.ref && !p.rest).map(p => `${mg(p.name)} = __rt.refArg(${mg(p.name)}); `);
+    const instance = instantiates(d, this.calculations);
     const fields = factoryFields(d.tail);
+    let body: string;
+    if (!instance) {
+      for (const eq of d.decls) if (eq.k === "eq") inner.vars.set(eq.name, { kind: "acc", js: mg(eq.name) });
+      const locals = d.decls.map(eq => eq.k === "eq" ? `const ${mg(eq.name)} = __rt.local(() => ${this.expr(eq.e, inner, { imp: false })}); ` : "").join("");
+      if (!d.decls.length || !fields) return `${pad}function ${mg(d.name)}(${parameters}) { ${locals}return ${this.expr(d.tail, inner, { imp: false, tail: true })}; }`;
+      body = locals;
+    } else {
+      body = refs.map(r => `${pad}  ${r.trimEnd()}\n`).join("") + this.block0(d.decls, [], inner, ind + 1).split("\n").filter(l => !/^\s*return null;$/.test(l)).join("\n");
+    }
     if (fields) {
-      const keys = JSON.stringify([...fields.keys()]);
+      // E-13: a computed key is its import's value, read once here, where the instance is made
+      const computed = new Map(d.tail.k === "rec" ? d.tail.fields.flatMap(f => "computed" in f && f.computed ? [[f.key, f.computed] as const] : []) : []);
+      const keyOf = (key: string) => computed.has(key) ? this.expr(computed.get(key)!, inner, { imp: false }) : J(key);
+      const keys = `[${[...fields.keys()].map(keyOf).join(", ")}]`;
       const getters = [...fields].map(([key, expr]) => {
         const b = expr.k === "id" ? inner.lookup(expr.name) : undefined;
-        const get = b && (b.kind === "acc" || b.kind === "src") ? b.js : `__rt.memo(null, () => ${this.expr(expr, inner, { imp: false })})`;
-        return `${J(key)}: ${get}`;
+        // RG-6d: a field that only reads a path (`store.errors.value`) is read where it is read, as fresh as what it
+        // reads: a memo would add nothing but a value held until Solid's next flush (G-f1, Formisch's `items`)
+        const get = b && (b.kind === "acc" || b.kind === "src") ? b.js
+          : !instance || isPath(expr) ? `() => ${this.expr(expr, inner, { imp: false })}` : `__rt.memo(null, () => ${this.expr(expr, inner, { imp: false })})`;
+        return `${computed.has(key) ? `[${keyOf(key)}]` : J(key)}: ${get}`;
       });
-      return `${pad}function ${mg(d.name)}(${parameters}) {\n${body}\n${pad}  return __rt.lazy({ ${getters.join(", ")} }, ${keys}, ${keys});\n${pad}}`;
+      const record = `{ ${getters.join(", ")} }`;
+      const result = instance ? `__rt.lazy(${record}, ${keys}, ${keys})` : `__rt.localRecord(${record})`;
+      return `${pad}function ${mg(d.name)}(${parameters}) {\n${body}\n${pad}  return ${result};\n${pad}}`;
     }
     const tb = d.tail.k === "id" ? inner.lookup(d.tail.name) : undefined;
+    // RG-6a: a function result is made once: making a closure reads nothing, so a memo of it could never change and would
+    // only make a JS caller's one read in a component body a strict read (useNavigate's)
+    if (!tb && d.tail.k === "fn") return `${pad}function ${mg(d.name)}(${parameters}) {\n${body}\n${pad}  const __result = ${this.expr(d.tail, inner, { imp: false })};\n${pad}  return () => __result;\n${pad}}`;
     const tail = tb && (tb.kind === "acc" || tb.kind === "src") ? tb.js : `__rt.memo(null, () => ${this.expr(d.tail, inner, { imp: false })})`;
     return `${pad}function ${mg(d.name)}(${parameters}) {\n${body}\n${pad}  return ${tail};\n${pad}}`;
   }
@@ -465,13 +570,31 @@ class Gen {
         return `__rt.memo(null, () => ${this.expr(a, env, { imp: false })})`;
       });
       const r = b.inst!; const sh = f.shape!;
-      if (sh === "comp") return `${pad}const ${b.js} = ${f.js}(${args.join(", ")});`;                 // MO-11f: the component the factory hands back
+      // R-f (2026-12-14): at module setup the call runs as at a JS module's top level, outside hydration's snapshot capture
+      const own = (call: string) => f.cleanup ? `__rt.acquire(() => ${call}, "setup")` : call;
+      const made = own(env.parent === null ? `__rt.moduleHost(${f.js}, [${args.join(", ")}])` : `${f.js}(${args.join(", ")})`);
+      if (sh === "comp") return `${pad}const ${b.js} = ${made};`;                 // MO-11f: the component the factory hands back
+      // E-4 (2026-12-14): a value argument that peeks may peek a value still pending in an ancestor's `await`; the
+      // arguments are then read by a memo of their own and the instance made by its first reader, under its component,
+      // as a peeking seed is (`__rt.instance`, f22)
+      // …and (2026-12-14, after review) a result with `ref` parts too: each part read through the instance once it is made
+      // (`__inst$x`, which the view waits on)
+      if (waitingInstance(e, env)) {
+        const inst = `__inst$${b.js}`;
+        const through = (k: string | number, p: Shape) => `() => ${inst}()[${J(k)}]${p === "ref" ? "()" : ""}`;
+        const parts = typeof sh === "string" ? null : "items" in sh ? sh.items.map((p, i) => [i, p] as const) : sh.fields.map(([k, p]) => [k, p] as const);
+        const whole = sh === "ref" ? `__rt.made(${inst})` : !parts || !parts.some(([, p]) => p === "ref") ? inst
+          : `__rt.lazy({ ${parts.map(([k, p]) => `${J(String(k))}: ${through(k, p)}`).join(", ")} }, [${parts.map(([k]) => J(k)).join(", ")}], [${parts.map(([k]) => J(k)).join(", ")}])`;
+        // (2026-12-15, third review) the arguments as written, evaluated once by the instance's memo, which tracks what they
+        // read (compile/setup-first.ts): no second, syntactic list of pending reads
+        return `${pad}const ${inst} = __rt.instance(() => [${args.join(", ")}], (__a) => ${own(f.js + "(...__a)")});\n${pad}const ${b.js} = ${whole};`;
+      }
       // R-f-5, MO-10f (revised 2026-11-21 after review): the result as a value whose parts are read where they are read
       // …and a result none of whose parts is an accessor is the library's own object, read as it is (2026-11-22): a field
       // read is that field's read on it, its methods are called on it, and a field its declaration leaves out is still there
       const noRef = typeof sh !== "string" && !("items" in sh ? sh.items : sh.fields.map(f => f[1])).includes("ref");
       const whole = typeof sh === "string" ? part(r, sh) : noRef ? part(r, "value") : "items" in sh ? `__rt.lazy(${r}, [${sh.items.map((_, i) => i).join(", ")}], [${sh.items.flatMap((p, i) => p === "ref" ? [i] : []).join(", ")}])` : `__rt.lazy(${r}, [${sh.fields.map(([k]) => J(k)).join(", ")}], [${sh.fields.flatMap(([k, p]) => p === "ref" ? [J(k)] : []).join(", ")}])`;
-      return `${pad}const ${r} = ${f.js}(${args.join(", ")});\n${pad}const ${b.js} = ${whole};`;
+      return `${pad}const ${r} = ${made};\n${pad}const ${b.js} = ${whole};`;
     }
     if ((e.k === "index" && e.i.k === "lit") || e.k === "member") {
       const ob = e.o.k === "id" ? env.lookup(e.o.name) : undefined; const sh = ob?.shape; if (!ob?.inst || !sh || typeof sh !== "object") return null;
@@ -481,7 +604,8 @@ class Gen {
     }
     return null;
   }
-  private instantiate(call: Extract<Expr, { k: "call" }>, env: Env): string {
+  private instantiate(call: Extract<Expr, { k: "call" }>, env: Env): string { const [callee, args] = this.instantiateParts(call, env); return `${callee}(${args.join(", ")})`; }
+  private instantiateParts(call: Extract<Expr, { k: "call" }>, env: Env): [string, string[]] {
     const b = env.lookup((call.f as { name: string }).name)!; const f = b.fn!;
     const fixed = f.params.at(-1)?.rest ? f.params.slice(0, -1) : f.params;
     const args = fixed.map((p, i) => {
@@ -493,7 +617,7 @@ class Gen {
       const value = a.k === "spread" ? a.e : a;
       args.push(`${a.k === "spread" ? "..." : ""}__rt.untrack(() => ${this.expr(value, env, { imp: false })})`);
     }
-    return `${b.js}(${args.join(", ")})`;
+    return [b.js, args];
   }
   private component(d: Extract<Decl, { k: "component" }>, env: Env, ind: number): string {
     const pad = " ".repeat(ind * 2);
@@ -510,6 +634,9 @@ class Gen {
   private lent = new Map<Expr, string>();
   /** MO-10i: closures written where a JS fn hands their parameters a draft, with those positions. */
   private draftClosures = new Map<Expr, number[]>();
+  cleanup = new Map<Expr, boolean>();
+  voidArgs = new Set<Expr>();       // EF-7c: other arguments to such a parameter, handed as their void twin
+  voidClosures = new Set<Expr>();   // EF-7b: closures passed to a declared `() => void` callback parameter
   /** MO-10i (2026-11-22): where a name is written as a call's whole argument, in the module being emitted: name → (callee's
    *  name, argument index) — how a closure bound to a name is known to be a draft's callback. */
   private argCalls = new Map<string, [string, number][]>();
@@ -558,6 +685,12 @@ class Gen {
    *  what `.rx` holds of a draft is never the library's own object. Not where it is handed straight back to the library,
    *  or consumed by an operator that makes a primitive of it (`raw`). */
   expr(e: Expr, env: Env, ctx: Ctx): string {
+    if (!ctx.imp && e.k === "call" && this.hoisted.has(e)) return `${this.hoisted.get(e)}()`;   // 07 §3: a lifted call that answers later
+    if (this.voidArgs.has(e)) { this.voidArgs.delete(e); try { return `__rt.voided(${this.expr(e, env, ctx)})`; } finally { this.voidArgs.add(e); } }   // EF-7c
+    if ((e.k === "member" || e.k === "index") && e.o.k === "id" && (e.k === "member" ? e.p : litKey(e.i)) === "currentTarget") {
+      const t = env.lookup(e.o.name)?.target;
+      if (t) { t.used = true; return `__rt.untrack(${t.name})`; }
+    }
     // SC-2: an imperative read includes the getter. Keep methods attached
     // to their receiver and never lift a yield/await into a sync closure.
     if (ctx.imp && !ctx.untracked && (e.k === "member" || e.k === "index" || e.k === "use" ||
@@ -576,7 +709,7 @@ class Gen {
     const go = (x: Expr) => this.expr(x, env, sub);
     const rawGo = (x: Expr) => { this.raw.add(x); return go(x); };
     switch (e.k) {
-      case "lit": return J(e.v);
+      case "lit": return literal(e.v);
       case "id": return this.ref(e.name, env, ctx);
       case "pre": {
         const init = e.init ? this.expr(e.init, env, sub) : "undefined";
@@ -587,7 +720,7 @@ class Gen {
       case "peek": return `__rt.untrack(() => ${go(e.e)})`;
       case "await": {
         if (this.hoisted.has(e)) return `${this.hoisted.get(e)}()`;
-        if (ctx.imp) return ctx.gen ? `(yield __rt.awaited(${go(e.e)}))` : ctx.async ? `(await __rt.awaited(${go(e.e)}))` : go(e.e);
+        if (ctx.imp) return ctx.passThrough === e ? "__rt.awaited(" + go(e.e) + ")" : ctx.gen ? `(yield __rt.awaited(${go(e.e)}))` : ctx.async ? `(await __rt.awaited(${go(e.e)}))` : go(e.e);
         if (!ctx.tail) throw new CompileError("`await` outside an equation's result position is not lowered yet");
         return e.stream ? go(e.e) : `__rt.awaited(${go(e.e)})`;                                      // the memo returns the flight (R-1): a stream for `await*`, else its one answer
       }
@@ -617,7 +750,7 @@ class Gen {
         for (const [i, ps] of e.f.k === "id" ? env.lookup(e.f.name)?.drafts ?? [] : this.partDraftsOf(e.f, env) ?? []) { const a = e.args[i]; if (a?.k === "fn") this.draftClosures.set(a, ps); }
         // a method of a draft is the library's own: what it is given goes straight back to it; a builtin that answers a
         // primitive keeps nothing
-        if (((e.f.k === "member" || e.f.k === "index") && this.draftChain(e.f.o, env)) || (e.f.k === "id" && ["len", "str", "sum", "every", "indexOf"].includes(e.f.name) && !env.lookup(e.f.name))) for (const a of e.args) this.raw.add(a);
+        if (((e.f.k === "member" || e.f.k === "index") && this.draftChain(e.f.o, env)) || (e.f.k === "id" && SCALAR_BUILTINS.has(e.f.name) && !env.lookup(e.f.name))) for (const a of e.args) this.raw.add(a);
         // a closure written for one of a draft's own methods (`d.items.forEach((row) => { … })`) is called by it with
         // places of the draft: its parameters are read as copies, as the draft is (closed 2026-11-22)
         if ((e.f.k === "member" || e.f.k === "index") && this.draftChain(e.f.o, env)) for (const a of e.args) if (a.k === "fn" && !this.draftClosures.has(a)) this.draftClosures.set(a, a.params.map((_, i) => i));
@@ -625,27 +758,44 @@ class Gen {
         if (e.f.k === "id") { const f = env.lookup(e.f.name); if (f?.jsFn) e.args.forEach((a, i) => { if (f.draftArgs?.includes(i)) this.raw.add(a); else this.lent.set(a, (e.f as { name: string }).name); }); }
         this.raw.add(e.f);
         const callee = e.f.k === "member" ? `${rawGo(e.f.o)}?.${e.f.p}` : this.expr(e.f, env, { ...sub, untracked: true });
-        return `${callee}${e.opt ? "?." : ""}(${e.args.map(go).join(", ")})`;
+        // (2026-12-15) a closure called where it stands is that closure, called: `(() => x)()`, not `() => x()`
+        const called = `${e.f.k === "fn" ? `(${callee})` : callee}${e.opt ? "?." : ""}(${e.args.map(go).join(", ")})`;
+        const result = ctx.imp && e.f.k === "id" && env.lookup(e.f.name)?.kind === "ifn" ? `__rt.detached(() => ${called}())` : called;
+        return this.cleanup.has(e) ? `__rt.acquire(() => ${result}${this.cleanup.get(e) ? "" : `, "manual"`})` : result;
       }
       case "arr": return `[${e.items.map(i => i.k === "spread" ? `...${go(i.e)}` : go(i)).join(", ")}]`;
-      case "rec": return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;
+      case "rec": return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : f.computed ? `[${go(f.computed)}]: ${go(f.v)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;   // E-13: a computed key
       case "fn": {
-        const inner = this.params(env, e.params); const ps = e.params.map(mg).join(", ");
+        const inner = this.params(env, e.params); const ps = e.params.map((p, i) => (e.rest && i === e.params.length - 1 ? "..." : "") + mg(p)).join(", ");
         { const ds = this.draftClosures.get(e); if (ds) { for (const j of ds) { const p = e.params[j]; if (p !== undefined) inner.vars.set(p, { kind: "val", js: mg(p), draft: true }); } this.raw.add(e.body); } }   // MO-10i: the parameters a library hands its draft; what the callback gives back is the library's
         if (!e.stmts && e.body.k === "call" && e.body.f.k === "id" && inner.lookup(e.body.f.name)?.kind === "ifn")
           return `(${ps}) => ${this.instantiate(e.body, inner)}`;
-        if (e.stmts && inferredAction(e.stmts)) return `(${ps}) => __rt.action(function* () {\n${this.stmts(e.stmts, inner, { imp: true, gen: true, dyn: ctx.dyn, effect: ctx.effect }, 1)}\n})()`;   // AC-1b: an inferred action lowers as `action { … }` does, to Solid's action()
-        if (e.stmts) { const async = this.hasAwait(e.stmts); return `${async ? "async " : ""}(${ps}) => {\n${this.stmts(e.stmts, inner, { imp: true, async, dyn: ctx.dyn, effect: ctx.effect }, 0)}\n}`; }
-        return `(${ps}) => ${this.expr(e.body, inner, { imp: ctx.imp, dyn: ctx.dyn, effect: ctx.effect })}`;
+        if (e.stmts) {
+          const action = !!inferredAction(e.stmts), gen = action || this.hasAwait(e.stmts);
+          const keep = this.keepIn(e.stmts, e.params, env, "", e.ptypes);
+          const binding = e.stmts.at(-2), ret = e.stmts.at(-1);
+          const passThrough = !action && binding?.k === "let" && !this.keeps.has(binding) && ret?.k === "return" &&
+            ret.e?.k === "id" && ret.e.name === binding.name ? binding.e : undefined;
+          const body = this.handler(e.stmts, inner, e.params, { imp: true, gen, passThrough, dyn: ctx.dyn, effect: ctx.effect }, 0, keep);
+          return gen ? `__rt.${action ? "action" : "task"}(function* (${ps}) {\n${body}\n})` : `(${ps}) => {\n${body}\n}`;
+        }
+        const captures = this.targetParams(inner, e.params);
+        const body = this.expr(e.body, inner, { imp: ctx.imp, dyn: ctx.dyn, effect: ctx.effect });
+        const held = captures() + e.params.filter((p, i) => this.fnKeeps.get(e)?.has(p) && !scalarType(e.ptypes?.[i])).map(p => `${mg(p)} = __rt.keep(${mg(p)});\n`).join("");
+        if (this.voidClosures.has(e)) return `(${ps}) => {\n${held}${body};\n}`;   // EF-7b: the declared callback answers void
+        if (held) return `(${ps}) => {\n${held}return ${body};\n}`;   // SC-2d
+        return `(${ps}) => ${body}`;
       }
       case "use": return `__rt.useGet(${this.ref(e.name, env, { imp: false, dyn: ctx.dyn })}, __o)`;
       case "bin": {
         if (e.op !== "??" && e.op !== "||" && e.op !== "&&") { this.raw.add(e.l); this.raw.add(e.r); }   // MO-10i: an operator that makes a primitive keeps nothing of what it reads
-        if (e.op === "==") return `__rt.eq(${go(e.l)}, ${go(e.r)})`;
-        if (e.op === "!=") return `!__rt.eq(${go(e.l)}, ${go(e.r)})`;
+        // 02 E-6a: against a written `null` or `undefined`, a loose test is JavaScript's own
+        if ((e.op === "==" || e.op === "!=") && (nothing(e.l) || nothing(e.r))) return `(${go(e.l)} ${e.op} ${go(e.r)})`;
+        if (e.op === "==" || e.op === "===") return `__rt.eq(${go(e.l)}, ${go(e.r)})`;
+        if (e.op === "!=" || e.op === "!==") return `!__rt.eq(${go(e.l)}, ${go(e.r)})`;
         return `(${go(e.l)} ${e.op} ${go(e.r)})`;
       }
-      case "un": return `(${e.op}${rawGo(e.e)})`;
+      case "un": return `(${e.op === "typeof" ? "typeof " : e.op}${rawGo(e.e)})`;
       case "draft": throw new CompileError("a draft is an equation's whole expression");
       case "spread": return `...${go(e.e)}`;
       case "omit": return `__rt.omit(${[go(e.e), ...e.keys.map(k => J(k))].join(", ")})`;   // RG-4b: Solid's live view
@@ -655,6 +805,7 @@ class Gen {
     if (ctx.effect && /^\$\d+$/.test(name)) return `$p[${name.slice(1)}]`;
     const b = env.lookup(name);
     if (!b) {
+      if (name === PROMISE_ALL) return "Promise.all";
       if (BUILTINS.has(name)) return `__B.${name}`;
       if (ctx.dyn) return name === "log" ? "__B.log" : ctx.imp ? `__rt.dget(${J(name)})` : `__rt.dget(${J(name)}, true)`;
       if (name === "log" && ctx.imp) return "__B.log";
@@ -668,6 +819,31 @@ class Gen {
   private hasAwait(ss: unknown): boolean { const s = JSON.stringify(ss); return s.includes('"k":"await"'); }
 
   // ---- imperative scope ----
+  /** SC-2d: the values this body keeps past an `await` or in a closure that runs later (src/kept.ts). Its parameters are
+   *  copied as it starts; `stmts` copies each `let` and each loop's list. */
+  private keeps = new Set<Stmt>();
+  private fnKeeps = new Map<Expr, Set<string>>();
+  keepIn(ss: Stmt[], params: string[], env: Env, pad = "", types?: (string | undefined)[]): string {
+    const k = kept(ss, params, n => !!env.lookup(n));
+    for (const s of k.sites) if (s.k !== "let" && s.k !== "expr" || !flat(s.e)) this.keeps.add(s);
+    for (const [f, ps] of k.fns) this.fnKeeps.set(f, ps);
+    return params.filter((p, i) => k.params.has(p) && !scalarType(types?.[i])).map(p => `${pad}${mg(p)} = __rt.keep(${mg(p)});\n`).join("");
+  }
+  private targetId = 0;
+  private targetParams(inner: Env, params: string[]) {
+    const captures = params.map(p => {
+      const target = { name: "__target" + this.targetId++, used: false };
+      inner.vars.get(p)!.target = target;
+      return { p, target };
+    });
+    return () => captures.filter(c => c.target.used).map(({ p, target }) =>
+      `const ${target.name} = __rt.eventTarget(${mg(p)});\n`).join("");
+  }
+  private handler(ss: Stmt[], inner: Env, params: string[], ctx: Ctx, ind: number, keep: string) {
+    const captures = this.targetParams(inner, params);
+    const body = this.stmts(ss, inner, ctx, ind);
+    return captures() + keep + body;
+  }
   stmts(ss: Stmt[], env0: Env, ctx: Ctx, ind: number, returnLast = false): string {
     const env = new Env(env0); const pad = " ".repeat(ind * 2);
     const out: string[] = [];
@@ -675,16 +851,20 @@ class Gen {
       const e = (x: Expr) => this.expr(x, env, { ...ctx, tail: false });
       const c = (s.k === "let" || s.k === "expr") && s.e.k === "catch" && s.e.e.k === "await" ? s.e : null;
       if (c && (s.k === "let" || s.k === "expr")) {                                             // AC-1 / R-f-4: a statement-level `await … catch` is a try around the await
-        const v = s.k === "let" ? mg(s.name) : null; const set = (x: string) => `${pad}  ${v ? `${v} = ` : ""}${x};`;
+        const v = s.k === "let" ? mg(s.name) : s.to !== undefined ? mg(s.to) : null; const set = (x: string) => `${pad}  ${v ? `${v} = ` : ""}${x};`;
         const h = new Env(env); if (c.name) h.vars.set(c.name, { kind: "val", js: mg(c.name) });
         const ev = c.name ? mg(c.name) : "__e";
-        out.push(`${v ? `${pad}let ${v};\n` : ""}${pad}try {\n${set(e(c.e))}\n${pad}} catch (${ev}) {\n${pad}  if (!__rt.isA(${ev}, ${this.classes(c.classes, env)})) throw ${ev};\n${set(this.expr(c.alt, h, { ...ctx, tail: false }))}\n${pad}}`);
-        if (v) env.vars.set(s.name, { kind: "val", js: v });
+        out.push(`${s.k === "let" ? `${pad}let ${v};\n` : ""}${pad}try {\n${set(e(c.e))}\n${pad}} catch (${ev}) {\n${pad}  if (!__rt.isA(${ev}, ${this.classes(c.classes, env)})) throw ${ev};\n${set(this.expr(c.alt, h, { ...ctx, tail: false }))}\n${pad}}`);
+        if (v && this.keeps.has(s)) out.push(`${pad}${v} = __rt.keep(${v});`);
+        if (s.k === "let") env.vars.set(s.name, { kind: "val", js: v! });
         return;
       }
       switch (s.k) {
-        case "let": this.updaterClosure(s.name, s.e, env); out.push(`${pad}let ${mg(s.name)} = ${e(s.e)};`); env.vars.set(s.name, { kind: "val", js: mg(s.name) }); break;
-        case "expr": this.raw.add(s.e); out.push(`${pad}${returnLast && i === ss.length - 1 ? "return " : ""}${e(s.e)};`); break;   // MO-10i: its value is dropped, or is the callback's result
+        // 07 §5a: a local that changes is declared with the value it starts with
+        case "let": this.updaterClosure(s.name, first(s.e), env); { const v = e(first(s.e)); out.push(`${pad}let ${mg(s.name)} = ${this.keeps.has(s) ? `__rt.keep(${v})` : v};`); } env.vars.set(s.name, { kind: "val", js: mg(s.name), target: s.e.k === "id" ? env.lookup(s.e.name)?.target : undefined }); break;
+        case "expr":
+          if (s.to !== undefined) { const v = e(s.e); out.push(`${pad}${mg(s.to)} = ${this.keeps.has(s) ? `__rt.keep(${v})` : v};`); break; }
+          this.raw.add(s.e); out.push(`${pad}${returnLast && i === ss.length - 1 ? "return " : ""}${e(s.e)};`); break;   // MO-10i: its value is dropped, or is the callback's result
         case "return": if (s.e) this.raw.add(s.e); out.push(`${pad}return${s.e ? " " + e(s.e) : ""};`); break;   // MO-10i: a draft is named only in its own callback, whose result is the library's
         case "throw": out.push(`${pad}throw ${e(s.e)};`); break;
         case "write": case "optimistic": {
@@ -711,7 +891,7 @@ class Gen {
         case "for": {                                                                        // 07 §5: a loop of imperative scope; its variable is a constant of each turn
           const place = this.draftPlace(s.e, env); if (place) this.raw.add(s.e);              // MO-10i: a turn of a loop over a path of a draft is a place of that draft
           const x = e(s.e); const inner = new Env(env); inner.vars.set(s.name, { kind: "val", js: mg(s.name), ...(place ? { draft: true } : {}) });
-          out.push(`${pad}for (const ${mg(s.name)} of [...${x}]) {\n${this.stmts(s.body, inner, ctx, ind + 1)}\n${pad}}`); break;   // the loop visits what `e` holds when it starts (07 §5)
+          out.push(`${pad}for (const ${mg(s.name)} of [...${this.keeps.has(s) ? `__rt.keep(${x})` : x}]) {\n${this.stmts(s.body, inner, ctx, ind + 1)}\n${pad}}`); break;   // the loop visits what `e` holds when it starts (07 §5)
         }
         case "sif": this.raw.add(s.c); out.push(`${pad}if (${e(s.c)}) {\n${this.stmts(s.t, env, ctx, ind + 1)}\n${pad}} else {\n${this.stmts(s.f, env, ctx, ind + 1)}\n${pad}}`); break;
         case "try": {
@@ -766,9 +946,19 @@ class Gen {
         return VOID_TAGS.has(m.tag) ? `<${m.tag}${attrs} />` : `<${m.tag}${attrs}>${m.children.map(c => this.child(c, env, ind + 1)).join("")}</${m.tag}>`;
       }
       case "mif": {
-        const narrowed = m.c.k === "id" ? env.lookup(m.c.name) : undefined;
-        const t = this.regionFn(m.tDecls, m.t, env, ind + 1, "__item", e => { if (m.c.k === "id" && narrowed && (narrowed.kind === "acc" || narrowed.kind === "src")) { e.vars.set(m.c.name, { kind: "acc", js: `n$${m.c.name}`, w: narrowed.w }); return `${pad}  const n$${m.c.name} = __item;\n`; } return ""; });
-        return `<Show when={${this.expr(m.c, env, re)}} fallback={(${this.regionFn(m.fDecls, m.f, env, ind + 1)})()}>{${t}}</Show>`;
+        const test = narrows(m.c), name = test?.name ?? "", of = name ? env.lookup(name) : undefined, source = of?.kind === "acc" || of?.kind === "src" ? of : undefined;
+        // RG-1c: a test against nothing: the branch where the name is something is the one the region opens
+        if (source && test?.nothing) {
+          const [some, someDecls, none, noneDecls] = test.then ? [m.t, m.tDecls, m.f, m.fDecls] : [m.f, m.fDecls, m.t, m.tDecls];
+          if (mayReadLate(someDecls, some, env)) {
+            const on = this.regionFn(someDecls, some, env, ind + 1, "__item", e => { e.vars.set(name, { kind: "acc", js: `n$${name}`, w: source.w }); return `${pad}  const n$${name} = __item;\n`; });
+            return `<__rt.Shown when={${this.ref(name, env, re)}} is={(v) => v ${test.nothing[0]} ${literal(test.nothing[1])}} fallback={(${this.regionFn(noneDecls, none, env, ind + 1)})()}>{${on}}</__rt.Shown>`;
+          }
+        }
+        const narrowed = m.c.k === "id" ? source : undefined;
+        const t = this.regionFn(m.tDecls, m.t, env, ind + 1, "__item", e => { if (!narrowed) return ""; e.vars.set(name, { kind: "acc", js: `n$${name}`, w: narrowed.w }); return `${pad}  const n$${name} = __item;\n`; });
+        const show = narrowed && mayReadLate(m.tDecls, m.t, env) ? "__rt.Shown" : "Show";      // RG-1c: what it narrows is read as it last was once the region is gone
+        return `<${show} when={${this.expr(m.c, env, re)}} fallback={(${this.regionFn(m.fDecls, m.f, env, ind + 1)})()}>{${t}}</${show}>`;
       }
       case "mview": {                                                                         // MO-11k: the render prop, an arrow over the view
         const body = this.regionFn(m.decls, m.body, env, ind + 1, m.params.map(mg).join(", "), e => { for (const p of m.params) e.vars.set(p, { kind: "val", js: mg(p) }); return ""; });
@@ -776,7 +966,8 @@ class Gen {
       }
       case "mfor": {
         const body = this.regionFn(m.decls, m.body, env, ind + 1, mg(m.name), e => { e.vars.set(m.name, { kind: "val", js: mg(m.name) }); return ""; });
-        return `<For each={${this.expr(m.xs, env, re)}}>{${body}}</For>`;
+        const key = componentKeyOf(m);                                                          // RG-2e
+        return `<For each={${key ? `[__rt.key(${this.expr(key.e, env, re)}, ${JSON.stringify(key.tag)})]` : this.expr(m.xs, env, re)}}>{${body}}</For>`;
       }
       case "loading": {
         const on = m.on ? ` on={${this.expr(m.on, env, re)}}` : "";
@@ -788,7 +979,9 @@ class Gen {
       }
       case "errored": {
         const fbEnv = new Env(env); if (m.errName) fbEnv.vars.set(m.errName, { kind: "acc", js: mg(m.errName) });
-        const fallback = `fallback={(${m.errName ? mg(m.errName) : "__err"}) => ${this.markup(m.fallback, fbEnv, ind + 1)}}`;
+        // 10 SV-7c: `__rt.fallback` marks the fallback's owner, so a development build's hydration check leaves its texts
+        // alone (a failure crosses redacted, SV-5b: its message may differ by design)
+        const fallback = `fallback={__rt.fallback((${m.errName ? mg(m.errName) : "__err"}) => ${this.markup(m.fallback, fbEnv, ind + 1)})}`;
         const body = this.region(m.decls, m.body, env, ind + 1);
         return m.classes ? `<__rt.TypedErrored classes={${this.classes(m.classes, env)}} ${fallback}>${body}</__rt.TypedErrored>` : `<Errored ${fallback}>${body}</Errored>`;   // R-f-4: a typed boundary passes other classes up
       }
@@ -802,4 +995,20 @@ export function madeComponent(p: Program, name: string, declarations?: Map<strin
   const g = d.e.f.name;
   for (const i of p.decls) if (i.k === "import" && i.declared) { const n = i.names.find(x => x.alias === g); if (n) return declarations?.get(i.declared)?.some(x => x.kind === "fn" && x.name === n.name && x.shape === "comp") ?? false; }
   return false;
+}
+
+/** RG-4b: `{a, ...rest} = p` over a plain (non-accessor) local value: the rest is Solid's live `omit` view of it, as stable as
+ *  `p` itself. An exported equation keeps the accessor ABI. */
+function stableView(d: Extract<Decl, { k: "eq" }>, env: Env): boolean {
+  if (d.exported || d.deferred || d.key !== undefined || d.perRow || d.e.k !== "omit" || d.e.e.k !== "id") return false;
+  return env.lookup(d.e.e.name)?.kind === "val";
+}
+
+/** SV-5a: the error classes an import's declaration declares that the import does not name. */
+function unnamedErrors(d: { names: { name: string }[]; declaredErrors?: string[] }): string[] {
+  return (d.declaredErrors ?? []).filter(e => !d.names.some(n => n.name === e));
+}
+/** SV-5a: the namespace a declared JS module's unnamed error classes are read from, one per module specifier. */
+function errorsNs(from: string): string {
+  return "w$$errors$" + [...from].map(c => /[A-Za-z0-9]/.test(c) ? c : `$${c.codePointAt(0)!.toString(16)}$`).join("");
 }

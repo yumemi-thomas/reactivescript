@@ -1,0 +1,22 @@
+{
+  "before": "29e0dfa66b46a2387516132131ad7eed246f8c5200f761e472750bef480b2691",
+  "after": "40437cb572e689d8c497d9c3ea725765d0033a50b5177a488fd00592c6dae3f7",
+  "cases": {
+    "inputs": 5198,
+    "matches": 5198,
+    "changed": [],
+    "refused": 1722,
+    "diags": 1776,
+    "sigs": 12039,
+    "panics": 0
+  },
+  "modules": {
+    "inputs": 527,
+    "matches": 527,
+    "changed": [],
+    "refused": 58,
+    "diags": 226,
+    "sigs": 1350,
+    "panics": 0
+  }
+}

@@ -1,0 +1,44 @@
+# chromium
+✓ production Escape during action, success
+✓ production Escape during action, failure
+✓ production Escape during handler, success
+✓ production Escape during handler, failure
+✓ production optimistic delete
+✓ production optimistic close
+✓ production cleanup autosave
+✓ production parent arrow as child listener
+✓ production manual release after root disposal
+✓ production handler keeps release in a source
+✓ production setup, factory, method, copied, dropped, ordinary and early releases
+✓ production failed apply
+✓ production reentrant disposal
+✓ production event named
+✓ production event helper
+✓ production event prop
+✓ production expression listener with nested closure
+✓ production ordinary record field
+✓ production bounded feedback ping-pong
+✓ production bounded feedback prop onFlush
+✓ production bounded feedback factory
+✓ production finite burst 1,500 MessageChannel tasks
+✓ production finite burst 1,500 WebSocket frames
+✓ production finite burst 1,500 cached awaits
+production slow burst 3,000 MessageChannel tasks at 1 ms []
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: an ordinary timer came 2741 ms late
+    at file:///Users/thomas/dev/reactivescript/bench/misuse/apps/primitives/composition.mjs:388:12
+    at async run (file:///Users/thomas/dev/reactivescript/bench/misuse/apps/primitives/composition.mjs:167:7)
+    at async suite (file:///Users/thomas/dev/reactivescript/bench/misuse/apps/primitives/composition.mjs:376:6)
+    at async file:///Users/thomas/dev/reactivescript/bench/misuse/apps/primitives/composition.mjs:465:82 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v26.13.0

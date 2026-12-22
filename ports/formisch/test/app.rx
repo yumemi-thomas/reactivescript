@@ -1,0 +1,60 @@
+// A native ReactiveScript consumer of the port, compiled for the DOM and for streamed SSR by test/native.mjs: a
+// sign-up form with a validated email and a list of tags, saved through backend.js, which holds each save until the
+// browser test settles it.
+import { createForm, Form, Field, FieldArray, insert, remove, reset } from "@rx-ports/formisch"
+import { object, array, string, pipe, email, nonEmpty, minLength } from "valibot"
+import { save } from "./backend.js"
+
+export default component App() {
+  form = createForm({
+    schema: object({
+      email: pipe(string(), nonEmpty("email is required"), email("not an email")),
+      tags: array(pipe(string(), minLength(2, "tag too short"))),
+    }),
+    initialInput: { email: "ada@example.com", tags: ["one"] },
+    validate: "blur",
+    revalidate: "input",
+  })
+  source saved := "nothing"
+  // A failed save rejects the submit's promise (R-f-6): Formisch's handleSubmit awaits it and shows the message as
+  // the form's error.
+  action submit(output: any) rejects(Error) {
+    await save("save:" + output.email, output)
+    saved := output.email + " " + output.tags.join(",")
+  }
+  <section>
+    <Form of={form} id="signup" onSubmit={submit}>
+      <Field of={form} path={["email"]}>
+        {view (field) {
+          <input id="email" {...field.props} type="email" value={str(field.input ?? "")} />
+          {if field.errors !== null { <p id="email-error">{field.errors[0]}</p> }}
+        }}
+      </Field>
+      <FieldArray of={form} path={["tags"]}>
+        {view (tags) {
+          rows key key = tags.items.map((key, i) => ({ key, i }))
+          <ul id="tags">
+            {for row in rows {
+              <li>
+                <Field of={form} path={["tags", row.i]}>
+                  {view (tag) {
+                    <input id={"tag-" + row.i} {...tag.props} value={str(tag.input ?? "")} />
+                    {if tag.errors !== null { <span id={"tag-error-" + row.i}>{tag.errors[0]}</span> }}
+                  }}
+                </Field>
+                <button type="button" id={"remove-" + row.i} onClick={() => { remove(form, { path: ["tags"], at: row.i }) }}>remove</button>
+              </li>
+            }}
+          </ul>
+          <p id="count">{tags.items.length}</p>
+        }}
+      </FieldArray>
+      <button type="button" id="add" onClick={() => { insert(form, { path: ["tags"], initialInput: "" }) }}>add</button>
+      <button type="submit" id="submit">save</button>
+    </Form>
+    <button id="reset" onClick={() => { reset(form) }}>reset</button>
+    <p id="state">{form.isDirty ? "dirty" : "clean"} {form.isValid ? "valid" : "invalid"} {form.isSubmitting ? "submitting" : "idle"} {form.isSubmitted ? "submitted" : "new"}</p>
+    <p id="saved">{saved}</p>
+    {if form.errors !== null { <p id="form-error">{form.errors[0]}</p> }}
+  </section>
+}

@@ -1,0 +1,13 @@
+export {
+  AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription,
+  AlertDialogShortcut, AlertDialogTitle, AlertDialogTrigger, confirm, createAlertDialogController,
+  createConfirm
+} from "../alert-dialog"
+export type {
+  AlertDialogBackdropState, AlertDialogCloseActionDetails, AlertDialogCloseProps,
+  AlertDialogCloseState, AlertDialogContentProps, AlertDialogContentState, AlertDialogController,
+  AlertDialogOpenChangeReason, AlertDialogOptions, AlertDialogPayloadChangeReason,
+  AlertDialogPrimitive, AlertDialogShortcutProps, AlertDialogShortcutState,
+  AlertDialogTriggerProps, AlertDialogTriggerState, ConfirmEntry, ConfirmOptions
+} from "@ui-sdk/core/alert-dialog"
+export type { AlertDialogProps } from "../parts.js"

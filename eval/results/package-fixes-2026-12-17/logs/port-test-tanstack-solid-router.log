@@ -1,0 +1,882 @@
+
+> @rx-ports/tanstack-solid-router@0.1.0 test
+> node test/link.mjs && node upstream.mjs && node test/native.mjs && node test/instances.mjs && npm run test:asset && node test/split.mjs && node test/catch-boundary.mjs
+
+original types: 0 diagnostics
+
+original (client)
+
+ RUN  v5.0.4 /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/original/packages/solid-router
+
+stdout | tests/routeContext.test.tsx > context function > context is executed > when the path params change
+[ [ [Object: null prototype] { id: 1 } ] ]
+
+······································Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+stderr | tests/useNavigate.test.tsx > when navigating from /invoices to ./invoiceId and the current route is /posts/$postId/details
+Could not find match for from: /invoices
+
+·······················································stdout | tests/loaders.test.tsx > reproducer for #2031
+beforeload called
+
+stdout | tests/loaders.test.tsx > reproducer for #2053
+beforeload called
+
+stderr | tests/loaders.test.tsx > reproducer for #2198 - throw error from beforeLoad upon initial load
+Warning: Error in route match: /
+
+stderr | tests/loaders.test.tsx > throw error from loader upon initial load
+Warning: Error in route match: /
+
+stderr | tests/loaders.test.tsx > throw error from beforeLoad when navigating to route
+Warning: Error in route match: /foo
+
+stderr | tests/loaders.test.tsx > #7673: a spontaneous loader AbortError renders the boundary without executing the route component
+Warning: Error in route match: /
+
+············stderr | tests/observe-navigation.test.tsx > a not-found is named by its pathname, not by the route above it
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+····stderr | tests/observe-navigation.test.tsx > a not-found under a route with a loader is declared, its unloaded match below the boundary notwithstanding (pending component: false)
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+····-··stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+························································stderr | tests/loaders.test.tsx > navigating away from a pending route aborts its loader
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+····stderr | tests/observe-navigation.test.tsx > a not-found under a route with a loader is declared, its unloaded match below the boundary notwithstanding (pending component: true)
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+·········································Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at LocationImpl._locationObjectNavigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/Location-impl.js:31:5)
+    at LocationImpl.replace (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/Location-impl.js:221:10)
+    at Location.replace (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/generated/Location.js:94:36)
+    at documentNavigation (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/@tanstack/router-core/dist/esm/router.js:829:31)
+    at RouterCore.navigate (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/@tanstack/router-core/dist/esm/router.js:476:12)
+    at followRedirect (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/@tanstack/router-core/dist/esm/load-client.js:841:44)
+    at runClientTransaction (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/@tanstack/router-core/dist/esm/load-client.js:919:9) undefined
+····················································································--···································································stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > does not throw an error when the search param is valid
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > throws an error when the search param is not valid
+Warning: Error in route match: __root__
+
+stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > does not throw an error when the search param is valid
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > throws an error when the search param is not valid
+Warning: Error in route match: __root__
+
+stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > does not throw an error when the search param is valid
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > throws an error when the search param is not valid
+Warning: Error in route match: __root__
+
+··························stderr | tests/router.test.tsx > navigation outcomes > loader and beforeLoad outcomes are rendered (isAsync=true) > should render errorComponent when a route loader throws an Error
+Warning: Error in route match: /loader-throws-error
+
+stderr | tests/router.test.tsx > navigation outcomes > loader and beforeLoad outcomes are rendered (isAsync=true) > should render errorComponent when a route beforeLoad throws an Error
+Warning: Error in route match: /beforeload-throws-error
+
+stderr | tests/router.test.tsx > navigation outcomes > loader and beforeLoad outcomes are rendered (isAsync=false) > should render errorComponent when a route loader throws an Error
+Warning: Error in route match: /loader-throws-error
+
+stderr | tests/router.test.tsx > navigation outcomes > loader and beforeLoad outcomes are rendered (isAsync=false) > should render errorComponent when a route beforeLoad throws an Error
+Warning: Error in route match: /beforeload-throws-error
+
+······················stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+················································stderr | tests/issue-8115-context.test.tsx > a same-id child beforeLoad error observes fresh inherited context
+Warning: Error in route match: /parent/child
+
+stderr | tests/component-preload-retry.test.tsx > a component loads when rendered before preload
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in effect › effect
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/async-outside-loading-boundary
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary
+
+stderr | tests/component-preload-retry.test.tsx > a failed preload is retried at render
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in effect › effect
+
+stderr | tests/issue-7986-retained-pending.test.tsx > a failure in the last retained guard suppresses descendant pending
+Warning: Error in route match: /layout
+
+··stderr | tests/issue-8115-context.test.tsx > #8115: hydration does not render a successful route with missing context when context reconstruction fails
+Warning: Error in route match: /
+
+·····················stderr | tests/component-preload-retry.test.tsx > a missing export fails through the route error UI instead of recursing
+Warning: Error in route match: /page
+
+····stderr | tests/component-preload-retry.test.tsx > a failed component download is retried from the route error UI
+Warning: Error in route match: /page
+
+······stderr | tests/createLazyRoute.test.tsx > renders an eager loader error with a delayed lazy errorComponent
+Warning: Error in route match: /page
+
+·······················································stderr | tests/useMatch.test.tsx > useMatch > when match is not found > throws if shouldThrow = undefined
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Invariant failed: Could not find an active match from "/posts"
+
+stderr | tests/useMatch.test.tsx > useMatch > when match is not found > throws if shouldThrow = true
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Invariant failed: Could not find an active match from "/posts"
+
+·······stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/link.test.tsx > Link > when the current route is the root with beforeLoad that throws
+Warning: Error in route match: __root__
+
+stderr | tests/link.test.tsx > Link > when navigating to /posts with invalid search
+Warning: Error in route match: /posts
+
+stderr | tests/link.test.tsx > Link > when navigating to /posts with a loader that errors
+Warning: Error in route match: /posts
+
+stderr | tests/link.test.tsx > Link > when navigating away from a route with a loader that errors
+Warning: Error in route match: /posts
+
+···················································································································stderr | tests/router-client-stream-cleanup.test.tsx > RouterClient signals streaming cleanup without hiding a hydration failure
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in effect › effect
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/async-outside-loading-boundary
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary
+
+········stderr | tests/disableGlobalCatchBoundary.test.tsx > disableGlobalCatchBoundary option > catches errors in global boundary when disableGlobalCatchBoundary is false
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Test error
+
+··········stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+········stderr | tests/link.test.tsx > Link > when navigating to /posts with a beforeLoad that throws an error
+Warning: Error in route match: /posts
+
+stderr | tests/link.test.tsx > Link > when navigating to /posts with a beforeLoad that throws an error bubbles to the root
+Warning: Error in route match: __root__
+
+stderr | tests/link.test.tsx > Link > when navigating to /posts with a beforeLoad that throws an error bubbles to the nearest parent
+Warning: Error in route match: /posts
+
+stderr | tests/link.test.tsx > Link > when navigating to the root with an error in component
+Warning: Error in route match: __root__
+
+···············-·stderr | tests/transitioner-listener-errors.test.tsx > a throwing load-event listener cannot interrupt route hooks or later navigations
+Error: onLoad listener failed
+    at /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/original/packages/solid-router/tests/transitioner-listener-errors.test.tsx:18:25
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:1632:35
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:2794:26
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3334:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3329:10)
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3314:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3272:10)
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3895:64
+
+····································Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+····stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+················Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+····················stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+··········stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·······················································stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+··········stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·········stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·······stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+··stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+··stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+···············
+
+ Test Files  62 passed (62)
+      Tests  918 passed | 4 skipped (922)
+   Start at  23:27:00
+   Duration  42.07s (tests 65%, environment 17%, transform 8%, import 6%, setup 4%)
+
+JSON report written to /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/original.client.json
+
+original (server)
+
+ RUN  v5.0.4 /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/original/packages/solid-router
+
+·stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a missing undefined export as blank in production (preload: false)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Errored> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:46:17
+[LAZY_ASSET_UNMAPPED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/lazy-asset-unmapped
+[LAZY_ASSET_UNMAPPED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#lazy_asset_unmapped — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#lazy_asset_unmapped
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a missing Missing export as blank in production (preload: false)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Errored> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:46:17
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a missing undefined export as blank in production (preload: true)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Errored> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:46:17
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a missing Missing export as blank in production (preload: true)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Errored> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:46:17
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a preloaded component synchronously and reuses its import
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:83:11
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders synchronously after an awaited retry of a failed import
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Page>
+  at tests/server/lazyRouteComponent.test.tsx:110:39
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > preserves provider context and component props (preload: false)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Context> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:141:15
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > preserves provider context and component props (preload: true)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Context> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:141:15
+
+stderr | tests/server/Await.test.tsx > Await (server) > renders an error boundary when an Await without a fallback rejects
+[SSR_RENDER_ERROR_CONTAINED] Render error caught by <Errored>: Error: rejected
+  in <Loading> › <Errored> › <Loading> › <Await> › <InnerAwait> › <Solid.Show>
+  at src/awaited.tsx:26:5
+[SSR_RENDER_ERROR_CONTAINED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/ssr-render-error-contained
+[SSR_RENDER_ERROR_CONTAINED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#ssr_render_error_contained — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#ssr_render_error_contained
+
+···························································stderr | tests/server/observe-render-route.test.tsx > observe tier, server: RenderEvent.route from the provider's initial match > a not-found is named by its pathname
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+········stderr | tests/server/link-style.test.tsx > preserves routing options, selected state props, and styling during SSR
+[SERVER_WRITE] Writing a signal on the server is deprecated and will become an error. Server render is pure: state changes flow from async sources (promises, async iterables), never setters — this write landed as inert data (nothing re-renders). If you are bridging a subscription, make it the async source itself instead of pushing writes from its callback.
+[SERVER_WRITE] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/server-write
+[SERVER_WRITE] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#server_write — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#server_write
+
+·
+
+ Test Files  16 passed (16)
+      Tests  69 passed (69)
+   Start at  23:27:43
+   Duration  3.03s (transform 83%, import 15%, tests 2%)
+
+JSON report written to /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/original.server.json
+@rx-ports/tanstack-solid-router built 6 modules (164 files)
+rx types: 0 diagnostics
+✓ adapter declarations checked, negative control rejected
+
+rx (client)
+
+ RUN  v5.0.4 /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/rx/packages/solid-router
+
+·········································stdout | tests/routeContext.test.tsx > context function > context is executed > when the path params change
+[ [ [Object: null prototype] { id: 1 } ] ]
+
+·····························································Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+································stderr | tests/useNavigate.test.tsx > when navigating from /invoices to ./invoiceId and the current route is /posts/$postId/details
+Could not find match for from: /invoices
+
+···················Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at LocationImpl._locationObjectNavigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/Location-impl.js:31:5)
+    at LocationImpl.replace (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/Location-impl.js:221:10)
+    at Location.replace (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/generated/Location.js:94:36)
+    at documentNavigation (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/@tanstack/router-core/dist/esm/router.js:829:31)
+    at RouterCore.navigate (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/@tanstack/router-core/dist/esm/router.js:476:12)
+    at followRedirect (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/@tanstack/router-core/dist/esm/load-client.js:841:44)
+    at runClientTransaction (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/@tanstack/router-core/dist/esm/load-client.js:919:9) undefined
+·······stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·················stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > does not throw an error when the search param is valid
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+·········stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > throws an error when the search param is not valid
+Warning: Error in route match: __root__
+
+stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > does not throw an error when the search param is valid
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > throws an error when the search param is not valid
+Warning: Error in route match: __root__
+
+stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > does not throw an error when the search param is valid
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+stderr | tests/router.test.tsx > search params in URL > validates search params > search param validation > throws an error when the search param is not valid
+Warning: Error in route match: __root__
+
+stderr | tests/observe-navigation.test.tsx > a not-found is named by its pathname, not by the route above it
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+stderr | tests/observe-navigation.test.tsx > a not-found under a route with a loader is declared, its unloaded match below the boundary notwithstanding (pending component: false)
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+······--······································stderr | tests/router.test.tsx > navigation outcomes > loader and beforeLoad outcomes are rendered (isAsync=true) > should render errorComponent when a route loader throws an Error
+Warning: Error in route match: /loader-throws-error
+
+stderr | tests/router.test.tsx > navigation outcomes > loader and beforeLoad outcomes are rendered (isAsync=true) > should render errorComponent when a route beforeLoad throws an Error
+Warning: Error in route match: /beforeload-throws-error
+
+stderr | tests/router.test.tsx > navigation outcomes > loader and beforeLoad outcomes are rendered (isAsync=false) > should render errorComponent when a route loader throws an Error
+Warning: Error in route match: /loader-throws-error
+
+stderr | tests/router.test.tsx > navigation outcomes > loader and beforeLoad outcomes are rendered (isAsync=false) > should render errorComponent when a route beforeLoad throws an Error
+Warning: Error in route match: /beforeload-throws-error
+
+···············································stderr | tests/observe-navigation.test.tsx > a not-found under a route with a loader is declared, its unloaded match below the boundary notwithstanding (pending component: true)
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+·····stdout | tests/loaders.test.tsx > reproducer for #2031
+beforeload called
+
+stdout | tests/loaders.test.tsx > reproducer for #2053
+beforeload called
+
+··stderr | tests/loaders.test.tsx > reproducer for #2198 - throw error from beforeLoad upon initial load
+Warning: Error in route match: /
+
+stderr | tests/loaders.test.tsx > throw error from loader upon initial load
+Warning: Error in route match: /
+
+stderr | tests/loaders.test.tsx > throw error from beforeLoad when navigating to route
+Warning: Error in route match: /foo
+
+stderr | tests/loaders.test.tsx > #7673: a spontaneous loader AbortError renders the boundary without executing the route component
+Warning: Error in route match: /
+
+·····················stderr | tests/loaders.test.tsx > navigating away from a pending route aborts its loader
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+····stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+····-··································stderr | tests/createLazyRoute.test.tsx > renders an eager loader error with a delayed lazy errorComponent
+Warning: Error in route match: /page
+
+·······································stderr | tests/issue-7986-retained-pending.test.tsx > a failure in the last retained guard suppresses descendant pending
+Warning: Error in route match: /layout
+
+··················stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·····················stderr | tests/link.test.tsx > Link > when the current route is the root with beforeLoad that throws
+Warning: Error in route match: __root__
+
+stderr | tests/link.test.tsx > Link > when navigating to /posts with invalid search
+Warning: Error in route match: /posts
+
+stderr | tests/link.test.tsx > Link > when navigating to /posts with a loader that errors
+Warning: Error in route match: /posts
+
+stderr | tests/link.test.tsx > Link > when navigating away from a route with a loader that errors
+Warning: Error in route match: /posts
+
+······················stderr | tests/useMatch.test.tsx > useMatch > when match is not found > throws if shouldThrow = undefined
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Invariant failed: Could not find an active match from "/posts"
+
+·stderr | tests/useMatch.test.tsx > useMatch > when match is not found > throws if shouldThrow = true
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Invariant failed: Could not find an active match from "/posts"
+
+··········stderr | tests/component-preload-retry.test.tsx > a component loads when rendered before preload
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in effect › effect
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/async-outside-loading-boundary
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary
+
+stderr | tests/component-preload-retry.test.tsx > a failed preload is retried at render
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in effect › effect
+
+·······stderr | tests/issue-8115-context.test.tsx > a same-id child beforeLoad error observes fresh inherited context
+Warning: Error in route match: /parent/child
+
+····································stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+···stderr | tests/issue-8115-context.test.tsx > #8115: hydration does not render a successful route with missing context when context reconstruction fails
+Warning: Error in route match: /
+
+···stderr | tests/component-preload-retry.test.tsx > a missing export fails through the route error UI instead of recursing
+Warning: Error in route match: /page
+
+stderr | tests/component-preload-retry.test.tsx > a failed component download is retried from the route error UI
+Warning: Error in route match: /page
+
+···························-····stderr | tests/link.test.tsx > Link > when navigating to /posts with a beforeLoad that throws an error
+Warning: Error in route match: /posts
+
+stderr | tests/link.test.tsx > Link > when navigating to /posts with a beforeLoad that throws an error bubbles to the root
+Warning: Error in route match: __root__
+
+stderr | tests/link.test.tsx > Link > when navigating to /posts with a beforeLoad that throws an error bubbles to the nearest parent
+Warning: Error in route match: /posts
+
+stderr | tests/link.test.tsx > Link > when navigating to the root with an error in component
+Warning: Error in route match: __root__
+
+······························Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+··stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+··············Error: Not implemented: navigation (except hash changes)
+    at module.exports (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7) undefined
+···········································stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+···stderr | tests/link-element-props.test.tsx > a custom component receives the element props, state and handlers
+[RUN_WITH_ANCESTOR_OWNER] runWithOwner created a computation on an ancestor of the code that is running. It is not disposed with that code, and its place among the ancestor's children depends on when it ran, which shifts hydration ids. Make the owner up front (const scope = createRoot(() => getOwner())) and run the lazy work under it.
+  in <RouterProvider> › <RouterProvider> › <RouterContextProvider> › <SafeFragment> › computed › <provider> › provider.c › <Show> › value › <Matches> › <SafeFragment> › computed › <MatchesInner> › <provider> › provider.c › <CatchBoundary> › <Errored> › children › <Show> › value › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <Links> › <CustomLink> › <Link>
+  at http://localhost:3000/tests/link-element-props.test.tsx:382:5
+[RUN_WITH_ANCESTOR_OWNER] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/run-with-ancestor-owner
+[RUN_WITH_ANCESTOR_OWNER] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#run_with_ancestor_owner — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#run_with_ancestor_owner
+
+·····························stderr | tests/link.test.tsx > createLink > should pass activeProps and inactiveProps to the custom link
+[RUN_WITH_ANCESTOR_OWNER] runWithOwner created a computation on an ancestor of the code that is running. It is not disposed with that code, and its place among the ancestor's children depends on when it ran, which shifts hydration ids. Make the owner up front (const scope = createRoot(() => getOwner())) and run the lazy work under it.
+  in <RouterProvider> › <RouterProvider> › <RouterContextProvider> › <SafeFragment> › computed › <provider> › provider.c › <Show> › value › <Matches> › <SafeFragment> › computed › <MatchesInner> › <provider> › provider.c › <CatchBoundary> › <Errored> › children › <Show> › value › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <ButtonLink> › <Link>
+  at http://localhost:3000/tests/link.test.tsx:6108:11
+[RUN_WITH_ANCESTOR_OWNER] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/run-with-ancestor-owner
+[RUN_WITH_ANCESTOR_OWNER] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#run_with_ancestor_owner — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#run_with_ancestor_owner
+[RUN_WITH_ANCESTOR_OWNER] runWithOwner created a computation on an ancestor of the code that is running. It is not disposed with that code, and its place among the ancestor's children depends on when it ran, which shifts hydration ids. Make the owner up front (const scope = createRoot(() => getOwner())) and run the lazy work under it.
+  in <RouterProvider> › <RouterProvider> › <RouterContextProvider> › <SafeFragment> › computed › <provider> › provider.c › <Show> › value › <Matches> › <SafeFragment> › computed › <MatchesInner> › <provider> › provider.c › <CatchBoundary> › <Errored> › children › <Show> › value › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <ButtonLink> › <Link>
+  at http://localhost:3000/tests/link.test.tsx:6120:11
+[RUN_WITH_ANCESTOR_OWNER] runWithOwner created a computation on an ancestor of the code that is running. It is not disposed with that code, and its place among the ancestor's children depends on when it ran, which shifts hydration ids. Make the owner up front (const scope = createRoot(() => getOwner())) and run the lazy work under it.
+  in <RouterProvider> › <RouterProvider> › <RouterContextProvider> › <SafeFragment> › computed › <provider> › provider.c › <Show> › value › <Matches> › <SafeFragment> › computed › <MatchesInner> › <provider> › provider.c › <CatchBoundary> › <Errored> › children › <Show> › value › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <ButtonLink> › <Link>
+  at http://localhost:3000/tests/link.test.tsx:6135:11
+
+stderr | tests/link.test.tsx > createLink > should respect target attribute set by custom component
+[RUN_WITH_ANCESTOR_OWNER] runWithOwner created a computation on an ancestor of the code that is running. It is not disposed with that code, and its place among the ancestor's children depends on when it ran, which shifts hydration ids. Make the owner up front (const scope = createRoot(() => getOwner())) and run the lazy work under it.
+  in <RouterProvider> › <RouterProvider> › <RouterContextProvider> › <SafeFragment> › computed › <provider> › provider.c › <Show> › value › <Matches> › <SafeFragment> › computed › <MatchesInner> › <provider> › provider.c › <CatchBoundary> › <Errored> › children › <Show> › value › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <CreatedCustomLink> › <Link>
+  at http://localhost:3000/tests/link.test.tsx:6194:11
+
+·········stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+··············stderr | tests/link.test.tsx > createLink > should allow override of target prop even when custom component sets it
+[RUN_WITH_ANCESTOR_OWNER] runWithOwner created a computation on an ancestor of the code that is running. It is not disposed with that code, and its place among the ancestor's children depends on when it ran, which shifts hydration ids. Make the owner up front (const scope = createRoot(() => getOwner())) and run the lazy work under it.
+  in <RouterProvider> › <RouterProvider> › <RouterContextProvider> › <SafeFragment> › computed › <provider> › provider.c › <Show> › value › <Matches> › <SafeFragment> › computed › <MatchesInner> › <provider> › provider.c › <CatchBoundary> › <Errored> › children › <Show> › value › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <Show> › value › <Match> › <Show> › value › <Dynamic> › <Anonymous> › computed › computed › <provider> › provider.c › <Show> › value › <RouteContent> › <Dynamic> › <Anonymous> › computed › computed › <Switch> › eval conditions › <MatchContent> › <Show> › value › <MatchInner> › <Show> › value › <Switch> › eval conditions › <Show> › value › <Dynamic> › <Anonymous> › computed › <CreatedCustomLink> › <Link>
+  at http://localhost:3000/tests/link.test.tsx:6253:11
+
+································································································stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+·······stderr | tests/disableGlobalCatchBoundary.test.tsx > disableGlobalCatchBoundary option > catches errors in global boundary when disableGlobalCatchBoundary is false
+Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!
+Warning: Test error
+
+························stderr | tests/transitioner-listener-errors.test.tsx > a throwing load-event listener cannot interrupt route hooks or later navigations
+Error: onLoad listener failed
+    at /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/rx/packages/solid-router/tests/transitioner-listener-errors.test.tsx:18:25
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:1632:35
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:2794:26
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3334:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3329:10)
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3314:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3272:10)
+    at file:///Users/thomas/dev/reactivescript/ports/tanstack-solid-router/node_modules/vitest/dist/chunks/run.Cm2sd7-x.js:3895:64
+
+···················stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+················stderr | tests/router-client-stream-cleanup.test.tsx > RouterClient signals streaming cleanup without hiding a hydration failure
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in effect › effect
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/async-outside-loading-boundary
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary
+
+································stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·······stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=true > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+··stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=true > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=false > with async=false > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+··stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=true > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on navigate in the route beforeLoad function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on navigate in the route loader function
+Warning: Error in route match: /about
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on first load in the route beforeLoad function
+Warning: Error in route match: /
+
+·stderr | tests/errorComponent.test.tsx > with lazy errorComponent=false > errorComponent is rendered when the preload=intent > with async=false > an Error is thrown on first load in the route loader function
+Warning: Error in route match: /
+
+···············
+
+ Test Files  62 passed (62)
+      Tests  918 passed | 4 skipped (922)
+   Start at  23:28:24
+   Duration  44.83s (tests 44%, environment 24%, transform 18%, import 8%, setup 5%)
+
+    Isolate  62 workers spawned · ~980ms startup each (spawn + environment, per file)
+             at least ~3.70s faster with isolate: false — reuses workers across files instead of one per file
+
+JSON report written to /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/rx.client.json
+
+rx (server)
+
+ RUN  v5.0.4 /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/rx/packages/solid-router
+
+·stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a missing undefined export as blank in production (preload: false)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Errored> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:46:17
+[LAZY_ASSET_UNMAPPED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/lazy-asset-unmapped
+[LAZY_ASSET_UNMAPPED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#lazy_asset_unmapped — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#lazy_asset_unmapped
+
+·····stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a missing Missing export as blank in production (preload: false)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Errored> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:46:17
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a missing undefined export as blank in production (preload: true)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Errored> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:46:17
+
+stderr | tests/server/observe-render-route.test.tsx > observe tier, server: RenderEvent.route from the provider's initial match > a not-found is named by its pathname
+Warning: A notFoundError was encountered on the route with ID "__root__", but a notFoundComponent option was not configured, nor was a router level defaultNotFoundComponent configured. Consider configuring at least one of these to avoid TanStack Router's overly generic defaultNotFoundComponent (<p>Not Found</p>)
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a missing Missing export as blank in production (preload: true)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Errored> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:46:17
+
+·····················stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders a preloaded component synchronously and reuses its import
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:83:11
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > renders synchronously after an awaited retry of a failed import
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Page>
+  at tests/server/lazyRouteComponent.test.tsx:110:39
+
+····stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > preserves provider context and component props (preload: false)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Context> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:141:15
+
+stderr | tests/server/lazyRouteComponent.test.tsx > lazyRouteComponent (server) > preserves provider context and component props (preload: true)
+[LAZY_ASSET_UNMAPPED] lazy() used in SSR without a moduleUrl and the loaded module has no $$moduleUrl export, so its client assets cannot be resolved — the component will load late during hydration. This is typically injected by the bundler plugin.
+  in <Context> › <Loading> › <Page>
+  at tests/server/lazyRouteComponent.test.tsx:141:15
+
+···········stderr | tests/server/Await.test.tsx > Await (server) > renders an error boundary when an Await without a fallback rejects
+[SSR_RENDER_ERROR_CONTAINED] Render error caught by <Errored>: Error: rejected
+  in <Loading> › <Errored> › <Loading> › <Await> › <InnerAwait> › <Show>
+  at tests/server/Await.test.tsx:44:13
+[SSR_RENDER_ERROR_CONTAINED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/ssr-render-error-contained
+[SSR_RENDER_ERROR_CONTAINED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#ssr_render_error_contained — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#ssr_render_error_contained
+
+···········stderr | tests/server/link-style.test.tsx > preserves routing options, selected state props, and styling during SSR
+[SERVER_WRITE] Writing a signal on the server is deprecated and will become an error. Server render is pure: state changes flow from async sources (promises, async iterables), never setters — this write landed as inert data (nothing re-renders). If you are bridging a subscription, make it the async source itself instead of pushing writes from its callback.
+[SERVER_WRITE] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/server-write
+[SERVER_WRITE] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#server_write — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#server_write
+
+················
+
+ Test Files  16 passed (16)
+      Tests  69 passed (69)
+   Start at  23:29:09
+   Duration  1.05s (transform 68%, import 26%, tests 6%)
+
+JSON report written to /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/.cache/rx.server.json
+original: 987 passed, 0 failed, 4 skipped/todo of 991
+rx: 987 passed, 0 failed, 4 skipped/todo of 991
+✓ all 991 outcomes match
+✓ no printed signature names a bracketed field (R-d)
+✓ createRoute's printed signature runs any other key's value (R-d)
+✓ rootRouteId is declared as upstream's literal (R-c)
+✓ a TypeScript consumer reads rootRouteId as upstream's (R-c)
+✓ the consumer compiles (dom and ssr)
+✓ server render at /posts/2: the layout, the list and the post from their loaders
+✓ server render at /posts/2: the posts route's <Asset> tags
+✓ hydrated and fresh mounts (development and production): adopted, live, quiet, navigable, disposable
+✓ R-f: the router protects calls outside the module setup wrapper
+✓ concurrent server renders at /posts/2 and /posts/3: each its own router's data
+✓ accepted: reads of useRouter()'s router while rendering (state, buildLocation, matchRoute, isServer, basepath)
+✓ accepted: the router's invalidation awaited in an action that catches it
+✓ accepted: a subscription from an effect whose cleanup undoes it, its listener writing a source
+✓ accepted: a route preloaded from a handler, its matches awaited in an action that catches
+✓ accepted: a navigation from an effect, and the history's back step from a handler (createRouter()'s router)
+✓ accepted: an action subscribed from an effect (subscribe's listener is a `handler`), and a transition started from a handler
+✓ rejected: a hook outside <RouterProvider> (CONTEXT_NOT_FOUND)
+✓ rejected: a route component given to the RX wrapper, whose signature says nothing of where it renders (COMPONENT_AS_VALUE)
+✓ rejected: navigating while rendering (useNavigate's function is a command) (IO_IN_REACTIVE)
+✓ rejected: invalidating while rendering (useRouter()'s router) (IO_IN_REACTIVE)
+✓ rejected: navigating while rendering (useRouter()'s router) (IO_IN_REACTIVE)
+✓ rejected: a command taken off useRouter()'s router and called while rendering (IO_IN_REACTIVE)
+✓ rejected: the history's back step while rendering (createRouter()'s router) (IO_IN_REACTIVE)
+✓ rejected: clearing the cache while rendering (createRouter()'s router) (IO_IN_REACTIVE)
+✓ rejected: subscribing to the router while rendering (what it answers undoes it) (IO_IN_REACTIVE)
+✓ rejected: preloading a route while rendering (preloadRoute runs its loaders; it answers the matches) (IO_IN_REACTIVE)
+✓ rejected: a transition started while rendering (startTransition runs its function; it answers a boolean) (IO_IN_REACTIVE)
+✓ rejected: a view transition started while rendering (createRouter()'s router) (IO_IN_REACTIVE)
+✓ rejected: awaiting the router's invalidation in an action with no catch (its promise rejects) (UNCAUGHT_ACTION_FAILURE)
+✓ rejected: a second provider outside the boundary with {...opts} (UNHANDLED_FAILURE)
+✓ rejected: a second provider outside the boundary with {...{ router: router }} (UNHANDLED_FAILURE)
+✓ rejected: a second provider outside the boundary with router={undefined} {...opts} (UNHANDLED_FAILURE)
+✓ rejected: a route component's failure with no boundary above the provider (UNHANDLED_FAILURE)
+✓ rejected: a route component's failure under an app's own <Outlet /> wrapper, with no boundary (UNHANDLED_FAILURE)
+✓ rejected: an action given to the router's batch while rendering (batch runs it; a command given an action) (IO_IN_REACTIVE)
+✓ rejected: a rejecting action given to the router's subscribe (its listener answers nothing: the promise is dropped) (REJECTION_DROPPED)
+✓ negative control: a client history elsewhere than the server's render is caught when hydrating
+✓ R-f: module setup alone protects the router without its own snapshot workaround
+✓ negative control (R-f): without the fix, the hydrated mount's loads are caught (calls and requests sent), and only they
+native consumer: all checks pass
+✓ installed Router: useRouterState says uses(…#router unless opts.router)
+✓ installed Query: useQueryClient says uses(…#client unless queryClient)
+✓ accepted: every hook given its instance, no provider (dom and ssr)
+✓ server render: the given router's path, through the hook, an .rx hook and a typed prop; the given client
+✓ server render: nothing reported (no provider warning, no throw)
+✓ rejected: useRouterState with no options (CONTEXT_NOT_FOUND)
+✓ rejected: useRouterState with options that carry no router (CONTEXT_NOT_FOUND)
+✓ rejected: useRouterState with `router: undefined` (CONTEXT_NOT_FOUND)
+✓ rejected: useRouterState with a spread after the router (CONTEXT_NOT_FOUND)
+✓ rejected: useRouterState with a conditional that may leave the router out (CONTEXT_NOT_FOUND)
+✓ rejected: an .rx hook given no router (CONTEXT_NOT_FOUND)
+✓ rejected: an optional typed prop (CONTEXT_NOT_FOUND)
+✓ rejected: an indexed optional prop (CONTEXT_NOT_FOUND)
+✓ rejected: a defaulted options object lacking a router (CONTEXT_NOT_FOUND)
+✓ rejected: an indexed undefined field (CONTEXT_NOT_FOUND)
+✓ rejected: a required prop typed `any` (CONTEXT_NOT_FOUND)
+✓ rejected: a required prop whose type admits undefined (CONTEXT_NOT_FOUND)
+✓ rejected: useQueryClient with no client (CONTEXT_NOT_FOUND)
+✓ rejected: useQueryClient with an alias of `undefined` (CONTEXT_NOT_FOUND)
+explicit instances: all checks pass
+
+> @rx-ports/tanstack-solid-router@0.1.0 test:asset
+> vitest run --config test/asset/vitest.config.mjs
+
+
+ RUN  v5.0.4 /Users/thomas/dev/reactivescript/ports/tanstack-solid-router/test/asset
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  23:29:39
+   Duration  492ms (environment 46%, import 24%, transform 22%, tests 8%, worker 1%)
+
+✓ split: the row names the projection before `types`, which names JavaScript's view
+✓ split: ssr/client exposes its own typed factory
+✓ split: ssr/server exposes its own typed factory
+✓ split: a dependent split package builds over it (both published-type checks)
+✓ split: published declarations resolve with only direct dependencies and peers
+✓ split: plain strict TypeScript: the factory and types check, every named value use is refused
+✓ split: under verbatimModuleSyntax the named import itself is refused (TS1485)
+✓ split: with rx-projection (RX tools) the named values check as the projection
+✓ split: ...and without it each is refused (TS1362 only)
+✓ split: the named import fails at run time on the server build
+✓ split: the factories run on the server build
+✓ split: the named import fails at run time on the browser build
+✓ split: the factories run on the browser build
+✓ split: rx-tsc checks an .rx module over the named projection
+✓ split: rx-tsc refuses a TS host file's named value import (it runs against the factory)
+split: 15 passed, 0 failed
+catch-boundary: 4 groups pass (upstream CatchBoundary on Solid at the pin)

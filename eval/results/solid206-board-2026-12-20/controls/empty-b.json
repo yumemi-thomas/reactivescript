@@ -1,0 +1,18 @@
+{
+  "key": "b",
+  "failed": [],
+  "empty": [
+    {
+      "name": "add-card with an empty input adds nothing",
+      "ok": true
+    },
+    {
+      "name": "rename with an empty title-input asks nothing",
+      "ok": true
+    },
+    {
+      "name": "add-item with an empty input adds nothing",
+      "ok": true
+    }
+  ]
+}

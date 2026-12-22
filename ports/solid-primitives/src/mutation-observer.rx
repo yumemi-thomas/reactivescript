@@ -1,0 +1,11 @@
+import { access, asArray } from "./utils"
+import { connect } from "./mutation-observer-platform.js"
+
+export type MutationObserverAdd = import("./contracts/mutation-observer/index.js").MutationObserverAdd
+export type MutationObserverReturn = import("./contracts/mutation-observer/index.js").MutationObserverReturn
+
+fn registration(item: any, single: boolean, defaults: any): any => single ? [item, defaults] : [item[0], item[1]]
+fn optionsFor(options: any, defaultOptions: any): any => access(options) ?? defaultOptions
+bindings = connect(peek({ access, asArray, registration, optionsFor }))
+export createMutationObserver = bindings.createMutationObserver
+export mutationObserver = bindings.mutationObserver

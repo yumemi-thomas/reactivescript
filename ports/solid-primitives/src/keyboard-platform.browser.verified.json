@@ -1,0 +1,49 @@
+{
+  "verifiedBy": "rx-verify-browser",
+  "version": 5,
+  "chromium": "160.0.8195.19",
+  "inputs": {
+    "types": "74753f550df2",
+    "module keyboard-platform.js": "7e29c91f689db2d8",
+    "browserProbe": "bfac6a5fd347eab8",
+    "browserRunner": "222bb12d319c1aac",
+    "solid": "2.0.6",
+    "playwright": "1.66.0",
+    "dependency solid-js from .": "2.0.6",
+    "dependency singleton-owner.js": "9c3834eb10852235",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency rootless-platform.js": "7050696b7f296808"
+  },
+  "rows": {
+    "12eb2fc066902370": {
+      "line": 13,
+      "status": "ok",
+      "what": "eventStream: instantiated twice under an owner in Chromium; no global added, nothing left running after disposal; eventStream: in Chromium, the accessor reads each trusted keydown, then null after the event's turn; consumers share one window listener, released when the last owner is disposed; nothing left running after cleanup, no delivery on late events"
+    },
+    "a9752d1b2800d0a2": {
+      "line": 14,
+      "status": "ok",
+      "what": "keyStream: in Chromium, advance sees each trusted keydown and keyup, and the accessor holds the keys down; callbacks advance called; nothing left running after cleanup, no delivery on late events"
+    },
+    "52ae43e3426a2dd9": {
+      "line": 11,
+      "status": "ok",
+      "what": "intercept: in Chromium, handler is delivered for each trusted keydown on window, outside tracking, until the owner is disposed; callbacks handler delivered later, outside tracking; nothing left running after cleanup, no delivery on late events"
+    },
+    "a170a62280bcb863": {
+      "line": 24,
+      "status": "ok",
+      "what": "ordered: in Chromium, step sees each trusted key event, and callback fires when step says so, in the event's turn, outside tracking; callbacks step called, callback delivered later, outside tracking; nothing left running after cleanup, no delivery on late events"
+    },
+    "be2e9776f7a6f3a9": {
+      "line": 25,
+      "status": "ok",
+      "what": "registry: in Chromium, a registered shortcut's handler fires on its trusted key press; unregistering the last one and the owner's cleanup release the listeners; nothing left running after cleanup, no delivery on late events"
+    },
+    "6ee4c702cb28557f": {
+      "line": 27,
+      "status": "ok",
+      "what": "bindMany: in Chromium, each definition fires on its trusted key press, and the returned stopper releases every listener; nothing left running after cleanup"
+    }
+  }
+}

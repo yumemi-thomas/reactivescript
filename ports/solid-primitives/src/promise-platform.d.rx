@@ -1,0 +1,5 @@
+export fn timeout(ms: number, fail?: boolean, reason?: unknown): Promise<void>
+export fn race(input: unknown, ms: number, fail?: boolean, reason?: unknown): Promise<unknown>
+export pure fn waitFor(mode: "one", select: import("./promise-platform.js").Select): <T>(input: import("./promise-platform.js").Read<T>) => import("./promise.js").Until<T> instantiates
+export pure fn retryWith(attempts: (n: number) => number, again: (i: number, count: number) => boolean): <T>(work: () => Promise<T>, options?: import("./promise.js").RetryOptions) => Promise<T> instantiates
+export pure fn countdown(read: tracked () => unknown, remaining: number, reached: (n: number) => boolean): import("./promise-platform.js").Read<boolean> instantiates

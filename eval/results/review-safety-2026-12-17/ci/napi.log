@@ -1,0 +1,11 @@
+npm notice run @reactivescript/compiler@0.3.1 npx
+npm notice run 'napi' build --platform --release --features node --manifest-path ./Cargo.toml -- --lib
+   Compiling generic-array v0.14.7
+   Compiling typenum v1.20.1
+   Compiling cpufeatures v0.2.17
+   Compiling reactivescript v0.3.1 (/Users/thomas/dev/reactivescript/compiler)
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+    Finished `release` profile [optimized] target(s) in 18.04s

@@ -1,0 +1,713 @@
+{
+  "seed": 101,
+  "cases": 752,
+  "changes": [
+    {
+      "id": 28,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "alias(…): the closure passed captures inst (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "alias(…): the closure passed captures an instance of make (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          23,
+          "alias(…): the closure passed captures inst (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "alias(…): the closure passed captures an instance of make (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn id(x: any): any => x\nfn h3(x: any): any => h2(x)()\nfn h1(x: any): any => [h3(x), h4(x)]\nfn many(...xs: any[]): any => xs[0]\nfn h4(x: any): any => h1(x)()\nfn h0(x: any): any => h3(x)()\nfn h2(x: any): any => ({ list: [{ read: x }] })\nshared = h0(() => 1)\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    both = [h0(() => n), h3(() => 1)]\n    alias = h1\n    eqm = h2(() => m)\n    inst = make()\n    <button onClick={() => { own := id({ a: [alias(inst.mk), id(inst.read), h1(eqm)] }) }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 147,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          21,
+          "a closure capturing n (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h1(…): the closure passed captures n (declared in a region that ends sooner), and h1 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          21,
+          "a closure capturing n (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h1(…): the closure passed captures n (declared in a region that ends sooner), and h1 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h4(x: any): any => x\nfn h3(x: any): any => ({ read: x })\nfn h0(x: any): any => h1(x)()\nfn many(...xs: any[]): any => xs[0]\nfn h1(x: any): any => ({ list: [{ read: x }] })\nfn h2(x: any): any => [h1(x), h1(x)]\nfn id(x: any): any => x\nshared = [id(() => 2)]\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    other = make()\n    pure1 = h4(() => 1)\n    <button onClick={() => { held := [() => 1, h0(h1(() => n)), h4(() => 2)] }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 178,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          24,
+          "a closure capturing m (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          24,
+          "h4(…): the closure passed captures m (declared in a region that ends sooner), and h4 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          24,
+          "h1(…): the closure passed captures m (declared in a region that ends sooner), and h1 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          24,
+          "a closure capturing m (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          24,
+          "h4(…): the closure passed captures m (declared in a region that ends sooner), and h4 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h2(x: any): any => ({ list: [{ read: x }] })\nfn many(...xs: any[]): any => xs[0]\nfn h0(x: any): any => h3(x)()\nfn h3(x: any): any => [shared, h1(x)]\nfn h4(x: any): any => [h0(x), h3(x)]\nfn h1(x: any): any => x.read\nfn id(x: any): any => x\nshared = [id(() => 2)]\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    other = make()\n    eqm = h2(() => m)\n    alias = h1\n    pure1 = h4(() => 1)\n    inst = make()\n    <button onClick={() => { let v = alias(() => 1); keep(v); held := [alias(() => 1), h4({ k: id(h1(() => m)()) })] }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 181,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          23,
+          "a closure capturing inst (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h2(…): the closure passed captures m (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h3(…): the closure passed captures inst (declared in a region that ends sooner), and h3 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h2(…): the closure passed captures inst (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h2(…): the closure passed captures an instance of make (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          23,
+          "a closure capturing inst (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h3(…): the closure passed captures inst (declared in a region that ends sooner), and h3 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h2(…): the closure passed captures inst (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h2(…): the closure passed captures an instance of make (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h2(…): the closure passed captures m (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h4(x: any): any => x.read\nfn many(...xs: any[]): any => xs[0]\nfn h0(x: any): any => x()\nfn h2(x: any): any => ({ list: [{ read: x }] })\nfn id(x: any): any => x\nfn h3(x: any): any => h0(h2(x))\nfn h1(x: any): any => x\nshared = h0(() => 1)\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    other = make()\n    both = [h0(() => n), h3(() => 1)]\n    eqm = h2(() => m)\n    inst = make()\n    <button onClick={() => { let v = [h1(() => 2)(), h4({ k: h4(both) }), h3(h2(inst.mk))]; held := v }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 188,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          21,
+          "a closure capturing m (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h3(…): the closure passed captures m (declared in a region that ends sooner), and h3 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          21,
+          "a closure capturing m (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h1(x: any): any => h1(x)\nfn many(...xs: any[]): any => xs[0]\nfn h0(x: any): any => h3(x)()\nfn id(x: any): any => x\nfn h3(x: any): any => ({ list: [{ read: x }] })\nfn h2(x: any): any => h1(x)()\nfn h4(x: any): any => h0(x).read\nshared = h0(() => 1)\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    other = make()\n    pure1 = h4(() => 1)\n    <button onClick={() => { held := [h1(pure1), h3(() => m)] }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 204,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          23,
+          "a closure capturing inst (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h4(…): the closure passed captures inst (declared in a region that ends sooner), and h4 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h4(…): the closure passed captures an instance of make (declared in a region that ends sooner), and h4 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          23,
+          "a closure capturing inst (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h4(…): the closure passed captures inst (declared in a region that ends sooner), and h4 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h0(x: any): any => ({ read: x })\nfn h3(x: any): any => x.read\nfn h4(x: any): any => [h0(x), h3(x)]\nfn id(x: any): any => x\nfn h2(x: any): any => [h0(x), h4(x)]\nfn h1(x: any): any => ({ list: [{ read: x }] })\nfn many(...xs: any[]): any => xs[0]\nshared = h0(() => 1)\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    alias = h1\n    other = make()\n    inst = make()\n    pure1 = h4(() => 1)\n    <button onClick={() => { let v = [h3(pure1), h1(many(...[() => 2])), h4(id(inst.mk))()]; held := v }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 401,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          24,
+          "keep(…): the closure passed captures n (declared in a region that ends sooner), and keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          24,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          24,
+          "keep(…): the closure passed captures n (declared in a region that ends sooner), and keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          24,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn id(x: any): any => x\nfn h1(x: any): any => x\nfn h3(x: any): any => h3(x)\nfn many(...xs: any[]): any => xs[0]\nfn h2(x: any): any => x\nfn h4(x: any): any => shared\nfn h0(x: any): any => h2(x).read\nshared = h0(() => 1)\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    alias = h1\n    both = [h0(() => n), h3(() => 1)]\n    pure1 = h4(() => 1)\n    eqm = h2(() => m)\n    inst = make()\n    <button onClick={() => { keep(h0(h4(both))()) }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 441,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          22,
+          "a closure capturing n (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h2(…): the closure passed captures m (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          22,
+          "h2(…): the closure passed captures other (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          22,
+          "h2(…): the closure passed captures an instance of make (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          22,
+          "a closure capturing n (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          22,
+          "h2(…): the closure passed captures an instance of make (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h1(x: any): any => ({ list: [{ read: x }] })\nfn h2(x: any): any => ({ list: [{ read: x }] })\nfn h0(x: any): any => h2(x)()\nfn h3(x: any): any => x()\nfn h4(x: any): any => h0(x)()\nfn many(...xs: any[]): any => xs[0]\nfn id(x: any): any => x\nshared = [id(() => 2)]\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    other = make()\n    both = [h0(() => n), h3(() => 1)]\n    eqm = h2(() => m)\n    <button onClick={() => { held := id({ a: [id(id(both))(), h2(other.read), h4(h3(() => m))] }) }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 631,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          20,
+          "a closure capturing other (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "many(…): the closure passed captures other (declared in a region that ends sooner), and many keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h0(…): the closure passed captures other (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h4(…): the closure passed captures n (declared in a region that ends sooner), and h4 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h2(…): the closure passed captures n (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          20,
+          "a closure capturing other (declared in a region that ends sooner) is stored into held, which outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "many(…): the closure passed captures other (declared in a region that ends sooner), and many keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h0(…): the closure passed captures other (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h4(…): the closure passed captures n (declared in a region that ends sooner), and h4 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h2(…): the closure passed captures n (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          20,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h0(x: any): any => h2(x).read\nfn h1(x: any): any => x.read\nfn h3(x: any): any => x\nfn h4(x: any): any => h2(x)()\nfn many(...xs: any[]): any => xs[0]\nfn id(x: any): any => x\nfn h2(x: any): any => h3(() => x)\nshared = [id(() => 2)]\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    other = make()\n    <button onClick={() => { held := id({ a: [h3(many(...[h0(other.read)()])()), id(() => n), { k: h4({ k: h2(h0(() => n)) }) }] }) }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 683,
+      "expected": [
+        [
+          "REGION_ESCAPE",
+          18,
+          "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "alias(…): the closure passed captures n (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          23,
+          "h3(…): the closure passed captures n (declared in a region that ends sooner), and h3 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "got": [
+        [
+          "REGION_ESCAPE",
+          23,
+          "alias(…): the closure passed captures n (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ],
+        [
+          "REGION_ESCAPE",
+          21,
+          "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+        ]
+      ],
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h3(x: any): any => ({ list: [{ read: x }] })\nfn many(...xs: any[]): any => xs[0]\nfn h4(x: any): any => x.read\nfn h2(x: any): any => ({ a: h3(x), b: x })\nfn h0(x: any): any => h0(x)\nfn h1(x: any): any => x()\nfn id(x: any): any => x\nshared = [id(() => 2)]\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    alias = h1\n    pure1 = h4(() => 1)\n    both = [h0(() => n), h3(() => 1)]\n    other = make()\n    <button onClick={() => { own := id({ a: [h1(() => 1), alias(h3(both)())] }) }}>send</button>\n  }}</div>\n}\n"
+      }
+    }
+  ],
+  "existingDifferences": [
+    {
+      "id": 324,
+      "original": {
+        "diags": [
+          [
+            "REGION_ESCAPE",
+            24,
+            "a closure capturing n (declared in a region that ends sooner) is stored into held, which outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            20,
+            "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            24,
+            "alias(…): the closure passed captures n (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            24,
+            "many(…): the closure passed captures n (declared in a region that ends sooner), and many keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            24,
+            "keep(…): the closure passed captures n (declared in a region that ends sooner), and keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ],
+        "sigs": {
+          "main.rx": "// main.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=11\nexport component App(props: {}) shape(roots div; closes-p)\n"
+        }
+      },
+      "actual": {
+        "diags": [
+          [
+            "REGION_ESCAPE",
+            24,
+            "a closure capturing n (declared in a region that ends sooner) is stored into held, which outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            20,
+            "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            24,
+            "many(…): the closure passed captures n (declared in a region that ends sooner), and many keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            24,
+            "keep(…): the closure passed captures n (declared in a region that ends sooner), and keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            24,
+            "alias(…): the closure passed captures n (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ],
+        "sigs": {
+          "main.rx": "// main.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=11\nexport component App(props: {}) shape(roots div; closes-p)\n"
+        }
+      },
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn many(...xs: any[]): any => xs[0]\nfn h1(x: any): any => x ? h0(x) : h4(x)\nfn h3(x: any): any => shared\nfn h4(x: any): any => ({ a: h0(x), b: x })\nfn h2(x: any): any => x\nfn id(x: any): any => x\nfn h0(x: any): any => x ? h2(x) : h3(x)\nshared = h0(() => 1)\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    inst = make()\n    both = [h0(() => n), h3(() => 1)]\n    eqm = h2(() => m)\n    pure1 = h4(() => 1)\n    alias = h1\n    <button onClick={() => { let v = alias(many(() => n)); keep(v); held := [alias(many(() => n)), h4(id({ k: id(() => 2) }))] }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 404,
+      "original": {
+        "diags": [
+          [
+            "REGION_ESCAPE",
+            24,
+            "keep(…): the closure passed captures m (declared in a region that ends sooner), and keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            24,
+            "alias(…): the closure passed captures m (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            18,
+            "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            23,
+            "h2(…): the closure passed captures m (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ],
+        "sigs": {
+          "main.rx": "// main.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=11\nexport component App(props: {}) shape(roots div; closes-p)\n"
+        }
+      },
+      "actual": {
+        "diags": [
+          [
+            "REGION_ESCAPE",
+            24,
+            "keep(…): the closure passed captures m (declared in a region that ends sooner), and keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            18,
+            "h2(…): the closure passed captures own2 (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            23,
+            "h2(…): the closure passed captures m (declared in a region that ends sooner), and h2 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            24,
+            "alias(…): the closure passed captures m (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ],
+        "sigs": {
+          "main.rx": "// main.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=11\nexport component App(props: {}) shape(roots div; closes-p)\n"
+        }
+      },
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h1(x: any): any => h2(() => x)\nfn id(x: any): any => x\nfn h2(x: any): any => ({ a: h1(x), b: x })\nfn h0(x: any): any => h4(x)()\nfn h4(x: any): any => ({ list: [{ read: x }] })\nfn h3(x: any): any => [h0(x), h3(x)]\nfn many(...xs: any[]): any => xs[0]\nshared = h0(() => 1)\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    fn make() { source own2 := 0; { read: () => own2, mk: () => h2(() => own2) } }\n    pure1 = h4(() => 1)\n    inst = make()\n    alias = h1\n    other = make()\n    eqm = h2(() => m)\n    <button onClick={() => { keep(alias(eqm)) }}>send</button>\n  }}</div>\n}\n"
+      }
+    },
+    {
+      "id": 566,
+      "original": {
+        "diags": [
+          [
+            "REGION_ESCAPE",
+            22,
+            "a closure capturing n (declared in a region that ends sooner) is stored into held, which outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            20,
+            "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "h3(…): the closure passed captures n (declared in a region that ends sooner), and h3 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "keep(…): the closure passed captures n (declared in a region that ends sooner), and keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "alias(…): the closure passed captures n (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "h3(…): the closure passed captures m (declared in a region that ends sooner), and h3 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "h4(…): the closure passed captures m (declared in a region that ends sooner), and h4 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ],
+        "sigs": {
+          "main.rx": "// main.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=11\nexport component App(props: {}) shape(roots div; closes-p)\n"
+        }
+      },
+      "actual": {
+        "diags": [
+          [
+            "REGION_ESCAPE",
+            22,
+            "a closure capturing n (declared in a region that ends sooner) is stored into held, which outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            20,
+            "h0(…): the closure passed captures n (declared in a region that ends sooner), and h0 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "h3(…): the closure passed captures n (declared in a region that ends sooner), and h3 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "keep(…): the closure passed captures n (declared in a region that ends sooner), and keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "h3(…): the closure passed captures m (declared in a region that ends sooner), and h3 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "h4(…): the closure passed captures m (declared in a region that ends sooner), and h4 keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ],
+          [
+            "REGION_ESCAPE",
+            22,
+            "alias(…): the closure passed captures n (declared in a region that ends sooner), and alias keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ],
+        "sigs": {
+          "main.rx": "// main.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=11\nexport component App(props: {}) shape(roots div; closes-p)\n"
+        }
+      },
+      "files": {
+        "main.rx": "source kept: any := []\naction keep(x: any) { kept := [x] }\nfn h1(x: any): any => [h3(x), h2(x)]\nfn many(...xs: any[]): any => xs[0]\nfn id(x: any): any => x\nfn h0(x: any): any => ({ read: x })\nfn h2(x: any): any => x.read\nfn h3(x: any): any => h3(() => x)\nfn h4(x: any): any => ({ read: x })\nshared = h0(() => 1)\nexport default component App() {\n  source open := true\n  source held: any := []\n  <div>{if open {\n    source n := 7\n    source m := 8\n    source own: any := []\n    eqm = h2(() => m)\n    alias = h1\n    both = [h0(() => n), h3(() => 1)]\n    pure1 = h4(() => 1)\n    <button onClick={() => { let v = h3(both); keep(v); held := [h3(both), alias(id(h3(both))), h3(h4(() => m))] }}>send</button>\n  }}</div>\n}\n"
+      }
+    }
+  ]
+}

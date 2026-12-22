@@ -1,0 +1,10 @@
+import makeModule from "@rx-ports/solid-primitives/video";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const createVideo = (...args) => api.createVideo(...args)();
+export const createVideoFrameCallback = (...args) => api.createVideoFrameCallback(...args)();
+export const createVideoPlayer = (...args) => api.createVideoPlayer(...args)();
+export const makeVideo = (...args) => api.makeVideo(...args)();
+export const makeVideoFrameCallback = (...args) => api.makeVideoFrameCallback(...args)();
+export const makeVideoPlayer = (...args) => api.makeVideoPlayer(...args)();
+export const setVideoSrc = api.setVideoSrc();

@@ -1,0 +1,94 @@
+import type { AsyncStore, Cookie, Initial, Pair, SyncAPI, SyncData, SyncStore } from "./storage-platform.js"
+import { array, channel, clearable, configurable, cookies, dateText, fromObject, managed, object, own, pairs, persisted, plain, seed, storageGroup, syncGroup } from "./storage-platform.js"
+
+export type SyncStorage = SyncStore
+export type AsyncStorage = AsyncStore
+export type SyncStorageWithOptions<O> = SyncStore<O>
+export type AsyncStorageWithOptions<O> = AsyncStore<O>
+export type CookieOptions = Cookie | undefined
+export type PersistenceSyncData = SyncData
+export type PersistenceSyncCallback = (data: PersistenceSyncData) => void
+export type PersistenceSyncAPI = SyncAPI
+export type PersistenceOptions<S extends Pair, O extends object | undefined = undefined, T = S[0] extends () => infer V ? V : S[0]> = {
+  name?: string
+  serialize?: (data: T) => string
+  deserialize?: (text: string) => T
+  sync?: PersistenceSyncAPI
+  hydrated?: boolean
+  merge?: boolean | ((stored: T, initial: T) => T)
+  action?: (state: S) => Parameters<typeof import("solid-js").action>[0]
+  storage?: SyncStore<O> | AsyncStore<O>
+  storageOptions?: O
+}
+export type PersistedState<S extends Pair, I = Initial> = [...S, I, VoidFunction]
+
+fn entryPair(name: string, value: any): [string, any] => [name, value]
+fn clone(value: any): any =>
+  array(value) ? value.map(clone) :
+    plain(value) ? object(pairs(value).map(entry => [entry[0], clone(entry[1])])) : value
+
+// Only two plain objects merge. Use own properties throughout, including
+// literal "__proto__" keys. The initial defaults are preserved across updates.
+fn merge(initial: any, stored: any): any =>
+  !plain(initial) || !plain(stored) ? stored :
+    object([...pairs(clone(initial)), ...pairs(stored).map(entry =>
+      entryPair(entry[0], own(initial, entry[0]) ? merge(initial[entry[0]], entry[1]) : entry[1]))])
+
+fn accept(data: SyncData, key: string, url?: string): boolean =>
+  data.key === key && (!url || !data.url || url === data.url)
+fn remove(value: unknown): boolean => value === null || value === undefined
+fn policy() => { clone, merge, accept, remove }
+
+export fn makePersisted<S extends Pair, O extends object | undefined = undefined>(state: S, options?: PersistenceOptions<S, O>) {
+  result = persisted(state, options ?? {}, policy())
+  result
+}
+
+// A native source-style API for callers that do not already own a Solid tuple.
+export fn createPersisted<T>(name: string, initial: T, storage?: SyncStorage | AsyncStorage) {
+  state = seed(initial)
+  pair = makePersisted(peek(state), { name, storage })
+  saved = managed<T>(peek(pair))
+  { value: saved.current, set: saved.set, dispose: saved.dispose }
+}
+
+export fn addClearMethod<S extends object>(storage: S) {
+  value = clearable(storage)
+  value
+}
+fn methods(): string[] => ["clear", "getItem", "getAll", "setItem", "removeItem", "key", "getLength"]
+export fn addWithOptionsMethod<S extends object>(storage: S) {
+  value = configurable(storage, methods())
+  value
+}
+export fn makeObjectStorage(data: Record<string, string>) {
+  result = fromObject(data)
+  result
+}
+fn selected(value: unknown): boolean => !!value
+fn longest(lengths: (number | undefined)[]): number =>
+  lengths.reduce<number>((n, length) => length !== undefined && length > n ? length : n, 0)
+export fn multiplexStorage<S extends (AsyncStorage | SyncStorage)[]>(...stores: S) {
+  result = storageGroup(stores, selected, longest)
+  result
+}
+
+fn attribute(key: string): string =>
+  key === "domain" ? "Domain" : key === "expires" ? "Expires" : key === "path" ? "Path" :
+  key === "secure" ? "Secure" : key === "httpOnly" ? "HttpOnly" : key === "maxAge" ? "Max-Age" :
+  key === "sameSite" ? "SameSite" : ""
+fn suffix(key: string, value: unknown): string =>
+  !key || value === false || value === undefined ? "" : "; " + key + (value === true ? "" : "=" + dateText(value))
+fn serialize(options?: Cookie): string =>
+  pairs(options ?? {}).map(pair => suffix(attribute(pair[0]), pair[1])).join("")
+jar = clearable(cookies(serialize))
+export cookieStorage = configurable(jar, methods())
+
+fn valid(data: any): boolean =>
+  plain(data) && ["key", "newValue", "timeStamp"].every(key => own(data, key))
+export storageSync = channel("storage", undefined, undefined, undefined, valid)
+export fn messageSync(target?: Window | BroadcastChannel, url?: string): SyncAPI =>
+  channel("message", target, undefined, url, valid)
+export fn wsSync(socket: WebSocket, warnOnError?: boolean, url?: string): SyncAPI =>
+  channel("ws", socket, warnOnError, url, valid)
+export fn multiplexSync(...apis: SyncAPI[]): SyncAPI => syncGroup(apis)

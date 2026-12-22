@@ -1,0 +1,28 @@
+[deve] control start(): {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] && start(): {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] cond ? :: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] if/else: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] forEach expr arrow: {"mount":[2,2,0],"rerun":[2,4,2],"close":[0,4,4]}  
+[deve] each expr arrow: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+✗ refused each(start) [["DISPOSER_DROPPED",6,"start answers the function that undoes it (its declaration: `() => void`), and what it answers is dropped where it is given: call it in an effect, from a closur"]]
+[deve] map expr arrow kept+released: {"mount":[2,2,0],"rerun":[2,4,2],"close":[0,4,4]}  
+[deve] map dropped: {"mount":[2,2,0],"rerun":[2,4,2],"close":[0,4,4]}  
+[deve] local closure expr: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] local closure return: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+✗ refused module fn => start() [["IO_IN_FN",2,"start(…) is io; a fn is pure by definition"]]
+[deve] action helper: {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] maybe(): {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] rec(): {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] tup(): {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] startP(): {"mount":[1,1,0],"rerun":[2,2,0],"close":[2,2,0]}  
+[deve] props call: {"mount":[1,1,0],"rerun":[1,2,1],"close":[0,2,2]}  
+[deve] for: {"mount":[3,3,0],"rerun":[3,6,3],"close":[0,6,6]}  
+✗ refused keep := start() [["RELEASE_AS_UPDATER",6,"`keep := …` is given a function, and a write applies a function to the value there now: start(…) would be undone at once, and keep would keep what that answers,"]]
+✗ refused later expr [["DISPOSER_DROPPED",6,"start(…) answers the function that undoes it (its declaration: `() => void`), and the closure answers it to a caller that drops it: what it set up — a listener,"]]
+✗ refused onFlush expr [["DISPOSER_DROPPED",6,"start(…) answers the function that undoes it (its declaration: `() => void`), and the closure answers it to a caller that drops it: what it set up — a listener,"]]
+✗ refused hand forEach expr [["DISPOSER_DROPPED",7,"start(…) answers the function that undoes it (its declaration: `() => void`), and the closure answers it to a caller that drops it: what it set up — a listener,"]]
+✗ refused hand && [["DISPOSER_DROPPED",7,"start(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a li"]]
+✗ refused hand cond [["DISPOSER_DROPPED",7,"start(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a li"],["DISPOSER_DROPPED",7,"start(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a li"]]
+[deve] hand rec: {"mount":[0,0,0],"hand":[1,1,0],"rerun":[1,1,0],"close":[1,1,0],"log":["",""]}  
+✗ refused hand maybe [["DISPOSER_DROPPED",7,"maybe(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a li"]]
+[deve] hand let s = await startP(): {"mount":[0,0,0],"hand":[1,1,0],"rerun":[1,1,0],"close":[1,1,0],"log":["",""]}  

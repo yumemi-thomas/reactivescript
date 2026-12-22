@@ -1,0 +1,82 @@
+import type { FalsyValue, MaybeAccessor } from "./utils"
+import { access, noop, tryOnCleanup } from "./utils"
+import { cell, server } from "./scheduled-platform.js"
+import { handler } from "./handler.js"
+import { acquire, meter, muteTracks, requestPermission } from "./mediastream-platform.js"
+
+export type StreamSourceDescription = import("./contracts/mediastream/index.js").StreamSourceDescription
+export type StreamControls = import("./contracts/mediastream/index.js").StreamControls
+export type StreamReturn = import("./contracts/mediastream/index.js").StreamReturn
+export type DisplayMediaStreamConstraints = import("./contracts/mediastream/index.js").DisplayMediaStreamConstraints
+
+fn constraints(input: (MediaStreamConstraints & Partial<MediaDeviceInfo>) | FalsyValue): MediaStreamConstraints | undefined =>
+  !input ? undefined : input.deviceId === undefined ? input :
+  input.kind === "videoinput" ? { video: { deviceId: { exact: input.deviceId } } } :
+  { audio: { deviceId: { exact: input.deviceId } } }
+
+// Both capture APIs have the same lifetime. Replacing the constraints releases
+// the previous request, even if the browser has not finished prompting yet.
+fn capture(read: () => MediaStreamConstraints | undefined, display: boolean) {
+  source stream: MediaStream | undefined := undefined
+  // Before the first effect, undefined means ready and null means cancelled.
+  cancel = cell<VoidFunction | null | undefined>(undefined)
+  action stop() {
+    let release = cancel.read()
+    if (release) release()
+    else cancel.write(null)
+    stream := undefined
+  }
+  mute = handler((muted?: boolean) => { muteTracks(stream, muted ?? true) })
+  effect (server ? undefined : read()) {
+    stream := undefined
+    let early = cancel.read() === null
+    cancel.write(noop)
+    if (early || !$0) return
+    let release = acquire($0, display, (value: MediaStream) => { stream := value })
+    cancel.write(release)
+    return release
+  }
+  result: StreamReturn = [() => stream, { mute, stop }]
+  result
+}
+
+export fn createStream(streamSource: StreamSourceDescription) {
+  pair = capture(() => constraints(access(streamSource)), false)
+  pair
+}
+
+export fn createScreen(screenSource: MaybeAccessor<DisplayMediaStreamConstraints | undefined>) {
+  pair = capture(() => access(screenSource), true)
+  pair
+}
+
+export fn createAmplitudeFromStream(stream: MaybeAccessor<MediaStream | undefined>) {
+  source measured: number | undefined := undefined
+  action sample(level: number) { measured := level }
+  audio = meter(sample)
+  raw = measured ?? audio.initial
+  amplitude = raw > 100 ? 100 : raw
+  cleanup = tryOnCleanup(peek(audio.stop))
+  effect (server ? undefined : access(stream)) {
+    if ($0) return audio.attach($0)
+  }
+  result: [() => number, VoidFunction] = [() => amplitude, audio.stop]
+  result
+}
+
+export fn createAmplitudeStream(streamSource?: StreamSourceDescription) {
+  input = createStream(streamSource)
+  level = createAmplitudeFromStream(peek(input[0]))
+  stop = handler(() => {
+    level[1]()
+    input[1].stop()
+  })
+  result: [() => number, { stream: () => MediaStream | undefined; stop: VoidFunction }] = [level[0], { stream: input[0], stop }]
+  result
+}
+
+type Permission = MediaStreamConstraints | "audio" | "video"
+fn permission(options?: Permission): MediaStreamConstraints =>
+  options === "audio" ? { audio: true } : options === "video" ? { video: true } : options ?? { audio: true, video: true }
+
+export createMediaPermissionRequest = handler((options?: Permission) => { return requestPermission(permission(options)) })

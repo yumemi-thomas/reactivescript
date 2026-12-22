@@ -1,0 +1,20 @@
+// A key can be present with an undefined value. Track presence and reads
+// independently so writing the same value never invalidates a reader.
+import { constructors, callable, weak } from "./map-platform.js"
+
+export type SignalMap<K, V> = (() => [K, V][]) & Map<K, V>
+fn changes(had: boolean, before: unknown, after: unknown, deleting: boolean) =>
+  { key: deleting ? had : !had, value: before !== after, entries: deleting ? had : before !== after }
+
+classes = constructors(changes)
+export ReactiveMap = classes.strong
+export ReactiveWeakMap = classes.weak
+
+export fn createMap<K, V>(initial?: [K, V][]) {
+  map = callable<K, V>(peek(ReactiveMap), initial)
+  map
+}
+export fn createWeakMap<K extends object, V>(initial?: [K, V][]) {
+  map = weak<K, V>(peek(ReactiveWeakMap), initial)
+  map
+}

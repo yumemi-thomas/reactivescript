@@ -1,0 +1,41 @@
+✓ the shell held the fallback, and the answer was streamed after it
+✓ hydrated, every text as the server sent it ({"h1":"count 2 and 20!","name":"Ann","empty":"[]","rec":"{\"n\":2}","lines":"one\ntwo","pre":"indented","items":"a,b","later":"answer: streamed"})
+✓ no warning while texts that agree hydrate (marker regions, a sole child, empty, a number, a record, \r\n, <pre>, a list, a prop, a streamed answer)
+✓ a failure's fallback is not compared: the server sends it redacted (SV-5b) (error: Internal Server Error)
+✓ a click updates every hole in the browser ({"h1":"count 3 and 30!","name":"Bo","rec":"{\"n\":3}","items":"c"})
+✓ and still nothing reported
+✓ development: each differing text warns HYDRATION_MISMATCH, one in the streamed fragment too (3)
+✓ development: the page shows the browser's text (Hello from the browser | the browser | streamed from the browser)
+✓ development: a later write still updates its hole (1)
+✓ DOM output takes its insert from the runtime
+✓ production: nothing is compared or reported
+✓ production: the server's text stays, as Solid adopts it (Hello from the server | streamed from the server)
+✓ production: a later write still updates its hole (1)
+
+13 passed, 0 failed
+✓ a sync equation over the library's flag, read in the landed region ("<template id=\"pl-2\"></template><p>wait</p><template id=\"2\"><p>data yes</p></template>", {"tally":0,"ask":0})
+✓ the same equation read in the shell keeps the shell's instant ("<i>no</i><template id=\"pl-4\"></template><p>wait</p><template id=\"4\"><p>data yes</p></template>", {"tally":0,"ask":0})
+✓ an equation over sources only is computed once per render pass ("<p>6 6 6</p>", {"tally":1,"ask":0})
+✓ an awaiting equation is asked once ("<template id=\"pl-4\"></template><p>wait</p><template id=\"4\"><p>a1 data a1</p></template>", {"tally":0,"ask":1})
+
+4 passed, 0 failed
+[reactivescript] the server's first chunk has markup but no hydration keys, so the client may not be able to hydrate it (markup a page renders on purpose without keys, or keys in a later chunk, would show this too). If hydration fails, check for two copies of Solid: the compiled modules and @reactivescript/runtime may load different copies (solid-js, and with it @solidjs/web) — keep Solid, the runtime and libraries that render all external to the server build, or all bundled together
+✓ accepted, and the server renders it: a field that neither holds nor fails ("<small>idle</small>")
+✓ accepted, and the server renders it: through another name ("<small>idle</small>")
+✓ accepted, and the server renders it: compared, and tested ("<small>idle still</small>")
+✓ accepted, and the server renders it: the field passed to a component ("<small>idle</small>")
+✓ accepted, and the server renders it: a handler a component is given, reading a field ("<button>idle</button>")
+✓ accepted, and the server renders it: data under an errored region: caught on the server ("<p>failed: Internal Server Error</p>")
+✓ accepted, and the server renders it: data passed to a component, read under its errored region ("<p>failed: Internal Server Error</p>")
+✓ accepted, and the server renders it: data passed to a component, under an errored region above it ("<p>failed: Internal Server Error</p>")
+✓ refused (RESULT_AS_VALUE): the result returned by a closure a component calls
+✓ refused (RESULT_AS_VALUE): the result provided
+✓ refused (RESULT_AS_VALUE): the result written to a source from a handler
+✓ refused (RESULT_AS_VALUE): the result held in a record
+✓ refused (RESULT_AS_VALUE): the result passed to a JS fn
+✓ refused (UNHANDLED_FAILURE): a read of data with no errored region (R-f-5, as before)
+✓ refused (RESULT_AS_VALUE): the result exported, read by another module
+✓ refused (RESULT_AS_VALUE): a fn exported that gives the result
+✓ unchecked, the read throws where it is read (what a refused program would do under no boundary)
+
+17 passed, 0 failed

@@ -7,7 +7,7 @@ Rules: ST-3, C-2, E-6, EF-3.
 ```rx
 export default component App() {
   source id := 1
-  selected = draft(pre selected -> {}) { d[str(pre id -> 0)] := false; d[str(id)] := true }
+  selected: Record<string, boolean> = draft(pre selected -> {}) { d[str(pre id -> 0)] := false; d[str(id)] := true }
   effect (selected["1"]) { log("one", $0) }
   effect (selected["2"]) { log("two", $0) }
 
@@ -42,3 +42,15 @@ export default component App() {
 ```
 
 A draft block writes only its draft.
+
+The annotation on the equation supplies the type for its own `pre`.
+The empty seed is valid, and each new entry must be a boolean.
+
+```rx
+-- types: TS2345
+export default component App() {
+  source id := 1
+  selected: Record<string, boolean> = draft(pre selected -> {}) { d[str(id)] := "yes" }
+  <p>{selected["1"] ? "1" : "-"}</p>
+}
+```

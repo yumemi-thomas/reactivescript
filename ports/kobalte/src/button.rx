@@ -1,0 +1,27 @@
+// Port of Kobalte ButtonRoot and isButton. See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import type { BoxProps } from "./elements"
+
+export type ButtonProps = BoxProps & {
+  disabled?: boolean
+  type?: string
+  name?: string
+  value?: string | number
+  href?: string
+  form?: string
+  target?: string
+}
+
+export component Button(props: ButtonProps) {
+  { as: tag = "button", disabled, type = "button", ...rest } = props
+  input = tag === "input"
+  button = tag === "button" || (input && ["button", "color", "file", "image", "reset", "submit"].includes(type))
+  link = tag === "a" && props.href !== undefined && props.href !== null
+  <Dynamic component={tag} type={button || input ? type : undefined}
+    role={!button && !link ? "button" : undefined}
+    tabindex={!button && !link && !disabled ? 0 : undefined}
+    disabled={button || input ? disabled : undefined}
+    aria-disabled={!button && !input && disabled ? "true" : undefined}
+    data-disabled={disabled ? "" : undefined}
+    {...rest} />
+}

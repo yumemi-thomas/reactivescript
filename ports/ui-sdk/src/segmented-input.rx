@@ -1,0 +1,94 @@
+// Adapted from packages/solid/src/{date-input,time-input,segmented-input}.tsx.
+import type { Native } from "./part.rx"
+import { dateInput, timeInput, makeDateInputController, makeTimeInputController } from "./core.js"
+import { Owner, Slot, childrenView, formattedProps } from "./host.js"
+import { FieldScope } from "./field-host.js"
+import { startingText } from "./text-host.js"
+import type { DateInputProps, TimeInputProps, SegmentProps } from "./parts.js"
+import { nearestField } from "./field.rx"
+import { WithInput } from "./with-input.rx"
+import { usePrimitive, usePart, Inline, TextInput } from "./part.rx"
+
+context dateRoot: Owner
+context timeRoot: Owner
+
+export fn createDateInputController() {
+  controller = makeDateInputController()
+  controller
+}
+
+export fn createTimeInputController() {
+  controller = makeTimeInputController()
+  controller
+}
+
+export component DateInput(props: Native<DateInputProps>) {
+  {
+    value, defaultValue, onValueChange, granularity, hourCycle, min, max, unavailable,
+    locale, disabled, readOnly, required, name, form, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  owner = usePrimitive(dateInput, {
+    value, defaultValue, onValueChange, granularity, hourCycle, min, max, unavailable,
+    locale, disabled: disabled || field?.disabled, readOnly, required,
+    name: name ?? field?.name, form, controller, debug
+  })
+  item = usePart(owner, "root", {}, rest)
+  provide dateRoot = owner
+  <Segments owner={owner} slot={item} field={field} content={props.children} />
+}
+
+export component TimeInput(props: Native<TimeInputProps>) {
+  {
+    value, defaultValue, onValueChange, granularity, hourCycle, min, max, locale,
+    disabled, readOnly, required, name, form, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  owner = usePrimitive(timeInput, {
+    value, defaultValue, onValueChange, granularity, hourCycle, min, max, locale,
+    disabled: disabled || field?.disabled, readOnly, required,
+    name: name ?? field?.name, form, controller, debug
+  })
+  item = usePart(owner, "root", {}, rest)
+  provide timeRoot = owner
+  <Segments owner={owner} slot={item} field={field} content={props.children} />
+}
+
+component Segments(props: { owner: Owner; slot: Slot; field: FieldScope | null; content?: unknown }) {
+  hidden = usePart(props.owner, "hidden-input", {}, {})
+  content = props.content
+  <WithInput slot={props.slot} field={props.field}>
+    {if content == undefined {
+      segments key key = props.slot.state.segments
+      {for item in segments {
+        <Segment owner={props.owner} user={{ segment: item }} />
+      }}
+    } else {
+      {childrenView(content, props.slot.state)}
+    }}
+    <TextInput slot={hidden} />
+  </WithInput>
+}
+
+export component DateInputSegment(props: Native<SegmentProps>) {
+  <Segment owner={use dateRoot} user={props} />
+}
+
+export component TimeInputSegment(props: Native<SegmentProps>) {
+  <Segment owner={use timeRoot} user={props} />
+}
+
+component Segment(props: { owner: Owner; user: SegmentProps }) {
+  { segment, ...rest } = props.user
+  named = { segment, id: segment.key }
+  source editable := peek segment.editable
+  {if editable {
+    item = usePart(props.owner, "segment", named, rest)
+    text = startingText(peek item, false)
+    <TextInput slot={text} />
+  } else {
+    user = formattedProps(rest)
+    item = usePart(props.owner, "segment", named, user)
+    <Inline slot={item} children={childrenView(user.children, item.state)} />
+  }}
+}

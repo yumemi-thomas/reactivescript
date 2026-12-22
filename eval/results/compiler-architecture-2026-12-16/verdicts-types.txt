@@ -1,0 +1,12 @@
+11896 programs
+  193 accepted → refused CONTRACT_WORD_UNREAD | e.g. native parameter: { a: { b: _ } } of key <T>(x: T) => T
+  171 accepted → does not load | e.g. row parameter: _ of draft (x: string) => void
+   16 same verdict (refused), diags | e.g. native parameter: { a: { b: _ } } of keyed tracked <T>(x: T) => T
+   11 does not load → accepted | e.g. row parameter: { m(x: _): void } of keyed (x: string) => void
+   11 accepted → refused CONTRACT_WORD_UNREAD,KEYED_WITHOUT_KEY | e.g. native parameter: { a: _ } | undefined of keyed <T>(x: T) => T
+    9 same verdict (does),  | e.g. row prop: the name in { a: number; // key (x) => y, it's b: string }
+    8 accepted → refused KEYED_WITHOUT_KEY | e.g. native parameter: { a: _ } of keyed <T>(x: T) => T
+    8 refused CONTRACT_WORD_UNREAD → refused KEYED_WITHOUT_KEY | e.g. native parameter: { "a: b": _ } of keyed (x: string) => void
+    8 refused KEYED_WITHOUT_KEY → refused CONTRACT_WORD_UNREAD | e.g. native parameter: { m(x: _): void } of keyed (x: string) => void
+    6 refused CONTRACT_WORD_UNREAD → accepted | e.g. native parameter: { "a: b": _ } of key (x: string) => void
+    1 accepted → refused KEYED_WITHOUT_KEY,KEY_MISSES_INPUT | e.g. native parameter: _ of keyed <T>(x: T) => T

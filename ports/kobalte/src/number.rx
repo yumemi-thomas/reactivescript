@@ -1,0 +1,35 @@
+// Based on @kobalte/utils snapValueToStep and NumberField's decimal math.
+// Portions based on React Spectrum. Apache-2.0, Copyright 2020 Adobe. See NOTICE.
+import { decimalScale, floor, round, isNaNValue, isNumber, numeric } from "./intl.js"
+
+type Parser = import("@internationalized/number").NumberParser
+export fn parseValue(value: string | number | undefined, format: boolean, parser: Parser): number =>
+  value === "" || value === undefined ? numeric(undefined) :
+  format && !isNumber(value) ? parser.parse(value) : numeric(value)
+
+export fn display(value: number, format: boolean, formatter: Intl.NumberFormat) =>
+  isNaNValue(value) ? "" : format ? formatter.format(value) : str(value)
+
+fn abs(value: number): number => value < 0 ? -value : value
+fn greater(a: number, b: number): number => a > b ? a : b
+fn precise(value: number, scale: number) => scale > 1 ? round(value * scale) / scale : value
+fn add(a: number, b: number, scale: number) => (round(a * scale) + round(b * scale)) / scale
+fn nearest(value: number, remainder: number, step: number) => abs(remainder) * 2 >= step ?
+  value + (remainder < 0 ? -1 : 1) * (step - abs(remainder)) : value - remainder
+fn limit(value: number, min: number | undefined, max: number | undefined, step: number, scale: number) =>
+  min !== undefined && value < min ? min :
+  max !== undefined && value > max ? (min ?? 0) + floor(precise((max - (min ?? 0)) / step, scale)) * step : value
+fn snap(value: number, min: number | undefined, max: number | undefined, step: number, scale: number) =>
+  precise(limit(precise(nearest(value, (value - (min ?? 0)) % step, step), scale), min, max, step, scale), scale)
+
+// First snap an off-grid value if the nearest step is in the requested
+// direction. Otherwise add the step in decimal units before snapping.
+fn adjust(value: number, offset: number, min: number | undefined, max: number | undefined,
+          step: number, scale: number, initial: number) =>
+  (offset > 0 ? initial > value : initial < value) ? initial :
+    snap(add(value, offset, greater(scale, decimalScale(value))), min, max, step, scale)
+fn stepFrom(value: number, offset: number, min: number | undefined, max: number | undefined,
+            step: number, scale: number) =>
+  adjust(value, offset, min, max, step, scale, snap(value, min, max, step, scale))
+export fn vary(raw: number, offset: number, min: number | undefined, max: number | undefined) =>
+  stepFrom(isNaNValue(raw) ? 0 : raw, offset, min, max, abs(offset), decimalScale(abs(offset)))

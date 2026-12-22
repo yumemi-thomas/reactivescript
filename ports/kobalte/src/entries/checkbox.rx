@@ -1,0 +1,24 @@
+export {
+  Checkbox as Root,
+  CheckboxInput as Input,
+  CheckboxControl as Control,
+  CheckboxLabel as Label,
+  CheckboxIndicator as Indicator,
+  CheckboxDescription as Description,
+  CheckboxErrorMessage as ErrorMessage,
+  Checkbox,
+  checkbox
+} from "../checks"
+export type {
+  CheckInputProps,
+  CheckState,
+  CheckboxProps as CheckboxRootProps,
+  CheckboxProps,
+  CheckInputProps as CheckboxInputProps
+} from "../checks"
+export type {
+  BoxProps as CheckboxControlProps,
+  BoxProps as CheckboxLabelProps,
+  BoxProps as CheckboxDescriptionProps
+} from "../elements"
+export type { ForceProps as CheckboxIndicatorProps, ForceProps as CheckboxErrorMessageProps } from "../form-control"

@@ -1,0 +1,133 @@
+155 fields {'SymKind': 2, 'Fails': 1, 'Sym': 1, 'Ctx': 2, 'Checker': 317}
+methods on Checker by how many of its parts they reach: [(0, 5), (1, 33), (2, 74), (3, 19), (4, 19), (5, 6), (6, 21), (7, 6), (8, 2), (9, 5), (10, 9), (11, 2), (12, 4), (13, 5), (14, 20), (15, 10), (16, 9), (17, 8), (18, 3), (19, 5), (20, 3), (21, 2), (22, 15), (24, 8), (25, 3), (26, 2), (27, 2), (28, 1), (29, 1), (30, 1), (36, 1), (42, 1), (48, 1), (50, 1), (53, 1), (64, 1), (73, 1), (78, 3), (111, 3), (155, 1)]
+check::new   lines 161 calls 0
+stands::field_of   lines 8 calls 0
+stmts::simple_read   lines 12 calls 0
+types::adapted_method   lines 17 calls 0
+types::array_value   lines 25 calls 0
+answers::add_drop mut prop_drops lines 6 calls 4
+answers::open_param  stands lines 4 calls 3
+answers::own_env  nodes lines 2 calls 17
+answers::plain  stands lines 23 calls 6
+answers::promise_handled mut handled_promises lines 12 calls 7
+answers::reach_first  reach_seen lines 4 calls 1
+calls::provider_of  regions lines 17 calls 2
+calls::ty_nullable  type_aliases lines 13 calls 4
+check::env mut envs lines 4 calls 36
+check::lookup  envs lines 10 calls 268
+check::new_sym mut syms lines 5 calls 16
+check::reg  envs lines 4 calls 37
+confine::returned_arrows mut returned_calls lines 11 calls 4
+confine::taint_root  syms lines 7 calls 3
+editor::capture_sites mut sites lines 4 calls 0
+names::made_once  syms lines 5 calls 1
+names::name_origin  syms lines 8 calls 2
+names::named_ty  type_aliases lines 10 calls 7
+names::ty_key_of  type_aliases lines 12 calls 1
+runs::record_root  envs lines 13 calls 5
+stands::parameter  stands lines 7 calls 3
+stores::keep_mark mut syms lines 8 calls 2
+stores::kept_value  keeps lines 14 calls 2
+stores::limit  regions lines 8 calls 2
+stores::parameter_origin  syms lines 9 calls 3
+stores::prop_mark mut syms lines 9 calls 2
+stores::prov_anchor  regions lines 21 calls 2
+stores::retain mut retains lines 5 calls 3
+stores::src_of  syms lines 11 calls 2
+stores::src_sym mut syms lines 18 calls 1
+stores::unmarked  syms lines 3 calls 5
+template::unplaced_fn  syms lines 6 calls 2
+waits::inside  regions lines 9 calls 4
+answers::add_drops mut prop_drops,unhandled lines 12 calls 3
+answers::key_of  envs,syms lines 14 calls 4
+answers::sure_keys  envs,syms lines 18 calls 4
+answers::walked  entered,fuel lines 11 calls 2
+answers::written_results  envs,syms lines 21 calls 3
+blocks::server_io mut envs,syms lines 42 calls 1
+callbacks::marked_args  envs,syms lines 30 calls 2
+calls::context_caller  fn_regions,regions lines 9 calls 4
+calls::context_input  fn_regions,regions lines 11 calls 2
+calls::record_effect mut line,needed lines 9 calls 2
+check::drafted_value  envs,syms lines 11 calls 1
+check::read mut model,syms lines 4 calls 3
+check::set_value mut envs,syms lines 6 calls 14
+confine::call_keeps mut envs,syms lines 46 calls 1
+confine::decl_prim  envs,syms lines 4 calls 3
+confine::decl_ty  envs,syms lines 37 calls 11
+confine::exact_item  envs,syms lines 29 calls 4
+confine::flow_names  envs,syms lines 7 calls 3
+confine::held_under  envs,syms lines 17 calls 1
+confine::id_place  envs,syms lines 29 calls 2
+confine::part_drafts_of  envs,syms lines 11 calls 2
+confine::reactive_place  envs,syms lines 35 calls 17
+confine::row_place  envs,syms lines 42 calls 17
+confine::sink mut line,sinks lines 3 calls 6
+confine::spread_start  envs,syms lines 11 calls 2
+confine::store_of_drafts  envs,syms lines 14 calls 1
+editor::note_site mut envs,sites lines 12 calls 6
+effects::osw_visit  envs,syms lines 15 calls 2
+effects::replaced_eq  envs,syms lines 9 calls 2
+expr::reach  envs,syms lines 40 calls 2
+failures::catches  envs,syms lines 6 calls 5
+failures::class_of  envs,syms lines 22 calls 3
+imports::lookup_foreign  envs,syms lines 5 calls 1
+names::answered_fn  envs,syms lines 9 calls 2
+names::origin_text  envs,syms lines 12 calls 4
+peeks::keep mut kept_peeks,line lines 8 calls 10
+rows::client_call  envs,syms lines 9 calls 1
+runs::callee_action  envs,syms lines 5 calls 13
+runs::from_state  envs,syms lines 10 calls 4
+runs::given_writes  envs,syms lines 12 calls 3
+runs::lost_run  envs,syms lines 7 calls 1
+runs::names_key  regions,syms lines 8 calls 1
+runs::plain_reads  envs,syms lines 24 calls 3
+snapshots::called_closures  envs,syms lines 18 calls 3
+snapshots::called_reads  envs,syms lines 38 calls 2
+snapshots::closures_of  envs,syms lines 16 calls 2
+snapshots::held_closures  envs,syms lines 28 calls 1
+snapshots::static_part  envs,syms lines 36 calls 7
+stands::frame_at  envs,syms lines 10 calls 7
+stands::native  envs,syms lines 5 calls 2
+stands::told_ty  envs,syms lines 21 calls 6
+stmts::pure_question  envs,syms lines 17 calls 1
+stores::callee_named  envs,syms lines 38 calls 3
+stores::kept_at  keeps,syms lines 22 calls 3
+stores::named_captures  envs,syms lines 14 calls 2
+stores::relay_alias  envs,syms lines 12 calls 2
+stores::relay_parameter  envs,syms lines 7 calls 2
+template::carried_tree  envs,syms lines 88 calls 2
+template::props_of  envs,syms lines 10 calls 2
+template::reads_children  envs,syms lines 12 calls 1
+template::render_inputs  envs,syms lines 60 calls 3
+tree::exported_keeps  keeps,syms lines 5 calls 2
+tree::exported_relays  relays,syms lines 12 calls 2
+types::definite_keys  envs,syms lines 27 calls 5
+types::draft_chain  envs,syms lines 9 calls 6
+types::draft_place  envs,syms lines 6 calls 2
+types::exact_items  envs,syms lines 25 calls 6
+types::void_method  envs,syms lines 7 calls 2
+waits::asks_about  envs,syms lines 5 calls 1
+waits::awaits  envs,syms lines 27 calls 2
+waits::depends  envs,syms lines 5 calls 5
+waits::depends_in  envs,syms lines 28 calls 4
+waits::on_keys  envs,syms lines 25 calls 1
+waits::reads_key  envs,syms lines 27 calls 2
+answers::called  envs,nodes,syms lines 8 calls 3
+answers::collect  drop_collect,line,stands lines 5 calls 2
+blocks::outlet_components mut envs,outlet_regions,syms lines 28 calls 1
+callbacks::read_leaves  envs,regions,syms lines 56 calls 7
+calls::nullable_callee  envs,syms,type_aliases lines 21 calls 7
+calls::props_given  comp_syms,syms,type_aliases lines 14 calls 1
+check::bind mut envs,model,syms lines 7 calls 15
+check::build_model  model,regions,syms lines 15 calls 0
+check::region mut model,regions,seq lines 10 calls 22
+confine::borrow_arguments mut borrowed_args,envs,syms lines 31 calls 1
+confine::borrows  operations,regions,syms lines 43 calls 4
+mutations::frame_site mut frame_mut,frame_sites,frames lines 11 calls 1
+runs::record_via  envs,syms,updated lines 9 calls 4
+stands::exported_accepts  called_params,stands,unhandled lines 17 calls 3
+stands::record_of  envs,nodes,syms lines 21 calls 7
+stmts::check_guess_work mut advice,envs,opts lines 19 calls 1
+stores::relay_facts  envs,relays,syms lines 14 calls 2
+template::carried_names  envs,reached,syms lines 88 calls 5
+template::prop_field  envs,regions,syms lines 11 calls 7

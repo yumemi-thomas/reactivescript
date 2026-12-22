@@ -1,0 +1,12 @@
+//@ for @kobalte/core ^2.1.0
+// Kobalte's TextField in rows, as `rx-declare --run --dom @kobalte/core/text-field` drafts it, kept to the root and its dotted parts. Reviewed by
+// hand: the root's onChange is called later (`handler`), and the root provides the parts' contexts (each part throws outside it).
+export context formControl
+export context textField
+// controls(value by onChange default defaultValue): Kobalte's documented controlled/uncontrolled pair (MO-11t), added 2026-12-14
+export component TextField(props: { value?: string | undefined; defaultValue?: string | undefined; onChange?: handler (...args: any[]) => any; id?: string | undefined; name?: string | undefined; validationState?: any; required?: boolean | undefined; disabled?: boolean | undefined; readOnly?: boolean | undefined; ref?: any; as?: any }) provides(formControl) provides(textField) controls(value by onChange default defaultValue)
+export component TextField.Description(props: { id?: string | undefined; as?: any }) uses(formControl)
+export component TextField.ErrorMessage(props: { forceMount?: boolean | undefined; id?: string | undefined; as?: any }) uses(formControl)
+export component TextField.Input(props: { id?: string | undefined; ref?: any; onInput?: any; as?: any }) uses(formControl) uses(textField)
+export component TextField.Label(props: { id?: string | undefined; ref?: any; as?: any }) uses(formControl)
+export component TextField.TextArea(props: { autoResize?: boolean | undefined; submitOnEnter?: boolean | undefined; ref?: any; onKeyPress?: any; id?: string | undefined; onInput?: any; as?: any }) uses(textField) uses(formControl)

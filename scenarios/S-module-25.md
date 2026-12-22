@@ -8,11 +8,24 @@ Rules: MO-10i, W-1, MO-10g, 07 §5.
 -- module: ./store.d.rx
 // as Solid 2's createStore is declared: its setter takes a callback whose parameter is the store's draft
 export pure fn createStore<T>(init: T): [T, (update: (draft state: T) => T | void) => void]
+export pure fn readonlyStore(init: unknown): readonly [unknown, (update: <T>(draft state: T) => T | void) => void]
+// the same result spelled other valid TypeScript ways (2026-12-13): a named tuple, grouping parentheses, a union, a quoted '>'
+export pure fn namedStore(init: unknown): [state: unknown, set?: (update: <T>(draft s: T) => void) => void]
+export pure fn groupedStore(init: unknown): ([unknown, ((update: (<T>(draft s: T) => void)) => void)])
+export pure fn unionStore(init: unknown): readonly [unknown, (update: (<T>(draft state: T) => T | void) | unknown) => void]
+export pure fn quotedStore(init: unknown): [unknown, (update: <T>(draft state: T, op?: '>') => T | void) => void]
 export fn each(xs: string[], f: (x: { label: string }) => void): void
 export fn later(f: handler () => void): void
 // a helper that changes the list it is given in place (2026-11-22): its parameter is a draft's
 export fn moveItem(draft list: any[], from: number, to: number): void
 export fn show(list: any[]): void
+```
+
+```rx
+-- module: ./moves.rx
+import { moveItem } from "./store.js"
+export tools = { move: moveItem }
+export defaults = ["first", "second"]
 ```
 
 A library may hand a callback a value to change in place: Solid 2's store
@@ -137,6 +150,56 @@ export default component App() {
 
 `createSignal` is not imported here: a hook's pair is Solid's habit, and
 state is `source n := 0`.
+
+A readonly tuple still lends the updater a draft for one call only.
+
+```rx
+-- reject: DRAFT_ESCAPES
+import { readonlyStore, later } from "./store.js"
+export default component App() {
+  [state, change] = readonlyStore({ done: 0 })
+  <button onClick={() => { change(d => { later(() => { d.done := 1 }) }) }}>add</button>
+}
+```
+
+So does the same result as a named tuple, in grouping parentheses, with an
+updater that is a union, or with a `'>'` literal among its parameters.
+
+```rx
+-- reject: DRAFT_ESCAPES
+import { namedStore, later } from "./store.js"
+export default component App() {
+  [state, change] = namedStore({ done: 0 })
+  <button onClick={() => { change(d => { later(() => { d.done := 1 }) }) }}>add</button>
+}
+```
+
+```rx
+-- reject: DRAFT_ESCAPES
+import { groupedStore, later } from "./store.js"
+export default component App() {
+  [state, change] = groupedStore({ done: 0 })
+  <button onClick={() => { change(d => { later(() => { d.done := 1 }) }) }}>add</button>
+}
+```
+
+```rx
+-- reject: DRAFT_ESCAPES
+import { unionStore, later } from "./store.js"
+export default component App() {
+  [state, change] = unionStore({ done: 0 })
+  <button onClick={() => { change(d => { later(() => { d.done := 1 }) }) }}>add</button>
+}
+```
+
+```rx
+-- reject: DRAFT_ESCAPES
+import { quotedStore, later } from "./store.js"
+export default component App() {
+  [state, change] = quotedStore({ done: 0 })
+  <button onClick={() => { change(d => { later(() => { d.done := 1 }) }) }}>add</button>
+}
+```
 
 ```rx
 -- reject: DRAFT_ESCAPES
@@ -464,3 +527,51 @@ export default component App() {
 ```
 
 What the code made itself is its own to change.
+
+## Rejected variants, and accepted: indirect mutations
+
+The type of a mutating helper carries its draft positions through a
+record, an alias and an RX import. Passing a fresh copy remains valid.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+import { tools } from "./moves.rx"
+export default component App() {
+  source rows := ["a", "b"]
+  <button onClick={() => { let move = tools.move; move(rows, 0, 1) }}>move</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+import { defaults } from "./moves.rx"
+export default component App() {
+  <button onClick={() => { defaults.reverse() }}>move</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+import { createStore } from "./store.js"
+export default component App() {
+  [todos, setTodos] = createStore({ items: ["a", "b"] })
+  <button onClick={() => { let items = todos.items; items.push("c") }}>add</button>
+}
+```
+
+```rx
+-- reject: DRAFT_ESCAPES
+import { createStore, moveItem } from "./store.js"
+export default component App() {
+  [todos, setTodos] = createStore({ items: ["a", "b"] })
+  <button onClick={() => { let move = moveItem; setTodos((d) => { move(d.items, 0, 1) }) }}>move</button>
+}
+```
+
+```rx
+-- accept
+import { tools, defaults } from "./moves.rx"
+export default component App() {
+  <button onClick={() => { let copy = [...defaults]; tools.move(copy, 0, 1) }}>move</button>
+}
+```

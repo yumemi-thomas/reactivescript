@@ -1,0 +1,6 @@
+fn chain 200, one module                 crate 12 ms ["ANALYSIS_TOO_DEEP"]  ref 31 ms ["ANALYSIS_TOO_DEEP"]
+fn chain 200, two modules of 100         crate 435 ms ["EFFECT_WRITES_OWN_SOURCE"]  ref 391 ms ["EFFECT_WRITES_OWN_SOURCE"]
+fn chain 200, two halves in one module   crate 12 ms ["ANALYSIS_TOO_DEEP"]  ref 10 ms ["ANALYSIS_TOO_DEEP"]
+records 200, one fn                      crate 748 ms ["ANALYSIS_TOO_DEEP"]  ref 2478 ms ["ANALYSIS_TOO_DEEP"]
+records 200, two fns                     crate 715 ms ["ANALYSIS_TOO_DEEP"]  ref 2362 ms ["ANALYSIS_TOO_DEEP"]
+records 200, two modules                 crate 530 ms []  ref 1783 ms []

@@ -1,0 +1,11 @@
+import type { FieldsConfig, FormField, FormReturn } from "./contracts/form/index.js";
+type ErrorValue = string | null;
+type Field = { api: FormField<any>; raw: () => ErrorValue; dirty: () => boolean; restore: (value: unknown) => void };
+export function formData(entries: unknown[][]): FormData;
+export function has(object: object, key: string): boolean;
+export function fieldsOf(fields: FieldsConfig, timing: string, submitted: () => boolean, create: Function): Record<string, Field>;
+export function validation(validators: unknown[], initial: unknown, value: Function, firstError: Function, status: Function): { error(): ErrorValue; pending(): boolean };
+export function formRules<T>(values: () => T): { valid(): boolean; add(fn: (data: T) => ErrorValue): () => ErrorValue };
+export function inputs(fields: object): FormReturn<FieldsConfig>["bind"];
+export function submitRef(submit: () => Promise<void>): FormReturn<FieldsConfig>["ref"];
+export function resetListener(element: HTMLElement, callback: VoidFunction): VoidFunction | undefined;

@@ -1,0 +1,42 @@
+//@ for @tanstack/query-core 5.107.1
+// What @tanstack/query-core's runtime exports do. Classes are constructed
+// anywhere; their methods are io unless they only answer a value. Managers
+// are shared module state: setting focus, online state or a timeout provider
+// writes it, so those methods are io. Pure helpers compute from arguments.
+export type QueryKey = import("@tanstack/query-core").QueryKey
+export const CancelledError: typeof import("@tanstack/query-core").CancelledError
+export const QueryCache: typeof import("@tanstack/query-core").QueryCache
+export const MutationCache: typeof import("@tanstack/query-core").MutationCache
+export const QueryClient: typeof import("@tanstack/query-core").QueryClient
+export const QueryObserver: typeof import("@tanstack/query-core").QueryObserver
+export const InfiniteQueryObserver: typeof import("@tanstack/query-core").InfiniteQueryObserver
+export const QueriesObserver: typeof import("@tanstack/query-core").QueriesObserver
+export const MutationObserver: typeof import("@tanstack/query-core").MutationObserver
+export const Query: typeof import("@tanstack/query-core").Query
+export const Mutation: typeof import("@tanstack/query-core").Mutation
+export const dataTagSymbol: typeof import("@tanstack/query-core").dataTagSymbol
+export const dataTagErrorSymbol: typeof import("@tanstack/query-core").dataTagErrorSymbol
+export const unsetMarker: typeof import("@tanstack/query-core").unsetMarker
+export const skipToken: typeof import("@tanstack/query-core").skipToken
+export const isServer: boolean
+export const focusManager: import("@tanstack/query-core").FocusManager
+export const onlineManager: import("@tanstack/query-core").OnlineManager
+export const timeoutManager: import("@tanstack/query-core").TimeoutManager
+export const environmentManager: typeof import("@tanstack/query-core").environmentManager
+export const notifyManager: typeof import("@tanstack/query-core").notifyManager
+export fn defaultScheduler(callback: handler () => void): void
+export pure fn defaultShouldDehydrateQuery(query: import("@tanstack/query-core").Query): boolean
+export pure fn defaultShouldDehydrateMutation(mutation: import("@tanstack/query-core").Mutation): boolean
+export pure fn dehydrate(client: import("@tanstack/query-core").QueryClient, options?: import("@tanstack/query-core").DehydrateOptions): import("@tanstack/query-core").DehydratedState
+export pure fn dehydrateQuery(...): import("@tanstack/query-core").DehydratedQuery
+export fn hydrate(client: import("@tanstack/query-core").QueryClient, dehydratedState: unknown, options?: import("@tanstack/query-core").HydrateOptions): void
+export pure fn experimental_streamedQuery(...): (context: any) => Promise<any>
+export pure fn hashKey(queryKey: readonly unknown[]): string
+export pure fn isCancelledError(value: any): boolean
+export pure fn keepPreviousData<T>(previousData: T | undefined): T | undefined
+export pure fn matchQuery(filters: import("@tanstack/query-core").QueryFilters, query: import("@tanstack/query-core").Query): boolean
+export pure fn matchMutation(filters: import("@tanstack/query-core").MutationFilters, mutation: import("@tanstack/query-core").Mutation): boolean
+export pure fn noop(): void
+export pure fn partialMatchKey(a: readonly unknown[], b: readonly unknown[]): boolean
+export pure fn replaceEqualDeep<T>(a: unknown, b: T): T
+export pure fn shouldThrowError(throwOnError: any, params: any[]): boolean

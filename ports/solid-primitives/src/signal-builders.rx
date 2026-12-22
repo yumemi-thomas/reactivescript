@@ -1,0 +1,187 @@
+import { array } from "./utils/immutable-platform.js"
+// Signal-building equations use the native immutable port for the actual
+// collection operations, including path copying and sort order.
+import type { AnyClass, MaybeAccessor } from "./utils"
+import { access } from "./utils"
+import type { MappingFn, Predicate, Value, Change as Modify } from "./utils/immutable"
+import { add as sum, substract as difference, multiply as product, divide as quotient, power as exponent, clamp as bound, push as append, drop as dropLeft, dropRight as trimRight, filter as select, filterOut as reject, sort as order, map as transform, slice as section, splice as replace, remove as without, removeItems as exclude, concat as concatenate, flatten as flat, filterInstance as instances, filterOutInstance as excludeInstances, omit as except, pick as choose, get as nested, merge as combined, update as changed } from "./utils/immutable"
+import { parseFloat, parseInt, ceil as up, round as nearest, floor as down } from "./builder-platform.js"
+
+type Input<T> = MaybeAccessor<T>
+type List<T> = Input<T[]>
+type Inputs<T> = Input<T>[]
+type KeyPath = [PropertyKey, ...PropertyKey[]]
+type Paths<P> = { [K in keyof P]: Input<P[K]> }
+type Setter = import("solid-js").Setter<boolean>
+fn read<T>(value: Input<T>): T => access<any>(value)
+fn values<T>(items: Inputs<T>): T[] => items.map(read)
+fn unwrap<T extends unknown[]>(items: Paths<T>): T => access<any>(items.map(read))
+
+export fn toggle(setter: Setter): VoidFunction => () => setter(previous => !previous)
+export fn string(input: any) {
+  result = access(input) + ""
+  result
+}
+export fn float(input: Input<string>) {
+  result = parseFloat(read(input))
+  result
+}
+export fn int(input: Input<string>, radix?: number) {
+  result = parseInt(read(input), radix)
+  result
+}
+export fn join<T>(items: List<T>, separator?: Input<string>) {
+  result = read(items).join(read(separator))
+  result
+}
+export fn lowercase(input: () => string) {
+  result = input().toLowerCase()
+  result
+}
+export fn uppercase(input: () => string) {
+  result = input().toUpperCase()
+  result
+}
+export fn capitalize(input: () => string) {
+  text = input()
+  result = text ? text[0].toUpperCase() + text.substring(1).toLowerCase() : text
+  result
+}
+export fn substring(input: Input<string>, start: Input<number>, end?: Input<number>) {
+  result = read(input).substring(read(start), read(end))
+  result
+}
+export fn template(strings: readonly string[], ...args: Inputs<any>) {
+  result = strings.reduce((text, part, i) => text + part + (i < args.length ? read(args[i]) : ""), "")
+  result
+}
+export fn add<T extends number | string>(...items: Inputs<T>) {
+  result = sum(...values(items))
+  result
+}
+export fn substract(first: Input<number>, ...items: Inputs<number>) {
+  result = difference(read(first), ...values(items))
+  result
+}
+export fn multiply(first: Input<number>, ...items: Inputs<number>) {
+  result = product(read(first), ...values(items))
+  result
+}
+export fn divide(first: Input<number>, ...items: Inputs<number>) {
+  result = quotient(read(first), ...values(items))
+  result
+}
+export fn power(first: Input<number>, ...items: Inputs<number>) {
+  result = exponent(read(first), ...values(items))
+  result
+}
+export fn round(input: Input<number>) {
+  result = nearest(read(input))
+  result
+}
+export fn ceil(input: Input<number>) {
+  result = up(read(input))
+  result
+}
+export fn floor(input: Input<number>) {
+  result = down(read(input))
+  result
+}
+export fn clamp(input: Input<number>, minimum: Input<number>, maximum: Input<number>) {
+  result = bound(read(input), read(minimum), read(maximum))
+  result
+}
+
+export fn push<T>(items: List<T>, ...more: Inputs<T>) {
+  result = append(read(items), ...values(more))
+  result
+}
+export fn drop<T>(items: List<T>, n?: number) {
+  result = dropLeft(read(items), n)
+  result
+}
+export fn dropRight<T>(items: List<T>, n?: number) {
+  result = trimRight(read(items), n)
+  result
+}
+export fn filter<T>(items: List<T>, predicate: Predicate<T>) {
+  result = select(read(items), predicate)
+  result
+}
+export fn filterOut<T>(items: List<T>, item: Input<T>) {
+  result = reject(read(items), read(item))
+  result
+}
+export fn sort<T>(items: List<T>, compare?: (a: T, b: T) => number) {
+  result = order(read(items), compare)
+  result
+}
+export fn map<T, U>(items: List<T>, callback: MappingFn<T, U>) {
+  result = transform(read(items), callback)
+  result
+}
+export fn slice<T>(items: List<T>, start?: number, end?: number) {
+  result = section(read(items), start, end)
+  result
+}
+export fn splice<T>(items: List<T>, start: Input<number>, count?: Input<number>, ...more: Inputs<T>) {
+  result = replace(read(items), read(start), read(count), ...values(more))
+  result
+}
+export fn remove<T>(items: List<T>, item: Input<T>) {
+  result = without(read(items), read(item))
+  result
+}
+export fn removeItems<T>(items: List<T>, ...removed: Inputs<T>) {
+  result = exclude(read(items), ...values(removed))
+  result
+}
+export fn concat<T extends any[]>(...items: Paths<T>) {
+  result = concatenate(...unwrap<T>(items))
+  result
+}
+export fn flatten<T extends any[]>(items: Input<T>) {
+  result = flat(read(items))
+  result
+}
+export fn filterInstance<T, C extends AnyClass[]>(items: List<T>, ...classes: C) {
+  result = instances(read(items), ...classes)
+  result
+}
+export fn filterOutInstance<T, C extends AnyClass[]>(items: List<T>, ...classes: C) {
+  result = excludeInstances(read(items), ...classes)
+  result
+}
+
+export fn omit<O extends object, K extends keyof O>(object: Input<O>, ...keys: Inputs<K>) {
+  result = except(read(object), ...values(keys))
+  result
+}
+export fn pick<O extends object, K extends keyof O>(object: Input<O>, ...keys: Inputs<K>) {
+  result = choose(read(object), ...values(keys))
+  result
+}
+export fn get<O extends object, const P extends KeyPath>(object: Input<O>, ...keys: Paths<P>) {
+  result = nested(read(object), ...unwrap<P>(keys))
+  result
+}
+export fn merge<T extends [object, ...object[]]>(...objects: Paths<T>) {
+  result = combined(...unwrap<T>(objects))
+  result
+}
+// Keep the setter directly callable for contextual typing. Check the path separately.
+type ValidPath<O, P extends unknown[]> = [Value<O, P>] extends [never] ? never : unknown
+type PathSetter<O, P extends unknown[], V> = V | ((prev: Value<O, P>) => V)
+export type Update = typeof update
+export fn update<O extends object, K0 extends keyof O, V>(object: Input<O>, k0: Input<K0>, setter: V | ((prev: O[K0]) => V)): Modify<O, [K0], V>
+export fn update<O extends object, K0 extends keyof O, K1 extends keyof O[K0], V>(object: Input<O>, k0: Input<K0>, k1: Input<K1>, setter: V | ((prev: O[K0][K1]) => V)): Modify<O, [K0, K1], V>
+export fn update<O extends object, K0 extends keyof O, K1 extends keyof O[K0], K2 extends keyof O[K0][K1], V>(object: Input<O>, k0: Input<K0>, k1: Input<K1>, k2: Input<K2>, setter: V | ((prev: O[K0][K1][K2]) => V)): Modify<O, [K0, K1, K2], V>
+export fn update<O extends object, K0 extends keyof O, K1 extends keyof O[K0], K2 extends keyof O[K0][K1], K3 extends keyof O[K0][K1][K2], V>(object: Input<O>, k0: Input<K0>, k1: Input<K1>, k2: Input<K2>, k3: Input<K3>, setter: V | ((prev: O[K0][K1][K2][K3]) => V)): Modify<O, [K0, K1, K2, K3], V>
+export fn update<O extends object, K0 extends keyof O, K1 extends keyof O[K0], K2 extends keyof O[K0][K1], K3 extends keyof O[K0][K1][K2], K4 extends keyof O[K0][K1][K2][K3], V>(object: Input<O>, k0: Input<K0>, k1: Input<K1>, k2: Input<K2>, k3: Input<K3>, k4: Input<K4>, setter: V | ((prev: O[K0][K1][K2][K3][K4]) => V)): Modify<O, [K0, K1, K2, K3, K4], V>
+export fn update<O extends object, const P extends KeyPath, V>(object: Input<O>, keys: Paths<P> & ValidPath<O, P>, setter: PathSetter<O, P, V>): Modify<O, P, V>
+export fn update<O extends object, const P extends KeyPath, V>(object: Input<O>, ...args: [...Paths<P>, PathSetter<O, P, V>] & ValidPath<O, P>): Modify<O, P, V>
+export fn update(object: Input<any>, ...args: any[]) {
+  keys = array(args[0]) ? args[0] : args.slice(0, -1)
+  result = changed(read(object), unwrap<KeyPath>(access<any>(keys)), access<any>(args[args.length - 1]))
+  result
+}

@@ -1,0 +1,41 @@
+import { Meter, MeterLabel, MeterValueLabel, MeterFill, MeterTrack } from "@rx-ports/kobalte"
+import { Progress, ProgressLabel, ProgressValueLabel, ProgressFill, ProgressTrack } from "@rx-ports/kobalte"
+import { Link, Separator, Divider, Alert, Badge, Skeleton, Breadcrumbs, BreadcrumbsLink, BreadcrumbsSeparator } from "@rx-ports/kobalte"
+
+export component Ranges() {
+  source amount := 20
+  source pending := false
+  source hasLabel := true
+  <section id="links">
+    <Link id="external" href="https://kobalte.dev" disabled={pending} rel="noreferrer">Site</Link>
+    <Link id="pseudo" as="span" disabled={pending}>Inline</Link>
+    <Separator id="divider" />
+    <Separator id="divider2" as="div" orientation={pending ? "horizontal" : "vertical"} />
+  </section>
+  <Meter id="gauge" minValue={10} maxValue={50} value={amount}>
+    {if hasLabel { <MeterLabel>Temperature</MeterLabel> }}
+    <MeterValueLabel as="span" class="text" />
+    <MeterTrack><MeterFill style="height: 3px" class="fill" /></MeterTrack>
+  </Meter>
+  <Progress id="status" value={amount} minValue={10} maxValue={50} indeterminate={pending}
+      getValueLabel={range => range.value + " of " + range.max}>
+    <ProgressLabel id="status-label">Completion</ProgressLabel>
+    <ProgressTrack><ProgressFill class="fill" style={{ height: "4px" }} /></ProgressTrack>
+    <ProgressValueLabel class="text" />
+  </Progress>
+  <button id="increment" onClick={() => { amount := amount + 40 }}>More</button>
+  <button id="loading" onClick={() => { pending := !pending }}>Loading</button>
+  <button id="label" onClick={() => { hasLabel := !hasLabel }}>Label</button>
+  <section id="status-ui">
+    <Alert as="p">Important</Alert>
+    <Badge textValue="Online">12</Badge>
+    <Divider inset="context">or</Divider>
+    <Skeleton height={30} circle visible={pending} animate={pending} style={{ color: "red" }} />
+    <Breadcrumbs translations={{ breadcrumbs: "Navigation" }} separator=">">
+      <BreadcrumbsLink href="/home">Home</BreadcrumbsLink>
+      <BreadcrumbsSeparator />
+      <BreadcrumbsLink current href="/here">Current</BreadcrumbsLink>
+      <BreadcrumbsSeparator>custom</BreadcrumbsSeparator>
+    </Breadcrumbs>
+  </section>
+}

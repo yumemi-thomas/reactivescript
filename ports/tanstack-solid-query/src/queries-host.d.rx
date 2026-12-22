@@ -1,0 +1,4 @@
+//@ for solid-js 2.0.6
+// Creates one `useQuery` instance per row under the caller's owner; `combine`
+// runs while the combined result computes.
+export pure fn queryRows(ref queriesOptions: { queries: any[]; combine?: (result: any) => any }, ref queryClient: any, useQuery: (ref options: any, ref queryClient: any) => any): any instantiates

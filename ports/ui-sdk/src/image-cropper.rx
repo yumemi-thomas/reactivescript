@@ -1,0 +1,74 @@
+// Adapted from packages/solid/src/image-cropper.tsx.
+import type { Native, Renderable } from "./part.rx"
+import { imageCropper, makeImageCropperController } from "./core.js"
+import { Owner, childrenView, uniqueId } from "./host.js"
+import type {
+  ImageCropperProps, ImageCropperPartProps, ImageCropperImageProps, ImageCropperZoomProps,
+  ImageCropperRotateProps, ImageCropperHandleProps, ImageCropperFlipProps
+} from "./parts.js"
+import { usePrimitive, usePart, Block, ImageElement, TextInput, ButtonElement } from "./part.rx"
+
+context root: Owner
+
+export fn createImageCropperController() {
+  controller = makeImageCropperController()
+  controller
+}
+
+export component ImageCropper(props: Native<ImageCropperProps>) {
+  {
+    src, crop, defaultCrop, onCropChange, onCropCommit, mode, aspectRatio,
+    shape, minWidth, minHeight, maxZoom, disabled, controller, debug, ...rest
+  } = props
+  owner = usePrimitive(imageCropper, {
+    src, crop, defaultCrop, onCropChange, onCropCommit, mode, aspectRatio,
+    shape, minWidth, minHeight, maxZoom, disabled, controller, debug
+  })
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ImageCropperViewport(props: Native<ImageCropperPartProps>) {
+  item = usePart(use root, "viewport", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ImageCropperImage(props: Renderable<ImageCropperImageProps>) {
+  item = usePart(use root, "image", {}, props)
+  <ImageElement slot={item} />
+}
+
+export component ImageCropperSelection(props: Native<ImageCropperPartProps>) {
+  item = usePart(use root, "selection", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ImageCropperGrid(props: Native<ImageCropperPartProps>) {
+  item = usePart(use root, "grid", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ImageCropperHandle(props: Native<ImageCropperHandleProps>) {
+  { position, ...rest } = props
+  generated = uniqueId()
+  item = usePart(use root, "handle", { id: props.id ?? generated, position }, rest)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ImageCropperZoom(props: Renderable<ImageCropperZoomProps>) {
+  item = usePart(use root, "zoom", {}, props)
+  <TextInput slot={item} />
+}
+
+export component ImageCropperRotate(props: Native<ImageCropperRotateProps>) {
+  item = usePart(use root, "rotate", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ImageCropperFlip(props: Native<ImageCropperFlipProps>) {
+  { direction, ...rest } = props
+  generated = uniqueId()
+  item = usePart(use root, "flip", { id: props.id ?? generated, direction }, rest)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}

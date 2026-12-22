@@ -1,0 +1,25 @@
+ok   F1 unsafe IIFE calling bump
+ok   F2 unsafe IIFE given bump
+ok   F3 unsafe IIFE given invoke, hands bump
+BAD  F4 safe IIFE given ignore  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   F5 unsafe IIFE returning a closure, called
+ok   F6 unsafe IIFE with an any local
+ok   F7 unsafe let c: any = bump; c()
+ok   F8 unsafe IIFE any param
+ok   F9 unsafe hofW(IIFE answer)
+ok   F10 unsafe IIFE in an action body
+ok   F11 unsafe let any holding a record
+ok   F12 unsafe any alias then given to invoke
+ok   V1 control: local data type, nested region search
+ok   V2 valid: the type imported from a .ts module
+ok   V3 valid: the type imported from an .rx module
+ok   V4 control: local data type, an effect reads a field's method
+ok   V5 valid: the same, type from a .ts module
+ok   V6 valid: the same, type from a JS module with a .d.rx that declares it
+ok   V7 valid: a mapped data type
+ok   V8 valid: a type with a Date and a nested optional
+ok   V9 valid: an enum-like union and tuple
+BAD  V10 valid: typeof a data constant  | want ok | src: rust JS_LOCAL ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust JS_LOCAL ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+ok   V11 valid: generic data type Paged<Todo>
+BAD  V12 valid: unknown JSON payload stored, shown as text  | want ok | src: rust UNBOUND ref UNBOUND | pkg: rust UNBOUND ref UNBOUND
+3 bad

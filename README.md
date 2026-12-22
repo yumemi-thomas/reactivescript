@@ -11,6 +11,8 @@ they compile to plain Solid 2.0.
 > still change often, and releases follow Solid 2.0's release candidates. See
 > [CONTRIBUTING.md](CONTRIBUTING.md) to run the suite or propose a change.
 
+Start with [a small app](guide/app.md), then add server reads, retries and commands.
+
 ## Why
 
 In Solid you already write UIs as derivations over signals. Most of what goes
@@ -54,7 +56,7 @@ export default component Counter() {
   source count := 0
   double = count * 2
 
-  <button onClick={() => { count := count + 1 }}>{count} × 2 = {double}</button>
+  <button onClick={() => { count := n => n + 1 }}>{count} × 2 = {double}</button>
 }
 ```
 
@@ -75,7 +77,7 @@ export default component Profile() {
   user = await fetchUser(id)              // re-asked whenever `id` changes
 
   <section>
-    <button onClick={() => { id := id + 1 }}>Next</button>
+    <button onClick={() => { id := n => n + 1 }}>Next</button>
     {errored fallback(e) { <p>Couldn't load: {e.message}</p> } {
       {loading fallback { <p>Loading…</p> } {
         <h1>{user.name}</h1>
@@ -137,7 +139,7 @@ Keep `solid()` in `vite.config.js` as it is. Solid's Vite plugin
 export default component App() {
   source count := 0
   doubled = count * 2
-  <button onClick={() => { count := count + 1 }}>{count} × 2 = {doubled}</button>
+  <button onClick={() => { count := n => n + 1 }}>{count} × 2 = {doubled}</button>
 }
 ```
 
@@ -157,11 +159,12 @@ can run the language server on its own: `npx @reactivescript/language-server
 --stdio` ([`tooling/rx-language-server`](tooling/rx-language-server)).
 
 **In CI.** Vite compiles `.rx` without type-checking it, as it does `.ts`.
-`rx-tsc` is `tsc` with `.rx` in the program: the same check the editor runs,
-plus the checker's errors with their rules.
+`rx-tsc` checks the TSX projection and reports RX diagnostics. It uses
+the same [tsrs 7.1.0 content mapper](CONTRIBUTING.md#type-checking-with-tsrs-71)
+as the editor, including in mixed projects and watch mode.
 
 ```sh
-npm i -D @reactivescript/language-server typescript
+npm i -D @reactivescript/language-server tsrs@7.1.0
 npx rx-tsc --noEmit
 ```
 

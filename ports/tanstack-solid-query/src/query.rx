@@ -1,0 +1,108 @@
+// useQuery and useInfiniteQuery: the result surface composed from the read
+// layer. Each field is an equation over the layer's projections, so a reader
+// tracks exactly the state it reads. Mirrors the result objects of upstream
+// useBaseQuery.ts and useInfiniteQuery.ts (TanStack/query@8bd6698, MIT).
+import { queryLayer } from "./query-layer.js"
+import { clientOf } from "./context.js"
+import type { DefaultError, QueryKey, InfiniteData } from "@tanstack/query-core"
+import type { QueryOptions, UseQueryResult, InfiniteQueryOptions, UseInfiniteQueryResult, DefinedUseQueryResult, DefinedInitialDataOptions, UndefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedInitialDataInfiniteOptions, UndefinedInitialDataInfiniteOptions } from "./types.js"
+
+fn present(v: any): boolean => v !== undefined && v !== null
+// Whether the page-param function answers a further page (never `select`ed data).
+fn nextPage(o: any, d: any): boolean =>
+  d === undefined || d === null || d.pages.length === 0 ? false :
+    present(o.getNextPageParam(d.pages[d.pages.length - 1], d.pages, d.pageParams[d.pages.length - 1], d.pageParams))
+fn previousPage(o: any, d: any): boolean =>
+  d === undefined || d === null || d.pages.length === 0 || !o.getPreviousPageParam ? false :
+    present(o.getPreviousPageParam(d.pages[0], d.pages, d.pageParams[0], d.pageParams))
+fn fetchedAfter(m: any, at: any): boolean => m.dataUpdateCount > at.dataUpdateCount || m.errorUpdateCount > at.errorUpdateCount
+
+// Upstream's overloads (types only, OV-1): defined `initialData` types `data` as defined. The options types are
+// upstream's accessors, so each overload states the value a `ref` parameter is given (`ReturnType<…>`).
+export fn useQuery<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey>(ref options: ReturnType<DefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>>, ref queryClient?: import("./client.js").QueryClient): DefinedUseQueryResult<TData, TError>
+export fn useQuery<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey>(ref options: ReturnType<UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>>, ref queryClient?: import("./client.js").QueryClient): UseQueryResult<TData, TError>
+export fn useQuery<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey>(ref options: QueryOptions<TQueryFnData, TError, TData, TQueryKey> & { queryKey: key QueryOptions<TQueryFnData, TError, TData, TQueryKey>["queryKey"]; queryFn?: keyed tracked QueryOptions<TQueryFnData, TError, TData, TQueryKey>["queryFn"] }, ref queryClient?: import("./client.js").QueryClient): UseQueryResult<TData, TError> {
+  client = clientOf(queryClient)
+  l = queryLayer(options, client, false)
+  m = l.meta
+  status = l.placeholderShown ? "success" : m.status
+  isPending = status === "pending"
+  isFetching = l.fetching
+  isError = status === "error"
+  {
+    data: l.data,
+    error: m.error,
+    status,
+    fetchStatus: m.fetchStatus,
+    isPending,
+    isSuccess: status === "success",
+    isError,
+    isLoading: l.loading,
+    isFetching,
+    isRefetching: l.refetching,
+    isPaused: m.fetchStatus === "paused",
+    isEnabled: l.isEnabled,
+    isLoadingError: isError && m.dataUpdatedAt === 0,
+    isRefetchError: isError && m.dataUpdatedAt !== 0,
+    isPlaceholderData: l.placeholderShown,
+    isStale: l.isStale,
+    isFetched: m.dataUpdateCount > 0 || m.errorUpdateCount > 0,
+    isFetchedAfterMount: fetchedAfter(m, l.mountedAt),
+    dataUpdatedAt: m.dataUpdatedAt,
+    errorUpdatedAt: m.errorUpdatedAt,
+    failureCount: m.fetchFailureCount,
+    failureReason: m.fetchFailureReason,
+    errorUpdateCount: m.errorUpdateCount,
+    promise: l.promise,
+    refetch: l.refetch,
+  }
+}
+
+export fn useInfiniteQuery<TQueryFnData, TError = DefaultError, TData = InfiniteData<TQueryFnData>, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown>(ref options: ReturnType<DefinedInitialDataInfiniteOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>>, ref queryClient?: import("./client.js").QueryClient): DefinedUseInfiniteQueryResult<TData, TError>
+export fn useInfiniteQuery<TQueryFnData, TError = DefaultError, TData = InfiniteData<TQueryFnData>, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown>(ref options: ReturnType<UndefinedInitialDataInfiniteOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>>, ref queryClient?: import("./client.js").QueryClient): UseInfiniteQueryResult<TData, TError>
+export fn useInfiniteQuery<TQueryFnData, TError = DefaultError, TData = InfiniteData<TQueryFnData>, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown>(ref options: InfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam> & { queryKey: key InfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>["queryKey"]; queryFn?: keyed tracked InfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>["queryFn"] }, ref queryClient?: import("./client.js").QueryClient): UseInfiniteQueryResult<TData, TError> {
+  client = clientOf(queryClient)
+  l = queryLayer(options, client, true)
+  m = l.meta
+  status = l.placeholderShown ? "success" : m.status
+  isPending = status === "pending"
+  direction = l.direction
+  isFetching = l.fetching
+  isError = status === "error"
+  {
+    data: l.data,
+    error: m.error,
+    status,
+    fetchStatus: m.fetchStatus,
+    isPending,
+    isSuccess: status === "success",
+    isError,
+    isLoading: l.loading,
+    isFetching,
+    // A page fetch is not a refetch (core's InfiniteQueryObserver shape).
+    isRefetching: l.refetchingAll,
+    isPaused: m.fetchStatus === "paused",
+    isEnabled: l.isEnabled,
+    isLoadingError: isError && m.dataUpdatedAt === 0,
+    isRefetchError: isError && l.dataUpdatedAt !== 0 && direction === undefined,
+    isPlaceholderData: l.placeholderShown,
+    isStale: l.isStale,
+    isFetched: m.dataUpdateCount > 0 || m.errorUpdateCount > 0,
+    isFetchedAfterMount: fetchedAfter(m, l.mountedAt),
+    dataUpdatedAt: m.dataUpdatedAt,
+    errorUpdatedAt: m.errorUpdatedAt,
+    failureCount: m.fetchFailureCount,
+    failureReason: m.fetchFailureReason,
+    errorUpdateCount: m.errorUpdateCount,
+    promise: l.promise,
+    refetch: l.refetch,
+    fetchNextPage: l.fetchNextPage,
+    fetchPreviousPage: l.fetchPreviousPage,
+    hasNextPage: nextPage(l.pageOptions, l.pages),
+    hasPreviousPage: previousPage(l.pageOptions, l.pages),
+    isFetchingNextPage: l.fetchingNextPage,
+    isFetchingPreviousPage: l.fetchingPreviousPage,
+    isFetchNextPageError: isError && direction === "forward",
+    isFetchPreviousPageError: isError && direction === "backward",
+  }
+}

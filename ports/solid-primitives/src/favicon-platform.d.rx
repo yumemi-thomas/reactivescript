@@ -1,0 +1,11 @@
+export const Link: Function
+export pure fn bind(rel: import("./contracts/favicon/index.js").FaviconRel, href: string, enabled: boolean): { setHref: (...args: never[]) => void; dispose: (...args: never[]) => void } instantiates
+export pure fn resolved(href: string): string
+export pure fn watch(read: tracked () => string, update: handler (href: string) => void): void instantiates
+export pure fn animate(rel: import("./contracts/favicon/index.js").FaviconRel, read: tracked () => import("./favicon-platform.js").Frames, options: import("./contracts/favicon/index.js").FaviconAnimationOptions, step: (frame: number, length: number, loop: boolean) => number | undefined): { frame: () => number; playing: () => boolean; play: VoidFunction; pause: VoidFunction } instantiates
+export pure fn animation(rel: import("./contracts/favicon/index.js").FaviconRel, frames: import("./favicon-platform.js").Frames, options: import("./contracts/favicon/index.js").FaviconAnimationOptions, step: (frame: number, length: number, loop: boolean) => number | undefined): { play: VoidFunction; pause: VoidFunction; dispose: VoidFunction } instantiates
+export pure fn schemeReader(): object instantiates
+export pure fn listenScheme(media: import("./favicon-platform.js").Media, update: handler (dark: boolean) => void): void instantiates
+export pure fn schemeController(media: import("./favicon-platform.js").Media, link: import("./contracts/favicon/index.js").FaviconController, scheme: () => import("./contracts/favicon/index.js").FaviconColorScheme, update: handler (dark: boolean) => void): { setHref: (...args: never[]) => void; dispose: (...args: never[]) => void } instantiates
+export pure fn draw(link: import("./contracts/favicon/index.js").FaviconController, href: string, shape: import("./favicon-platform.js").Draw): { setHref: (...args: never[]) => void; dispose: (...args: never[]) => void } instantiates
+export fn paint(href: string, shape: import("./favicon-platform.js").Draw, apply: handler (data: string) => void): VoidFunction

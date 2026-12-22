@@ -1,0 +1,262 @@
+@rx-ports/solid-primitives built 110 modules (1253 files)
+✓ match laziness, idle transitions and tween interruption and cleanup
+✓ manual, managed and reentrant timers, overlapping targets, aggregate teardown and pure sorting
+✓ stale uploads, owner disposal and XHR signal cleanup
+✓ independent retry budgets, request ownership and stream release
+✓ async adapter preserves a live aggregate accessor
+✓ camera, screen, permission and amplitude lifetimes
+✓ device snapshots, late enumeration and listener removal
+favicon autoplay ok
+✓ development, hydrated: the adopted text "portrait-primary" was rewritten, not replaced ([["16","20"],["none","0"],["on","off"],["online","offline"],["0","90"],["portrait-primary","landscape-primary"]])
+✓ development, hydrated: the adopted text "16" was rewritten, not replaced ([["16","20"],["none","0"],["on","off"],["online","offline"],["0","90"],["portrait-primary","landscape-primary"]])
+✓ development, hydrated: the server's nodes were adopted
+✓ development, hydrated: the browser's values show without an event ({"orientation":"landscape-primary 90","online":"offline","network":"off 0","rem":"20"})
+✓ development, hydrated: a later element is live
+✓ development, hydrated: nothing reported (no HYDRATION_MISMATCH, no key miss)
+✓ development, hydrated: listeners and observers held (8)
+✓ development, hydrated: events update the page ({"orientation":"portrait-primary 0","online":"online","network":"on 0","rem":"12"})
+✓ development, hydrated: makeOrientation delivered the rotation once (1)
+✓ development, hydrated: disposal releases every listener and observer
+✓ development, hydrated: nothing after disposal
+✓ development, fresh mount: first render reads the browser ({"orientation":"landscape-primary 90","online":"offline","network":"off 0","rem":"20"})
+✓ development, fresh mount: the server's nodes were adopted
+✓ development, fresh mount: the browser's values show without an event ({"orientation":"landscape-primary 90","online":"offline","network":"off 0","rem":"20"})
+✓ development, fresh mount: a later element is live
+✓ development, fresh mount: nothing reported (no HYDRATION_MISMATCH, no key miss)
+✓ development, fresh mount: listeners and observers held (8)
+✓ development, fresh mount: events update the page ({"orientation":"portrait-primary 0","online":"online","network":"on 0","rem":"12"})
+✓ development, fresh mount: makeOrientation delivered the rotation once (1)
+✓ development, fresh mount: disposal releases every listener and observer
+✓ development, fresh mount: nothing after disposal
+✓ development: twenty-two hosts hydrate with aligned keys; the later button is adopted and live (1)
+✓ development: and nothing reported
+✓ development: disposed before settling, nothing held (0) and nothing reported
+✓ production, hydrated: the adopted text "portrait-primary" was rewritten, not replaced ([["16","20"],["none","0"],["on","off"],["online","offline"],["0","90"],["portrait-primary","landscape-primary"]])
+✓ production, hydrated: the adopted text "16" was rewritten, not replaced ([["16","20"],["none","0"],["on","off"],["online","offline"],["0","90"],["portrait-primary","landscape-primary"]])
+✓ production, hydrated: the server's nodes were adopted
+✓ production, hydrated: the browser's values show without an event ({"orientation":"landscape-primary 90","online":"offline","network":"off 0","rem":"20"})
+✓ production, hydrated: a later element is live
+✓ production, hydrated: nothing reported (no HYDRATION_MISMATCH, no key miss)
+✓ production, hydrated: listeners and observers held (8)
+✓ production, hydrated: events update the page ({"orientation":"portrait-primary 0","online":"online","network":"on 0","rem":"12"})
+✓ production, hydrated: makeOrientation delivered the rotation once (1)
+✓ production, hydrated: disposal releases every listener and observer
+✓ production, hydrated: nothing after disposal
+✓ production, fresh mount: first render reads the browser ({"orientation":"landscape-primary 90","online":"offline","network":"off 0","rem":"20"})
+✓ production, fresh mount: the server's nodes were adopted
+✓ production, fresh mount: the browser's values show without an event ({"orientation":"landscape-primary 90","online":"offline","network":"off 0","rem":"20"})
+✓ production, fresh mount: a later element is live
+✓ production, fresh mount: nothing reported (no HYDRATION_MISMATCH, no key miss)
+✓ production, fresh mount: listeners and observers held (8)
+✓ production, fresh mount: events update the page ({"orientation":"portrait-primary 0","online":"online","network":"on 0","rem":"12"})
+✓ production, fresh mount: makeOrientation delivered the rotation once (1)
+✓ production, fresh mount: disposal releases every listener and observer
+✓ production, fresh mount: nothing after disposal
+✓ production: twenty-two hosts hydrate with aligned keys; the later button is adopted and live (1)
+✓ production: and nothing reported
+✓ production: disposed before settling, nothing held (0) and nothing reported
+hydration ok
+✓ a11y (useFormControl, createFormControlInput, createAnnounce, createReducedMotion)
+✓ active-element (createActiveElement)
+✓ analytics (useAnalytics)
+✓ animation (createAnimate, createScrollAnimation, createViewAnimation, createMotionPath)
+✓ async (createAbortable)
+✓ bounds (createElementBounds)
+✓ broadcast-channel (createBroadcastChannel)
+✓ clipboard (createCopyToClipboard)
+✓ connectivity (createConnectivitySignal, useConnectivitySignal, createNetworkInformation, useNetworkInformation)
+✓ context (createContextProvider, createOptionalContextProvider, createLayeredContext)
+✓ controlled-signal (createToggleState)
+✓ cursor (createElementCursor, createDragCursor)
+✓ date (createDateNow)
+✓ dismissable (useLayerStack, createDismissableLayer)
+✓ drag-drop (createDragContext, createNativeDroppable)
+✓ event-bus (createEventBus, createEmitter, createGlobalEmitter, createEventStack)
+✓ event-props (createEventProps)
+✓ favicon (createFavicon, createFaviconAnimation, createFaviconScheme, createFaviconBadge, createFaviconProgress)
+✓ focus (createFocusSignal, createPressKeepsFocus, createFocusRestore)
+✓ form (createFormControlInput, useFormControl)
+✓ fullscreen (createFullscreen)
+✓ geolocation (createDistance, createWithinRadius)
+✓ graphql (createGraphQLMutation)
+✓ idle (createIdleTimer)
+✓ input-mask (createInputMask)
+✓ keyboard (useKeyDownEvent, useKeyDownList, useCurrentlyHeldKey, useKeyDownSequence, createKeyHold)
+✓ lifecycle (createIsMounted)
+✓ map (createMap, createWeakMap)
+✓ marker (createMarker)
+✓ media (createMediaQuery, createPrefersDark, usePrefersDark)
+✓ memo (createPureReaction)
+✓ mouse (createMousePosition, useMousePosition)
+✓ mutable (createMutable)
+✓ notification (createNotificationPermission)
+✓ orientation (createOrientation)
+✓ page-utilities (createPageVisibility, usePageVisibility, createPageLeaveBlocker)
+✓ pagination (createPagination)
+✓ pointer (createPointerPosition, createPointerList)
+✓ queue (createQueue, createTaskQueue, createConcurrentTaskQueue)
+✓ raf (createCallbacksSet, useGlobalRAF, createMs)
+✓ range (createNumericRange)
+✓ resize-observer (createWindowSize, useWindowSize, createVisualViewport, useVisualViewport)
+✓ scroll (createScrollPosition, useWindowScrollPosition, useWindowScrollPositionRaf, createPreventScroll)
+✓ selection (createSelection)
+✓ sensors (createAccelerometer, createGyroscope, createSensor, createCompass, createBattery)
+✓ set (createSet, createWeakSet)
+✓ share (createWebShare, createSocialShare)
+✓ sortable (createSorted, createSortedIndex, createSortedProjection)
+✓ styles (createRemSize, useRemSize)
+✓ timer (createTimeoutLoop, createIntervalCounter)
+✓ trigger (createTrigger, createTriggerCache)
+✓ upload (createFilePicker, createDropzone)
+✓ url (createLocationState, createLocationSearchParams, createSearchParams, createURL)
+✓ utils (createIdGenerator, createCallbackStack)
+✓ vibrate (createPulse)
+covered 117 hosts in 55 modules; not covered 133:
+  - a11y.createFormControl: arguments: props: CreateFormControlProps
+  - analytics.createServerPlugin: arguments: send: (payload: Payload
+  - analytics.createAnalytics: arguments: plugins: AnalyticsPlugin[]
+  - analytics.createAnalyticsGuard: arguments: analytics: Drainable
+  - animation.createStagger: arguments: targets: (
+  - animation.createAnimationGroup: arguments: animations: (
+  - animation.createPresenceAnimation: arguments: target: Target<HTMLElement>, show: MaybeAccessor<boolean>, options: PresenceAnimationOptions
+  - async.createAggregated: arguments: read: (
+  - audio.createAudio: arguments: src: AudioSource | ((
+  - clipboard.createClipboard: navigator.clipboard needs a secure context the test page is not
+  - controlled-props.createControlledProp: needs a typed prop
+  - controlled-props.createControlledProps: arguments: inputs: T
+  - controlled-signal.createControllableSignal: arguments: props: CreateControllableSignalProps<T>
+  - controlled-signal.createControllableBooleanSignal: arguments: props: CreateControllableSignalProps<boolean>
+  - controlled-signal.createControllableArraySignal: arguments: props: CreateControllableSignalProps<T[]>
+  - controlled-signal.createControllableSetSignal: arguments: props: CreateControllableSignalProps<Set<T>>
+  - cursor.createBodyCursor: arguments: cursor: (
+  - date.createDate: arguments: init: Input
+  - date.createTimeDifference: arguments: start: Input, end: Input
+  - date.createTimeDifferenceFromNow: arguments: end: Input
+  - date.createTimeAgo: arguments: end: Input
+  - date.createCountdown: arguments: start: Input
+  - date.createCountdownFromNow: arguments: end: Input
+  - devices.createDevices: enumerates devices
+  - devices.createMicrophones: enumerates devices
+  - devices.createSpeakers: enumerates devices
+  - devices.createCameras: enumerates devices
+  - drag-drop.createDraggable: arguments: id: Id
+  - drag-drop.createDroppable: arguments: id: Id
+  - drag-drop.createSortable: needs a createDragContext provider (warns by design without one)
+  - event-bus.createEventHub: arguments: defineChannels: M | ((create: <T>(
+  - event-dispatcher.createEventDispatcher: arguments: props: P
+  - event-listener.createEventListener: arguments: target: Group<T | undefined>, name: Group<N>, handler: handler (event: Fired<T, N>
+  - event-listener.createEventListenerMap: arguments: target: Group<T | undefined>, handlers: Partial<EventHandlersMap<Known<T>>>
+  - event-listener.createEventSignal: arguments: target: Group<T | undefined>, name: Group<N>
+  - filesystem.createSyncFileSystem: arguments: adapter: SyncFileSystemAdapter
+  - filesystem.createAsyncFileSystem: arguments: adapter: AsyncFileSystemAdapter
+  - floating.createFloating: arguments: options: CreateFloatingOptions
+  - focus.createAutofocus: arguments: target: (
+  - focus.createFocusGroup: arguments: target: (
+  - focus.createFocusTrap: arguments: props: CreateFocusTrapProps
+  - focus.createRovingScope: arguments: container: (
+  - form.createFormControl: arguments: props: CreateFormControlProps
+  - form.createForm: arguments: config: FormConfig<C>
+  - form.createFormResetListener: arguments: element: (
+  - geolocation.createGeolocation: asks for location
+  - geolocation.createGeolocationWatcher: asks for location
+  - graphql.createGraphQLClient: fetches
+  - history.createUndoHistory: arguments: inputs: Capture | Capture[]
+  - input-mask.createMaskPattern: needs a mask
+  - interaction.createInteractOutside: arguments: options: CreateInteractOutsideOptions, refElement: (
+  - interaction.createHideOutside: arguments: options: CreateHideOutsideOptions
+  - interaction.createInertOthers: arguments: targets: MaybeAccessor<InertTargets>
+  - intersection-observer.createIntersectionObserver: arguments: elements: (
+  - intersection-observer.createVisibilityObserver: arguments: element: VisibilityArgs[0]
+  - keyboard.createKeyDown: arguments: wanted: KbdKey, callback: handler KeyHandler
+  - keyboard.createShortcut: arguments: keys: KbdKey[], callback: handler KeyHandler
+  - keyboard.createShortcuts: arguments: shortcuts: ShortcutsInput | ((
+  - lifecycle.createConnectRef: arguments: callback: (el: T
+  - list-state.createListState: arguments: options: ListStateOptions<T>
+  - list-state.createMultiSelectListState: arguments: options: MultiSelectListStateOptions<T>
+  - media.createBreakpoints: arguments: points: T
+  - mediastream.createStream: asks for a media device
+  - mediastream.createScreen: asks for screen capture
+  - mediastream.createAmplitudeFromStream: arguments: stream: MaybeAccessor<MediaStream | undefined>
+  - mediastream.createAmplitudeStream: asks for a media device
+  - memo.createLatest: arguments: sources: S
+  - memo.createLatestMany: arguments: sources: S
+  - memo.createLazyMemo: arguments: calc: (prev: T | undefined
+  - memo.createWritableMemo: arguments: calc: (prev: T | undefined
+  - memo.createMemoCache: arguments: keyOrCalc: Read<K> | CacheCalculation<K, V>
+  - memo.createReducer: arguments: dispatcher: (state: T, ...args: A
+  - mouse.createPositionToElement: arguments: element: Element | ((
+  - notification.createNotification: asks for a permission
+  - pagination.createSegment: arguments: items: Maybe<T[]>, limit: Maybe<number>, page: (
+  - pagination.createInfiniteScroll: arguments: fetcher: (page: number
+  - permission.createPermission: asks for a permission
+  - pointer.createPointerListeners: arguments: config: Listeners
+  - pointer.createPerPointerListeners: arguments: config: PerPointer
+  - presence.createPresence: arguments: item: (
+  - props.createPropsPredicate: arguments: props: T, predicate: Predicate<T>
+  - queue.createPriorityQueue: arguments: compare: Compare<T>
+  - raf.createRAF: arguments: callback: FrameRequestCallback
+  - raf.createScheduledLoop: arguments: schedule: (callback: T
+  - resize-observer.createResizeObserver: arguments: targets: Targets<T>, onResize: ResizeHandler<T>
+  - resize-observer.createElementSize: arguments: target: Element | ((
+  - rootless.createSubRoot: arguments: factory: Factory<T>
+  - rootless.createBranch: arguments: factory: Factory<T>
+  - rootless.createDisposable: arguments: factory: Factory<void>
+  - rootless.createSingletonRoot: arguments: factory: Factory<T>
+  - rootless.createSharedRoot: arguments: factory: Factory<T>
+  - rootless.createHydratableSingletonRoot: arguments: factory: Factory<T>
+  - rootless.createRootPool: arguments: factory: RootPoolFactory<A, T>
+  - scheduled.createScheduled: arguments: schedule: (callback: VoidFunction
+  - scheduled.createDebounced: arguments: input: (
+  - scheduled.createThrottled: arguments: input: (
+  - script-loader.createScriptLoader: loads a script
+  - spring.createSpring: arguments: initial: T
+  - spring.createDerivedSpring: arguments: target: (
+  - sse.createSSE: opens an EventSource (test/sse-hydration.mjs serves one)
+  - sse.createSSEStream: arguments: url: string | ((
+  - state-machine.createMachine: needs states
+  - static-store.createStaticStore: arguments: initial: T
+  - static-store.createHydratableStaticStore: arguments: initial: T, update: (
+  - static-store.createDerivedStaticStore: arguments: compute: (previous: T | undefined
+  - storage.createPersisted: arguments: name: string, initial: T
+  - timer.createTimer: arguments: run: VoidFunction, timeout: TimeoutSource, schedule: Scheduler
+  - timer.createPolled: arguments: sample: (prev: T | undefined
+  - timer.createPausableTimer: arguments: run: VoidFunction, timeout: PausableDelay
+  - transition-group.createSwitchTransition: needs transition callbacks
+  - transition-group.createListTransition: needs transition callbacks
+  - tween.createTween: arguments: target: (
+  - upload.createFileUploader: arguments: send: SendFunction
+  - url.createURLRecord: arguments: url: string | URL
+  - utils.createMicrotask: arguments: callback: (...args: A
+  - utils.createServerSafeSignal: arguments: value: T
+  - utils.createHydratableSignal: arguments: initial: T, update: (
+  - utils.createHydrateSignal: arguments: initial: T, update: (
+  - vibrate.createVibrate: arguments: pattern: MaybeAccessor<VibratePattern>
+  - video.createVideo: arguments: src: VideoSource | ((
+  - video.createVideoPlayer: arguments: src: VideoSource | ((
+  - video.createVideoFrameCallback: arguments: el: (
+  - virtual.createVirtualList: arguments: config: Parameters<Factory<T>>[0]
+  - websocket.createWS: opens a WebSocket
+  - websocket.createReconnectingWS: opens a WebSocket
+  - websocket.createWSState: needs a WebSocket
+  - websocket.createWSMessage: arguments: ws: WebSocket
+  - websocket.createWSData: arguments: ws: WebSocket
+  - websocket.createWSStore: arguments: ws: WebSocket, options: WSStoreOptions<S, T>
+  - workers.createWorker: needs a worker
+  - workers.createWorkerPool: needs workers
+  - workers.createWorkerQuery: needs a worker
+  - workers.createReactiveWorker: needs a worker
+hydration sweep ok
+✓ settled-fixed uses the intended setup path
+✓ server render: the initial value
+✓ hydrated and fresh (development and production): the markers after createSSE adopted and live, the initial value hydrated, an event shows
+✓ settled-control uses the intended setup path
+✓ control: owners made in the browser only are caught when hydrating (both builds)
+✓ control: fresh mounts of the same page pass
+✓ waiting-fixed uses the intended setup path
+✓ server render: the initial value
+✓ hydrated and fresh (development and production): the markers after createSSE adopted and live, the initial value hydrated, an event shows
+✓ waiting-control uses the intended setup path
+✓ control: owners made in the browser only are caught when hydrating (both builds)
+✓ control: fresh mounts of the same page pass
+sse hydration: all checks pass
+✓ solid-primitives installed consumer, SSR, hydration, client render, actions and cleanup

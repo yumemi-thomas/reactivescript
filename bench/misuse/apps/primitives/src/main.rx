@@ -1,0 +1,102 @@
+// A notes desk on upstream Solid Primitives (declared in rx-types/): a debounced search, a list that loads more when its
+// end scrolls into view (intersection observer), keyboard shortcuts, an online/offline banner (event listener), a bus
+// listener per open note (made and removed by hand), an editor that reports its width (resize observer) and whether it
+// has focus (active element), a "saved" flash cleared by a timer, a session clock, and a compact layout (media query).
+import { createEventListener, makeEventListener } from "@solid-primitives/event-listener"
+import { makeResizeObserver } from "@solid-primitives/resize-observer"
+import { makeTimer, createIntervalCounter } from "@solid-primitives/timer"
+import { createShortcut } from "@solid-primitives/keyboard"
+import { debounce } from "@solid-primitives/scheduled"
+import { createMediaQuery } from "@solid-primitives/media"
+import { makeIntersectionObserver } from "@solid-primitives/intersection-observer"
+import { createActiveElement } from "@solid-primitives/active-element"
+import { fetchNotes, saveNote, bus } from "./notes.js"
+import { win, later, px } from "./host.js"
+import type { Note } from "./notes.js"
+
+component Editor(props: { note: Note; onSaved: () => void }) {
+  source body := peek(props.note.body)
+  source flash := ""
+  source error := ""
+  source width := 0
+  source reloads := 0
+  source box: HTMLTextAreaElement | undefined := undefined
+  dirty = body != props.note.body
+  active = createActiveElement()
+  action save() {
+    error := ""
+    try {
+      await saveNote(props.note.id, body)
+      flash := "saved"
+      props.onSaved()
+    } catch (e) {
+      error := e.message
+    }
+  }
+  saveKey = createShortcut(["Control", "S"], () => { save() }, { preventDefault: true })
+  sizes = makeResizeObserver((entries: ResizeObserverEntry[]) => { width := px(entries[0].contentRect.width) })
+  effect (box) {
+    if ($0 != undefined) {
+      sizes.observe($0)
+      return () => { sizes.unobserve($0) }
+    }
+  }
+  effect (flash) {
+    if ($0 != "") {
+      let stop = makeTimer(() => { flash := "" }, 300, later)
+      return () => { stop() }
+    }
+  }
+  effect (props.note.id) {
+    let stop = makeEventListener(bus, "reload", () => { reloads := n => n + 1 })
+    return () => { stop() }
+  }
+  <h2 class="title">{props.note.title}</h2>
+  <textarea class="body" ref={(el: HTMLTextAreaElement) => { box := el }} value={body} onInput={(e) => { body := e.currentTarget.value }} />
+  <p class="state">{dirty ? "unsaved" : flash}</p>
+  <p class="focus">{active != undefined && active == box ? "editing" : "idle"}</p>
+  <p class="width">{width > 0 ? "measured" : "unmeasured"} {width}</p>
+  <p class="reloads">reloads {reloads}</p>
+  if (error != "") { <p class="error">{error}</p> }
+}
+
+export default component App() {
+  source query := ""
+  source limit := 5
+  source selected: number | null := null
+  source online := true
+  source end: HTMLElement | undefined := undefined
+  notes key id = await fetchNotes(query, limit)
+  current = notes.find(n => n.id == selected)
+  compact = createMediaQuery("(max-width: 600px)")
+  ticks = createIntervalCounter(100)
+  search = debounce((q: string) => { query := q }, 150)
+  closeKey = createShortcut(["Escape"], () => { selected := null })
+  offline = createEventListener(win, "offline", () => { online := false })
+  backOnline = createEventListener(win, "online", () => { online := true })
+  more = makeIntersectionObserver([], (entries: IntersectionObserverEntry[]) => { if (entries.some(e => e.isIntersecting)) { limit := n => n + 5 } })
+  effect (end) {
+    if ($0 != undefined) {
+      more.add($0)
+      return () => { more.remove($0) }
+    }
+  }
+  action saved() { refresh notes }
+  <header class={compact ? "compact" : "wide"}>
+    <span class="layout">{compact ? "compact" : "wide"}</span>
+    <span class="clock">{ticks > 0 ? "running" : "starting"}</span>
+    {if (!online) { <span class="offline">offline</span> }}
+  </header>
+  <input class="search" placeholder="search" onInput={(e) => { search(e.currentTarget.value) }} />
+  {errored fallback(e) { <p class="failed">{e.message}</p> } {
+    {loading fallback { <p class="wait">loading…</p> } {
+      <ul class="list" style="height:120px;overflow:auto">
+        {for n in notes { <li class="note" style="height:30px"><button class="open" onClick={() => { selected := n.id }}>{n.title}</button></li> }}
+        <li class="end" ref={(el: HTMLElement) => { end := el }} style="height:4px">end</li>
+      </ul>
+      if (current != undefined) {
+        {for n in [current] { <Editor note={n} onSaved={saved} /> }}
+      }
+    }}
+  }}
+}

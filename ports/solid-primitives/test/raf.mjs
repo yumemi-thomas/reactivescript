@@ -1,0 +1,10 @@
+import makeModule from "@rx-ports/solid-primitives/raf";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const createRAF = (...args) => api.createRAF(...args)();
+export const useGlobalRAF = (...args) => api.useGlobalRAF(...args)();
+export const createScheduledLoop = (...args) => api.createScheduledLoop(...args)();
+export const targetFPS = (...args) => api.targetFPS(...args)();
+export const createMs = (...args) => api.createMs(...args)();
+export const createCallbacksSet = (...callbacks) => api.createCallbacksSet(...callbacks)();
+export default createRAF;

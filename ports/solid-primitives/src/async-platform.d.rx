@@ -1,0 +1,6 @@
+export pure fn array(input: unknown): boolean
+export pure fn ending(raw: string): string
+export pure fn stream<A extends unknown[], T>(fetcher: (...args: A) => unknown, complete?: (raw: string) => string): (...args: A) => AsyncGenerator<T, void, unknown> instantiates
+export pure fn control(options: import("./async.js").AbortableOptions | undefined, owned: boolean, replace: (auto: boolean | undefined, aborted: boolean) => boolean, ignored: (name: string) => boolean): [() => AbortSignal, (reason?: string) => void, (error: unknown) => void] instantiates
+export pure fn retrying<T>(fetcher: (previous?: T) => PromiseLike<T> | AsyncIterable<T> | T, delay: number, retries: number, again: (attempt: number, limit: number) => boolean): (previous?: T) => AsyncGenerator<T, void, unknown> instantiates
+export pure fn aggregate<R, I>(read: tracked () => R, initial: I | undefined, options: import("solid-js").MemoOptions<import("./async.js").Aggregate<R,I>> | undefined, collect: (previous: any, current: R) => import("./async.js").Aggregate<R,I>): ref import("./async.js").Aggregate<R,I> instantiates

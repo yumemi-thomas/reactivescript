@@ -1,0 +1,80 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module date-platform.js": "99872c578d45ba97",
+    "probe": "none",
+    "fixture": "cec0ac45a4e0dbc6",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "5014d12d0c78080e": {
+      "line": 12,
+      "status": "ok",
+      "what": "schedule: delivery outside tracking, cancellation and disposal"
+    },
+    "1c21b6dd46ae7860": {
+      "line": 1,
+      "status": "unverified",
+      "what": "absolute: the export not checked by running; absolute: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "110d08e59630b49e": {
+      "line": 2,
+      "status": "unverified",
+      "what": "floor: the export not checked by running; floor: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "e22af1598d78ebc2": {
+      "line": 3,
+      "status": "unverified",
+      "what": "round: the export not checked by running; round: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "171f275f51479d93": {
+      "line": 4,
+      "status": "unverified",
+      "what": "infinite: the export not checked by running"
+    },
+    "778f141decb07c42": {
+      "line": 5,
+      "status": "unverified",
+      "what": "dateOf: the export not checked by running; dateOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "345148a748cbc10e": {
+      "line": 6,
+      "status": "unverified",
+      "what": "timeOf: the export not checked by running; timeOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "bb5e905ec4e1d5ce": {
+      "line": 7,
+      "status": "unverified",
+      "what": "digits: the export not checked by running; digits: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "df72bf9fb560279a": {
+      "line": 8,
+      "status": "unverified",
+      "what": "format: the export not checked by running; format: pure not checked by running: give it in a probe, or mark the row `trusted`; format: callback label (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "854fdfc2dcebdcef": {
+      "line": 9,
+      "status": "unverified",
+      "what": "poll: the export not checked by running; poll: pure not checked by running: give it in a probe, or mark the row `trusted`; poll: callback interval (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "fb8d70d12004e72f": {
+      "line": 10,
+      "status": "unverified",
+      "what": "calendar: the export not checked by running; calendar: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a7393ba474297008": {
+      "line": 11,
+      "status": "unverified",
+      "what": "clock: the export not checked by running"
+    },
+    "cf21b87c74e49b3e": {
+      "line": 13,
+      "status": "unverified",
+      "what": "store: the export not checked by running; store: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

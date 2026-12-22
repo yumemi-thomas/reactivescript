@@ -1,0 +1,5 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after [deve] X1 emit once from another effect; handler keeps release; unrelated rerun: ["mount 2/2/0","k 2/2/0","h 1/2/1","x 0/2/2"]  
+after [deve] X2 same, handler is an onClick in view: ["mount 1/1/0","k 1/1/0","x 1/1/0"]  
+after [deve] X3 same, handler keeps via action component: ["mount 2/2/0","k 2/2/0","x 1/2/1"]  
+after [deve] X4 handler closure in setup helper fn (module composable): ["mount 2/2/0","k 2/2/0","x 1/2/1"]  

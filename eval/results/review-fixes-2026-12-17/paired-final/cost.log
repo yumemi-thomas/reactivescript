@@ -1,0 +1,40 @@
+[
+  {
+    "compiler": "5cb162d2b3e0e3d637eda1bc236eed7bc7af125e3f9eb2b188089890b29047a4",
+    "signatures": {
+      "files": 110,
+      "bytes": 346901
+    },
+    "contracts": {
+      "files": 110,
+      "bytes": 43445
+    },
+    "reviewedMs": {
+      "median": 8.16,
+      "p95": 8.93
+    },
+    "nativeMs": {
+      "median": 13.37,
+      "p95": 14.52
+    }
+  },
+  {
+    "compiler": "4e91715584065bba6608aa4c28885ffe6c486c32a04c529966ea42a090ab17b6",
+    "signatures": {
+      "files": 110,
+      "bytes": 346901
+    },
+    "contracts": {
+      "files": 110,
+      "bytes": 44435
+    },
+    "reviewedMs": {
+      "median": 8.16,
+      "p95": 8.64
+    },
+    "nativeMs": {
+      "median": 13.24,
+      "p95": 13.97
+    }
+  }
+]

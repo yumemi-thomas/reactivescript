@@ -12,6 +12,10 @@ fn createToggle(initial) {
   action set(x) { v := x }
   [v, set]
 }
+fn createBox(initial) {
+  box = { value: initial }
+  box
+}
 fn createShout(ref s) {
   out = \`\${s}!\`
   out

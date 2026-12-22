@@ -1,0 +1,7 @@
+import { createForm, useField, useFieldArray, Form, Field, insert, reset, getInput } from "@rx-ports/formisch"
+import { object, string, array } from "valibot"
+// The form's flags are the store's: a handler cannot write them.
+export default component App() {
+  form = createForm({ schema: object({ email: string(), tags: array(string()) }), initialInput: { email: "", tags: [] } })
+  <button onClick={() => { form.isValid := true }}>{form.isValid}</button>
+}

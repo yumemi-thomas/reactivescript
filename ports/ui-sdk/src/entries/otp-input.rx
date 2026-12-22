@@ -1,0 +1,6 @@
+export { OTPInput, OTPInputGroup, OTPInputSeparator, OTPInputSlot, createOTPInputController } from "../otp"
+export type {
+  OTPInputApi, OTPInputChangeOptions, OTPInputController, OTPInputOptions, OTPInputPattern,
+  OTPInputSlotData, OTPInputSlotProps, OTPInputSlotState, OTPInputState,
+  OTPInputValueChangeReason, OtpInputPrimitive
+} from "@ui-sdk/core/otp-input"

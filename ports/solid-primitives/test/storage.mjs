@@ -1,0 +1,14 @@
+import storage from "@rx-ports/solid-primitives/storage";
+import { createApp } from "@reactivescript/runtime";
+const api = storage(createApp({ root: null }));
+const read = name => (...args) => api[name](...args)();
+export const makePersisted = read("makePersisted");
+export const makeObjectStorage = read("makeObjectStorage");
+export const addClearMethod = read("addClearMethod");
+export const addWithOptionsMethod = read("addWithOptionsMethod");
+export const multiplexStorage = (...stores) => api.multiplexStorage(...stores)();
+export const cookieStorage = api.cookieStorage();
+export const storageSync = api.storageSync();
+export const messageSync = api.messageSync;
+export const wsSync = api.wsSync;
+export const multiplexSync = api.multiplexSync;

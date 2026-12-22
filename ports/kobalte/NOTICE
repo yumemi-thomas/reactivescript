@@ -1,0 +1,40 @@
+ReactiveScript port of selected components from @kobalte/core 2.0.0-alpha.5
+https://github.com/kobaltedev/kobalte
+Source revision 9c237a0674ca9b0dfce36697d8f5c8450374856d
+
+Modified for ReactiveScript. The component, context, control, selection and
+presence implementations in src/ have been rewritten for ReactiveScript.
+DOM helpers adapt the original browser operations to JavaScript boundaries.
+The upstream test files used by upstream.mjs are copied locally at test time
+and are not distributed in this package.
+
+The Kobalte code and the following portions are used under the MIT License
+reproduced in LICENSE.md, with their respective copyright notices.
+
+Kobalte
+Copyright (c) 2026 jer3m01 <jer3m01@jer3m01.com>
+Copyright (c) 2022 Kobalte contributors
+
+Radix UI primitives (Collapsible, Image, Polymorphic, ToggleButton and related test cases)
+Copyright (c) 2022 WorkOS
+https://github.com/radix-ui/primitives
+
+Ariakit (button behavior, createTagName)
+Copyright (c) Diego Haz
+https://github.com/ariakit/ariakit
+
+MUI (Divider)
+Copyright (c) 2018 Google, Inc.
+https://github.com/mui/material-ui
+
+Mantine (Skeleton)
+Copyright (c) 2021 Vitaly Rtishchev
+https://github.com/mantinedev/mantine
+
+Portions of Kobalte derive from React Spectrum and React Aria, including
+accordion, tabs, listbox, collections, buttons, links, separator, breadcrumbs, badge, selection and
+keyboard handling, form controls, meter, progress, locale, formatting, number utilities, spin buttons and live announcements.
+Copyright 2020 Adobe.
+https://github.com/adobe/react-spectrum
+These modified portions are licensed under the Apache License, Version 2.0,
+reproduced in LICENSE-APACHE-2.0.

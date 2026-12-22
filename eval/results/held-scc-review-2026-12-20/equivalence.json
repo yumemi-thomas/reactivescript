@@ -1,0 +1,113 @@
+{
+  "before": "a9f7442d3cae83e5f0abd4b7e3c14e64653080441f9f371c57b58356f3a78de9",
+  "after": "8196efe67582621085a24003ef4ae1d76b8c18f3664966002730e2c44d644fc6",
+  "cases": {
+    "inputs": 5198,
+    "matches": 5198,
+    "changed": [],
+    "refused": 1722,
+    "diags": 1776,
+    "sigs": 12039,
+    "panics": 0
+  },
+  "modules": {
+    "inputs": 527,
+    "matches": 521,
+    "changed": [
+      [
+        "bench/misuse/apps/tracker/src/packages/domain/src/index.rx",
+        [
+          "sigs"
+        ],
+        [
+          [
+            "bench/misuse/apps/tracker/src/packages/domain/src/index.rx",
+            4977,
+            4977,
+            ",false]]},[{},{\"answers\":[[{\"args\":[[0,0,[\"*\"]]],\"answers\":[[{\"args\":[[0",
+            ",false]]},[{\"answers\":[[{\"args\":[[0,0,[\"*\"]]],\"answers\":[[{\"args\":[[0,0,"
+          ]
+        ]
+      ],
+      [
+        "ports/solid-primitives/src/drag-drop.rx",
+        [
+          "sigs"
+        ],
+        [
+          [
+            "ports/solid-primitives/src/drag-drop.rx",
+            10337,
+            10337,
+            ",false]]},[{},{\"args\":[[0,2,[]]]}],[\"*\"],false],[{\"args\":[[0,0,[\"*\"]]],\"",
+            ",false]]},[{\"args\":[[0,2,[]]]}],[\"*\"],false],[{\"args\":[[0,0,[\"*\"]]],\"ans"
+          ]
+        ]
+      ],
+      [
+        "ports/solid-primitives/src/i18n.rx",
+        [
+          "sigs"
+        ],
+        [
+          [
+            "ports/solid-primitives/src/i18n.rx",
+            5109,
+            5109,
+            "ice\"]]]},[{},{}],[],false],[{\"args\":[[0,0,[\"slice\"]]]},[{}],[],false]]},",
+            "ice\"]]]},[{}],[],false],[{\"args\":[[0,0,[\"slice\"]]]},[{},{}],[],false]]},"
+          ]
+        ]
+      ],
+      [
+        "ports/solid-primitives/src/sortable.rx",
+        [
+          "sigs"
+        ],
+        [
+          [
+            "ports/solid-primitives/src/sortable.rx",
+            8416,
+            8416,
+            "ice\"]]]},[{},{}],[\"*\"],false],[{\"args\":[[0,0,[\"slice\"]]]},[{}],[\"*\"],fal",
+            "ice\"]]]},[{}],[\"*\"],false],[{\"args\":[[0,0,[\"slice\"]]]},[{},{}],[\"*\"],fal"
+          ]
+        ]
+      ],
+      [
+        "ports/solid-primitives/src/upload.rx",
+        [
+          "sigs"
+        ],
+        [
+          [
+            "ports/solid-primitives/src/drag-drop.rx",
+            10337,
+            10337,
+            ",false]]},[{},{\"args\":[[0,2,[]]]}],[\"*\"],false],[{\"args\":[[0,0,[\"*\"]]],\"",
+            ",false]]},[{\"args\":[[0,2,[]]]}],[\"*\"],false],[{\"args\":[[0,0,[\"*\"]]],\"ans"
+          ]
+        ]
+      ],
+      [
+        "ports/tracker/packages/domain/src/index.rx",
+        [
+          "sigs"
+        ],
+        [
+          [
+            "ports/tracker/packages/domain/src/index.rx",
+            4977,
+            4977,
+            ",false]]},[{},{\"answers\":[[{\"args\":[[0,0,[\"*\"]]],\"answers\":[[{\"args\":[[0",
+            ",false]]},[{\"answers\":[[{\"args\":[[0,0,[\"*\"]]],\"answers\":[[{\"args\":[[0,0,"
+          ]
+        ]
+      ]
+    ],
+    "refused": 55,
+    "diags": 216,
+    "sigs": 1364,
+    "panics": 0
+  }
+}

@@ -1,0 +1,227 @@
+// Kobalte NumberField. The visible input edits text, the hidden input
+// submits the raw number. Empty, zero and a refused edit are distinct.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { FormControlContext, useFormControl } from "@rx-ports/solid-primitives/a11y"
+import { createField, createFieldGroup, hiddenStyle } from "./form-control"
+import type { FormProps } from "./form-control"
+import type { TextFieldInputProps } from "./text-field"
+import type { BoxProps } from "./elements"
+import { createSpinner } from "./spin-button"
+import type { SpinButtonIntlTranslations } from "./spin-button"
+import { Button } from "./button"
+import type { ButtonProps } from "./button"
+import { useLocale, createNumberFormatter } from "./i18n"
+import { display, parseValue, vary } from "./number"
+import { isNumber, isNaNValue, numeric, parser } from "./intl.js"
+import { callHandler, setRef, combineStyle, focus } from "./dom.js"
+import { readText, readCaret, listenReset, syncText, isFocused } from "./form-dom.js"
+
+export type NumberFieldProps = Omit<BoxProps, "onChange"> & FormProps & {
+  value?: string | number
+  defaultValue?: string | number
+  onChange?: (value: string | number) => void
+  rawValue?: number
+  onRawValueChange?: (value: number) => void
+  textValue?: string
+  translations?: SpinButtonIntlTranslations
+  minValue?: number
+  maxValue?: number
+  step?: number
+  largeStep?: number
+  changeOnWheel?: boolean
+  format?: boolean
+  formatOptions?: Intl.NumberFormatOptions
+  allowedInput?: RegExp
+}
+
+export type NumberFieldInputProps = Omit<TextFieldInputProps, "style"> & {
+  translations?: SpinButtonIntlTranslations
+  inputMode?: TextFieldInputProps["inputmode"]
+  style?: import("@solidjs/web").JSX.CSSProperties | string | false
+}
+export type NumberFieldHiddenInputProps = import("@solidjs/web").JSX.InputHTMLAttributes<HTMLInputElement>
+export type NumberFieldState = {
+  id: string
+  value: string | number | undefined
+  textValue: string | undefined
+  translations: SpinButtonIntlTranslations | undefined
+  rawValue: number
+  displayValue: string
+  minValue: number
+  maxValue: number
+  step: number
+  largeStep: number
+  changeOnWheel: boolean
+  input: HTMLInputElement | undefined
+  setInput: (el: HTMLInputElement | undefined) => void
+  setHiddenInput: (el: HTMLInputElement | undefined) => void
+  setValue: (next: string | number) => void
+  varyValue: (offset: number) => void
+  edit: (e: InputEvent) => void
+  commit: (next: string | number | undefined) => void
+}
+
+export context numberField: NumberFieldState
+
+fn bound(value: number, min: number, max: number) => value < min ? min : value > max ? max : value
+fn sameValue(a: string | number | undefined, b: string) => isNumber(a) ? a === numeric(b) : a === b
+
+export component NumberField(props: NumberFieldProps) {
+  { as: tag = "div", id, ref: userRef, value, defaultValue, onChange, rawValue, onRawValueChange,
+    textValue, translations, minValue = -9007199254740991, maxValue = 9007199254740991,
+    step = 1, largeStep, changeOnWheel = true, format = true, formatOptions, allowedInput,
+    name, validationState, disabled, required, readOnly, ...rest } = props
+  uid = createUniqueId()
+  base = id ?? "NumberField-" + uid
+  form = createFieldGroup(base, props)
+  language = useLocale()
+  parse = parser(language.locale(), formatOptions)
+  formatter = createNumberFormatter(() => formatOptions ?? {})
+
+  source root: HTMLElement | undefined := undefined
+  source input: HTMLInputElement | undefined := undefined
+  source hidden: HTMLInputElement | undefined := undefined
+  source current: string | number | undefined = value ?? peek(defaultValue ?? rawValue)
+  source edits := 0
+  source caret: number | null := null
+  source initial := true
+  raw = parseValue(current, format, parse)
+  text = display(raw, format, formatter())
+
+  action attach(el: HTMLElement) { root := el; setRef(userRef, el) }
+  action setInput(el: HTMLInputElement | undefined) { input := el }
+  action setHiddenInput(el: HTMLInputElement | undefined) { hidden := el }
+  action setValue(next: number | string) {
+    if (next !== current) {
+      if (value === undefined) { current := next }
+      if (onChange) { onChange(isNumber(next) && format ? formatter().format(next) : next) }
+    }
+  }
+  action varyValue(offset: number) {
+    if (!readOnly && !disabled) { setValue(vary(raw, offset, props.minValue, props.maxValue)) }
+  }
+  action edit(e: InputEvent) {
+    if (!readOnly && !disabled) {
+      let next = readText(e)
+      let position = readCaret(e)
+      let valid = format ? parse.isValidPartialNumber(next, minValue, maxValue) : !isNaNValue(numeric(next))
+      if (valid && (e.inputType !== "insertText" || !allowedInput || allowedInput.test(e.data ?? ""))) {
+        setValue(next)
+      }
+      caret := !valid && e.inputType === "deleteContentBackward" && position !== null ? position + 1 : position
+      edits := n => n + 1
+    }
+  }
+  action commit(next: string | number | undefined) {
+    if (!readOnly && !disabled && format) {
+      let parsed = parseValue(next, format, parse)
+      if (!isNaNValue(parsed)) {
+        let bounded = bound(parsed, minValue, maxValue)
+        let formatted = formatter().format(bounded)
+        if (!sameValue(current, formatted)) { setValue(formatted) }
+      }
+      edits := n => n + 1
+    }
+  }
+  action reset() { setValue(defaultValue ?? "") }
+  action restore() {
+    syncText(input, text, caret)
+    syncText(hidden, isNaNValue(raw) ? "" : str(raw), null)
+  }
+
+  effect (root) { if ($0) { return listenReset($0, reset, restore) } }
+  effect (input, hidden, text, raw, edits) { restore() }
+  // Observe external raw values only after mount. The initial value is
+  // already the default and must not cause a second onChange callback.
+  effect (rawValue) {
+    if (peek(initial)) { initial := false }
+    else if ($0 !== peek(raw) && !isNaNValue($0)) { setValue($0 ?? "") }
+  }
+  effect (current === undefined ? undefined : raw) {
+    if ($0 !== undefined && onRawValueChange) { onRawValueChange($0) }
+  }
+  provide FormControlContext = form
+  provide numberField = {
+    id: base, value: current, rawValue: raw, displayValue: text, minValue, maxValue, step,
+    largeStep: largeStep ?? step * 10, textValue, translations, changeOnWheel, input, setInput,
+    setHiddenInput, setValue, varyValue, edit, commit
+  }
+  <Dynamic component={tag} role="group" id={base} ref={attach} {...form.dataset()} {...rest} />
+}
+
+export component NumberFieldInput(props: NumberFieldInputProps) {
+  p = use numberField
+  form = useFormControl()
+  { as: tag = "input", id, ref: userRef, style, translations, inputMode = "decimal", autocomplete = "off",
+    autocorrect = "off", spellcheck = false, onInput, onChange, onWheel, onFocus, onBlur, onKeyDown, ...rest } = props
+  field = createField(id ?? p.id + "-input", props)
+  action attach(el: HTMLInputElement) { p.setInput(el); setRef(userRef, el) }
+  effect () { return () => { p.setInput(undefined) } }
+  action onIncrement() { p.varyValue(p.step) }
+  action onDecrement() { p.varyValue(-p.step) }
+  action onIncrementPage() { p.varyValue(p.largeStep) }
+  action onDecrementPage() { p.varyValue(-p.largeStep) }
+  action onIncrementToMax() { p.setValue(p.maxValue) }
+  action onDecrementToMin() { p.setValue(p.minValue) }
+  spin = createSpinner(p.value, p.textValue, translations ?? p.translations, form.isReadOnly(), {
+    onIncrement, onDecrement, onIncrementPage, onDecrementPage, onIncrementToMax, onDecrementToMin
+  })
+  action wheel(e: WheelEvent) {
+    callHandler(e, onWheel)
+    if (p.changeOnWheel && isFocused(p.input) && !form.isReadOnly() && !form.isDisabled()) {
+      e.preventDefault()
+      p.varyValue(e.deltaY < 0 ? p.step : -p.step)
+    }
+  }
+  <Dynamic component={tag} role="spinbutton" type="text" ref={attach} {...field.attributes} name={undefined}
+    inputmode={inputMode} autocomplete={autocomplete} autocorrect={autocorrect} spellcheck={spellcheck}
+    value={p.displayValue} aria-valuenow={isNaNValue(p.rawValue) ? undefined : p.rawValue}
+    aria-valuetext={spin.text} aria-valuemin={p.minValue} aria-valuemax={p.maxValue}
+    style={combineStyle({ "touch-action": "none" }, style || undefined)}
+    onKeyDown={(e: KeyboardEvent) => { callHandler(e, onKeyDown); spin.key(e) }}
+    onFocus={(e: FocusEvent) => { callHandler(e, onFocus); spin.focus() }}
+    onBlur={(e: FocusEvent) => { callHandler(e, onBlur); spin.blur() }}
+    onChange={(e: Event) => { callHandler(e, onChange); p.commit(p.value) }}
+    onInput={(e: InputEvent) => { callHandler(e, onInput); p.edit(e) }}
+    onWheel={wheel} {...rest} {...field.associations} />
+}
+
+export component NumberFieldHiddenInput(props: NumberFieldHiddenInputProps) {
+  p = use numberField
+  form = useFormControl()
+  { ref: userRef, onChange, ...rest } = props
+  action attach(el: HTMLInputElement) { p.setHiddenInput(el); setRef(userRef, el) }
+  effect () { return () => { p.setHiddenInput(undefined) } }
+  action autofill(e: Event) {
+    callHandler(e, onChange)
+    let next = readText(e)
+    p.setValue(next)
+    p.commit(next)
+  }
+  <div style={hiddenStyle()} aria-hidden="true">
+    <input ref={attach} type="text" tabindex={-1} style={{ "font-size": "16px" }}
+      name={form.name()} value={isNaNValue(p.rawValue) ? "" : p.rawValue} required={form.isRequired()}
+      disabled={form.isDisabled()} readonly={form.isReadOnly()} onChange={autofill} {...rest} />
+  </div>
+}
+
+component VaryTrigger(props: ButtonProps & { by: number }) {
+  p = use numberField
+  form = useFormControl()
+  { by, onClick, ...rest } = props
+  disabled = form.isDisabled() || p.rawValue === (by === 1 ? p.maxValue : p.minValue)
+  action click(e: MouseEvent) {
+    callHandler(e, onClick)
+    p.varyValue(by * p.step)
+    focus(p.input)
+  }
+  <Button tabindex={-1} disabled={disabled} aria-controls={form.fieldId()} onClick={click} {...rest} />
+}
+
+export component NumberFieldIncrementTrigger(props: ButtonProps) {
+  <VaryTrigger by={1} {...props} />
+}
+export component NumberFieldDecrementTrigger(props: ButtonProps) {
+  <VaryTrigger by={-1} {...props} />
+}

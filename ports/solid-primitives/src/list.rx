@@ -1,0 +1,10 @@
+import { isDev } from "./utils"
+import { connect } from "./list-platform.js"
+
+export type Maybe<T> = import("./contracts/list/index.js").Maybe<T>
+
+fn trackRows(keyFn: any, options: any): boolean => !!keyFn || options?.keyed === false || options?.recycle === true
+fn trackIndexes(indexes: any, options: any): boolean => !!indexes && options?.keyed !== false
+bindings = connect(peek({ isDev, trackRows, trackIndexes }))
+export List = bindings.List
+export listArray = bindings.listArray

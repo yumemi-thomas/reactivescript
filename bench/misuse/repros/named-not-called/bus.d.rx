@@ -1,0 +1,2 @@
+export fn listen(f: () => void): () => void
+export fn count(): number

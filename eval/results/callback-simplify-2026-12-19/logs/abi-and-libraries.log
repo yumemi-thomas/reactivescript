@@ -1,0 +1,123 @@
+✓ rxc build --lib builds the package
+✓ build-lib.mjs builds the package (its declarations, the ABI among them, pass the published-types check)
+✓ ...and both builders write the same declarations
+✓ the default export is declared
+✓ the projection's named exports are kept as they were
+✓ a strict TypeScript consumer checks: every positive line passes, every @ts-expect-error is an error
+✓ the consumer runs against the server build
+✓ the consumer runs against the browser build
+✓ split: rxc build --lib builds it
+✓ split: build-lib.mjs builds it (both published-types checks: with rx-projection, and as plain TypeScript)
+✓ split: ...and both builders write the same declarations
+✓ split: the projection is the same file an unsplit build writes
+✓ split: JavaScript's view is the factory and the names type-only
+✓ split: a row whose types is still the projection is refused
+✓ split: a package over a split dependency builds (its projection reads the dependency's)
+✓ split: a strict plain-TypeScript consumer checks (positives pass, every named value use is an error)
+✓ split: plain TypeScript rejects namespace reads and an aliased re-export without crashing
+✓ split: under verbatimModuleSyntax the named value import itself is refused (TS1485)
+✓ split: with rx-projection (RX tools) the named projection reads as before
+✓ split: ...and without it the same file is refused (old RX tools fail loudly, not silently)
+✓ control: an unsplit package's named import is still accepted by TypeScript
+✓ control: the named import fails at run time on the server build
+✓ split: the consumer runs against the server build
+✓ control: the named import fails at run time on the browser build
+✓ split: the consumer runs against the browser build
+✓ split: rx-tsc checks an .rx app over the split packages' named projections
+✓ split: ...and still finds a type error through them
+✓ split: rx-tsc refuses a host file's named value import from a split package (TS1362, as plain tsc does)
+✓ split: rejects a missing namespace member but accepts its default and types
+✓ split: rx-tsc reports a host's re-export (TS1448, which plain tsc gives only under isolatedModules), a member of await import() (TS2339), and a namespace member by destructuring, element access, an alias and import =; nothing else
+{
+  jsonrpc: '2.0',
+  method: 'textDocument/publishDiagnostics',
+  params: {
+    uri: 'file:///Users/thomas/dev/reactivescript/compiler/test/.out/abi-ww4W4d/rxapp/host.ts',
+    diagnostics: [ [Object] ],
+    version: 1
+  }
+}
+✓ split: editor rejects missing namespace members and aliased re-exports
+✓ split: the editor gives a host .ts JavaScript's view (TS1362 on a named value, TS2339 on await import()'s member); the factory, types and an unsplit package pass
+✓ split: ...an .rx module keeps the projection (a value is typed: a deliberate TS2322, no TS1362), and one over a host's re-export of a split value is refused (TS1362)
+✓ split: ...and under verbatimModuleSyntax the imports themselves, an alias included (TS1485)
+
+34 passed, 0 failed
+✓ build-lib.mjs refuses a hoisted type dependency before publishing files
+✓ build-lib.mjs accepts the same declaration with a direct dependency
+✓ build-lib.mjs: the first build
+✓ build-lib.mjs: ...and lists what it wrote, a copied declaration among them
+✓ build-lib.mjs: ...writes the extra entry, its map and stylesheet, the renamed module and the helper
+✓ build-lib.mjs: a failing build fails
+✓ build-lib.mjs: ...and leaves dist exactly as it was
+✓ build-lib.mjs preserves a modified obsolete file and fails before writing
+✓ build-lib.mjs refuses a symlink even if its contents match
+✓ build-lib.mjs: the build after the entry's removal, a rename and a dropped helper
+✓ build-lib.mjs: ...leaves nothing of the removed entry, the old module or the helper
+✓ build-lib.mjs: ...keeps the unrelated files
+✓ build-lib.mjs: ...and no file carries the removed source
+✓ build-lib.mjs: a clean build of the same sources
+✓ build-lib.mjs: the incremental dist equals the clean one, file for file and byte for byte (unrelated files aside)
+✓ build-lib.mjs: ...and so do their pack lists
+✓ rxc build --lib refuses a hoisted type dependency before publishing files
+✓ rxc build --lib accepts the same declaration with a direct dependency
+✓ rxc build --lib: the first build
+✓ rxc build --lib: ...and lists what it wrote, a copied declaration among them
+✓ rxc build --lib: ...writes the extra entry, its map and stylesheet, the renamed module and the helper
+✓ rxc build --lib: a failing build fails
+✓ rxc build --lib: ...and leaves dist exactly as it was
+✓ rxc build --lib preserves a modified obsolete file and fails before writing
+✓ rxc build --lib refuses a symlink even if its contents match
+✓ rxc build --lib: the build after the entry's removal, a rename and a dropped helper
+✓ rxc build --lib: ...leaves nothing of the removed entry, the old module or the helper
+✓ rxc build --lib: ...keeps the unrelated files
+✓ rxc build --lib: ...and no file carries the removed source
+✓ rxc build --lib: a clean build of the same sources
+✓ rxc build --lib: the incremental dist equals the clean one, file for file and byte for byte (unrelated files aside)
+✓ rxc build --lib: ...and so do their pack lists
+
+32 passed, 0 failed
+  ✓ the crate's number is the runtime's
+  ✓ the runtime from before the number has none, and no `keep`
+a module on another runtime, in a page
+  ✓ development: the runtime it was compiled for
+  ✓ development: a newer runtime
+  ✓ development: a runtime from before the number, where a click would have done nothing
+  ✓ development: a module compiled before the number
+  ✓ development: an old module on its own old runtime is as it was
+  ✓ production: the runtime it was compiled for
+  ✓ production: a newer runtime
+  ✓ production: a runtime from before the number, where a click would have done nothing
+  ✓ production: a module compiled before the number
+  ✓ production: an old module on its own old runtime is as it was
+an installed package
+  ✓ the package as it was built
+  ✓ its dist built before the number, in an app built now
+  ✓ its dist built for a newer runtime, by the package's own module
+on the server
+  ✓ the runtime it was compiled for
+  ✓ a newer runtime
+  ✓ a runtime from before the number
+  ✓ a module compiled before the number
+  ✓ a server function asks the app it runs in
+a failure an action lets out
+  ✓ development: thrown at once, by a handler's action
+  ✓ development: and it is the app's
+  ✓ development: thrown after an `await`
+  ✓ development: thrown by an inline action
+  ✓ development: one the awaiting action catches is not said
+  ✓ development: one it passes on is said once
+  ✓ development: one a JavaScript caller awaits and catches is the caller's
+  ✓ development: and it had it
+  ✓ development: a rejection the action catches is not said
+  ✓ production: thrown at once, by a handler's action
+  ✓ production: and it is the app's
+  ✓ production: thrown after an `await`
+  ✓ production: thrown by an inline action
+  ✓ production: one the awaiting action catches is not said
+  ✓ production: one it passes on is said once
+  ✓ production: one a JavaScript caller awaits and catches is the caller's
+  ✓ production: and it had it
+  ✓ production: a rejection the action catches is not said
+
+38 passed, 0 failed

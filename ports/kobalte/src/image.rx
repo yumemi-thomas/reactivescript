@@ -1,0 +1,69 @@
+// Port of Kobalte Image. Portions based on Radix UI Avatar.
+// MIT Licensed, Copyright (c) 2022 WorkOS. See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { delay, cancelDelay, preload } from "./dom.js"
+import type { BoxProps } from "./elements"
+
+export type ImageLoadingStatus = "idle" | "loading" | "loaded" | "error"
+export type ImageProps = BoxProps & {
+  fallbackDelay?: number
+  onLoadingStatusChange?: (status: ImageLoadingStatus) => void
+}
+export type ImageImgProps = BoxProps & Omit<import("@solidjs/web").JSX.ImgHTMLAttributes<HTMLElement>, "id" | "style" | "src"> & {
+  src?: string
+  crossOrigin?: string
+  referrerPolicy?: string
+}
+
+export context image: {
+  fallbackDelay: number | undefined
+  imageLoadingStatus: ImageLoadingStatus
+  onImageLoadingStatusChange: (status: ImageLoadingStatus) => void
+}
+
+export component Image(props: ImageProps) {
+  { as: tag = "span", fallbackDelay, onLoadingStatusChange, ...rest } = props
+  source imageLoadingStatus: ImageLoadingStatus := "idle"
+  action onImageLoadingStatusChange(next: ImageLoadingStatus) {
+    imageLoadingStatus := next
+    if (onLoadingStatusChange) { onLoadingStatusChange(next) }
+  }
+  provide image = { fallbackDelay, imageLoadingStatus, onImageLoadingStatusChange }
+  <Dynamic component={tag} {...rest} />
+}
+
+export component ImageImg(props: ImageImgProps) {
+  p = use image
+  { as: tag = "img", crossOrigin, referrerPolicy, ...rest } = props
+  source status: ImageLoadingStatus := "idle"
+  action finish(ok: boolean) { status := ok ? "loaded" : "error" }
+  effect (props.src) {
+    if ($0) {
+      status := "loading"
+      // EF-1b: a new source loads with the attributes as they are then
+      return preload($0, peek(crossOrigin ?? props.crossorigin), peek(referrerPolicy ?? props.referrerpolicy), finish)
+    } else { status := "error" }
+  }
+  effect (status) {
+    if ($0 !== "idle") { p.onImageLoadingStatusChange($0) }
+  }
+  {if status === "loaded" {
+    <Dynamic component={tag} crossorigin={crossOrigin} referrerpolicy={referrerPolicy} {...rest} />
+  }}
+}
+
+export component ImageFallback(props: BoxProps) {
+  p = use image
+  { as: tag = "span", ...rest } = props
+  source ready := peek(p.fallbackDelay) === undefined
+  action showFallback() { ready := true }
+  effect (p.fallbackDelay) {
+    if ($0 !== undefined) {
+      let timer = delay(showFallback, $0)
+      return () => { cancelDelay(timer) }
+    }
+  }
+  {if ready && p.imageLoadingStatus !== "loaded" {
+    <Dynamic component={tag} {...rest} />
+  }}
+}

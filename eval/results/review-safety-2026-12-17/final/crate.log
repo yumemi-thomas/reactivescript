@@ -1,0 +1,10 @@
+npm notice run crate
+npm notice run node --experimental-strip-types crate.ts
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (5cb162d2b3e0e3d6)
+1681/1681 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+npm notice run crate
+npm notice run node --experimental-strip-types crate.ts --lower
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (5cb162d2b3e0e3d6)
+435/435 programs lowered alike (375 compiled, 515 modules × universal, dom, ssr; 1545 source maps onto .rx checked)
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (5cb162d2b3e0e3d6)
+11107/11107 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)

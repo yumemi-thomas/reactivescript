@@ -1,0 +1,19 @@
+{
+  "stack": "fork",
+  "id": "board-rx-opus-5",
+  "check": {
+    "ok": true,
+    "out": "src/main.rx: ok\n",
+    "ms": 159
+  },
+  "visible": [],
+  "hidden": [],
+  "hidden-overlap": [],
+  "hidden-limit": [],
+  "holds": [],
+  "kept": [],
+  "fuzz": [],
+  "limit": [],
+  "defects": 0,
+  "gradeMs": 563955
+}

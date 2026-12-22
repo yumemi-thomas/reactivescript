@@ -10,6 +10,9 @@ use napi_derive::napi;
 /// `?rx-lib`.
 #[allow(clippy::too_many_arguments)]
 pub fn app(entry: String, target: Option<String>, module_name: Option<String>, spa: Option<bool>, library: Option<bool>, whole: Option<bool>, hosts: Option<Vec<String>>) -> String {
-    let target = crate::app::target(target.as_deref().unwrap_or("dom"));
-    crate::app::app_whole(&entry, target, module_name.as_deref().unwrap_or("@solidjs/web"), spa.unwrap_or(false), library.unwrap_or(false), whole.unwrap_or(false), &hosts.unwrap_or_default()).to_string()
+    // CP-9c: on a stack that holds what follows a program's length, not the host thread's
+    crate::stack::on_big_stack(move || {
+        let target = crate::app::target(target.as_deref().unwrap_or("dom"));
+        crate::app::app_whole(&entry, target, module_name.as_deref().unwrap_or("@solidjs/web"), spa.unwrap_or(false), library.unwrap_or(false), whole.unwrap_or(false), &hosts.unwrap_or_default()).to_string()
+    })
 }

@@ -1,0 +1,17 @@
+// Kobalte Polymorphic and its prop override utility types.
+import { Dynamic } from "@solidjs/web"
+import { requireTag } from "./dom.js"
+
+type ValidComponent = import("@solidjs/web").ValidComponent
+type ComponentProps<T extends ValidComponent> = import("@solidjs/web").ComponentProps<T>
+export type OverrideProps<Source, Override> = Omit<Source, keyof Override> & Override
+export type OverrideComponentProps<T extends ValidComponent, P> = OverrideProps<ComponentProps<T>, P>
+export type ElementOf<T> = T extends HTMLElement ? T : T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : HTMLElement
+export type PolymorphicAttributes<T extends ValidComponent> = { as?: T | keyof HTMLElementTagNameMap }
+export type PolymorphicProps<T extends ValidComponent, P = {}> = OverrideComponentProps<T, P & PolymorphicAttributes<T>>
+export type PolymorphicCallbackProps<CustomProps, Options, RenderProps> = Omit<CustomProps, keyof Options | keyof RenderProps> & RenderProps
+
+export component Polymorphic<T extends ValidComponent>(props: { as: T } & Omit<ComponentProps<T>, "as">) {
+  { as: tag, ...rest } = props
+  <Dynamic {...rest} component={requireTag(tag)} />
+}

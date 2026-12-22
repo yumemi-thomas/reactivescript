@@ -1,0 +1,11 @@
+export fn browserLanguage(): string
+export fn watchLanguage(callback: handler (lang: string) => void): () => void
+export pure fn script(locale: string): string | undefined
+export pure fn format(...)
+export pure fn parser(...)
+export pure fn isNumber(value: unknown): boolean
+export pure fn isNaNValue(value: unknown): boolean
+export pure fn numeric(value: unknown): number
+export pure fn floor(value: number): number
+export pure fn round(value: number): number
+export pure fn decimalScale(value: number): number

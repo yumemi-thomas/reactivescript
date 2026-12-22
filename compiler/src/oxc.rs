@@ -188,6 +188,15 @@ impl<'a> Build<'a> {
                 b,
             ),
             S::ImportBare(src) => Statement::new_import_declaration(SPAN, None, StringLiteral::new(SPAN, self.s(src), None, b), None, None, ImportOrExportKind::Value, b),
+            S::ImportNs(local, src) => Statement::new_import_declaration(
+                SPAN,
+                Some(self.vec([ImportDeclarationSpecifier::new_import_namespace_specifier(self.leaf(), BindingIdentifier::new(SPAN, self.s(local), b), b)])),
+                StringLiteral::new(SPAN, self.s(src), None, b),
+                None,
+                None,
+                ImportOrExportKind::Value,
+                b,
+            ),
             S::ExportDefault(f) => {
                 let (params, body) = self.func_parts(f, FormalParameterKind::FormalParameter);
                 let decl = ExportDefaultDeclarationKind::new_function_declaration(
@@ -275,6 +284,12 @@ impl<'a> Build<'a> {
             E::Num(n) => Expression::new_numeric_literal(SPAN, *n, None, NumberBase::Decimal, b),
             E::Bool(v) => Expression::new_boolean_literal(SPAN, *v, b),
             E::Null => Expression::new_null_literal(SPAN, b),
+            E::Regex(raw) => {
+                let (text, flags) = raw[1..].rsplit_once('/').unwrap_or((&raw[1..], ""));
+                let flags = flags.chars().filter_map(|f| RegExpFlags::try_from(f).ok()).fold(RegExpFlags::empty(), |a, f| a | f);
+                let regex = RegExp { pattern: RegExpPattern { text: self.s(text).into(), pattern: None }, flags };
+                Expression::new_reg_exp_literal(SPAN, regex, Some(self.s(raw).into()), b)
+            }
             E::Member(..) | E::Index(..) | E::Call(..) => self.link(e),
             E::Arrow { params, body, is_async } => {
                 let body = match body {
@@ -337,8 +352,9 @@ impl<'a> Build<'a> {
                         let key = match k {
                             Key::Ident(n) => PropertyKey::new_static_identifier(SPAN, self.s(n), b),
                             Key::Str(s) => PropertyKey::new_string_literal(SPAN, self.s(s), None, b),
+                            Key::Computed(e) => PropertyKey::from(self.expr(e)),
                         };
-                        ObjectPropertyKind::new_object_property(SPAN, PropertyKind::Init, key, self.expr(v), false, false, false, b)
+                        ObjectPropertyKind::new_object_property(SPAN, PropertyKind::Init, key, self.expr(v), false, false, matches!(k, Key::Computed(_)), b)
                     }
                     Prop::Spread(x) => ObjectPropertyKind::new_spread_property(SPAN, self.expr(x), b),
                 })),

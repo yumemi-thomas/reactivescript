@@ -1,0 +1,81 @@
+{
+ "files": 4234,
+ "kept": 3996,
+ "versionOrError": 238,
+ "differing": [],
+ "cpuMs": {
+  "before": 118290,
+  "after": 68900
+ },
+ "wallMs": {
+  "before": 167129,
+  "after": 112193
+ },
+ "mostSlowedFiles": [
+  {
+   "file": "bench/misuse/.out/safety-verified/build-yZW4wI/solid-primitives/src/utils/immutable.rx",
+   "beforeCpu": 60,
+   "afterCpu": 80,
+   "delta": 20
+  },
+  {
+   "file": "bench/misuse/.out/evaluator-removed-2026-12-16/stage/generated/formisch/main.rx",
+   "beforeCpu": 0,
+   "afterCpu": 10,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/safety-checked/build-yWiqd9/solid-primitives/src/pagination.rx",
+   "beforeCpu": 10,
+   "afterCpu": 20,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/safety-checked/build-yWiqd9/solid-primitives/src/websocket.rx",
+   "beforeCpu": 0,
+   "afterCpu": 10,
+   "delta": 10
+  },
+  {
+   "file": "bench/misuse/.out/safety-verified/build-mJV6TB/solid-primitives/src/keyed.rx",
+   "beforeCpu": 0,
+   "afterCpu": 10,
+   "delta": 10
+  },
+  {
+   "file": "ports/formisch/src/index.rx",
+   "beforeCpu": 0,
+   "afterCpu": 10,
+   "delta": 10
+  },
+  {
+   "file": "bench/.out/ws/tasks/context-provider/main.rx",
+   "beforeCpu": 0,
+   "afterCpu": 0,
+   "delta": 0
+  },
+  {
+   "file": "bench/.out/ws/tasks/duplicate-keys/main.rx",
+   "beforeCpu": 0,
+   "afterCpu": 0,
+   "delta": 0
+  },
+  {
+   "file": "bench/.out/ws/tasks/effect-derived/main.rx",
+   "beforeCpu": 0,
+   "afterCpu": 0,
+   "delta": 0
+  },
+  {
+   "file": "bench/.out/ws/tasks/formisch-field-array/main.rx",
+   "beforeCpu": 0,
+   "afterCpu": 0,
+   "delta": 0
+  }
+ ],
+ "totalWallMs": 285225,
+ "load": [
+  "{ 8.20 15.24 17.08 }",
+  "{ 12.78 13.16 15.45 }"
+ ]
+}

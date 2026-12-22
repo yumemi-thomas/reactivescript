@@ -1,0 +1,80 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module animation-platform.js": "92e63edb50efc403",
+    "probe": "none",
+    "source": "a4588ea2729f31e1",
+    "fixture": "ddc2b9dbfa9f7084",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "4905fb7a64a9446a": {
+      "line": 12,
+      "status": "ok",
+      "what": "observe: effect delivery and cleanup"
+    },
+    "9927e68378a8a2b3": {
+      "line": 13,
+      "status": "ok",
+      "what": "untilStopped: subscription delivery and cleanup"
+    },
+    "f34f2693ff99b622": {
+      "line": 1,
+      "status": "unverified",
+      "what": "indices: the export not checked by running; indices: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "9cae7498d565e384": {
+      "line": 2,
+      "status": "unverified",
+      "what": "reverseList: the export not checked by running; reverseList: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "b3462ebff0b04831": {
+      "line": 3,
+      "status": "unverified",
+      "what": "start: the export not checked by running"
+    },
+    "cb04d4b9926ca983": {
+      "line": 4,
+      "status": "unverified",
+      "what": "batch: the export not checked by running"
+    },
+    "e9462844784311e1": {
+      "line": 5,
+      "status": "unverified",
+      "what": "follow: the export not checked by running"
+    },
+    "af3b4e648df95ccd": {
+      "line": 6,
+      "status": "unverified",
+      "what": "play: the export not checked by running"
+    },
+    "aa6c82b96e8b0db4": {
+      "line": 7,
+      "status": "unverified",
+      "what": "playBatch: the export not checked by running"
+    },
+    "e4910a126714c101": {
+      "line": 8,
+      "status": "unverified",
+      "what": "playPath: the export not checked by running"
+    },
+    "60acd83d10528a80": {
+      "line": 9,
+      "status": "unverified",
+      "what": "supported: the export not checked by running; supported: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "e3dd5d255a847be6": {
+      "line": 10,
+      "status": "unverified",
+      "what": "visit: the export not checked by running; visit: callback step (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "83ca38f69f2835d0": {
+      "line": 11,
+      "status": "unverified",
+      "what": "microtask: the export not checked by running; microtask: callback callback (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

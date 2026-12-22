@@ -1,0 +1,49 @@
+✓ rxc build --lib builds the package
+✓ build-lib.mjs builds the package (its declarations, the ABI among them, pass the published-types check)
+✓ ...and both builders write the same declarations
+✓ the default export is declared
+✓ the projection's named exports are kept as they were
+✗ a strict TypeScript consumer checks: every positive line passes, every @ts-expect-error is an error
+  ../../../../../runtime/dist/types/rt-web.d.ts(2,30): error TS2307: Cannot find module '../src/key.ts' or its corresponding type declarations.
+
+✓ the consumer runs against the server build
+✓ the consumer runs against the browser build
+✓ split: rxc build --lib builds it
+✓ split: build-lib.mjs builds it (both published-types checks: with rx-projection, and as plain TypeScript)
+✓ split: ...and both builders write the same declarations
+✓ split: the projection is the same file an unsplit build writes
+✓ split: JavaScript's view is the factory and the names type-only
+✓ split: a row whose types is still the projection is refused
+✓ split: a package over a split dependency builds (its projection reads the dependency's)
+✗ split: a strict plain-TypeScript consumer checks (positives pass, every named value use is an error)
+  ../../../../../runtime/dist/types/rt-web.d.ts(2,30): error TS2307: Cannot find module '../src/key.ts' or its corresponding type declarations.
+
+✓ split: plain TypeScript rejects namespace reads and an aliased re-export without crashing
+✓ split: under verbatimModuleSyntax the named value import itself is refused (TS1485)
+✓ split: with rx-projection (RX tools) the named projection reads as before
+✓ split: ...and without it the same file is refused (old RX tools fail loudly, not silently)
+✓ control: an unsplit package's named import is still accepted by TypeScript
+✓ control: the named import fails at run time on the server build
+✓ split: the consumer runs against the server build
+✓ control: the named import fails at run time on the browser build
+✓ split: the consumer runs against the browser build
+✓ split: rx-tsc checks an .rx app over the split packages' named projections
+✓ split: ...and still finds a type error through them
+✓ split: rx-tsc refuses a host file's named value import from a split package (TS1362, as plain tsc does)
+✓ split: rejects a missing namespace member but accepts its default and types
+✓ split: rx-tsc reports a host's re-export (TS1448, which plain tsc gives only under isolatedModules), a member of await import() (TS2339), and a namespace member by destructuring, element access, an alias and import =; nothing else
+{
+  jsonrpc: '2.0',
+  method: 'textDocument/publishDiagnostics',
+  params: {
+    uri: 'file:///Users/thomas/dev/reactivescript/compiler/test/.out/abi-b4DkXA/rxapp/host.ts',
+    diagnostics: [ [Object] ],
+    version: 1
+  }
+}
+✓ split: editor rejects missing namespace members and aliased re-exports
+✓ split: the editor gives a host .ts JavaScript's view (TS1362 on a named value, TS2339 on await import()'s member); the factory, types and an unsplit package pass
+✓ split: ...an .rx module keeps the projection (a value is typed: a deliberate TS2322, no TS1362), and one over a host's re-export of a split value is refused (TS1362)
+✓ split: ...and under verbatimModuleSyntax the imports themselves, an alias included (TS1485)
+
+32 passed, 2 failed

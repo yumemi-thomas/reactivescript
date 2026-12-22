@@ -1,0 +1,17 @@
+// (2026-12-15) The near neighbour: the closure is given uncalled — the setup call reads nothing pending as it is made, so it
+// is made at once; the view calls the closure, and follows the prop.
+import { fetchProfile, makeBox } from "./api.js"
+component Editor(props: { name: string }) {
+  a = () => props.name
+  box = makeBox(a)
+  <p class="seed">{box.value()}</p>
+}
+component Page() {
+  profile = await fetchProfile(1)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

@@ -1,0 +1,59 @@
+import { each, fallbackOf, fromMap, inputs, lookup, isFunction, keyed, keys, list, rerun } from "./keyed-platform.js"
+
+type Maybe<T> = T | undefined | false | null
+type Accessor<T> = () => T
+type Row<T, U> = (item: Accessor<T>, index: Accessor<number>) => U
+
+export fn keyArray<T, U, K>(items: Accessor<Maybe<readonly T[]>>, keyFn: (item: T, index: number) => K, mapFn: Row<T, U>, options?: { fallback?: Accessor<U> }) {
+  mapped = keyed(items, (item, index) => ({ item, key: keyFn(item, index) }), mapFn, options?.fallback)
+  mapped
+}
+
+fn keyOf<T>(by: ((item: T) => any) | keyof T, item: T): any =>
+  isFunction(by) ? by(item) : item[by]
+
+export component Key<T>(props: {
+  each?: Maybe<readonly T[]>
+  by: ((item: T) => any) | keyof T
+  fallback?: View
+  children: (value: Accessor<T>, index: Accessor<number>) => View
+}) {
+  rows = keyArray(() => props.each, (item: T) => keyOf(props.by, item), peek(props.children), { fallback: peek(fallbackOf(props)) })
+  {rows}
+}
+
+export component Entries<V>(props: {
+  of: Maybe<Record<string, V> | ArrayLike<V>>
+  fallback?: View
+  children: (key: string, value: Accessor<V>, index: Accessor<number>) => View
+}) {
+  rows = each(() => keys(props.of), (name, index) => props.children(name, () => lookup(props.of, name), index), peek(fallbackOf(props)))
+  {rows}
+}
+
+export component MapEntries<K, V>(props: {
+  of: Maybe<Map<K, V>>
+  fallback?: View
+  children: (key: K, value: Accessor<V>, index: Accessor<number>) => View
+}) {
+  rows = each(() => list(props.of && props.of.keys()), (key, index) => props.children(key, () => fromMap(props.of, key), index), peek(fallbackOf(props)))
+  {rows}
+}
+
+export component SetValues<T>(props: {
+  of: Maybe<Set<T>>
+  fallback?: View
+  children: (value: T, index: Accessor<number>) => View
+}) {
+  rows = each(() => list(props.of), (value, index) => props.children(value, index), peek(fallbackOf(props)))
+  {rows}
+}
+
+export type RerunChildren<T> = ((next: T, previous: T | undefined) => View) | View
+fn display(child: any, next: unknown, previous: unknown): any =>
+  isFunction(child) && child.length > 0 ? child(next, previous) : child
+
+export component Rerun<T>(props: { on: T | Accessor<T> | Accessor<T>[]; children: RerunChildren<T> }) {
+  rendered = rerun(() => inputs(props.on), (next, previous) => display(props.children, next, previous))
+  {rendered}
+}

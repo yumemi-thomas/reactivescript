@@ -1,0 +1,2 @@
+export fn endpoint(): object
+export pure fn keys(obj: object): string[]

@@ -1,0 +1,4 @@
+export { createParts, usePart, usePrimitive } from "../primitive"
+export type { GenericPartComponent, PartComponent, PartAttributes, PartProps, Parts, PrimitiveHandle,
+  RenderProp } from "../primitive-host.js"
+export { PartAttributesProvider } from "../primitive"

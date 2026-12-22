@@ -1,0 +1,61 @@
+import { attach, buffered, connect, data, heartbeat, incoming, infinite, messages, observe, patch } from "./socket-platform.js"
+
+export type WSMessage = string | BufferSource | Blob
+export type WSReconnectOptions = { delay?: number; retries?: number }
+export type WSHeartbeatOptions = { message?: WSMessage; interval?: number; wait?: number }
+export type WSDataOptions<T, U = T> = { transform?: (msg: T) => U }
+export type WSStoreOptions<S, T = string> = { initial: S; patch: (draft: S, msg: T) => void }
+export type ReconnectingWebSocket = WebSocket & { reconnect: () => void; send: WebSocket["send"] & { before?: () => void } }
+type Protocol = string | string[]
+type Note = "open" | "close" | "message" | "send"
+type Plan = { after: number; next: "ping" | "reconnect" | "message" } | undefined
+
+fn ready(state: number): boolean => state === 1
+fn reconnect(options?: WSReconnectOptions) =>
+  { retries: options?.retries || infinite, delay: options?.delay || 3000, ready }
+fn next(note: Note, options?: WSHeartbeatOptions): Plan =>
+  note === "close" ? undefined :
+    note === "send" ? { after: options?.wait || 1500, next: "reconnect" } :
+    { after: options?.interval || 1000, next: note === "open" ? "message" : "ping" }
+
+export fn makeWS(url: string, protocols?: Protocol, queue?: WSMessage[]) {
+  socket = buffered(url, protocols, queue ?? [], ready)
+  socket
+}
+export fn createWS(url: string, protocols?: Protocol) {
+  socket = makeWS(url, protocols)
+  owned = attach(peek(socket))
+  socket
+}
+export fn makeReconnectingWS(url: string, protocols?: Protocol, options?: WSReconnectOptions) {
+  socket = connect(url, protocols, reconnect(options))
+  socket
+}
+export fn createReconnectingWS(url: string, protocols?: Protocol, options?: WSReconnectOptions) {
+  socket = makeReconnectingWS(url, protocols, options)
+  owned = attach(peek(socket))
+  socket
+}
+export fn makeHeartbeatWS(ws: ReconnectingWebSocket, options?: WSHeartbeatOptions) {
+  socket = heartbeat(ws, options?.message || "ping", (note: Note) => next(note, options))
+  socket
+}
+export fn createWSState(ws: WebSocket) {
+  state = observe(ws, { open: 1, closing: 2, closed: 3 })
+  state
+}
+export fn createWSMessage<T = string>(ws: WebSocket) {
+  message = incoming<T>(ws)
+  message
+}
+export fn wsMessageIterable<T = string>(ws: WebSocket): AsyncIterable<T> => messages<T>(ws)
+fn transform<T, U>(message: any, options?: WSDataOptions<T, U>): U =>
+  options?.transform ? options.transform(message) : message
+export fn createWSData<T = string, U = T>(ws: WebSocket, options?: WSDataOptions<T, U>) {
+  stream = data<T, U>(wsMessageIterable<T>(ws), message => transform<T, U>(message, options))
+  stream
+}
+export fn createWSStore<S extends object, T = string>(ws: WebSocket, options: WSStoreOptions<S, T>) {
+  store = patch<S, T>(ws, options.initial, options.patch)
+  store
+}

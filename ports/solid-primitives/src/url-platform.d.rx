@@ -1,0 +1,13 @@
+export pure fn startCreateSearchParams<F extends (...args: any[]) => { append: (...args: any[]) => void; delete: (...args: any[]) => void; set: (...args: any[]) => void; sort: (...args: any[]) => void }>(factory: F, args: Parameters<F>): { append: (...args: any[]) => void; delete: (...args: any[]) => void; set: (...args: any[]) => void; sort: (...args: any[]) => void } instantiates
+export pure fn startCreateURL<F extends (...args: any[]) => { searchParams: { append: (...args: any[]) => void; delete: (...args: any[]) => void; set: (...args: any[]) => void; sort: (...args: any[]) => void } }>(factory: F, args: Parameters<F>): { searchParams: { append: (...args: any[]) => void; delete: (...args: any[]) => void; set: (...args: any[]) => void; sort: (...args: any[]) => void } } instantiates
+export pure fn classes(trigger: Function, record: Function): object instantiates
+export pure fn historyScope(listen: Function, cleanup: Function, fields: Function): { initial: Function; listen: Function; setLocationFallback: (...args: never[]) => void; updateLocation: (...args: never[]) => void } instantiates
+export pure fn shared<T>(root: Function, make: Function, ...args: unknown[]): setup () => [unknown, { push: VoidFunction; replace: VoidFunction; navigate: VoidFunction }] instantiates
+export pure fn locationFor(useShared: boolean, shared: Function, make: Function): [unknown, { push: (...args: never[]) => void; replace: (...args: never[]) => void; navigate: (...args: never[]) => void }] instantiates
+export pure fn paramStore(read: tracked () => Record<string, string | string[]>): import("./contracts/url/index.js").SearchParamsRecord instantiates
+export fn params(search?: string): URLSearchParams
+export pure fn pairs(search: string | URLSearchParams, append: Function): Record<string, string | string[]>
+export pure fn urlInstance(url: string | URL, base?: string | URL): URL instantiates
+export fn currentURL(): URL
+export fn assign(url: URL, key: string, value: string): void
+export pure fn untracked(set: handler (...args: [record: import("./contracts/url/common.js").SetterValue<import("./contracts/url/index.js").URLRecord, import("./contracts/url/index.js").URLSetterRecord>] | [key: import("./contracts/url/index.js").WritableURLFields, value: import("./contracts/url/common.js").SetterValue<string>]) => import("./contracts/url/index.js").URLRecord): (...args: never[]) => void instantiates

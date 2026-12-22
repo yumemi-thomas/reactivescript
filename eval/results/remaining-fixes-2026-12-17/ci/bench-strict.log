@@ -1,0 +1,64 @@
+
+task                  good accepted  types kept     runtime ok     bad caught     unrepresentable  hand-written .d.rx words  `any` in .d.rx
+-------------------------------------------------------------------------------------------------------------------------------------------
+context-provider      3/3 ✓          5/5 ✓          4/4 ✓          7/7 ✓          —                —                         —             
+duplicate-keys        3/3 ✓          3/3 ✓          3/3 ✓          2/2 ✓          —                —                         —             
+effect-derived        3/3 ✓          3/3 ✓          4/4 ✓          5/5 ✓          —                0                         0             
+formisch-field-array  3/3 ✓          6/6 ✓          7/7 ✓          5/5 ✓          —                11                        18            
+formisch-field-path   3/3 ✓          6/6 ✓          4/4 ✓          2/2 ✓          2/2 ✓            11                        9             
+frozen-read           3/3 ✓          3/3 ✓          3/3 ✓          4/4 ✓          —                2                         0             
+keyed-edits           3/3 ✓          4/4 ✓          7/7 ✓          6/6 ✓          —                —                         —             
+kobalte-dialog        3/3 ✓          4/4 ✓          5/5 ✓          3/3 ✓          2/2 ✓            18                        28            
+kobalte-select        3/3 ✓          5/5 ✓          7/7 ✓          3/3 ✓          1/1 ✓            11                        60            
+listener-cleanup      3/3 ✓          3/3 ✓          4/4 ✓          4/4 ✓          —                2                         0             
+optimistic-todo       3/3 ✓          4/4 ✓          6/6 ✓          7/7 ✓          —                —                         —             
+primitives-virtual    3/3 ✓          5/5 ✓          6/6 ✓          5/5 ✓          1/1 ✓            15                        9             
+projection-selection  3/3 ✓          4/4 ✓          4/4 ✓          4/4 ✓          —                —                         —             
+query-forward         3/3 ✓          6/6 ✓          6/6 ✓          5/5 ✓          —                9                         2             
+query-mutation        3/3 ✓          6/6 ✓          5/5 ✓          7/7 ✓          —                20                        4             
+router-data           3/3 ✓          5/5 ✓          5/5 ✓          7/7 ✓          —                22                        0             
+router-provider       3/3 ✓          5/5 ✓          4/4 ✓          5/5 ✓          1/1 ✓            32                        2             
+sequential-awaits     3/3 ✓          3/3 ✓          4/4 ✓          3/3 ✓          —                3                         1             
+source-mutation       3/3 ✓          3/3 ✓          3/3 ✓          4/4 ✓          —                —                         —             
+ssr-divergence        3/3 ✓          3/3 ✓          3/3 ✓          3/3 ✓          —                3                         0             
+start-route           3/3 ✓          5/5 ✓          8/8 ✓          2/2 ✓          1/1 ✓            20                        0             
+store-helper          3/3 ✓          4/4 ✓          4/4 ✓          5/5 ✓          —                7                         0             
+store-updater         3/3 ✓          5/5 ✓          5/5 ✓          5/5 ✓          —                2                         0             
+table-pagination      3/3 ✓          8/8 ✓          10/10 ✓        8/8 ✓          —                14                        0             
+-------------------------------------------------------------------------------------------------------------------------------------------
+total                 72/72          108/108        121/121        111/111        8/8              202                       133           
+
+All green.
+
+Declarations (words written by hand over rx-declare's draft; `any`s held):
+  effect-derived/page.d.rx: 0 words by hand, 0 `any`
+  formisch-field-array/rx-types/@formisch/solid/v2.d.rx: 6 words by hand, 18 `any`
+  formisch-field-array/rx-types/valibot.d.rx: 5 words by hand, 0 `any`
+  formisch-field-path/rx-types/@formisch/solid/v2.d.rx: 6 words by hand, 9 `any`
+  formisch-field-path/rx-types/valibot.d.rx: 5 words by hand, 0 `any`
+  frozen-read/label.d.rx: 2 words by hand, 0 `any`
+  kobalte-dialog/rx-types/@kobalte/core/dialog.d.rx: 18 words by hand, 28 `any`
+  kobalte-select/rx-types/@kobalte/core/select.d.rx: 11 words by hand, 60 `any`
+  listener-cleanup/keys.d.rx: 2 words by hand, 0 `any`
+  primitives-virtual/rx-types/@solid-primitives/event-listener.d.rx: 4 words by hand, 4 `any`
+  primitives-virtual/rx-types/@solid-primitives/resize-observer.d.rx: 3 words by hand, 4 `any`
+  primitives-virtual/virtual.d.rx: 8 words by hand, 1 `any`
+  query-forward/api.d.rx: 1 word by hand, 0 `any`
+  query-forward/rx-types/@tanstack/solid-query.d.rx: 8 words by hand, 2 `any`
+  query-mutation/api.d.rx: 4 words by hand, 0 `any`
+  query-mutation/rx-types/@tanstack/solid-query.d.rx: 16 words by hand, 4 `any`
+  router-data/people.d.rx: 4 words by hand, 0 `any`
+  router-data/rx-types/@solidjs/router.d.rx: 18 words by hand, 0 `any`
+  router-provider/people.d.rx: 3 words by hand, 0 `any`
+  router-provider/rx-types/@tanstack/solid-router.d.rx: 29 words by hand, 2 `any`
+  sequential-awaits/api.d.rx: 3 words by hand, 1 `any`
+  ssr-divergence/env.d.rx: 3 words by hand, 0 `any`
+  start-route/src/people.d.rx: 20 words by hand (rx-declare drafts nothing for it: the module has no types), 0 `any`
+  store-helper/array.d.rx: 5 words by hand, 0 `any`
+  store-helper/rx-types/solid-js.d.rx: 2 words by hand, 0 `any`
+  store-updater/audit.d.rx: 0 words by hand, 0 `any`
+  store-updater/rx-types/solid-js.d.rx: 2 words by hand, 0 `any`
+  table-pagination/table.d.rx: 14 words by hand, 0 `any`
+
+--check: 1 problem(s)
+  sequential-awaits · hand-written .d.rx words: 3, was 0 in bench/scorecard.json

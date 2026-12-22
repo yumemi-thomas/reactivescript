@@ -1,0 +1,25 @@
+// @solid-primitives/lifecycle. Settle the write after the owner's mount pass.
+// A sibling onSettled still sees false during the pass that schedules it.
+import { hydrating, server, signal } from "./utils-platform.js"
+import { observing, ownedRefs, readOnSettled, watch } from "./lifecycle-platform.js"
+import { noop } from "./utils"
+
+export fn createIsMounted() {
+  // the server takes the onSettled id a hydrating browser takes; it never writes there
+  pair = signal(false, () => true)
+  mounted = pair[0]()
+  mounted
+}
+
+export fn isHydrated(): boolean =>
+  !server && (!hydrating() || (observing() && readOnSettled(false, true)))
+
+fn notified(result: void): VoidFunction => noop
+fn connected(el: Element): boolean => el.isConnected
+export fn onElementConnect(el: Element, callback: VoidFunction): VoidFunction =>
+  server ? noop : connected(el) ? notified(callback()) : watch(el, connected, callback)
+
+export fn createConnectRef<T extends Element = Element>(callback: (el: T) => void) {
+  attach = ownedRefs<T>((el, stop) => onElementConnect(el, () => [stop(), callback(el)][1]), false)
+  attach
+}

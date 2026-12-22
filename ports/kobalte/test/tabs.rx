@@ -1,0 +1,48 @@
+import { Root as Tabs, Trigger as TabsTrigger, Indicator as TabsIndicator } from "@rx-ports/kobalte/tabs"
+import { TabsList, TabsContent } from "@rx-ports/kobalte"
+import { TabSummary } from "./summary"
+
+export component TabCases() {
+  source seen: string[] := []
+  source withB := true
+  source blocked := true
+  source width := "80px"
+  source current := "c"
+  <button id="before-tabs">Before tabs</button>
+  <Tabs id="automatic" defaultValue="a" onChange={next => { seen := xs => [...xs, next] }}>
+    <TabsList style={{ display: "flex", position: "relative" }}>
+      <TabsTrigger value="a" style={{ width: "50px" }}>Alpha</TabsTrigger>
+      <TabsTrigger value="disabled" disabled style={{ width: "40px" }}>Disabled</TabsTrigger>
+      {if withB {
+        <TabsTrigger value="b" id="custom-tab" style={{ width }}>Beta</TabsTrigger>
+      }}
+      <TabsIndicator id="indicator" style={{ position: "absolute", height: "2px" }} />
+    </TabsList>
+    <TabSummary />
+    <TabsContent value="a">Alpha panel</TabsContent>
+    <TabsContent value="b" id="custom-panel">
+      <button id="child" disabled={blocked}>Inside</button>
+    </TabsContent>
+  </Tabs>
+  <button id="change-width" onClick={() => { width := "140px" }}>Resize</button>
+  <button id="block" onClick={() => { blocked := !blocked }}>Block</button>
+  <button id="remove-b" onClick={() => { withB := !withB }}>Toggle beta</button>
+  <Tabs id="manual" value={current} activationMode="manual" orientation="vertical">
+    <TabsList style={{ position: "relative", display: "flex", "flex-direction": "column" }}>
+      <TabsTrigger value="c" style={{ height: "24px" }}>Cat</TabsTrigger>
+      <TabsTrigger value="d" style={{ height: "40px" }}>Dog</TabsTrigger>
+      <TabsIndicator id="vertical-indicator" style={{ position: "absolute" }} />
+    </TabsList>
+    <TabsContent value="c" forceMount>Cat panel</TabsContent>
+    <TabsContent value="d">Dog panel</TabsContent>
+  </Tabs>
+  <button id="allow-dog" onClick={() => { current := "d" }}>Use D</button>
+  <Tabs id="initial">
+    <TabsList>
+      <TabsTrigger value="x" disabled>X</TabsTrigger>
+      <TabsTrigger value="y">Y</TabsTrigger>
+    </TabsList>
+    <TabsContent value="y">First enabled</TabsContent>
+  </Tabs>
+  <span id="tab-events">{seen.join(",")}</span>
+}

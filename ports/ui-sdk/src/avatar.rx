@@ -1,0 +1,29 @@
+// Adapted from packages/solid/src/avatar.tsx.
+import type { Native, Renderable } from "./part.rx"
+import { avatar } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import type { AvatarProps, AvatarImageProps, AvatarFallbackProps } from "./parts.js"
+import { usePrimitive, usePart, Inline, ImageElement } from "./part.rx"
+
+context root: Owner
+
+export component Avatar(props: Native<AvatarProps>) {
+  { onLoadingStatusChange, debug, ...rest } = props
+  owner = usePrimitive(avatar, { onLoadingStatusChange, debug })
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component AvatarImage(props: Renderable<AvatarImageProps>) {
+  item = usePart(use root, "image", {}, props)
+  <ImageElement slot={item} />
+}
+
+export component AvatarFallback(props: Native<AvatarFallbackProps>) {
+  { delay, ...rest } = props
+  item = usePart(use root, "fallback", { delay }, rest)
+  {if item.present {
+    <Inline slot={item} children={childrenView(props.children, item.state)} />
+  }}
+}

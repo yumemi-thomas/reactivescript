@@ -1,0 +1,54 @@
+import { floor, ceil } from "./raf-platform.js"
+import { access } from "./utils"
+import { handler } from "./handler.js"
+import { component, measurements, offsets } from "./virtual-platform.js"
+
+export type RowHeight = import("./contracts/virtual/index.js").RowHeight
+type Factory<T extends readonly any[]> = typeof import("./contracts/virtual/index.js").createVirtualList<T>
+type Row = RowHeight | undefined
+type Rows = readonly unknown[]
+type View = ReturnType<ReturnType<Factory<Rows>>[0]>
+
+// Search the prefix sums for the first row starting after (or at) a viewport edge.
+fn boundary(prefix: Float64Array, low: number, high: number, y: number, inclusive: boolean): number =>
+  low >= high ? low : narrow(prefix, low, high, y, inclusive, floor((low + high) / 2))
+fn narrow(prefix: Float64Array, low: number, high: number, y: number, inclusive: boolean, mid: number): number =>
+  prefix[mid] < y || (inclusive && prefix[mid] === y) ?
+    boundary(prefix, mid + 1, high, y, inclusive) : boundary(prefix, low, mid, y, inclusive)
+fn clamp(index: number, length: number): number => index < 0 ? 0 : index > length ? length : floor(index)
+fn changed(index: number, height: number, prev?: number): boolean =>
+  index >= 0 && index % 1 === 0 && height > 0 && (prev === undefined || prev - height > 0.01 || height - prev > 0.01)
+fn heightAt(index: number, source: Row, estimate: number | undefined, known?: number): number =>
+  estimate !== undefined && known !== undefined ? known :
+    typeof source === "function" ? source(index) : estimate ?? source ?? 0
+fn windowOf(items: Rows, first: number, end: number, at: (i: number) => number): View =>
+  { containerHeight: at(items.length), viewerTop: at(first), visibleItems: items.slice(first, end),
+    firstIndex: first, lastIndex: end > 0 ? end - 1 : undefined, offsets: offsets(first, end, at) }
+fn visible(items: Rows, start: number, end: number, extra: number, at: (i: number) => number): View =>
+  windowOf(items, start < extra ? 0 : start - extra, end + extra > items.length ? items.length : end + extra, at)
+fn fixed(items: Rows, y: number, h: number, row: number, extra: number): View =>
+  visible(items, floor(y / row), floor(y / row) + ceil(h / row), extra, i => i * row)
+fn variable(items: Rows, y: number, h: number, sums: Float64Array, extra: number): View =>
+  visible(items, boundary(sums, 0, items.length, y, true) - 1, boundary(sums, 0, items.length, y + h, false), extra, i => sums[i])
+fn layout(items: Rows, y: number, h: number, source: Row, estimate: number | undefined, sums: () => Float64Array, extra: number): any =>
+  typeof source === "number" && estimate === undefined ? fixed(items, y, h, source, extra) : variable(items, y, h, sums(), extra)
+
+export fn createVirtualList<T extends readonly any[]>(config: Parameters<Factory<T>>[0]) {
+  dom = measurements(changed)
+  items = access(config.items) || []
+  row = access(config.rowHeight)
+  estimate = access(config.estimatedRowHeight)
+  getRowHeight = (i: number) => heightAt(i, row, estimate, dom.height(i))
+  sums = dom.prefix(items.length, getRowHeight)
+  offset = (i: number) => typeof row === "number" && estimate === undefined ? i * row : sums[i]
+  getRowOffset = (i: number) => offset(clamp(i, items.length))
+  scrollToIndex = handler((i: number, el?: Element | null) => {
+    if (items.length) dom.scroll(offset(clamp(i, items.length - 1)), el)
+  })
+  view: ReturnType<Factory<T>>[0] = () =>
+    layout(items, dom.offset(), access(config.rootHeight), row, estimate, () => sums, access(config.overscanCount) || 1)
+  api: ReturnType<Factory<T>> = [view, dom.onScroll, { getRowOffset, getRowHeight, scrollToIndex,
+    measureElement: dom.measureElement, unmeasureElement: dom.unmeasureElement, resetMeasurements: dom.resetMeasurements }]
+  api
+}
+export VirtualList = component(createVirtualList)

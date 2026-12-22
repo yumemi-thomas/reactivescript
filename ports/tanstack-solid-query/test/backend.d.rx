@@ -1,0 +1,6 @@
+// A read of the test backend: it resolves to `value` once the test lets it
+// (see backend.js). Recording the key is the test's observation, not app state.
+export pure fn request<T>(key: string, value: T): Promise<T>
+export fn expose(client: any): void instantiates
+export fn construct<C>(Class: new (config: any) => C, config: any): C instantiates
+export fn saveName(next: string): Promise<string>

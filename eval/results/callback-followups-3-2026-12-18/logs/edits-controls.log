@@ -1,0 +1,8 @@
+1000 schedules from seed 1 (development build), 4.1 s: {"steps":41716,"held":19100,"hungSaves":1127,"hungReads":493,"hungLists":804,"lateLists":464,"broughtBack":691,"afterFailing":49,"refused":3807,"accepted":4249,"failedReads":862,"aheadOfServer":1198,"refusedShown":0,"failureHidden":0,"restWrong":0}
+  ✓ 0 of them wrong
+  ✓ control, an accepted edit is dropped when the server says so: 618 of 1000 wrong
+  ✓ control, the last list to arrive wins: 154 of 1000 wrong
+  ✓ control, a list that is never answered is waited for: 425 of 1000 wrong
+  ✓ control, a failed re-ask is the edit's failure: 203 of 1000 wrong
+  ✓ control, the rows are the answer's own objects: 18 of 1000 wrong
+  ✓ control, the failure waits with the rows: 668 of 1000 wrong

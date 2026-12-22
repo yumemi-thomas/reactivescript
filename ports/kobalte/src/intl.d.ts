@@ -1,0 +1,11 @@
+export function browserLanguage(): string;
+export function watchLanguage(callback: (lang: string) => void): () => void;
+export function script(locale: string): string | undefined;
+export function format(locale: string, options: Intl.NumberFormatOptions | (() => Intl.NumberFormatOptions)): Intl.NumberFormat;
+export function parser(locale: string, options?: Intl.NumberFormatOptions): import("@internationalized/number").NumberParser;
+export function isNumber(value: unknown): value is number;
+export function isNaNValue(value: unknown): boolean;
+export function numeric(value: unknown): number;
+export function floor(value: number): number;
+export function round(value: number): number;
+export function decimalScale(value: number): number;

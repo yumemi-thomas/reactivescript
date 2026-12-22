@@ -1,0 +1,93 @@
+// Adapted from packages/solid/src/drawer.tsx.
+import type { Native } from "./part.rx"
+import { drawer, drawerPhysics, makeDrawerController } from "./core.js"
+import { Owner, childrenView, uniqueId } from "./host.js"
+import { Popup, Hint, register, targetOf } from "./popup-host.js"
+import type {
+  DrawerProps, DrawerTriggerProps, DrawerContentProps, DrawerBackdropProps, DrawerOutletProps, DrawerHandleProps,
+  DialogTitleProps, DialogDescriptionProps, DialogCloseProps, DialogShortcutProps
+} from "./parts.js"
+import { usePrimitive, usePart, Block, ButtonElement } from "./part.rx"
+import { PopupButton, PopupBackdrop, PopupContent, PopupTitle, PopupDescription, PopupClose, PopupShortcut } from "./popup.rx"
+
+context root: Popup
+context nearest: Owner | null = null
+context hint: Hint
+
+export sheetPhysics = drawerPhysics
+
+export fn createDrawerController<Payload = unknown, Result = string>() {
+  controller = makeDrawerController<Payload, Result>()
+  controller
+}
+
+export component Drawer(props: DrawerProps) {
+  {
+    open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, modal, closeOnOutsidePress,
+    dismissible, onDismissAttempt, persistentElements, pendingAnnouncement, snapPoints, snapPoint,
+    defaultSnapPoint, onSnapPointChange, side, modalAbove, driver, expandOnScroll, physics, themeColor,
+    preventEdgeSwipe, controller, debug
+  } = props
+  owner = usePrimitive(drawer, {
+    open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, modal, closeOnOutsidePress,
+    dismissible, onDismissAttempt, persistentElements, pendingAnnouncement, snapPoints, snapPoint,
+    defaultSnapPoint, onSnapPointChange, side, modalAbove, driver, expandOnScroll, physics, themeColor,
+    preventEdgeSwipe, controller, debug
+  })
+  effect (controller, owner) { return register($0, $1) }
+  provide root = { owner, container: props.container }
+  provide nearest = owner
+  provide hint = { owner }
+  {props.children}
+}
+
+export component DrawerTrigger(props: Native<DrawerTriggerProps>) {
+  { controller, shortcut, ...rest } = props
+  parent = use nearest
+  target = targetOf(controller) ?? parent
+  provide hint = { owner: parent ?? target, shortcut }
+  <PopupButton target={target} user={rest} shortcut={shortcut} children={props.children} />
+}
+
+export component DrawerBackdrop(props: Native<DrawerBackdropProps>) {
+  <PopupBackdrop popup={use root} user={props} />
+}
+
+export component DrawerContent<Payload = unknown>(props: Native<DrawerContentProps<Payload>>) {
+  <PopupContent popup={use root} user={props} sheet />
+}
+
+export component DrawerTitle(props: Native<DialogTitleProps>) {
+  <PopupTitle owner={(use root).owner} user={props} />
+}
+
+export component DrawerDescription(props: Native<DialogDescriptionProps>) {
+  <PopupDescription owner={(use root).owner} user={props} />
+}
+
+export component DrawerClose(props: Native<DialogCloseProps>) {
+  <PopupClose owner={(use root).owner} user={props} />
+}
+
+export component DrawerShortcut(props: Native<DialogShortcutProps>) {
+  <PopupShortcut hint={use hint} user={props} />
+}
+
+export component DrawerHandle(props: Native<DrawerHandleProps>) {
+  item = usePart((use root).owner, "handle", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component DrawerOutlet(props: Native<DrawerOutletProps>) {
+  { keyframes, controller, ...rest } = props
+  target = targetOf(controller) ?? (use nearest)
+  id = uniqueId()
+  {if target != null {
+    item = usePart(target, "outlet", { id, keyframes }, rest)
+    <Block slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    state = { open: false }
+    item = { part: null, attrs: {}, state, user: rest, present: true }
+    <Block slot={item} children={childrenView(props.children, state)} />
+  }}
+}

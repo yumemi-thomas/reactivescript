@@ -10,16 +10,40 @@ CP-1d). Both give the same answers as the reference.
 
 | module | port of | |
 | --- | --- | --- |
-| `parse.rs`, `ast.rs` | `ref/src/parse.ts`, `ast.ts` | `.rx` and `.d.rx` declarations; the AST serialises as the reference's does |
+| `text.rs`, `ast.rs` | `ast.ts` | text cuts that know strings and brackets; the AST, which serialises as the reference's does |
+| `visit.rs` | | what each node of the tree holds, in order, with the names it binds: every walk goes through it |
+| `ty.rs` | `ref/typewords.ts` | a written type as a tree with spans: where an effect word is one, and what TypeScript is given |
+| `scan.rs`, `parse.rs`, `declare.rs` | `ref/src/parse.ts` | the reader of characters; a module; a `.d.rx` and a signature's rows |
 | `modules.rs` | `modules.ts` | the module graph, MO-5 cycles, MO-6 missing modules, MO-8/MO-9 declaration files |
-| `check.rs` | `check.ts` | every diagnostic, with the reference's messages |
-| `signature.rs` | `signature.ts` | a module's signature, printed and read back as `.d.rx` |
-| `content.rs` | `content.ts` | SV-7d HTML nesting |
+| `reads.rs`, `infer.rs`, `taken.rs`, `uses.rs`, `kept.rs`, `promise.rs`, `content.rs` | `check.ts`, `infer.ts`, `taken.ts`, `uses.ts`, `kept.ts`, `content.ts` | questions about one expression or function: what it reads, what it infers, where a read value goes, HTML nesting (SV-7d) |
+| `value.rs`, `paths.rs`, `contract.rs` | `value.ts`, `check.ts` | what a value is (spec/14); a declared callback's and result's contract |
+| `check.rs`, `check/` | `check.ts` | every diagnostic, with the reference's messages; one file a subject |
+| `signature.rs` | `signature.ts` | a module's signature, printed and read back as `.d.rx`: one reader over the text, then one for the rows |
 | `model.rs` | `model.ts` | CP-6: regions, symbols, computations with their reads, writes and calls |
 | `emit.rs`, `awaits.rs` | `ref/compile/emit.ts`, `awaits.ts` | the lowering: `__rt` calls around JSX views, and each target through Solid |
 | `js.rs`, `oxc.rs` | | the lowered module as a tree, then as an Oxc program (spans: spec/11 CP-1c) |
 | `spans.rs` | | what the AST's spans promise (spec/11 CP-8b), and a diagnostic's range (CP-8d) |
 | `project.rs`, `prelude.ts` | `ref/types/project.ts` | the TSX projection TypeScript checks (spec/13 TY-1), with mappings onto `.rx` (CP-8c) |
+
+**Layers.** `lib.rs` lists the modules in the order of their layers, and a module uses only those listed above it:
+syntax and types, the questions about one expression, signatures and modules, the model and the checker, then the
+projection and the lowering, which do not use each other, then the interfaces (`editor`, `serve`, `app`, `node`,
+`wasm`). `tests/layers.rs` reads the sources as Rust tokens and refuses an upward use, however the import is written, and a
+rule that reads the tree as JSON.
+
+**State of the checker.** `check/` is one layer of three kinds of files.
+
+- What the rules stand on: `scope.rs` (symbols, scopes, regions), `walk.rs` (what the walk writes down), `closures.rs`,
+  `report.rs` (diagnostics) and `tree.rs` (failures and contexts over the application tree). They do not know `Checker`,
+  and are asked with what they need.
+- Rules that keep something keep it themselves: `calls`, `confine`, `imports`, `mutations`, `peeks`, `runs`, `stands`,
+  `stores` and `template` each declare a struct with private fields. Another file uses its methods and cannot reach the
+  fields. `names[s]` and `regions[r]` only read; a change is `edit(..)`.
+- The other files are methods of `Checker`, which holds one of each of the above, the model it builds and a few facts that
+  belong to no single rule. Type inference (`types.rs`) is one of them, and reads most parts.
+
+A new fact goes into the part whose rule writes it, as a method. A question that needs one part only is a method of that
+part, not of `Checker`.
 
 [Building a native package](../guide/packages.md) covers the export map, the `rx-build` npm command and the three-package acceptance test.
 

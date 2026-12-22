@@ -1,0 +1,3 @@
+181 rows, 12380 changed ones (8529 refused, the rest read whole), 16 modules by their signature: all as said
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (1b1085f65a3e65ef)
+11107/11107 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)

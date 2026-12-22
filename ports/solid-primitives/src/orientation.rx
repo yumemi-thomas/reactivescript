@@ -1,0 +1,19 @@
+import { subscribe, observe } from "./orientation-platform.js"
+
+export type OrientationType = "landscape-primary" | "landscape-secondary" | "portrait-primary" | "portrait-secondary" | "unknown"
+export type OrientationState = { readonly angle: number; readonly type: OrientationType }
+
+fn angleType(angle: number): OrientationType =>
+  angle === 0 ? "portrait-primary" :
+  angle === 180 ? "portrait-secondary" :
+  angle === 90 ? "landscape-primary" :
+  angle === -90 || angle === 270 ? "landscape-secondary" : "unknown"
+
+export fn makeOrientation(onChange: (state: OrientationState) => void) {
+  release = subscribe(angleType, onChange)
+  release
+}
+export fn createOrientation() {
+  orientation = observe(angleType)
+  orientation
+}

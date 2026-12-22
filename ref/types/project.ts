@@ -5,20 +5,24 @@
 //   which checks `v` against the target; an equation's `await` is `__.await(e)`, its answer's type, and an equation is `__.eq(e)`, never a promise (R-1); a view is JSX over
 //   Solid's JSX types, so a component's props and what a reader may insert are checked where they are written.
 // The projection is for checking only: it is never run, and its order is the dependency order (E-7).
-import { instantiates, factoryFields, type Decl, type Expr, type Markup, type Program, type Stmt, type Target } from "../src/ast.ts";
+import { first, waited } from "../src/locals.ts";
+import { instantiates, factoryFields, literal, nothing, type Decl, type Expr, type Markup, type Program, type Stmt, type Target } from "../src/ast.ts";
 import { transform } from "@solidjs/compiler";
+import { BUILTINS as PRELUDE_NAMES } from "../src/prelude.ts";
 import type { ModuleSet } from "../src/modules.ts";
-import { splitTop, shapeHasRef, type JsDecl, type Shape } from "../src/parse.ts";
+import { splitTop, withoutWords, plainType, property, CONTRACT_WORDS, shapeHasRef, type JsDecl, type Shape } from "../src/parse.ts";
 import type { ModSig } from "../src/check.ts";
 
 const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
-const BUILTINS = new Set(["len", "str", "map", "filter", "sum", "fail", "fetch", "every", "log", "until", "onSettled", "onFlush"]);
+const BUILTINS = new Set([...PRELUDE_NAMES, "log", "until", "onSettled", "onFlush"]);
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 const isHandler = (a: string) => /^on[A-Z:]/.test(a) || a === "ref";
 const J = (v: unknown) => v === undefined ? "undefined" : JSON.stringify(v);
 /** A written type, without its row words (`pending T` → `T`, 04 CN-4a) or a context's `source` (RG-7c). */
 const typeText = (t?: string) => t?.replace(ROW_WORDS, "").replace(/^source\s+/, "").trim() || undefined;
 const ann = (t?: string) => { const x = typeText(t); return x ? `: ${x}` : ""; };
+/** G2: `: T` for a native fn's parameter, its declaration words (`key`, `keyed`, `tracked`, `handler`) left out. */
+const annWords = (t?: string) => { const x = typeText(t); return x ? `: ${withoutWords(x, CONTRACT_WORDS)}` : ""; };
 
 /** The helpers every projection imports (`__`), and the prelude's names (`len`, `map`, …). */
 export const PRELUDE = `// ReactiveScript's forms, as TypeScript sees them (types/project.ts)
@@ -29,8 +33,10 @@ export declare function awaitS<T>(v: T): T extends AsyncIterable<infer U> ? U : 
  *  where it enters (\`any\`: not known here; Solid still consumes it). */
 type Async<T> = 0 extends (1 & T) ? false : true extends (T extends PromiseLike<any> | AsyncIterable<any> ? true : false) ? true : false;
 /** Test overlap in the callback. An unresolved generic may still be synchronous.
- * A concrete promise or stream has no overlap with true, even in a union. */
-export declare function eq<T>(v: T, ok: (sync: Async<T> extends true ? { reason: "MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)" } : true) => boolean): T;
+ * A concrete promise or stream has no overlap with true, even in a union.
+ * Check a defaulted copy of T so contextual typing of the callback does not fix T before inference finishes.
+ * A literal stays exact as an equation and widens normally when used to initialize a mutable array or field. */
+export declare function eq<T, Checked = T>(v: T, ok: (sync: Async<Checked> extends true ? { reason: "MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)" } : true) => boolean): T;
 /** MO-10b: convert only declared accessor fields. Preserve other callables. */
 type ReadPart<T> = T extends () => infer V ? V : T;
 export declare function parts<T, K extends PropertyKey>(v: T, ...keys: K[]): { readonly [P in keyof T]: P extends K ? ReadPart<T[P]> : T[P] };
@@ -74,8 +80,16 @@ export declare function until<T>(p: () => T): Promise<Exclude<T, false | 0 | "" 
 export declare function onSettled(f: () => void): void;                   // EF-7: imperative scope only, so no cleanup return
 export declare function onFlush(f: () => void): void;                     // EF-8
 export declare function str(x: unknown): string;
+type Scalar = string | number | boolean | bigint | null | undefined;
+export declare function String(value?: Scalar | symbol): string;
+export declare const Number: ((value?: Scalar) => number) &
+  Readonly<Pick<NumberConstructor, "isFinite" | "isNaN" | "isInteger" | "isSafeInteger">>;
+export declare function Boolean(value?: unknown): boolean;
+export declare const Infinity: number, NaN: number;
+export declare const Math: Readonly<Pick<globalThis.Math, "E" | "PI" | "abs" | "ceil" | "floor" | "round" | "sign" | "trunc" | "min" | "max">>;
 export declare function map<X, U>(xs: X, f: (x: ElemOf<X>, i: number) => U): U[];
 export declare function filter<X>(xs: X, f: (x: ElemOf<X>) => unknown): ElemOf<X>[];
+export declare function indexOf<X>(xs: X, f: (x: ElemOf<X>) => unknown): number;
 export declare function every<X>(xs: X, f: (x: ElemOf<X>) => unknown): boolean;
 export declare function sum(xs: readonly number[]): number;
 export declare function fail(msg: string): never;
@@ -141,7 +155,7 @@ export function accessorResult(ret: string | undefined, shape: Shape | undefined
   if (shape && typeof shape === "object" && "items" in shape && shape.items.includes("ref") && ret.startsWith("[") && ret.endsWith("]"))
     return `[${splitTop(ret.slice(1, -1), ",").map((x, i) => shape.items[i] === "ref" ? acc(x.trim()) : x.trim()).join(", ")}]`;
   if (shape && typeof shape === "object" && "fields" in shape && shape.fields.some(f => f[1] === "ref") && ret.startsWith("{") && ret.endsWith("}"))
-    return `{ ${splitTop(ret.slice(1, -1), ",;").map(x => { const i = x.indexOf(":"); if (i < 0) return `${x.trim()};`; const k = x.slice(0, i).trim(); const r = shape.fields.some(f => f[0] === k.replace(/^readonly\s+/, "").replace(/\?$/, "") && f[1] === "ref"); return `${k}: ${r ? acc(x.slice(i + 1).trim()) : x.slice(i + 1).trim()};`; }).join(" ")} }`;
+    return `{ ${splitTop(ret.slice(1, -1), ",;").map(x => { const p = property(x); if (!p) return `${x};`; return `${p.head}: ${shape.fields.some(f => f[0] === p.name && f[1] === "ref") ? acc(p.type) : p.type};`; }).join(" ")} }`;
   return ret;
 }
 function declarationFile(decls: JsDecl[]): string {
@@ -154,12 +168,12 @@ function declarationFile(decls: JsDecl[]): string {
   const objectOf = (h: string) => `{ ${members.get(h)!.map(m => `${m.name.slice(h.length + 1)}: ${fnOf(m)};`).join(" ")} }`;
   const objects = [...members.keys()].filter(h => !decls.some(d => d.kind === "comp" && d.name === h)).map(h => `export declare const ${h}: ${objectOf(h)};`);
   return [...head, ...objects, ...decls.filter(d => d.kind !== "context" && !(d.kind === "comp" && d.name.includes("."))).map(d => {   // MO-12a: a JS context has no TypeScript of its own
-    if (d.kind === "type") return `export ${d.text ?? `type ${d.name} = any`}`;
+    if (d.kind === "type") return `export ${d.text ? plainType(d.text) : `type ${d.name} = any`}`;   // R-g: the words are the checker's
     if (d.kind === "comp") return members.has(d.name) ? `export declare const ${d.name}: (${fnOf(d)}) & ${objectOf(d.name)};` : `export declare function ${d.name}(props: { ${d.props.map(p => `${p.name}${p.optional ? "?" : ""}: ${p.type ?? "any"};`).join(" ")} }): View;`;
-    if (d.kind === "value") return `export declare const ${d.name}: ${d.type ?? "any"};`;   // MO-8g
+    if (d.kind === "value") return `export declare const ${d.name}: ${d.type !== undefined ? plainType(d.type) : "any"};`;   // MO-8g
     if (d.kind === "error") return `export declare class ${d.name}$ extends Error {}\nexport declare const ${d.name}: (message?: string) => ${d.name}$;\nexport type ${d.name} = ${d.name}$;`;
     const ps = d.params.map((n, i) => { const o = d.opts?.[i] ? "?" : ""; return d.sigs?.[i] ? `${n}${o}: import("solid-js").Signal<${d.ptypes?.[i] ?? "any"}>` : d.refs?.[i] ? `${n}${o}: (() => ${d.ptypes?.[i] ?? "any"})` : d.ptypes?.[i] ? `${n}${o}: ${d.ptypes[i]}` : o ? `${n}?: any` : n; }).join(", ");   // MO-8e: an optional parameter   // MO-10a: a `ref` parameter is an accessor in JS
-    return `export declare function ${d.name}${d.tparams ?? ""}(${ps}): ${accessorResult(d.ret, d.shape)};`;
+    return `export declare function ${d.name}${d.tparams ?? ""}(${ps}): ${accessorResult(d.ret !== undefined ? plainType(d.ret) : undefined, d.shape)};`;
   })].join("\n") + "\n";
 }
 
@@ -180,7 +194,7 @@ class Proj {
     this.w = saved;
     const prelude = [...this.used].filter(n => !this.declared.has(n));
     const types = ["View", "Panic"].filter(n => !this.declared.has(n));
-    this.w.emit(`import * as __ from "${this.rel("__prelude.ts")}"; import type { ${types.join(", ")} } from "${this.rel("__prelude.ts")}";${prelude.length ? ` import { ${prelude.join(", ")} } from "${this.rel("__prelude.ts")}";` : ""}`, 0);
+    this.w.emit(`import * as __ from "${this.rel("__prelude.ts")}"; import type { ${types.join(", ")} } from "${this.rel("__prelude.ts")}";${prelude.length ? ` const { ${prelude.join(", ")} } = __;` : ""}`, 0);
     this.w.out.push(...body.out); this.w.lines.push(...body.lines);
   }
   /** A path relative to this module's directory, for the prelude (at the root of the program). */
@@ -189,10 +203,10 @@ class Proj {
   // ---- declarations, in dependency order (functions are hoisted; values are not) ----
   decls(ds: Decl[], ind: string, top = false) {
     const ex = (d: Decl) => top && (d as { exported?: boolean }).exported ? "export " : "";
-    for (const d of ds) if ("name" in d) this.declared.add(d.name);
+    if (top) for (const d of ds) if ("name" in d && (d.k !== "typedecl" || !BUILTINS.has(d.name))) this.declared.add(d.name);
     for (const d of ds) {
       if (d.k === "import") this.importDecl(d, ind);
-      if (d.k === "typedecl") this.w.emit(`${ind}${ex(d)}${d.text ?? `type ${d.name} = any;`}`, d.line);
+      if (d.k === "typedecl") this.w.emit(`${ind}${ex(d)}${d.text ? withoutWords(d.text, CONTRACT_WORDS) : `type ${d.name} = any;`}`, d.line);   // R-g: its words are the checker's
       if (d.k === "error") {
         const fields = d.params.map((n, i) => `declare ${n}: ${d.ptypes?.[i] ?? "any"};`).join(" ");
         const ps = d.params.map((n, i) => `${n}${d.ptypes?.[i] ? `: ${d.ptypes[i]}` : ""}`).join(", ");
@@ -201,8 +215,14 @@ class Proj {
       if (d.k === "context") this.w.emit(`${ind}${ex(d)}const ${d.name} = __.ctx<${typeText(d.type) ?? "any"}>(${d.dflt ? this.expr(d.dflt, false) : ""});`, d.line);
     }
     for (const d of ds) {
+      if (d.k === "fn" && d.row) continue;                                                   // RG-2d: projected inline, as the map of its row list
       if (d.k === "fn") {
-        const ps = d.params.map(p => `${p.rest ? "..." : ""}${p.name}${p.optional ? "?" : ""}${ann(p.type)}`).join(", ");
+        for (const [line, header, refs] of d.overloads ?? []) {   // OV-1: as written, its `ref` words left out
+          let text = "", last = 0;
+          for (const [a, b] of refs) { text += header.slice(last, a); last = b; }
+          this.w.emit(`${ind}${ex(d)}function ${text + header.slice(last)};`, line);
+        }
+        const ps = d.params.map(p => `${p.rest ? "..." : ""}${p.name}${p.optional ? "?" : ""}${annWords(p.type)}`).join(", ");   // G2: the declaration words are the checker's
         const result = () => {
           const tail = this.expr(d.tail, false);
           return instantiates(d) && factoryFields(d.tail) ? `__.instance(${tail})` : tail;
@@ -211,7 +231,7 @@ class Proj {
         this.w.emit(`${ind}${ex(d)}function ${d.name}${d.tparams ?? ""}(${ps})${ann(d.ret)} {`, d.line); this.decls(d.decls, ind + "  "); this.w.emit(`${ind}  return ${result()};\n${ind}}`, d.line);
       }
       if (d.k === "component") {
-        this.w.emit(`${ind}${ex(d)}function ${d.name}${d.tparams ?? ""}(${d.props}${d.propsType ? `: ${d.propsType.replace(/(:\s*)((?:pending\s+|fails\([^)]*\)\s*)+)/g, "$1")}` : ": any"}) {`, d.line);   // MO-10f: a field's row words are .rx's, not TypeScript's
+        this.w.emit(`${ind}${ex(d)}function ${d.name}${d.tparams ?? ""}(${d.props}${d.propsType ? `: ${withoutWords(d.propsType, ["pending", "fails"])}` : ": any"}) {`, d.line);   // MO-10f: a field's row words are .rx's, not TypeScript's
         this.decls(d.decls, ind + "  ");
         this.w.emit(`${ind}  return (`, d.line); this.markup(d.view.length ? d.view : [], ind + "    "); this.w.emit(`${ind}  );\n${ind}}`, d.line);
       }
@@ -223,15 +243,26 @@ class Proj {
     }
     for (const d of this.order(ds)) {
       if (d.k === "source") this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = ${typeText(d.type) ? `__.typed<${typeText(d.type)}>(${this.expr(d.init, false)})` : `__.src(${this.expr(d.init, false)})`}; type __rx$slot$${d.name} = typeof ${d.name};`, d.line);
+      if (d.k === "eq" && d.perRow) {                                                       // RG-2d: each row is the map's callback, its element typed by the list
+        const f = ds.find((x): x is Extract<Decl, { k: "fn" }> => x.k === "fn" && !!x.row && d.e.k === "call" && d.e.f.k === "id" && x.name === d.e.f.name)!;
+        this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = __.eq((${this.expr(d.perRow.xs, false)}).map((${f.params[0].name}) => {`, d.line);
+        this.decls(f.decls, ind + "  ");
+        const tail = this.expr(f.tail, false);
+        this.w.emit(`${ind}  return ${factoryFields(f.tail) ? `__.instance(${tail})` : tail};\n${ind}}), ok => ok === true);`, d.line);
+        continue;
+      }
       if (d.k === "eq") {
         const x = d.e.k === "call" && d.e.f.k === "id" ? this.refFns.get(d.e.f.name) : undefined;   // MO-10b: a `ref` result is read as its value
         const shape = x?.shape;
         const keys = typeof shape !== "object" ? [] : "items" in shape
           ? shape.items.flatMap((p, i) => p === "ref" ? [String(i)] : [])
           : shape.fields.flatMap(([k, p]) => p === "ref" ? [k] : []);
-        const expr = this.expr(d.e, false, d.name);
+        // An annotated equation gives its own pre a non-circular type.
+        const expr = this.expr(d.e, false, d.type ? undefined : d.name);
         const value = keys.length ? `__.parts(${expr}, ${keys.map(k => J(k)).join(", ")})` : expr + (shape === "ref" ? "()" : "");
-        this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = __.eq(${value}, ok => ok === true);`, d.line);
+        const test = !d.type && (d.e.k === "bin" || d.e.k === "un");
+        const checked = test ? `${value}; __.eq(${d.name}, ok => ok === true)` : `__.eq(${value}, ok => ok === true)`;
+        this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = ${checked};`, d.line);
       }
       if (d.k === "provide") this.w.emit(`${ind}__.provide(${d.name}, ${this.expr(d.e, false)});`, d.line);
     }
@@ -242,13 +273,12 @@ class Proj {
     }
   }
   private importDecl(d: Extract<Decl, { k: "import" }>, ind: string) {
-    if (!d.reexport) for (const n of d.names) this.declared.add(n.alias);
-    const builtin = (name: string) => !d.resolved && !d.typeOnly && BUILTINS.has(name);
-    for (const n of d.names) if (builtin(n.name)) { this.declared.delete(n.alias); this.used.add(n.name); }
-    const rest = d.names.filter(n => !builtin(n.name)); if (!rest.length) return;
+    if (!d.reexport) for (const n of d.names) if (!d.typeOnly || !BUILTINS.has(n.alias)) this.declared.add(n.alias);
+    const rest = d.names; if (!rest.length) return;
     if (d.declared) for (const n of rest) { const x = this.set.declarations?.get(d.declared)?.find(y => y.kind === "fn" && y.name === n.name); if (x?.kind === "fn" && (x.refs?.some(Boolean) || x.sigs?.some(Boolean) || shapeHasRef(x.shape))) this.refFns.set(n.alias, x); if (x?.kind === "fn" && x.nests && x.joins) this.nestFns.set(n.alias, { ...x.nests, joins: x.joins }); }   /* MO-11i (revised 2026-11-21): paths are joined only under a factory that says which field holds them */
     let from = d.from;
-    if (!d.resolved && !d.declared) {                                                        // a JS module with no declaration: `any`
+    if (!d.resolved && from === "./prelude") from = this.rel("__prelude.ts");
+    else if (!d.resolved && !d.declared) {                                                        // a JS module with no declaration: `any`
       const key = this.modPath(d.from) + ".ts"; let s = this.jsStubs.get(key); if (!s) this.jsStubs.set(key, (s = new Set())); for (const n of rest) s.add(d.typeOnly ? "type " + n.name : n.name); from = d.from;
     }
     const parts = rest.filter(n => n.name !== "default").map(n => n.name === n.alias ? n.name : `${n.name} as ${n.alias}`);
@@ -264,20 +294,28 @@ class Proj {
     const done = new Set<Decl>(); const busy = new Set<Decl>(); const out: Decl[] = [];
     const visit = (d: Decl) => {
       if (done.has(d) || busy.has(d)) return; busy.add(d);
-      const e = d.k === "eq" ? d.e : d.k === "source" ? d.init : (d as { e: Expr }).e;
+      const e = d.k === "eq" ? (d.perRow ? { k: "arr" as const, items: [d.perRow.xs, ...this.rowReads(d, ds)] } : d.e) : d.k === "source" ? d.init : (d as { e: Expr }).e;
       for (const n of freeIds(e)) { const t = byName.get(n); if (t && t !== d) visit(t); }
       busy.delete(d); done.add(d); out.push(d);
     };
     vals.forEach(visit); return out;
   }
 
+  /** RG-2d: what a row list's rows read from its block (its row fn's tail; a row's own names are inside it). */
+  private rowReads(d: Extract<Decl, { k: "eq" }>, ds: Decl[]): Expr[] {
+    const f = ds.find(x => x.k === "fn" && x.row && d.e.k === "call" && d.e.f.k === "id" && x.name === d.e.f.name) as Extract<Decl, { k: "fn" }> | undefined;
+    return f ? [f.tail, ...f.decls.flatMap(x => x.k === "eq" ? [x.e] : x.k === "source" ? [x.init] : [])] : [];
+  }
   // ---- imperative scope ----
   stmts(ss: Stmt[], ind: string) {
-    for (const s of ss) {
+    let skip = false;
+    for (const [i, s] of ss.entries()) {
+      if (skip) { skip = false; continue; }
       const e = (x: Expr) => this.expr(x, true);
       switch (s.k) {
-        case "let": this.w.emit(`${ind}let ${s.name}${ann(s.type)} = ${e(s.e)};`, 0); break;
-        case "expr": this.w.emit(`${ind}${e(s.e)};`, 0); break;
+        // 07 §5a: a local that changes is declared with the value it starts with
+        case "let": { const w = waited(ss, i); skip = !!w; this.w.emit(`${ind}let ${s.name}${ann(s.type)} = ${e(w ? w.e : first(s.e))};`, 0); break; }
+        case "expr": this.w.emit(`${ind}${s.to !== undefined ? `${s.to} = ` : ""}${e(s.e)};`, 0); break;
         case "return": this.w.emit(`${ind}return${s.e ? " " + e(s.e) : ""};`, 0); break;
         case "throw": this.w.emit(`${ind}throw ${e(s.e)};`, 0); break;
         case "write": case "optimistic": {
@@ -322,14 +360,16 @@ class Proj {
     const lits = !pathField ? null : pathField.v.k === "lit" && typeof pathField.v.v === "string" ? [pathField.v.v] : pathField.v.k === "arr" && pathField.v.items.length && pathField.v.items.every(x => x.k === "lit" && typeof x.v === "string") ? pathField.v.items.map(x => (x as { v: string }).v) : null;
     const own = pathField ? (lits ? prefix.flatMap(p => lits.map(l => joinPath(p, l))) : null) : prefix;
     const written = (o: string[]) => o.length === 1 && !(pathField!.v.k === "arr") ? J(o[0]) : `[${o.map(J).join(", ")}]`;
-    return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : f === pathField && own !== null ? `${J(f.key)}: ${written(own)}` : f.key === n.kids || !pathField ? `${J(f.key)}: ${this.nestArg(f.v, own, n, imp, self)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;
+    return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : f.computed ? `[${go(f.computed)}]: ${go(f.v)}` : f === pathField && own !== null ? `${J(f.key)}: ${written(own)}` : f.key === n.kids || !pathField ? `${J(f.key)}: ${this.nestArg(f.v, own, n, imp, self)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;
   }
 
   // ---- expressions: `imp` imperative scope (a real `await`); `self` the equation being defined (its own `pre`) ----
   expr(e: Expr, imp: boolean, self?: string): string {
     const go = (x: Expr) => this.expr(x, imp, self);
+    // Preserve literal status values for narrowing without freezing an array or record.
+    const alternative = (x: Expr) => (x.k === "lit" && x.v != null || x.k === "un" && x.op === "-" && x.e.k === "lit" && typeof x.e.v === "number") ? go(x) + " as const" : go(x);
     switch (e.k) {
-      case "lit": return J(e.v);
+      case "lit": return literal(e.v);
       case "id": if (BUILTINS.has(e.name) && !this.declared.has(e.name)) this.used.add(e.name); return e.name;
       case "pre": return e.name === self ? (e.init ? `__.pre(${go(e.init)})` : `__.pre<any>()`) : `__.pre<typeof ${e.name}>(${e.init ? go(e.init) : ""})`;
       case "peek": case "latest": return go(e.e);
@@ -337,11 +377,11 @@ class Proj {
       case "await": {
         if (imp) return `(await ${go(e.e)})`;
         const v = e.stream ? `__.awaitS(${go(e.e)})` : `__.await_(${go(e.e)})`;
-        return e.init ? `__.first(${v}, ${go(e.init)})` : v;
+        return e.init ? `__.first(${v}, ${alternative(e.init)})` : v;
       }
       case "if": return `(${go(e.c)} ? ${go(e.t)} : ${go(e.f)})`;
       case "throw": return `__.raise(${go(e.e)})`;
-      case "catch": return `__.caught(${go(e.e)}, (${e.name ?? "__e"}: ${e.classes ? e.classes.join(" | ") : "Error"}) => ${go(e.alt)})`;
+      case "catch": return `__.caught(${go(e.e)}, (${e.name ?? "__e"}: ${e.classes ? e.classes.join(" | ") : "Error"}) => ${alternative(e.alt)})`;
       case "tpl": return "`" + e.parts.map(p => typeof p === "string" ? p.replace(/[`\\]|\$\{/g, m => "\\" + m) : "${" + go(p) + "}").join("") + "`";
       case "member": return `${go(e.o)}${e.opt ? "?." : "."}${e.p}`;
       case "index": return `${go(e.o)}${e.opt ? "?.[" : "["}${go(e.i)}]`;
@@ -353,14 +393,19 @@ class Proj {
         const x = e.f.k === "id" ? this.refFns.get(e.f.name) : undefined; return `${go(e.f)}${ta}(${e.args.map((a, i) => x?.refs?.[i] ? `() => (${go(a)})` : x?.sigs?.[i] ? `__.signal(${go(a)})` : go(a)).join(", ")})`;   // MO-10a: a `ref` argument is an accessor; MO-10h: a `signal` one a signal of the value
       }
       case "arr": return `[${e.items.map(go).join(", ")}]`;
-      case "rec": return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;
+      case "rec": return `({ ${e.fields.map(f => "spread" in f ? `...${go(f.spread)}` : f.computed ? `[${go(f.computed)}]: ${go(f.v)}` : `${J(f.key)}: ${go(f.v)}`).join(", ")} })`;   // E-13: a computed key
       case "spread": return `...${go(e.e)}`;
       case "omit": return `__.omit(${[go(e.e), ...e.keys.map(k => J(k))].join(", ")})`;
       case "fn": {
-        const ps = e.params.map((n, i) => `${n}${e.ptypes?.[i] ? `: ${e.ptypes[i]}` : ""}`).join(", ");   // 07 §3: a parameter's type
-        if (!e.stmts) return `((${ps}) => ${this.expr(e.body, imp, self)})`;
+        const ps = e.params.map((n, i) => {
+          const rest = e.rest && i === e.params.length - 1;
+          const optional = !rest && e.optionalFrom !== undefined && i >= e.optionalFrom;
+          return `${rest ? "..." : ""}${n}${optional ? "?" : ""}${e.ptypes?.[i] ? `: ${e.ptypes[i]}` : ""}`;
+        }).join(", ");
+        const ret = e.ret !== undefined ? `: ${e.ret}` : "";
+        if (!e.stmts) return `((${ps})${ret} => ${this.expr(e.body, imp, self)})`;
         const w = new W(); const saved = this.w; this.w = w; this.stmts(e.stmts, "  "); this.w = saved;
-        return `(${hasAwait(e.stmts) ? "async " : ""}(${ps}) => {\n${w.out.join("\n")}\n})`;
+        return `(${hasAwait(e.stmts) ? "async " : ""}(${ps})${ret} => {\n${w.out.join("\n")}\n})`;
       }
       case "serverfn": {                                                                       // SF-1d: an async function, its wire checked (TY-5a)
         const ps = e.params.map((n, i) => `${n}${e.ptypes?.[i] ? `: ${e.ptypes[i]}` : ""}`).join(", ");
@@ -369,8 +414,8 @@ class Proj {
       }
       case "draft": { const w = new W(); const saved = this.w; this.w = w; this.stmts(e.body, "  "); this.w = saved; return `__.draft(${go(e.seed)}, (d) => {\n${w.out.join("\n")}\n})`; }
       case "use": return `__.use(${e.name})`;
-      case "bin": return `(${go(e.l)} ${e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op} ${go(e.r)})`;
-      case "un": return `(${e.op}${go(e.e)})`;
+      case "bin": return `(${go(e.l)} ${nothing(e.l) || nothing(e.r) ? e.op : e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op} ${go(e.r)})`;
+      case "un": return `(${e.op === "typeof" ? "typeof " : e.op}${go(e.e)})`;
     }
   }
 

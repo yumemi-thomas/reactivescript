@@ -1,0 +1,33 @@
+✓ development, module setup: hydrating adopts the transfer: no load call, no request, the server's value in the view, a module equation and an effect over it ({"early":false,"v":"server:k","label":"v:server:k","poked":"yes","late":"late no 0 > late yes 1","loads":"","seen":"server:k","adopted":true}, 0 requests)
+✓ development, module setup: nothing reported while hydrating
+✓ development, module setup: an invalidation loads once (k#1, 1 requests, client:k)
+✓ development, module setup: disposal, then a fresh remount: one load from the new instance, none from the disposed one (k#1,k#2, 2 requests, client:k)
+✓ development, module setup: nothing reported after mounting
+✓ development: a nested module host leaves capture suspended until the outer host finishes
+✓ development, control: the call made directly (the fix taken out) loads again and reports the mismatch ({"early":false,"v":"client:k","label":"v:client:k","poked":"yes","late":"late no 0 > late yes 1","loads":"k#1","seen":"none,client:k","adopted":true}, 1 requests)
+✓ development: a page with no server render loads once (k#1, 1 requests, client:k)
+✓ development, made before hydrate(): hydrating adopts the transfer: no load call, no request, the server's value in the view, a module equation and an effect over it ({"early":false,"v":"server:k","label":"v:server:k","poked":"yes","late":"late no 0 > late yes 1","loads":"","seen":"server:k","adopted":true}, 0 requests)
+✓ development, made before hydrate(): nothing reported while hydrating
+✓ development, made before hydrate(): an invalidation loads once (k#1, 1 requests, client:k)
+✓ development, made before hydrate(): disposal, then a fresh remount: the page's instance, nothing loaded (k#1, 1 requests, client:k)
+✓ development, made before hydrate(): nothing reported after mounting
+✓ development: in a component body, Solid's capture is unchanged: the new signal is read at its first value while hydrating, and the write in the pass is held (k#1; mismatch at <b> true, at <s> false)
+✓ development, control: capture off for the whole pass is caught (the write in the pass reaches a later reader: mismatch at <s> true)
+✓ DOM output: a module-level host call goes through moduleHost, its argument made before it; a component's is a plain call
+✓ production, module setup: hydrating adopts the transfer: no load call, no request, the server's value in the view, a module equation and an effect over it ({"early":false,"v":"server:k","label":"v:server:k","poked":"yes","late":"late no 0 > late yes 1","loads":"","seen":"server:k","adopted":true}, 0 requests)
+✓ production, module setup: nothing reported while hydrating
+✓ production, module setup: an invalidation loads once (k#1, 1 requests, client:k)
+✓ production, module setup: disposal, then a fresh remount: one load from the new instance, none from the disposed one (k#1,k#2, 2 requests, client:k)
+✓ production, module setup: nothing reported after mounting
+✓ production: a nested module host leaves capture suspended until the outer host finishes
+✓ production, control: the call made directly (the fix taken out) loads again ({"early":false,"v":"client:k","label":"v:client:k","poked":"yes","late":"late no 0 > late yes 1","loads":"k#1","seen":"none,client:k","adopted":true}, 1 requests)
+✓ production: a page with no server render loads once (k#1, 1 requests, client:k)
+✓ production, made before hydrate(): hydrating adopts the transfer: no load call, no request, the server's value in the view, a module equation and an effect over it ({"early":false,"v":"server:k","label":"v:server:k","poked":"yes","late":"late no 0 > late yes 1","loads":"","seen":"server:k","adopted":true}, 0 requests)
+✓ production, made before hydrate(): nothing reported while hydrating
+✓ production, made before hydrate(): an invalidation loads once (k#1, 1 requests, client:k)
+✓ production, made before hydrate(): disposal, then a fresh remount: the page's instance, nothing loaded (k#1, 1 requests, client:k)
+✓ production, made before hydrate(): nothing reported after mounting
+✓ concurrent server renders keep their own state and transfer
+✓ hydration ids unchanged by the change (p=6 b=8 i=a s=c u=e0 em=e000)
+
+31 passed, 0 failed

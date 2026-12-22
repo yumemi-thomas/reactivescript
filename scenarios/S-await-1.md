@@ -126,3 +126,159 @@ export default component App() {
   <button onClick={() => { load() }}>{n}</button>
 }
 ```
+
+
+Advice follows the calls in one uninterrupted block. An intervening
+command or a call inside a later argument can make order significant.
+A guess immediately after an ignored answer may have missed its useful
+window. A guess using the reply or replacing an earlier guess is different.
+
+```rx
+-- accept
+-- advice: ASYNC_WATERFALL
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { let read = fetch; let a = await read("a"); let b = await read("b") } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```
+
+```rx
+-- accept
+-- advice: none
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { let a = await fetch("a"); let key = "id:" + a; let b = await fetch(key) } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```
+
+```rx
+-- accept
+-- advice: none
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { let a = await fetch("a"); send(); let b = await fetch("b") } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```
+
+```rx
+-- accept
+-- advice: none
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { let a = await fetch("a"); let b = await fetch(token()) } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```
+
+```rx
+-- accept
+-- advice: none
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { let a = await send(); let b = await send() } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```
+
+```rx
+-- accept
+-- advice: GUESS_AFTER_AWAIT
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { await send(); guess status := "saving" } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```
+
+```rx
+-- accept
+-- advice: none
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { let reply = await send(); guess status := reply } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```
+
+```rx
+-- accept
+-- advice: none
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { guess status := "saving"; await send(); guess status := "saved" } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```
+
+```rx
+-- accept
+-- advice: none
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { await send(); guess status := token() } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```
+
+```rx
+-- accept
+-- advice: none
+import pure { fetch } from "./prelude"
+import { send, token } from "./commands.js"
+export default component App() {
+  source status := ""
+  source enabled := true
+  action load() {
+    try { await send(); if (enabled) { guess status := "saved" } } catch (e) { status := "failed" }
+  }
+  <button onClick={() => { load() }}>{status}</button>
+}
+```

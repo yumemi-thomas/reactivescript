@@ -1,0 +1,73 @@
+# webkit
+✓ development Escape during action, success
+✓ development Escape during action, failure
+✓ development Escape during handler, success
+✓ development Escape during handler, failure
+✓ development optimistic delete
+✓ development optimistic close
+✓ development cleanup autosave
+✓ development parent arrow as child listener
+✓ development manual release after root disposal
+✓ development handler keeps release in a source
+✓ development setup, factory, method, copied, dropped, ordinary and early releases
+✓ development failed apply
+✓ development reentrant disposal
+✓ development event named
+✓ development event helper
+✓ development event prop
+✓ development expression listener with nested closure
+✓ development ordinary record field
+✓ development bounded feedback ping-pong
+✓ development bounded feedback prop onFlush
+✓ development bounded feedback factory
+✓ development finite burst 1,500 MessageChannel tasks
+✓ development finite burst 1,500 WebSocket frames
+✓ development finite burst 1,500 cached awaits
+✓ development slow burst 3,000 MessageChannel tasks at 1 ms
+✓ development slow burst 3,000 worker messages at 1 ms
+✓ development slow burst 3,000 WebSocket frames at 1 ms
+✓ development slow burst 1,500 cached awaits at 1 ms
+✓ development bounded keyed remount via onFlush
+✓ development bounded keyed remount via cached await
+✓ development bounded keyed remount via callback
+✓ development bounded keyed remount via onSettled
+✓ development focus lock kept by its listener
+✓ development action launched from an effect
+✓ development acquisitions through callbacks
+✓ development independent flush callbacks
+✓ production Escape during action, success
+✓ production Escape during action, failure
+✓ production Escape during handler, success
+✓ production Escape during handler, failure
+✓ production optimistic delete
+✓ production optimistic close
+✓ production cleanup autosave
+✓ production parent arrow as child listener
+✓ production manual release after root disposal
+✓ production handler keeps release in a source
+✓ production setup, factory, method, copied, dropped, ordinary and early releases
+✓ production failed apply
+✓ production reentrant disposal
+✓ production event named
+✓ production event helper
+✓ production event prop
+✓ production expression listener with nested closure
+✓ production ordinary record field
+✓ production bounded feedback ping-pong
+✓ production bounded feedback prop onFlush
+✓ production bounded feedback factory
+✓ production finite burst 1,500 MessageChannel tasks
+✓ production finite burst 1,500 WebSocket frames
+✓ production finite burst 1,500 cached awaits
+✓ production slow burst 3,000 MessageChannel tasks at 1 ms
+✓ production slow burst 3,000 worker messages at 1 ms
+✓ production slow burst 3,000 WebSocket frames at 1 ms
+✓ production slow burst 1,500 cached awaits at 1 ms
+✓ production bounded keyed remount via onFlush
+✓ production bounded keyed remount via cached await
+✓ production bounded keyed remount via callback
+✓ production bounded keyed remount via onSettled
+✓ production focus lock kept by its listener
+✓ production action launched from an effect
+✓ production acquisitions through callbacks
+✓ production independent flush callbacks

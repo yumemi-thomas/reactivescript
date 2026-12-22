@@ -1,0 +1,316 @@
+--- a/src/check.rs
++++ b/src/check.rs
+@@ -1389,11 +1389,7 @@
+             self.line = line;
+             self.err("COMPONENT_AS_VALUE", "RG-4a", format!("component {} is carried by {}(…), but nothing renders it: pass what carries it to a JS component's prop declared `renders` (MO-11o)", name, by));
+         }
+-        // A provisional cycle can already have committed us to a fresh
+-        // check. No facts from this pass survive that restart.
+-        if self.recheck() { return; }
+         self.frame_fixpoint();
+-        if self.recheck() { return; }
+         self.sharing.boundary(false);
+         self.later.push(Later::Content { ms: &p.view, env: root, anc: vec![] });
+         let mut i = 0;
+--- a/src/check/depth.rs
++++ b/src/check/depth.rs
+@@ -38,16 +38,6 @@
+         self.peak.set(peak.max(previous));
+         peak - self.open.get()
+     }
+-    // A failed attempt to bound a recursive group must leave the first
+-    // refusal to the normal traversal, in source order.
+-    pub(super) fn probe<T>(&self, f: impl FnOnce() -> Option<T>) -> Option<T> {
+-        debug_assert!(self.cut_at().is_none());
+-        let mark = self.begin();
+-        let result = f();
+-        self.split(mark);
+-        self.calls.set(false);
+-        if self.cut.take().is_some() { None } else { result }
+-    }
+     pub(super) fn level(&self) -> usize { self.open.get() }
+     pub(super) fn split(&self, previous: usize) -> usize {
+         self.peak.replace(previous) - self.open.get()
+--- a/src/check/mutations.rs
++++ b/src/check/mutations.rs
+@@ -43,12 +43,6 @@
+     seen: FxHashSet<*const Expr>,
+     changes: RefCell<FxHashMap<FrameKey, Vec<At>>>,
+     busy: RefCell<FxHashSet<FrameKey>>,
+-    #[cfg(test)]
+-    transfers: Cell<usize>,
+-    // Per top-level inference, like partial. An empty graph records
+-    // a failed proof so we don't retry it at every read in the query.
+-    graph: RefCell<Option<MutationGraph>>,
+-    probing: RefCell<Option<Probe>>,
+     partial: RefCell<FxHashMap<(FrameKey, Vec<FrameKey>), (Vec<At>, usize)>>,
+     hit: Cell<bool>,
+     recursive_depth: Cell<usize>,
+@@ -66,7 +60,6 @@
+     /// Only reuse them within one read of an unchanged syntax tree.
+     pub(super) fn next_query(&self) {
+         self.partial.borrow_mut().clear();
+-        self.graph.take();
+     }
+     /// Whether the walk is in a function, and at this call for the first time.
+     pub(super) fn first_visit(&mut self, call: &Expr) -> bool {
+@@ -181,19 +174,6 @@
+         let key = frame.key();
+         if let Some(done) = self.frames.changes.borrow().get(&key) { return done.clone(); }
+         let frames = &self.frames;
+-        if let Some(probe) = frames.probing.borrow_mut().as_mut() {
+-            // A closure, action or function used as a value can carry its
+-            // row into the answer. Only direct calls may defer that row.
+-            probe.invalid = true;
+-            return vec![];
+-        }
+-        // The next pass starts from scratch. Finish any open search, but
+-        // don't start another provisional search once replay is certain.
+-        if self.recheck() && frames.busy.borrow().is_empty() { return vec![]; }
+-        if self.sharing.replaying() && !self.sharing.frozen() && self.depth.cut_at().is_none()
+-            && frames.busy.borrow().is_empty() && key.0 == 0 && self.depth.level() > 0 {
+-            if let Some(row) = self.graph_mutations(key.1) { return row; }
+-        }
+         let mut busy = frames.busy.borrow_mut();
+         let root = busy.is_empty();
+         if !root { frames.outgoing.set(frames.outgoing.get().max(self.depth.level())); }
+@@ -338,17 +318,12 @@
+         }
+         out
+     }
+-    fn frame_value(&self, key: FrameKey, site: &FrameSite, e: &Expr) -> Value {
++    fn frame_transfer(&self, key: FrameKey) -> Vec<At> {
++        let mut out = vec![];
+         let params = (key.0 == 0).then_some(key.1);
+-        self.infer_value(e, site.env, &mut Inference { params, ..Inference::default() }, &site.arrows)
+-    }
+-    fn frame_transfer(&self, key: FrameKey) -> Vec<At> {
+-        #[cfg(test)]
+-        self.frames.transfers.set(self.frames.transfers.get() + 1);
+-        let mut out = vec![];
+         for site in self.frames.sites.get(&key).into_iter().flatten() {
+             let ExprKind::Call { f, args, .. } = &site.e.k else { continue };
+-            let go = |x: &Expr| self.frame_value(key, site, x);
++            let go = |x: &Expr| self.infer_value(x, site.env, &mut Inference { params, ..Inference::default() }, &site.arrows);
+             let callee = go(f);
+             if let Some((o, p)) = self.changing_receiver(f, args, site.env, Some(site.depth), &go) {
+                 if !self.record_receiver(o, site.env, &[]) { Self::changed_place(&mut out, &go(o), site.depth, Some(&p)); }
+@@ -401,7 +376,7 @@
+     pub(super) fn frame_fixpoint(&mut self) {
+         self.frames.changes.get_mut().clear();
+         self.check_recursive_depth();
+-        if self.recheck() || self.depth.cut_at().is_some() { return; }
++        if self.depth.cut_at().is_some() { return; }
+         // Finite lattice: a bit per frame and bounded argument path. All transfers
+         // read the previous iteration, including mutually recursive calls.
+         *self.frames.changes.get_mut() = self.frames.sites.keys().map(|&k| (k, vec![])).collect();
+@@ -445,198 +420,9 @@
+     }
+ }
+ 
+-// A direct invocation consumes the answer and effects of its callee.
+-// Its own mutation row is used separately, at the call site in changes().
+-// Thus reading a summary can reach a whole recursive group for depth,
+-// while its mutation transfer needs just the outgoing calls of one body.
+-#[derive(Default)]
+-struct Probe {
+-    direct: FxHashMap<*const Expr, SId>,
+-    edge: usize,
+-    invalid: bool,
+-}
+-#[derive(Default)]
+-struct MutationGraph {
+-    nodes: Transfers,
+-    height: usize,
+-    rows: ProvisionalRows,
+-}
+-type Transfers = IndexMap<SId, Transfer, rustc_hash::FxBuildHasher>;
+-type ProvisionalRows = FxHashMap<(SId, Vec<SId>), Vec<At>>;
+-#[derive(Default)]
+-struct Transfer {
+-    fixed: Vec<At>,
+-    edges: Vec<DirectCall>,
+-}
+-struct DirectCall {
+-    site: usize,
+-    target: SId,
+-    actual: FxHashMap<*const Expr, Value>,
+-}
+-
+-impl Checker<'_> {
+-    pub(super) fn named_mutations(&self, e: &Expr, id: SId) -> Vec<At> {
+-        if let Some(probe) = self.frames.probing.borrow_mut().as_mut() {
+-            if probe.direct.get(&(e as *const Expr)) == Some(&id) {
+-                probe.edge = probe.edge.max(self.depth.level());
+-                return vec![];
+-            }
+-        }
+-        self.exported_mutates(id)
+-    }
+-
+-    fn graph_mutations(&self, id: SId) -> Option<Vec<At>> {
+-        let mut cache = self.frames.graph.borrow_mut();
+-        if cache.is_none() {
+-            *cache = Some(self.prepare_graph(id).unwrap_or_default());
+-        }
+-        let graph = cache.as_mut()?;
+-        // No frozen results are read or published while building the
+-        // graph. A later read at a greater depth must still fit.
+-        if !graph.nodes.contains_key(&id) || self.depth.level() + graph.height > INFER_LIMIT { return None; }
+-        self.depth.observe(graph.height);
+-        Some(self.graph_row(&graph.nodes, &mut graph.rows, id, &mut vec![]))
+-    }
+-
+-    // Require a closed group in which every frame reaches a cycle. Such
+-    // reads always hit an open frame and never publish a settled row.
+-    fn prepare_graph(&self, start: SId) -> Option<MutationGraph> {
+-        let mut graph = MutationGraph::default();
+-        let mut probe = Probe::default();
+-        let mut pending = vec![start];
+-        while let Some(id) = pending.pop() {
+-            if graph.nodes.contains_key(&id) { continue; }
+-            let mut node = Transfer::default();
+-            for (i, site) in self.frames.calls(Frame::Fn(id)).iter().enumerate() {
+-                let ExprKind::Call { f, .. } = &site.e.k else { continue };
+-                let ExprKind::Id(name) = &f.k else { continue };
+-                let Some(next) = self.lookup(site.env, name) else { continue };
+-                let s = &self.syms[next];
+-                if s.kind != SymKind::Fn || s.fn_tail.is_none() || s.call_io
+-                    || self.frames.changes.borrow().contains_key(&(0, next)) { continue; }
+-                probe.direct.insert(&**f, next);
+-                node.edges.push(DirectCall { site: i, target: next, actual: Default::default() });
+-                pending.push(next);
+-            }
+-            if node.edges.is_empty() { return None; }
+-            graph.nodes.insert(id, node);
+-            if graph.nodes.len() + self.depth.level() > INFER_LIMIT { return None; }
+-        }
+-
+-        let base = self.depth.level();
+-        self.frames.probing.replace(Some(probe));
+-        let bound = self.depth.probe(|| {
+-            let mut sum = 0;
+-            let mut tail = 0;
+-            for (&id, node) in &mut graph.nodes {
+-                let mark = self.depth.begin();
+-                node.fixed = self.frame_transfer((0, id));
+-                for edge in &mut node.edges {
+-                    let site = &self.frames.calls(Frame::Fn(id))[edge.site];
+-                    let ExprKind::Call { args, .. } = &site.e.k else { unreachable!() };
+-                    // A propagated path may select any argument. Include
+-                    // even unused inputs in the depth and call-budget proof.
+-                    for arg in args {
+-                        edge.actual.insert(arg, self.frame_value((0, id), site, arg));
+-                    }
+-                }
+-                let own = self.depth.end(mark);
+-                let mut recording = self.frames.probing.borrow_mut();
+-                let p = recording.as_mut()?;
+-                // A key supplied by another parameter can trigger further
+-                // reads through aliases. Leave those to the ordered search.
+-                if p.invalid || p.edge <= base || self.depth.cut_at().is_some()
+-                    || node.fixed.iter().any(|at| at.1.last().is_some_and(|m| At::key_arg(m).is_some())) { return None; }
+-                // Each path enters a frame at most once. Charge its deepest
+-                // outgoing read and one terminal suffix, in any order.
+-                let edge = std::mem::take(&mut p.edge) - base;
+-                sum += edge;
+-                tail = tail.max(own - edge);
+-                if base + sum + tail > INFER_LIMIT { return None; }
+-            }
+-            Some(sum + tail)
+-        });
+-        self.frames.probing.take();
+-        graph.height = bound?;
+-        Some(graph)
+-    }
+-
+-    // The remaining dependencies are precisely the mutation-bearing
+-    // edges. Keep the open set: returning to an ancestor contributes
+-    // nothing, even if another route has already found a nonempty row.
+-    fn graph_row(&self, nodes: &Transfers, rows: &mut ProvisionalRows, id: SId, open: &mut Vec<SId>) -> Vec<At> {
+-        let pos = match open.binary_search(&id) { Ok(_) => return vec![], Err(i) => i };
+-        let key = (id, open.clone());
+-        if let Some(row) = rows.get(&key) { return row.clone(); }
+-        open.insert(pos, id);
+-        let mut out = nodes[&id].fixed.clone();
+-        for edge in &nodes[&id].edges {
+-            let row = self.graph_row(nodes, rows, edge.target, open);
+-            if row.is_empty() { continue; }
+-            let site = &self.frames.calls(Frame::Fn(id))[edge.site];
+-            let ExprKind::Call { f, args, .. } = &site.e.k else { unreachable!() };
+-            let callee = Value { mutates: row.into(), ..Value::default() };
+-            // The fixed part already includes callback runs. A direct
+-            // callee with only these paths can select only its arguments.
+-            let go = |x: &Expr| edge.actual[&(x as *const Expr)].clone();
+-            for m in self.changes(f, args, site.env, &callee, Some(site.depth), go) {
+-                Self::changed_place(&mut out, &m.value, site.depth, m.method.as_deref());
+-            }
+-        }
+-        open.remove(pos);
+-        out.sort_unstable();
+-        out.dedup();
+-        rows.insert(key, out.clone());
+-        out
+-    }
+-}
+-
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+-
+-    // Count actual transfers, not elapsed time. Re-read the complete bodies
+-    // without settled rows, exactly as for a closing edge on confirmation.
+-    #[test]
+-    fn recursive_transfers_follow_direct_calls_only() {
+-        crate::stack::on_big_stack(|| {
+-            for n in [3, 5, 9] {
+-                let mut src = String::from("type Q = { push: (x: number) => number }\n");
+-                for i in 0..n {
+-                    let call = format!("f{}(n - 1, xs)", (i + 1) % n);
+-                    let base = if i == 0 { "xs.push(1)" } else { "0" };
+-                    src.push_str(&format!("fn f{i}(n: number, xs: Q): number => n <= 0 ? {base} : {call} + {call}\n"));
+-                }
+-                let p = crate::parse::parse_program(&src).unwrap();
+-                let sigs = IndexMap::new();
+-                let declarations = IndexMap::new();
+-                let mut c = Checker::new(Opts { sigs: &sigs, file: None, declarations: &declarations,
+-                    generated: None, drafts_advice: None, spa: false, whole: false });
+-                c.sharing = Sharing::replay();
+-                let r = c.region(None, "program", false, None);
+-                let root = c.syms.env(None, r);
+-                c.block(&p.decls, &p.view, root, Ctx::reactive());
+-                c.collect_held(&p, root);
+-                c.frames.changes.get_mut().clear();
+-                c.frames.transfers.set(0);
+-                let env = c.syms.root();
+-                let f = Expr::made(ExprKind::Id("f0".into()));
+-                let value = c.value_of(&f, env);
+-                assert!(!c.is_cut(), "ring of {n}");
+-                assert_eq!(&*value.mutates, &[At(1, vec!["push".into()])], "ring of {n}");
+-                assert_eq!(c.frames.transfers.get(), n);
+-                let graph = c.frames.graph.get_mut().as_ref().unwrap();
+-                assert_eq!(graph.nodes.len(), n);
+-                assert_eq!(graph.rows.len(), n * n);
+-                assert!(c.frames.changes.get_mut().is_empty());
+-                // No cached answer may bypass a cut on a later, deeper read.
+-                for _ in 0..INFER_LIMIT - 1 { assert!(c.deeper(&f)); }
+-                assert!(c.frames.graph.get_mut().is_none());
+-                c.value_of(&f, env);
+-                assert!(c.depth.cut_at().is_some());
+-            }
+-        });
+-    }
+ 
+     #[test]
+     fn provisional_cycle_ends_sharing_until_the_fixpoint() {
+--- a/src/check/types.rs
++++ b/src/check/types.rs
+@@ -472,7 +472,7 @@
+                         relays: self.exported_relays(id).into(),
+                         invokes: s.sig_invokes.clone().into(),
+                         writes: s.sig_writes.clone().into(),
+-                        mutates: self.named_mutations(e, id).into(),
++                        mutates: self.exported_mutates(id).into(),
+                         instantiates: s.instantiating,
+                         rejects: s.rejects.iter().flatten().cloned().collect(),
+                         // (2026-12-18, follow-ups 3) the parameters it declares as data bind its result's places as data

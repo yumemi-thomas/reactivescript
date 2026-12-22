@@ -1,0 +1,12 @@
+// G9: a `ref` parameter called from JS. RX callers pass an accessor (`() => undefined`
+// when omitted); a JS caller using the module ABI may pass a getter, a value, or
+// nothing (api.pick()), which once threw "options is not a function". The
+// factory reads the argument through `__rt.refArg` (E-9b).
+export fn pick(ref options?: { n: number }) {
+  n = options === undefined ? 0 : options.n
+  n
+}
+export default component App() {
+  v = pick()
+  <p>{v}</p>
+}

@@ -1,6 +1,6 @@
 // A TanStack Query result forwarded through a child component (RFC 06, 09 MO-10f).
 export default {
-  declare: { "@tanstack/solid-query": ["--overlay"], "./api.js": ["--overlay"] },
+  declare: { "@tanstack/solid-query": ["--overlay", "--run"], "./api.js": ["--overlay"] },   // how its .d.rx was drafted: the client's context is found by running the hooks
   title: "TanStack Query: a result forwarded through child components",
   types: [
     { name: "a declared method of the result is the library's: `refetch` takes options, not a string", edit: ["todos.refetch()", "todos.refetch(\"now\")"], expect: /TS2345|TS2559/ },

@@ -1,0 +1,8 @@
+export pure fn ceil(value: number): number
+export pure fn floor(value: number): number
+export pure fn frame(fn: handler (stamp: number) => void): [() => boolean, () => void, () => void] instantiates
+export pure fn scheduled<ID, T extends import("./raf-platform.js").Callback>(schedule: (fn: T) => ID, cancel: (id: ID) => void): (fn: T) => import("./raf-platform.js").Loop instantiates
+export pure fn callbacks<T extends import("./raf-platform.js").Callback>(items: T[]): [() => void, Set<T>] instantiates
+export pure fn globalLoop(): (callback: FrameRequestCallback, auto?: boolean | (() => boolean)) => void instantiates
+export pure fn throttle(fn: handler (stamp: number) => void, step: import("./raf-platform.js").Step): (stamp: number) => void instantiates
+export pure fn counter(step: import("./raf-platform.js").Step, reached: (elapsed: number) => boolean): import("./raf.js").MsCounter instantiates

@@ -1,0 +1,129 @@
+// Adapted from packages/solid/src/calendar.tsx and calendar-context.ts.
+import { calendar, makeCalendarController } from "./core.js"
+import { Owner, Slot, childrenView } from "./host.js"
+import { hasChildren, listContent, monthOffsets, NoHydration } from "./list-host.js"
+import type { Native } from "./part.rx"
+import { usePrimitive, usePart, Block, ButtonElement, Heading, TableElement, TableRow, TableCell, ColumnHeading, SelectElement } from "./part.rx"
+import type { CalendarView, CalendarHeadingView, CalendarSelectView, CalendarStepView, CalendarGridView,
+  CalendarWeekdayView, CalendarDayView, DayCell, WeekdaysView, WeeksView } from "./parts.js"
+
+export context calendarOwner: Owner
+context grid: Slot
+context offset: number = 0
+
+export fn createCalendarController() {
+  controller = makeCalendarController()
+  controller
+}
+
+export component Calendar(props: Native<CalendarView>) {
+  { mode, value, defaultValue, onValueChange, month, defaultMonth, onMonthChange, min, max, unavailable,
+    disabled, readOnly, deselectable, onFocusedChange, onAnchorChange, months, pageBy, locale, weekStartsOn,
+    weekdayFormat, monthFormat, fixedWeeks, showOutsideDays, today, timeZone, minDays, maxDays, allowUnavailable,
+    controller, debug, ...rest } = props
+  owner = usePrimitive(calendar, { mode, value, defaultValue, onValueChange, month, defaultMonth, onMonthChange,
+    min, max, unavailable, disabled, readOnly, deselectable, onFocusedChange, onAnchorChange, months, pageBy,
+    locale, weekStartsOn, weekdayFormat, monthFormat, fixedWeeks, showOutsideDays, today, timeZone, minDays,
+    maxDays, allowUnavailable, controller, debug })
+  item = usePart(owner, "root", {}, rest)
+  provide calendarOwner = owner
+  <CalendarBody slot={item} content={props.children}>
+    <div><CalendarPrevious /><CalendarHeading /><CalendarNext /></div>
+    {for n in monthOffsets(months) { <CalendarGrid offset={n} /> }}
+  </CalendarBody>
+}
+
+component CalendarBody(props: { slot: Slot; content?: unknown; children?: View }) {
+  item = listContent(peek props.slot, peek props)
+  <Block slot={item} children={childrenView(item.user.children, item.state)} />
+}
+
+export component CalendarHeading(props: Native<CalendarHeadingView>) {
+  item = usePart(use calendarOwner, "heading", {}, props)
+  <Heading slot={item} children={childrenView(props.children, item.state) ?? item.state.label} />
+}
+
+export component CalendarPrevious(props: Native<CalendarStepView>) {
+  item = usePart(use calendarOwner, "previous", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state) ?? "‹"} />
+}
+export component CalendarNext(props: Native<CalendarStepView>) {
+  item = usePart(use calendarOwner, "next", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state) ?? "›"} />
+}
+
+component Selector(props: { slot: Slot }) {
+  item = props.slot
+  choices key value = item.state.options
+  <SelectElement slot={item}>
+    {if item.user.children != undefined { {childrenView(item.user.children, item.state)} } else {
+      {for choice in choices {
+        <option value={str(choice.value)} disabled={choice.disabled} selected={choice.value == item.state.value}>{choice.label}</option>
+      }}
+    }}
+  </SelectElement>
+}
+export component CalendarMonthSelect(props: Native<CalendarSelectView>) {
+  item = usePart(use calendarOwner, "month-select", {}, props)
+  <Selector slot={item} />
+}
+export component CalendarYearSelect(props: Native<CalendarSelectView>) {
+  item = usePart(use calendarOwner, "year-select", {}, props)
+  <Selector slot={item} />
+}
+
+export component CalendarGrid(props: Native<CalendarGridView>) {
+  { offset: month, ...rest } = props
+  index = month ?? 0
+  item = usePart(use calendarOwner, "grid", { offset: index, id: str(index) }, rest)
+  provide offset = index
+  provide grid = item
+  <TableElement slot={item}>
+    {if hasChildren(props) { {childrenView(props.children, item.state)} } else {
+      <CalendarWeekdays /><CalendarWeeks />
+    }}
+  </TableElement>
+}
+
+export component CalendarWeekdays(props: WeekdaysView) {
+  { children, ...rest } = props
+  item = usePart(use calendarOwner, "weekdays", { id: str(use offset) }, {})
+  columns = (use grid).state.weekdays.map((day: unknown, i: number) => i)
+  <thead {...rest}>
+    <TableRow slot={item}>
+      {for i in columns {
+        {if children != undefined { {children(i)} } else { <CalendarWeekday index={i} /> }}
+      }}
+    </TableRow>
+  </thead>
+}
+
+export component CalendarWeekday(props: Native<CalendarWeekdayView>) {
+  { index, ...rest } = props
+  item = usePart(use calendarOwner, "weekday", { index, id: str(use offset) + "-" + str(index) }, { scope: "col", ...rest })
+  <ColumnHeading slot={item} children={childrenView(props.children, item.state) ?? item.state.label} />
+}
+
+fn weekRows(weeks: DayCell[][]) => weeks.map((days, index) => { id: days[0].date, days, index })
+export component CalendarWeeks(props: WeeksView) {
+  { children, ...rest } = props
+  weeks key id = weekRows((use grid).state.weeks)
+  <tbody {...rest}>
+    {for week in weeks {
+      row = usePart(use calendarOwner, "week", { id: str(use offset) + "-" + str(week.index) }, {})
+      cells key date = week.days
+      <TableRow slot={row}>
+        {for cell in cells {
+          {if cell.hidden { <NoHydration><td /></NoHydration> } else {
+            {if children != undefined { {children(cell)} } else { <CalendarDay value={cell.date} /> }}
+          }}
+        }}
+      </TableRow>
+    }}
+  </tbody>
+}
+export component CalendarDay(props: Native<CalendarDayView>) {
+  { value, ...rest } = props
+  item = usePart(use calendarOwner, "day", { value, offset: use offset }, rest)
+  <TableCell slot={item} children={childrenView(props.children, item.state) ?? item.state.label} />
+}

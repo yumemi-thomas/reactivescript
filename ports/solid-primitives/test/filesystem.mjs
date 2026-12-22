@@ -1,0 +1,18 @@
+import makeModule from "@rx-ports/solid-primitives/filesystem";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const createAsyncFileSystem = (...args) => api.createAsyncFileSystem(...args)();
+export const createFileSystem = api.createFileSystem();
+export const createSyncFileSystem = (...args) => api.createSyncFileSystem(...args)();
+export const getItemName = api.getItemName;
+export const getParentDir = api.getParentDir;
+export const limitPath = api.limitPath;
+export const makeChokidarWatcher = (...args) => api.makeChokidarWatcher(...args)();
+export const makeNoAsyncFileSystem = (...args) => api.makeNoAsyncFileSystem(...args)();
+export const makeNoFileSystem = (...args) => api.makeNoFileSystem(...args)();
+export const makeNodeFileSystem = api.makeNodeFileSystem();
+export const makeTauriFileSystem = (...args) => api.makeTauriFileSystem(...args)();
+export const makeVirtualFileSystem = (...args) => api.makeVirtualFileSystem(...args)();
+export const makeWebAccessFileSystem = api.makeWebAccessFileSystem();
+export const rsync = api.rsync();
+export const toPromise = api.toPromise();

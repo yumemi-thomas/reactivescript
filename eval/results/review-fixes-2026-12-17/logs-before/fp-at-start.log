@@ -1,0 +1,26 @@
+# side=after rxc=b91755771a18 web.js=7846de8d87f5
+as built                                                         ok
+unrelated export added                                           ok
+unused fn's parameter renamed                                    ok
+unused type changed                                              ok
+private behaviour only (a*2 → a*3)                               ok
+comment                                                          ok
+USED alias changed (Opts gains required)                         ok
+BUILD FAILED leaf /private/tmp/claude-501/-Users-thomas-dev-reactivescript/7b91477e-bf4e-47a8-bb74-465655978800/scratchpad/out/after/fp49099/b/leaf/src/priv.rx:1:36 PARSE expected '}' near '(a > 1) { throw Erro'
+
+USED fn gains failure through private helper                     ok
+USED: Panel gains required prop                                  ok
+USED: apply defers its callback                                  ok
+used: sort's answer type changes                                 STALE_PACKAGE: its contract changed for `sort`, which it was built against
+release from installed action dropped | ./src.rx                 DISPOSER_DROPPED
+release from installed action dropped | clib                     DISPOSER_DROPPED
+release from installed action dropped | cbar                     DISPOSER_DROPPED
+kept | ./src.rx                                                  PARSE
+kept | clib                                                      PARSE
+kept | cbar                                                      PARSE
+as updater | ./src.rx                                            PARSE
+as updater | clib                                                PARSE
+as updater | cbar                                                PARSE
+component callback | ./src.rx                                    DISPOSER_DROPPED
+component callback | clib                                        DISPOSER_DROPPED
+component callback | cbar                                        DISPOSER_DROPPED

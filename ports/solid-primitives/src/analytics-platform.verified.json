@@ -1,0 +1,52 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module analytics-platform.js": "bf63bb6bbf439a7c",
+    "probe": "4cc022c52eb231f9",
+    "runner": "b9bb23e2be61cb3c",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "9fc287324c6309ed": {
+      "line": 1,
+      "status": "ok",
+      "what": "provider: exported, a function; provider: its fields read as declared; provider: make is not kept: once the call, its result and its owner are gone, it is collected (O-4a); provider: make is pure, as declared; the library calls it outside tracking, so `handler` would let a closure there write (MO-10g)"
+    },
+    "3abe257d51d4ee2e": {
+      "line": 2,
+      "status": "ok",
+      "what": "locationInfo: exported, a function; locationInfo: a fn"
+    },
+    "9918f9ebfc3dc301": {
+      "line": 3,
+      "status": "ok",
+      "what": "timestamp: exported, a function; timestamp: a fn"
+    },
+    "776d4cf8e44db85f": {
+      "line": 4,
+      "status": "ok",
+      "what": "interval: exported, a function; interval: a fn; interval: callback is not kept: once the call, its result and its owner are gone, it is collected (O-4a); interval: callback callback holds: the library calls it outside tracking, as a handler"
+    },
+    "1efee391b71d7869": {
+      "line": 5,
+      "status": "ok",
+      "what": "inflight: exported, a function; inflight: instantiates holds for the call: two calls under an owner add nothing to the global object and start no timer or listener that outlives the owner (its answer's methods are not run); inflight: its fields read as declared"
+    },
+    "54649ea86e836afa": {
+      "line": 6,
+      "status": "ok",
+      "what": "initialize: exported, a function; initialize: add is not kept: once the call, its result and its owner are gone, it is collected (O-4a); initialize: callback add holds: the library calls it outside tracking, as a handler"
+    },
+    "3b0769c78b1161a7": {
+      "line": 7,
+      "status": "ok",
+      "what": "collect: exported, a function; collect: a fn; collect: take is not kept: once the call, its result and its owner are gone, it is collected (O-4a); collect: take is pure, as declared; the library calls it outside tracking, so `handler` would let a closure there write (MO-10g)"
+    },
+    "18bfe687a3a9a7dd": {
+      "line": 8,
+      "status": "ok",
+      "what": "flag: exported, a function; flag: its fields read as declared"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+// The browser handles (host.js), reviewed: constants, and a pure rounding.
+export const win: Window | undefined
+export const later
+export pure fn px(...)

@@ -1,0 +1,14 @@
+// the lowered output of two binaries: code that differs, maps that lose or gain a line of the source
+import { readdirSync, readFileSync, writeFileSync } from "node:fs"; import { spawnSync } from "node:child_process"; import { createHash } from "node:crypto"; import { transformSync } from "/Users/thomas/dev/reactivescript/ref/node_modules/esbuild/lib/main.js";
+const [a, b, dir, out] = process.argv.slice(2);
+const V="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const dec=m=>{let sl=0,sc=0,si=0;const o=[];m.split(";").forEach((l,i)=>{let c=0;if(l)for(const s of l.split(",")){const n=[];let v=0,sh=0;for(const ch of s){const d=V.indexOf(ch);v|=(d&31)<<sh;if(d&32)sh+=5;else{n.push(v&1?-(v>>1):v>>1);v=0;sh=0;}}c+=n[0];if(n.length>1){si+=n[1];sl+=n[2];sc+=n[3];o.push([i,c,si,sl,sc]);}}});return o;};
+const run=(bin,t)=>JSON.parse(spawnSync(bin,["lower"],{input:t,maxBuffer:2**30}).stdout);
+const r={programs:0,code:0,codeSame:0,other:{},codeEx:[],maps:0,mapsDiffer:0,lost:0,gained:0,moved:0,lostEx:[],lostWhat:{}};const seen=new Set();
+const norm=c=>{try{return transformSync(c,{minifySyntax:false,minifyWhitespace:true,loader:"jsx",jsx:"preserve"}).code}catch{return null}};
+const go=(id,x,y,at,par)=>{ if(x===y)return; if(typeof x==="string"&&x.startsWith('{"version"')){r.mapsDiffer++;const p=dec(JSON.parse(x).mappings),q=dec(JSON.parse(y).mappings),key=t=>t[0]+":"+t[2]+":"+t[3];const P=new Set(p.map(key)),Q=new Set(q.map(key));const L=[...P].filter(k=>!Q.has(k)),G=[...Q].filter(k=>!P.has(k));if(L.length){r.lost++;const line=(par.code??par).split?.("\n")?.[+L[0].split(":")[0]];if(r.lostEx.length<400)r.lostEx.push({id,at,L,line});}if(G.length)r.gained++;if(!L.length&&!G.length)r.moved++;return;}
+ if(x&&y&&typeof x==="object"&&typeof y==="object"){for(const k of new Set([...Object.keys(x),...Object.keys(y)]))go(id,x[k],y[k],at+"/"+k,x[k]?.code?x[k]:x);return;}
+ const last=at.split("/").pop();r.other[last]=(r.other[last]??0)+1;if(typeof x==="string"&&typeof y==="string"){r.code++;const same=norm(x)!==null&&norm(x)===norm(y);if(same)r.codeSame++;let k=0;while(x[k]===y[k])k++;r.codeEx.push({id,at,same,old:x.slice(Math.max(0,k-40),k+90),new:y.slice(Math.max(0,k-40),k+90)});}};
+for(const f of readdirSync(dir).filter(f=>f.endsWith(".json")).sort()){const rs=JSON.parse(readFileSync(dir+"/"+f)).filter(q=>{const{id,...z}=q;const k=createHash("sha1").update(JSON.stringify(z)).digest("hex");return!seen.has(k)&&seen.add(k)});
+ for(let i=0;i<rs.length;i+=200){const part=rs.slice(i,i+200),t=JSON.stringify(part.map(q=>({renderer:"@solidjs/web",...q,maps:true})));let x=run(a,t),y=run(b,t);x=x.programs??x;y=y.programs??y;part.forEach((q,k)=>{r.programs++;go(q.id,x[k],y[k],"",x[k]);});}}
+writeFileSync(out,JSON.stringify(r,null,1));console.log({...r,codeEx:r.codeEx.slice(0,12),lostEx:r.lostEx.slice(0,6)});

@@ -1,0 +1,53 @@
+// @solid-primitives/rootless. Keep ownership changes at the Solid boundary.
+// Native callers can pass explicit owners to link independent subtrees.
+import { branch, disposable, callbackAt, current, hydrating, pool, server, singleton } from "./rootless-platform.js"
+
+type Owner = import("solid-js").Owner | null
+type Factory<T> = (dispose: VoidFunction) => T
+export type RootPoolOptions = { limit?: number }
+export type RootPoolFactory<A, T> = (arg: () => A, active: () => boolean, dispose: VoidFunction) => T
+export type RootPoolFunction<A, T> = (...args: void extends A ? [arg?: A] : [arg: A]) => T
+
+fn ownersOf(owners?: Owner[]): Owner[] => owners?.length ? owners : [current()]
+fn parent(owner?: Owner): Owner => owner === undefined ? current() : owner
+export fn createSubRoot<T>(factory: Factory<T>, ...owners: Owner[]) {
+  value = branch(factory, ownersOf(owners))
+  value
+}
+export fn createBranch<T>(factory: Factory<T>, ...owners: Owner[]) {
+  value = branch(factory, ownersOf(owners))
+  value
+}
+export fn createDisposable(factory: Factory<void>, ...owners: Owner[]) {
+  dispose = disposable(factory, ownersOf(owners))
+  dispose
+}
+export fn createCallback<T extends (...args: any[]) => any>(callback: T, owner?: Owner) {
+  bound = callbackAt(callback, parent(owner))
+  bound
+}
+
+fn fresh(): boolean => server || hydrating()
+fn shared(): boolean => false
+export fn createSingletonRoot<T>(factory: Factory<T>, owner?: Owner) {
+  get = singleton(factory, parent(owner), shared)
+  get
+}
+export fn createSharedRoot<T>(factory: Factory<T>, owner?: Owner) {
+  get = createSingletonRoot(factory, owner)
+  get
+}
+export fn createHydratableSingletonRoot<T>(factory: Factory<T>) {
+  get = singleton(factory, current(), fresh)
+  get
+}
+
+// Reuse the last released root. Manual disposal unlinks it immediately.
+// Delay trimming until the current update's consumers have all subscribed.
+fn without<T>(idle: T[], root: T): T[] => idle.filter(item => item !== root)
+fn trim<T>(idle: T[], limit: number): T[] => idle.slice(limit)
+fn keep<T>(idle: T[], limit: number): T[] => idle.slice(0, limit)
+export fn createRootPool<A, T>(factory: RootPoolFactory<A, T>, options?: RootPoolOptions) {
+  acquire = pool<A, T>(factory, (options?.limit ?? 100) < 0 ? 0 : options?.limit ?? 100, { without, trim, keep })
+  acquire
+}

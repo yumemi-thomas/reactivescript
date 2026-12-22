@@ -1,0 +1,15 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+-- production postTask
+after [prod] worker 3000 cost0: {"postTask":true,"p":"3000|1","applied":3001,"ms":94}  
+after [prod] worker 3000 cost1ms: {"postTask":true,"p":"3000|1","applied":3001,"ms":3064}  
+after [prod] MessageChannel 3000 cost0: {"postTask":true,"p":"3000|1","applied":3001,"ms":89}  
+after [prod] MessageChannel 3000 cost1ms: {"postTask":true,"p":"3000|1","applied":3001,"ms":3070}  
+after [prod] cached 1500 cost0: {"postTask":true,"p":"1500|1","applied":1501,"ms":25}  
+after [prod] cached 1500 cost1ms: {"postTask":true,"p":"1500|1","applied":1001,"ms":1041}  
+-- production delete Scheduler.prototype.postTask
+after [prod] worker 3000 cost0: {"postTask":false,"p":"3000|1","applied":3001,"ms":57}  
+after [prod] worker 3000 cost1ms: {"postTask":false,"p":"3000|1","applied":1002,"ms":1064}  
+after [prod] MessageChannel 3000 cost0: {"postTask":false,"p":"3000|1","applied":3001,"ms":55}  
+after [prod] MessageChannel 3000 cost1ms: {"postTask":false,"p":"3000|1","applied":1003,"ms":1073}  
+after [prod] cached 1500 cost0: {"postTask":false,"p":"1500|1","applied":1501,"ms":27}  
+after [prod] cached 1500 cost1ms: {"postTask":false,"p":"1500|1","applied":1001,"ms":1040}  

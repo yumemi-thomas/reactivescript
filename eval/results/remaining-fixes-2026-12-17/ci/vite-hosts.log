@@ -1,0 +1,7 @@
+✓ with context.resolve, the aliased ?rx-lib import is followed: the peek of a prop the host applies is refused (E-5a)
+[reactivescript] whole-program check: compiler/test/.out/vite-hosts/src/pages/host.tsx imports @/show.rx?rx-lib, which names no .rx file here: pass the project's aliases as rx({ alias }), or the components it applies are not counted (E-5a)
+✓ without it (npm's 3.0.1), the alias is not seen: the build is accepted, with a warning naming the import
+✓ with context.resolve, a host beyond the root that hostRoots names is counted: the peek is refused (E-5a)
+✓ with context.resolve, the scan stops at the Vite root: the same host unnamed is not counted
+✓ without it, a host beyond the root that hostRoots names is counted: the peek is refused (E-5a)
+✓ without it, the scan stops at the Vite root: the same host unnamed is not counted

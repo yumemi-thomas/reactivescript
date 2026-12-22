@@ -1,0 +1,4 @@
+// a memory history at `path`
+export fn memoryHistory(path: string): import("@rx-ports/tanstack-solid-router").RouterHistory instantiates
+// a new Query client of the given class (each call answers another)
+export fn makeClient<C>(QueryClient: new (config: any) => C): C instantiates

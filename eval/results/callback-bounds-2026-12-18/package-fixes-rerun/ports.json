@@ -1,0 +1,34 @@
+[
+  {
+    "mode": "development",
+    "errors": [],
+    "before": [
+      "previous1 / 3next\nmountedhide",
+      1
+    ],
+    "next": [
+      "previous2 / 3next\nmountedhide",
+      1
+    ],
+    "hide": [
+      "previous2 / 3next\nhide",
+      0
+    ]
+  },
+  {
+    "mode": "production",
+    "errors": [],
+    "before": [
+      "previous1 / 3next\nmountedhide",
+      1
+    ],
+    "next": [
+      "previous2 / 3next\nmountedhide",
+      1
+    ],
+    "hide": [
+      "previous2 / 3next\nhide",
+      0
+    ]
+  }
+]

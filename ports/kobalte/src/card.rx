@@ -1,0 +1,110 @@
+// Kobalte Card and Statistic share the same label and description lifecycle.
+// Card has no implicit landmark role. Consumers opt in with role="region".
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { createNumberFormatter } from "./i18n"
+import { hiddenStyle } from "./form-control"
+import type { BoxProps } from "./elements"
+
+export type LabelledGroup = {
+  id: string
+  labelId: string | undefined
+  descriptionId: string | undefined
+  setLabel: (id: string | undefined) => void
+  setDescription: (id: string | undefined) => void
+}
+export context card: LabelledGroup
+export context statistic: LabelledGroup
+
+fn createGroup(ref custom: string | undefined, prefix: string) {
+  uid = createUniqueId()
+  id = custom ?? prefix + "-" + uid
+  source labelId: string | undefined := undefined
+  source descriptionId: string | undefined := undefined
+  action setLabel(name: string | undefined) { labelId := name }
+  action setDescription(name: string | undefined) { descriptionId := name }
+  { id, labelId, descriptionId, setLabel, setDescription }
+}
+
+fn register(ref group: LabelledGroup, ref id: string | undefined, suffix: string) {
+  name = id ?? group.id + "-" + suffix
+  update = suffix === "description" ? group.setDescription : group.setLabel
+  effect (name, update) {
+    $1($0)
+    return () => { $1(undefined) }
+  }
+  name
+}
+
+export component Card(props: BoxProps) {
+  { as: tag = "div", id, ...rest } = props
+  group = createGroup(id, "card")
+  provide card = group
+  <Dynamic component={tag} id={group.id} aria-labelledby={group.labelId} aria-describedby={group.descriptionId} {...rest} />
+}
+
+export component CardPart(props: BoxProps) {
+  { as: tag = "div", ...rest } = props
+  <Dynamic component={tag} {...rest} />
+}
+
+export component CardTitle(props: BoxProps) {
+  group = use card
+  { as: tag = "h3", id, ...rest } = props
+  name = register(group, id, "title")
+  <Dynamic component={tag} id={name} {...rest} />
+}
+
+export component CardDescription(props: BoxProps) {
+  group = use card
+  { as: tag = "p", id, ...rest } = props
+  name = register(group, id, "description")
+  <Dynamic component={tag} id={name} {...rest} />
+}
+
+export component Statistic(props: BoxProps) {
+  { as: tag = "div", id, ...rest } = props
+  group = createGroup(id, "statistic")
+  provide statistic = group
+  <Dynamic component={tag} id={group.id} aria-labelledby={group.labelId} aria-describedby={group.descriptionId} {...rest} />
+}
+
+export component StatisticLabel(props: BoxProps) {
+  group = use statistic
+  { as: tag = "span", id, ...rest } = props
+  name = register(group, id, "label")
+  <Dynamic component={tag} id={name} {...rest} />
+}
+
+export component StatisticDescription(props: BoxProps) {
+  group = use statistic
+  { as: tag = "span", id, ...rest } = props
+  name = register(group, id, "description")
+  <Dynamic component={tag} id={name} {...rest} />
+}
+
+export type StatisticValueProps = BoxProps & { value?: number; formatOptions?: Intl.NumberFormatOptions }
+export type StatisticIntlTranslations = { increase: string; decrease: string; noChange: string }
+export type StatisticTrendProps = StatisticValueProps & { value: number; translations?: StatisticIntlTranslations }
+export STATISTIC_INTL_TRANSLATIONS = { increase: "increased by", decrease: "decreased by", noChange: "unchanged" }
+
+export component StatisticValue(props: StatisticValueProps) {
+  { as: tag = "div", children, value, formatOptions, ...rest } = props
+  formatter = createNumberFormatter(() => formatOptions ?? {})
+  <Dynamic component={tag} aria-live="polite" aria-atomic="true" {...rest}>
+    {children ?? (value !== undefined && value !== null ? formatter().format(value) : "")}
+  </Dynamic>
+}
+
+export component StatisticTrend(props: StatisticTrendProps) {
+  { as: tag = "div", value, translations, children, formatOptions, ...rest } = props
+  labels = translations ?? STATISTIC_INTL_TRANSLATIONS
+  formatter = createNumberFormatter(() => formatOptions ?? { style: "percent" })
+  direction = value > 0 ? "increase" : value < 0 ? "decrease" : "noChange"
+  magnitude = formatter().format(value < 0 ? -value : value)
+  text = direction === "noChange" ? labels.noChange : (value > 0 ? labels.increase : labels.decrease) + " " + magnitude
+  <Dynamic component={tag} data-direction={direction} {...rest}>
+    <span aria-hidden="true">{children}</span>
+    <span style={hiddenStyle()}>{text}</span>
+  </Dynamic>
+}

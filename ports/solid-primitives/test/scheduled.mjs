@@ -1,0 +1,11 @@
+import makeModule from "@rx-ports/solid-primitives/scheduled";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const debounce = (...args) => api.debounce(...args)();
+export const throttle = (...args) => api.throttle(...args)();
+export const scheduleIdle = (...args) => api.scheduleIdle(...args)();
+export const leading = (...args) => api.leading(...args)();
+export const leadingAndTrailing = (...args) => api.leadingAndTrailing(...args)();
+export const createScheduled = api.createScheduled;
+export const createDebounced = api.createDebounced;
+export const createThrottled = api.createThrottled;

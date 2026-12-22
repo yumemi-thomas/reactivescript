@@ -1,0 +1,39 @@
+[reactivescript] the server's first chunk has markup but no hydration keys, so the client may not be able to hydrate it (markup a page renders on purpose without keys, or keys in a later chunk, would show this too). If hydration fails, check for two copies of Solid: the compiled modules and @reactivescript/runtime may load different copies (solid-js, and with it @solidjs/web) — keep Solid, the runtime and libraries that render all external to the server build, or all bundled together
+✓ the callback is accepted, and runs
+✓ the library's draft is revoked once its setter returns (touching it throws)
+✓ everything read out of the draft is a copy: all of it reads after the revocation, the closure's captures too
+✓ the draft read whole is what it held then
+✓ its parts, in a record and an array, and through `?:`
+✓ a scalar is itself
+✓ locals a later closure captured hold what the draft held at the read
+✓ the writes landed in the library's state: paths, a loop over a list, a loop over the draft's items, an updater reading the draft, its own methods
+✓ what a method of the draft answers is copied where it is kept
+✓ the copies are the program's own: none is the library's object
+✓ what goes straight back to the library is not copied (a value written to a path, a method's argument)
+✓ a readonly tuple preserves draft copying after revocation
+✓ namedStore: the same result spelled another valid way preserves draft copying after revocation
+✓ groupedStore: the same result spelled another valid way preserves draft copying after revocation
+✓ unionStore: the same result spelled another valid way preserves draft copying after revocation
+✓ quotedStore: the same result spelled another valid way preserves draft copying after revocation
+✓ Solid 2's store: the callbacks run
+✓ a named updater returning a replacement store keeps its result (T | void)
+✓ what was read out of Solid's draft does not follow the store (it is not the store)
+✓ every way of handing a read of the draft on, and every pair of them (676): accepted, run, and all of it reads after the revocation
+✓ and the callback still wrote the draft
+✓ a JS helper with a `draft` parameter is given the draft itself: its change is the store's
+✓ …and one without is lent a copy: what it kept reads after the revocation (["a","c","b"]), and what it changed was not the store
+✓ the compiled call reads both arguments untracked and lends only the non-draft argument
+✓ a named callback, given to the setter twice: accepted, the draft written, and what it read out read after the revocation ({"done":2,"items":[]})
+✓ refused (DRAFT_ESCAPES): a closure made in the callback writes a path later
+✓ refused (DRAFT_ESCAPES): a closure made in the callback reads it later
+✓ refused (DRAFT_ESCAPES): a closure given to a method names it (a loop is the statement)
+✓ refused (DRAFT_ESCAPES): an await in the callback
+✓ refused (DRAFT_ESCAPES): a named callback also passed elsewhere
+✓ refused (DRAFT_ESCAPES): a named callback also called by hand
+✓ refused (DRAFT_ESCAPES): a function that is not a closure written here, given to the setter
+✓ refused (DRAFT_ESCAPES): the setter under another name
+✓ refused (DRAFT_ESCAPES): the setter passed to a component
+✓ refused (DRAFT_ESCAPES): the setter inside the result it came in, passed whole
+✓ refused (WRITE_TO_NON_SOURCE): a path of a local read from the draft (a copy) is not written
+
+36 passed, 0 failed

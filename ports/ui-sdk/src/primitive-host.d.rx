@@ -1,0 +1,9 @@
+export type Helpers = import("./primitive-host.js").Helpers
+export type PartAttributes<P extends import("@ui-sdk/core").Primitive = import("@ui-sdk/core").Primitive> = import("@ui-sdk/core").PartAttributes<P>
+export type PrimitiveHandle<P extends import("@ui-sdk/core").Primitive> = import("./primitive-host.js").PrimitiveHandle<P>
+export type RenderProp<State = {}> = import("./primitive-host.js").RenderProp<State>
+export type PartProps<Tag extends keyof import("@solidjs/web").JSX.IntrinsicElements, State = {}> = import("./primitive-host.js").PartProps<Tag, State>
+export type Parts<P extends import("@ui-sdk/core").Primitive, Tags extends object> = import("./primitive-host.js").Parts<P, Tags>
+export type PartComponent<P extends import("@ui-sdk/core").Primitive, S extends import("@ui-sdk/core").SlotName<P>, T extends keyof import("@solidjs/web").JSX.IntrinsicElements> = import("./primitive-host.js").PartComponent<P, S, T>
+export type GenericPartComponent<P extends import("@ui-sdk/core").Primitive, S extends import("@ui-sdk/core").SlotName<P>, T extends keyof import("@solidjs/web").JSX.IntrinsicElements> = import("./primitive-host.js").GenericPartComponent<P, S, T>
+export pure fn bind(root: typeof import("./part.js").usePrimitive, part: typeof import("./part.js").usePart): Helpers

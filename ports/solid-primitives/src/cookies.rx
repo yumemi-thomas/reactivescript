@@ -1,0 +1,18 @@
+import { evaluate } from "./instantiate.js"
+import { connect } from "./cookies-platform.js"
+
+export type MaxAgeOptions = import("./contracts/cookies/index.js").MaxAgeOptions
+export type ServerCookieOptions<T = string> = import("./contracts/cookies/index.js").ServerCookieOptions<T>
+export type Theme = import("./contracts/cookies/index.js").Theme
+export type UserThemeOptions = import("./contracts/cookies/index.js").UserThemeOptions
+
+fn cookieHeader(name: string, value: any, age: number): string => name + "=" + (value ?? "") + ";max-age=" + (value === undefined ? 0 : age)
+fn theme(str: any, defaultValue: any): any => str === "light" || str === "dark" ? str : defaultValue
+fn year(): number => 365 * 24 * 60 * 60
+bindings = connect(peek({ cookieHeader, theme, year }))
+export createServerCookie = bindings.createServerCookie
+export createUserTheme = bindings.createUserTheme
+export getCookiesString = bindings.getCookiesString
+
+type ParseCookieFn = typeof import("./contracts/cookies/index.js").parseCookie
+export fn parseCookie(...args: Parameters<ParseCookieFn>) => evaluate<ParseCookieFn>(bindings.parseCookie, args)

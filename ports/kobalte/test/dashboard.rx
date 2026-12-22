@@ -1,0 +1,55 @@
+import { Card, CardHeader, CardTitle, CardHeaderAction, CardContent, CardDescription, CardFooter } from "@rx-ports/kobalte"
+import { Statistic, StatisticLabel, StatisticDescription, StatisticValue, StatisticTrend } from "@rx-ports/kobalte"
+import { I18nProvider, useLocale, Progress, ProgressValueLabel, Tabs, TabsList, TabsTrigger } from "@rx-ports/kobalte"
+
+component Locale() {
+  current = useLocale()
+  <small dir={current.direction()}>{current.locale()}</small>
+}
+
+export component Dashboard() {
+  source lang := "de-DE"
+  source labels := true
+  source title := "daily"
+  source delta := -0.125
+  <I18nProvider locale={lang}>
+    <Card id="traffic" as="article" role="region">
+      <CardHeader>
+        {if labels {
+          <CardTitle id={title} as="h4">Traffic</CardTitle>
+          <CardDescription>Visits per day</CardDescription>
+        }}
+        <CardHeaderAction as="button" id="stats-rename" onClick={() => { title := "weekly" }}>Rename</CardHeaderAction>
+      </CardHeader>
+      <CardContent>
+        <Statistic id="stats">
+          <StatisticLabel>Users</StatisticLabel>
+          {if labels { <StatisticDescription>Current month</StatisticDescription> }}
+          <StatisticValue id="visitors" value={12345.5} />
+          <StatisticTrend value={delta} formatOptions={{ style: "percent", maximumFractionDigits: 1 }}
+            translations={{ increase: "up", decrease: "down", noChange: "steady" }}>
+            Difference
+          </StatisticTrend>
+        </Statistic>
+        <Progress value={25}><ProgressValueLabel id="uptime" /></Progress>
+        <Locale />
+      </CardContent>
+      <CardFooter>
+        <I18nProvider locale="en-US">
+          <Locale />
+          <StatisticValue id="estimate" value={12345.5} />
+        </I18nProvider>
+      </CardFooter>
+    </Card>
+    <Tabs id="direction" defaultValue="a">
+      <TabsList>
+        <TabsTrigger value="a">A</TabsTrigger>
+        <TabsTrigger value="b">B</TabsTrigger>
+        <TabsTrigger value="c">C</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  </I18nProvider>
+  <button id="arabic" onClick={() => { lang := "ar-EG"; delta := 0 }}>Arabic</button>
+  <button id="english" onClick={() => { lang := "en-US"; delta := 0.25 }}>English</button>
+  <button id="stats-hide" onClick={() => { labels := !labels }}>Toggle labels</button>
+}

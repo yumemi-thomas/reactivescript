@@ -1,0 +1,6 @@
+solid-primitives exit=0 123s
+tanstack-solid-query exit=0 24s
+tanstack-solid-router exit=0 169s
+ui-sdk exit=0 263s
+formisch exit=0 58s
+kobalte exit=0 53s

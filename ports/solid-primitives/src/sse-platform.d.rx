@@ -1,0 +1,11 @@
+export const isPending: Function
+export fn onSettled(callback: handler () => void): void
+export const NotReadyError: Function
+export const unlimited: number
+export fn stateOf(event: Event): number
+export fn delay(run: handler () => void, ms: number): VoidFunction
+export pure fn watchUrl(read: tracked () => string, start: handler () => void, stop: handler () => void): void instantiates
+export pure fn channel<T>(initial: T | undefined, message: string): { read: () => T; send: (...args: never[]) => void; fail: (...args: never[]) => void; clear: (...args: never[]) => void } instantiates
+export fn makeSSE(url: string | URL, options?: object): [EventSource, VoidFunction]
+export pure fn iterable(decode: Function): Function
+export fn consume<T>(stream: AsyncIterable<T>, send: handler () => void, fail: handler () => void): VoidFunction

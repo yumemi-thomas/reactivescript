@@ -1,0 +1,46 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module popup-host.js": "4e8a24fcef2731c7",
+    "probe": "none",
+    "fixture": "9b17d33519848808",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency @ui-sdk/core from .": "0.1.0-beta.25",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "c93f9765125d1e67": {
+      "line": 11,
+      "status": "unverified",
+      "what": "sheetTarget: instantiates not shown: the call looked for window (as the module loaded), which Node does not have, so its browser path did not run; a browser probe (rx-verify-browser) can run it"
+    },
+    "fb4f84380a417599": {
+      "line": 6,
+      "status": "unverified",
+      "what": "register: the export not checked by running"
+    },
+    "e45008c9efdd90f2": {
+      "line": 7,
+      "status": "unverified",
+      "what": "targetOf: the export not checked by running; targetOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "0651ae93513a8af5": {
+      "line": 8,
+      "status": "unverified",
+      "what": "portalTarget: the export not checked by running; portalTarget: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "686c1e87bc93e296": {
+      "line": 9,
+      "status": "unverified",
+      "what": "PopupPortal: the export not checked by running"
+    },
+    "4451c283f7f5cbb0": {
+      "line": 12,
+      "status": "unverified",
+      "what": "SheetPortal: the export not checked by running"
+    }
+  }
+}

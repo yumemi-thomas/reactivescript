@@ -1,0 +1,2 @@
+export pure fn output(read: () => number): ref number instantiates
+export fn frames(tick: handler (elapsed: number, resume: VoidFunction) => void): () => void

@@ -1,0 +1,4 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before [prod] close region with a handler over 100 rows: [1.1,0.4,0.5,0.3]  
+before [prod] close region with a handler over 5000 rows: [4.2,2.6,2.6,2.2]  
+before [prod] close region with a handler over 20000 rows: [10.8,9.2,8.2,8.3]  

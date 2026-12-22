@@ -1,0 +1,9 @@
+import { createForm, useField, useFieldArray, Form, Field, insert, reset, getInput } from "@rx-ports/formisch"
+import { object, string, array } from "valibot"
+import { save } from "../backend.js"
+// A submit handler that awaits a save and lets its failure out.
+export default component App() {
+  form = createForm({ schema: object({ email: string(), tags: array(string()) }), initialInput: { email: "", tags: [] } })
+  source saved := ""
+  <Form of={form} onSubmit={(output) => { await save("s", output); saved := "ok" }}><p>{saved}</p></Form>
+}

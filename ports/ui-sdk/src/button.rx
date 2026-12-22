@@ -1,0 +1,24 @@
+// Adapted from packages/solid/src/button.tsx and separator.tsx.
+import type { Native } from "./part.rx"
+import { childrenView } from "./host.js"
+import { button, separator } from "./core.js"
+import { buttonAction } from "./host.js"
+import type { ButtonProps, SeparatorProps } from "./parts.js"
+import { usePrimitive, usePart, ButtonElement, Block } from "./part.rx"
+
+export component Button(props: Native<ButtonProps>) {
+  { disabled, focusableWhenDisabled, type, pendingAnnouncement, debug, onClick, ...rest } = props
+  // Core must decide whether to run a press and retain its Promise while pending.
+  press = buttonAction(onClick)
+  owner = usePrimitive(button, { disabled, focusableWhenDisabled, type, pendingAnnouncement, debug, action: press })
+  root = usePart(owner, "root", {}, rest)
+  <ButtonElement slot={root} children={childrenView(props.children, root.state)} />
+}
+
+export component Separator(props: Native<SeparatorProps>) {
+  { orientation, decorative, debug, ...rest } = props
+  owner = usePrimitive(separator, { orientation, decorative, debug })
+  root = usePart(owner, "root", {}, rest)
+  <Block slot={root} children={childrenView(props.children, root.state)} />
+}
+

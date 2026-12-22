@@ -1,0 +1,17 @@
+node:fs:1956
+  const result = binding.readdir(
+                         ^
+
+Error: ENOENT: no such file or directory, scandir '/private/tmp/claude-501/-Users-thomas-dev-reactivescript/b75c012e-c3e4-4312-9ea4-204cf76df3f9/scratchpad/probes/full/ws/node_modules'
+    at readdirSync (node:fs:1956:26)
+    at Module.ownModules (file:///Users/thomas/dev/reactivescript/bench/misuse/lib/harness.mjs:53:19)
+    at app.stage (file:///Users/thomas/dev/reactivescript/bench/misuse/apps/primitives/native.mjs:16:18)
+    at Module.stage (file:///Users/thomas/dev/reactivescript/bench/misuse/lib/harness.mjs:121:22)
+    at file:///private/tmp/claude-501/-Users-thomas-dev-reactivescript/b75c012e-c3e4-4312-9ea4-204cf76df3f9/scratchpad/probes/n1.mjs:6:19 {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'scandir',
+  path: '/private/tmp/claude-501/-Users-thomas-dev-reactivescript/b75c012e-c3e4-4312-9ea4-204cf76df3f9/scratchpad/probes/full/ws/node_modules'
+}
+
+Node.js v26.13.0

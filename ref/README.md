@@ -19,6 +19,10 @@ repository (`../solid-next`), builds `@solidjs/signals`, `solid-js`,
 renderer for the compiled runner, `ssr` and `dom` (hydratable) for the server
 runner.
 
+Run `npm --prefix ref run typecheck` to check the reference implementation
+under `src/` with strict TypeScript. The separate `types` runner checks the
+TypeScript projections of RX programs.
+
 Five runners over the same scenarios (`cd ref && npm install` once):
 
 | runner | what it runs | command |
@@ -111,3 +115,20 @@ at the statement (S-solid-32: `name := n` after the `await` is the truth
 the correction must see); `latest x` answers a standing guess (H-11
 corrected against S-solid-33/34); on-screen probes in a held lane keep what
 they showed (D-25) — Solid's probe columns are untracked reads.
+
+## Focused analysis checks
+
+Build the release CLI in `compiler/`, then run `npm run focused` here.
+The four probe batches compare diagnostics in both implementations. The separate controls execute JavaScript, check actual
+writes and dropped calls, and exercise source modules, installed packages
+and barrels. The original unversioned fixture came from the pre-review
+compiler. Set `VERBOSE=1` to list every probe. Set `FOCUSED_BASELINE`
+and `FOCUSED_BEFORE` to paths to two older rxc executables to reproduce
+the unsafe acceptance and regression counts.
+
+Run `npm run props:extended -- --cases 10000 --seed 2027` for generated
+programs, and `npm run handlers -- --cases 10000 --seed 2` for generated
+handlers (analysis specification §9.6). A valid program refused is counted
+separately from a missed refusal, a crash or a disagreement between
+implementations, and apart when it is refused for how it is written
+(`restrictions.ts`).

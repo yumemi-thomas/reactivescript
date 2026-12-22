@@ -1,0 +1,89 @@
+// Port of Kobalte Accordion, specialized for the shared DOM collection in selection.rx.
+// Portions derived from React Spectrum (Apache-2.0, Copyright 2020 Adobe). See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { callHandler, combineStyle } from "./dom.js"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger, dataset, disclosure } from "./collapsible"
+import type { BoxProps } from "./elements"
+import type { ButtonProps } from "./button"
+import { createSelection, createSelectableItem } from "./selection"
+import type { Selection } from "./selection"
+
+export type AccordionProps = Omit<BoxProps, "onChange"> & {
+  value?: string[]
+  defaultValue?: string[]
+  onChange?: (value: string[]) => void
+  multiple?: boolean
+  collapsible?: boolean
+  shouldFocusWrap?: boolean
+}
+export type AccordionItemProps = BoxProps & {
+  value: string
+  disabled?: boolean
+  forceMount?: boolean
+}
+export context accordion: { id: string; list: Selection }
+export type AccordionItemState = {
+  id: string
+  value: string
+  triggerId: string | undefined
+  registerTrigger: (id: string | undefined) => void
+}
+export context accordionItem: AccordionItemState
+
+export component Accordion(props: AccordionProps) {
+  { id, as: tag = "div", value, defaultValue, multiple = false, collapsible = false,
+    shouldFocusWrap, onChange, onKeyDown, onMouseDown, onFocusIn, ...rest } = props
+  uid = createUniqueId()
+  name = id ?? "accordion-" + uid
+  action notify(next: string[]) { if (onChange) { onChange(next) } }
+  list = createSelection(value, defaultValue, multiple, multiple || collapsible, "vertical", shouldFocusWrap ?? true, undefined, notify)
+  provide accordion = { id: name, list }
+  <Dynamic component={tag} id={name}
+    onKeyDown={(e: KeyboardEvent) => { callHandler(e, onKeyDown); list.onKeyDown(e) }}
+    onMouseDown={(e: MouseEvent) => { callHandler(e, onMouseDown); if (e.target === e.currentTarget) { e.preventDefault() } }}
+    onFocusIn={(e: FocusEvent) => { callHandler(e, onFocusIn); list.onFocusIn(e) }}
+    {...rest} />
+}
+
+export component AccordionItem(props: AccordionItemProps) {
+  group = use accordion
+  { id, value, ...rest } = props
+  uid = createUniqueId()
+  name = id ?? group.id + "-item-" + uid
+  source triggerId: string | undefined := undefined
+  action registerTrigger(next: string | undefined) { triggerId := next }
+  provide accordionItem = { id: name, value, triggerId, registerTrigger }
+  <Collapsible id={name} open={group.list.selected.includes(value)} {...rest} />
+}
+
+export component AccordionHeader(props: BoxProps) {
+  p = use disclosure
+  { as: tag = "h3", ...rest } = props
+  <Dynamic component={tag} {...dataset(p)} {...rest} />
+}
+
+export component AccordionTrigger(props: ButtonProps) {
+  group = use accordion
+  item = use accordionItem
+  p = use disclosure
+  { id, ref: userRef, onPointerDown, onClick, onKeyDown, onMouseDown, onFocus, ...rest } = props
+  name = id ?? item.id + "-trigger"
+  effect (name, item.registerTrigger) {
+    $1($0)
+    return () => { $1(undefined) }
+  }
+  handlers = createSelectableItem(group.list, item.value, p.disabled, props, true)
+  <CollapsibleTrigger id={name} data-key={item.value} {...handlers} {...rest} />
+}
+
+export component AccordionContent(props: BoxProps) {
+  item = use accordionItem
+  { id, style, ...rest } = props
+  css = combineStyle({
+    "--kb-accordion-content-height": "var(--kb-collapsible-content-height)",
+    "--kb-accordion-content-width": "var(--kb-collapsible-content-width)"
+  }, style)
+  <CollapsibleContent id={id ?? item.id + "-content"} role="region" aria-labelledby={item.triggerId}
+    style={css} {...rest} />
+}

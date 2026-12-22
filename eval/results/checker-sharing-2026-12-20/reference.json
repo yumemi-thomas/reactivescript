@@ -1,0 +1,131 @@
+{
+  "higher4": {
+    "codes": [
+      [
+        "MUTATION_IN_PLACE",
+        10
+      ]
+    ],
+    "base": {
+      "taint": 26432468,
+      "marks": 52,
+      "tails": 1,
+      "views": 0,
+      "given": 0
+    },
+    "final": {
+      "taint": 194,
+      "marks": 52,
+      "tails": 1,
+      "views": 0,
+      "given": 0
+    }
+  },
+  "store15": {
+    "codes": [],
+    "base": {
+      "taint": 61,
+      "marks": 163893,
+      "tails": 98301,
+      "views": 0,
+      "given": 0
+    },
+    "final": {
+      "taint": 61,
+      "marks": 133,
+      "tails": 45,
+      "views": 0,
+      "given": 0
+    }
+  },
+  "types18": {
+    "codes": [],
+    "base": {
+      "taint": 0,
+      "marks": 0,
+      "tails": 0,
+      "views": 1572864,
+      "given": 2
+    },
+    "final": {
+      "taint": 0,
+      "marks": 0,
+      "tails": 0,
+      "views": 42,
+      "given": 2
+    }
+  },
+  "diamond14": {
+    "codes": [],
+    "base": {
+      "taint": 0,
+      "marks": 0,
+      "tails": 0,
+      "views": 163836,
+      "given": 2
+    },
+    "final": {
+      "taint": 0,
+      "marks": 0,
+      "tails": 0,
+      "views": 90,
+      "given": 2
+    }
+  },
+  "chain254": {
+    "codes": [],
+    "base": {
+      "taint": 259,
+      "marks": 0,
+      "tails": 0,
+      "views": 0,
+      "given": 0
+    },
+    "final": {
+      "taint": 258,
+      "marks": 0,
+      "tails": 0,
+      "views": 0,
+      "given": 0
+    }
+  },
+  "chain255": {
+    "codes": [
+      [
+        "ANALYSIS_TOO_DEEP",
+        1
+      ]
+    ],
+    "base": {
+      "taint": 259,
+      "marks": 0,
+      "tails": 0,
+      "views": 0,
+      "given": 0
+    },
+    "final": {
+      "taint": 259,
+      "marks": 0,
+      "tails": 0,
+      "views": 0,
+      "given": 0
+    }
+  },
+  "stars17": {
+    "codes": [],
+    "base": {
+      "taint": 2,
+      "marks": 0,
+      "tails": 0,
+      "views": 0,
+      "given": 524285
+    },
+    "final": {
+      "taint": 2,
+      "marks": 0,
+      "tails": 0,
+      "views": 0,
+      "given": 120
+    }
+  }
+}

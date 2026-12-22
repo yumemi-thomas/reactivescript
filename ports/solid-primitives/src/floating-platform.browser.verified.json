@@ -1,0 +1,20 @@
+{
+  "verifiedBy": "rx-verify-browser",
+  "version": 5,
+  "chromium": "160.0.8195.19",
+  "inputs": {
+    "module floating-platform.js": "c66c4cd4640e0e65",
+    "browserProbe": "af8621812bec6f79",
+    "browserRunner": "222bb12d319c1aac",
+    "solid": "2.0.6",
+    "playwright": "1.66.0",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "7202c9fa45f0d2cc": {
+      "line": 2,
+      "status": "ok",
+      "what": "startMakeAutoUpdate: in Chromium, window scroll and resize deliver updates until the disposer removes listeners, the frame loop and the resize observer; callbacks update delivered later, outside tracking; nothing left running after cleanup"
+    }
+  }
+}

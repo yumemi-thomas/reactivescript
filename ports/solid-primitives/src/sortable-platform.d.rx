@@ -1,0 +1,7 @@
+export type Entry
+export pure fn missing(x: unknown): boolean
+export pure fn middle(low: number, high: number): number
+export pure fn resolve<T>(input: T | (() => T)): T
+export pure fn arrange<T>(items: T[], dirty: boolean, compare: (left: T, right: T) => number): T[]
+export pure fn positions<T>(items: tracked () => T[]): ref Entry<T>[] instantiates
+export pure fn projection<T extends object>(read: tracked () => T[], key: string | ((item: T) => unknown)): import("solid-js").Refreshable<import("solid-js").Store<T[]>> instantiates

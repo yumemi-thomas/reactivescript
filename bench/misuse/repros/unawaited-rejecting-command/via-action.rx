@@ -1,0 +1,18 @@
+// refused (REJECTION_DROPPED): the same drop when the command is an RX action that declares rejects(…)
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  action send() rejects(Error) {
+    await save("a")
+  }
+  action submit() {
+    try {
+      send()
+      note := "saved"
+    } catch (e) {
+      note := e.message
+    }
+  }
+  <button onClick={() => { submit() }}>save</button>
+  <p>{note}</p>
+}

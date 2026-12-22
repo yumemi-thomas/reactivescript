@@ -1,0 +1,10 @@
+ok   I1 control unsafe invoke(m.b)
+ok   I2 unsafe m.h(invoke): an instance's hand writes the instance's source
+BAD  I3 safe m.h(ignore)  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   I4 unsafe m.fwd(invoke, m.b)
+BAD  I5 safe m.fwd(ignore, m.b)  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   I6 unsafe destructured
+ok   I7 other instance (safe in fact; refusal is conservative)
+ok   I8 unsafe let alias of the instance action
+ok   I9 unsafe hand through a list of instance actions
+2 bad

@@ -1,6 +1,7 @@
 // A scenario program compiled for the runners: ref/compile/emit.ts then Solid's transform() — or, with RX_CRATE=1, the
 // Rust crate (compiler/, `rxc lower`, spec/11 CP-7), so that compile/run.ts and ssr/run.ts run the crate's output.
 // `handlers` are a table's handler rows (their statements, unparsed), compiled into the program as both runners need.
+import { runCompiler } from "../../tooling/rx-language-server/src/rxc-process.js";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -24,7 +25,7 @@ export function build(sc: Scenario, src: string, handlers: string[]): Built {
   const files: Record<string, string> = {};
   const read = (p: string) => { const s = p === sc.entry ? src : sc.modules.get(p) ?? (existsSync(p) && statSync(p).isFile() ? readFileSync(p, "utf8") : undefined); if (s !== undefined) files[p] = s; return s; };
   loadModules(sc.entry, read);
-  const [r] = JSON.parse(execFileSync(rxc, ["lower"], { input: JSON.stringify([{ id: sc.name, entry: sc.entry, files, extra: handlers, renderer: STRING_RENDERER }]), maxBuffer: 1 << 30 }).toString());
+  const [r] = JSON.parse(runCompiler(rxc, ["lower"], { input: JSON.stringify([{ id: sc.name, entry: sc.entry, files, extra: handlers, renderer: STRING_RENDERER }]), maxBuffer: 1 << 30 }));
   if (r.compileError) throw new CompileError(r.compileError);
   if (r.refused || r.error || r.panic) throw new Error(`crate: ${JSON.stringify(r)}`);
   const views = (t: Target) => {

@@ -47,11 +47,17 @@ export default component App() {
   as a client-only build, 08 CN-3d); `-- types: CODE` is refused
   by the type layer (TypeScript's `TSnnnn`, or a rule it states as a type,
   such as `WIRE_VALUE`) and checked by `npm run -s types` only.
+- An `-- accept` fence in this section can assert the exact advice codes
+  in order with one `-- advice: CODE` line per finding. Use
+  `-- advice: none` to check that a correct program stays quiet.
 - `## Divergences`: `- oracle "<table>" instant N: \`frame\` — why` records
   what Solid 2.0 shows where the spec rules otherwise; `- server "<table>"
   instant N: …` what Solid's server render shows (10, `ref/ssr/`);
   `- hydrated "<table>" instant N: …` what Solid's client shows once it has
   taken a served page over (the hydrated run stops there).
+  `- solid "<table>" instant N: …` is what plain Solid shows where the
+  runtime corrects it, so only the oracle reads it, not the compiled runs
+  (S-action-11, DV-35).
 - `## Hydration window` (10 SV-3b): `- "<table>" instant N: \`frame\` — why`,
   the ruled frame of a client that took the page over while a server
   answer was still out (the node does not follow its inputs until that

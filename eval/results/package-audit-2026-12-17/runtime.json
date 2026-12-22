@@ -1,0 +1,98 @@
+[
+  {
+    "id": "retain-3-false",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pair({send:register,read:() => n}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "production": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread7disposed"
+    ],
+    "development": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread7disposed"
+    ]
+  },
+  {
+    "id": "retain-5-false",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pack({send:register},() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "production": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread7disposed"
+    ],
+    "development": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread7disposed"
+    ]
+  },
+  {
+    "id": "retain-8-false",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { [register].forEach(f => { f(() => n) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "production": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread7disposed"
+    ],
+    "development": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread7disposed"
+    ]
+  },
+  {
+    "id": "retain-3-true",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pair({send:register,read:() => 9}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "production": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread9disposed"
+    ],
+    "development": [
+      "keepcloseread0live",
+      "keepcloseread0live",
+      "closeread0disposed",
+      "closeread9disposed"
+    ]
+  },
+  {
+    "id": "feedback-invoke(bump)",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "effect (count) { if ($0 < 4) { invoke(bump) } }\n<p>{count}</p>",
+    "production": [
+      "4"
+    ],
+    "development": [
+      "4"
+    ]
+  },
+  {
+    "id": "feedback-[bump].forEach(f => { f() })",
+    "ts": 0,
+    "diagnostics": "",
+    "body": "effect (count) { if ($0 < 4) { [bump].forEach(f => { f() }) } }\n<p>{count}</p>",
+    "production": [
+      "4"
+    ],
+    "development": [
+      "4"
+    ]
+  }
+]

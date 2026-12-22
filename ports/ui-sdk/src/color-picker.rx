@@ -1,0 +1,109 @@
+// Adapted from packages/solid/src/color-picker.tsx.
+import type { Native, Renderable } from "./part.rx"
+import { colorPicker, makeColorPickerController } from "./core.js"
+import { Owner, Named, childrenView, uniqueId } from "./host.js"
+import { startingText } from "./text-host.js"
+import type {
+  ColorPickerProps, ColorPickerPartProps, ColorPickerAreaProps, ColorPickerCanvasProps,
+  ColorPickerInputProps, ColorPickerChannelInputProps, ColorPickerSliderProps,
+  ColorPickerSliderThumbProps, ColorPickerEyeDropperProps, ColorPickerSwatchItemProps
+} from "./parts.js"
+import { nearestField } from "./field.rx"
+import { WithInput } from "./with-input.rx"
+import { usePrimitive, usePart, Block, ButtonElement, TextInput, CanvasElement } from "./part.rx"
+
+context root: Owner
+context area: Named = {}
+context slider: Named = {}
+
+export fn createColorPickerController() {
+  controller = makeColorPickerController()
+  controller
+}
+
+export component ColorPicker(props: Native<ColorPickerProps>) {
+  {
+    value, defaultValue, onValueChange, onValueCommit, space, format, gamut, disabled, readOnly,
+    required, name, form, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  owner = usePrimitive(colorPicker, {
+    value, defaultValue, onValueChange, onValueCommit, space, format, gamut,
+    disabled: disabled || field?.disabled, readOnly, required, name: name ?? field?.name,
+    form, controller, debug
+  })
+  item = usePart(owner, "root", {}, rest)
+  input = usePart(owner, "hidden-input", {}, {})
+  provide root = owner
+  <WithInput slot={item} field={field} content={props.children}>
+    <TextInput slot={input} />
+  </WithInput>
+}
+
+export component ColorPickerArea(props: Native<ColorPickerAreaProps>) {
+  { x, y, ...rest } = props
+  named = { x, y }
+  item = usePart(use root, "area", named, rest)
+  provide area = named
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ColorPickerAreaThumb(props: Native<ColorPickerPartProps>) {
+  item = usePart(use root, "area-thumb", use area, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ColorPickerAreaCanvas(props: Native<ColorPickerCanvasProps>) {
+  item = usePart(use root, "area-canvas", use area, props)
+  <CanvasElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ColorPickerSlider(props: Native<ColorPickerSliderProps>) {
+  { channel, orientation, ...rest } = props
+  generated = uniqueId()
+  named = { id: props.id ?? generated, channel, orientation }
+  item = usePart(use root, "slider", named, rest)
+  provide slider = named
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ColorPickerSliderThumb(props: Native<ColorPickerSliderThumbProps>) {
+  item = usePart(use root, "slider-thumb", use slider, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ColorPickerInput(props: Renderable<ColorPickerInputProps>) {
+  id = uniqueId()
+  item = usePart(use root, "input", { id }, props)
+  text = startingText(peek item, false)
+  <TextInput slot={text} />
+}
+
+export component ColorPickerChannelInput(props: Renderable<ColorPickerChannelInputProps>) {
+  { channel, ...rest } = props
+  id = uniqueId()
+  item = usePart(use root, "channel-input", { id, channel }, rest)
+  text = startingText(peek item, false)
+  <TextInput slot={text} />
+}
+
+export component ColorPickerSwatch(props: Native<ColorPickerPartProps>) {
+  item = usePart(use root, "swatch", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ColorPickerEyeDropper(props: Native<ColorPickerEyeDropperProps>) {
+  item = usePart(use root, "eye-dropper", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ColorPickerSwatches(props: Native<ColorPickerPartProps>) {
+  item = usePart(use root, "swatches", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ColorPickerSwatchItem(props: Native<ColorPickerSwatchItemProps>) {
+  { value, ...rest } = props
+  item = usePart(use root, "swatch-item", { value }, rest)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}

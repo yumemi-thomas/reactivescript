@@ -1,0 +1,318 @@
+[
+  {
+    "round": "field",
+    "id": "field-01f7bf",
+    "arm": "frozen",
+    "task": "swatch",
+    "phase": "author",
+    "sha": "9078ec2e108f3d8aaba8efa85fa475cdb841afcabdf25f043d45ecc33b181f38",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "PARSE"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "field",
+    "id": "field-11d8fc",
+    "arm": "ready",
+    "task": "lineup",
+    "phase": "maintain",
+    "sha": "0014266319f8a889e911edcd4893e9168f5e4b107f002befbb139f8db7247eb4",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "INVALID_ARGUMENT_SPREAD",
+      "UNBOUND",
+      "SNAPSHOT_ARGUMENT"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "field",
+    "id": "field-fe74c4",
+    "arm": "frozen",
+    "task": "lineup",
+    "phase": "author",
+    "sha": "8e0cf9b6c3880a829dcb442afd39b96e5b153443ef260e0df546a41d6c1eaf3b",
+    "first": false,
+    "types": false,
+    "build": true,
+    "diagnostics": [
+      "TS2550"
+    ],
+    "schedules": 4,
+    "failed": []
+  },
+  {
+    "round": "field",
+    "id": "field-f7b677",
+    "arm": "frozen",
+    "task": "swatch",
+    "phase": "maintain",
+    "sha": "e456963c1a7f1ca1ac39e67806c9570c7a9eb242dcdd9488ac0cd57e9032a1b4",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "ASSIGNMENT"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "field",
+    "id": "field-0336cf",
+    "arm": "frozen",
+    "task": "lineup",
+    "phase": "maintain",
+    "sha": "191479092c859fb1d279f215317707f8be853ba216fb8e151308335c3237441c",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "TS2305",
+      "TS2550",
+      "TS7006",
+      "TS7006",
+      "PARSE",
+      "NOT_EXPORTED",
+      "SNAPSHOT_ARGUMENT"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "field",
+    "id": "field-551c94",
+    "arm": "ready",
+    "task": "swatch",
+    "phase": "maintain",
+    "sha": "89c53a2ee017d95e9c4784ead4f0accfe5040cd3ad5015df4eb73c72e90ea7f1",
+    "first": true,
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "schedules": 6,
+    "failed": []
+  },
+  {
+    "round": "follow",
+    "id": "work-239a59",
+    "arm": "frozen",
+    "task": "fares",
+    "phase": "author",
+    "sha": "59ac5474aa0001095c3002be5c33cbfe3f51e3bc10f0b922d95779b86356ef3a",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "TS2322",
+      "PARSE"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "follow",
+    "id": "work-ab8c65",
+    "arm": "ready",
+    "task": "labels",
+    "phase": "author",
+    "sha": "09fd05703fab7c43fd21054f9d54def3c52f87b2a460db225d89ffd4510e444c",
+    "first": false,
+    "types": false,
+    "build": true,
+    "diagnostics": [
+      "TS2339"
+    ],
+    "schedules": 4,
+    "failed": [
+      {
+        "name": "public",
+        "bad": [
+          "[REACTIVITY_HALTED]",
+          "__B.Number?.isInteger is not a function",
+          "__B.Number?.isInteger is not a function"
+        ]
+      },
+      {
+        "name": "raw and boundary",
+        "bad": [
+          "[REACTIVITY_HALTED]",
+          "__B.Number?.isInteger is not a function",
+          "__B.Number?.isInteger is not a function"
+        ]
+      },
+      {
+        "name": "invalid",
+        "bad": [
+          "[REACTIVITY_HALTED]",
+          "__B.Number?.isInteger is not a function",
+          "__B.Number?.isInteger is not a function"
+        ]
+      },
+      {
+        "name": "rounding",
+        "bad": [
+          "[REACTIVITY_HALTED]",
+          "__B.Number?.isInteger is not a function",
+          "__B.Number?.isInteger is not a function"
+        ]
+      }
+    ]
+  },
+  {
+    "round": "follow",
+    "id": "work-eee1ab",
+    "arm": "frozen",
+    "task": "labels",
+    "phase": "author",
+    "sha": "880b78a6ef7f85e23d91698d2bae889e1de2ced4cea2e328ad8fce05f86b1f7f",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "UNBOUND",
+      "UNBOUND",
+      "UNBOUND",
+      "UNBOUND",
+      "UNBOUND",
+      "UNBOUND",
+      "UNBOUND"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "follow",
+    "id": "work-cfa8e1",
+    "arm": "solid",
+    "task": "intake",
+    "phase": "author",
+    "sha": "c41f34e7417c1e1aa1fdc816ac82ea5ccb8d799ccec20b6cf9a710734aec140d",
+    "first": true,
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "schedules": 4,
+    "failed": []
+  },
+  {
+    "round": "follow",
+    "id": "work-230d2d",
+    "arm": "ready",
+    "task": "cues",
+    "phase": "maintain",
+    "sha": "d33600a06c998f07e20f8bccb962c428fc636adf6bfb1dd495765f9922736fc6",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "PARSE",
+      "TS2304",
+      "TS2304"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "follow",
+    "id": "work-99020f",
+    "arm": "frozen",
+    "task": "intake",
+    "phase": "author",
+    "sha": "9d0941cae54d24d8b882d98bd6947cbdcb072fe7419afeabe4de49b9d18ba24d",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "PARSE"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "follow",
+    "id": "work-31aa42",
+    "arm": "ready",
+    "task": "labels",
+    "phase": "maintain",
+    "sha": "70dcbca8f403ac39c7b13fb1f057779545e7ff7797f03f1604cb7a7dac47315a",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "SNAPSHOT_ARGUMENT",
+      "SNAPSHOT_ARGUMENT",
+      "SNAPSHOT_ARGUMENT"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "start",
+    "id": "desk-ec3a2e",
+    "arm": "frozen",
+    "task": "archive",
+    "phase": "author",
+    "sha": "2a685b0d113e69bee984a6c26bc75a61b4d12b38893ce1f3c63c4364f34ec7a8",
+    "first": true,
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "schedules": 4,
+    "failed": []
+  },
+  {
+    "round": "start",
+    "id": "desk-0e6e36",
+    "arm": "ready",
+    "task": "archive",
+    "phase": "maintain",
+    "sha": "6d9d7851b7c8cbddc5902b7dba99c2b699c2bc9e474a1343e2305edfffa32e43",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "LOST_UPDATE"
+    ],
+    "schedules": 0,
+    "failed": null
+  },
+  {
+    "round": "start",
+    "id": "desk-baa675",
+    "arm": "react",
+    "task": "archive",
+    "phase": "maintain",
+    "sha": "5617dda630bd34b49a6b05dc8fa216f0ae3494a58ddf8ce45919202e4efbc917",
+    "first": true,
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "schedules": 6,
+    "failed": []
+  },
+  {
+    "round": "start",
+    "id": "desk-375750",
+    "arm": "frozen",
+    "task": "archive",
+    "phase": "maintain",
+    "sha": "32bcfa78aca7912d8b490cddbc6898e13001dd0986ac6724606bab9079de17f3",
+    "first": false,
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "PROMISE_CALLBACK"
+    ],
+    "schedules": 0,
+    "failed": null
+  }
+]

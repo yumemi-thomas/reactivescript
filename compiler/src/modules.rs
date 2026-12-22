@@ -1,12 +1,28 @@
 //! 09-modules: a program is a set of `.rx` modules (`ref/src/modules.ts`). The loader resolves each `.rx` import to a path,
 //! parses every module once, and orders them dependencies first (MO-1). A cycle is refused (MO-5).
 
-use crate::ast::{Decl, Program};
-use crate::check::Diagnostic;
-use crate::parse::{parse_declarations, parse_program, JsDecl, ParseError};
+use crate::paths::*;
+use crate::ast::{Decl, Program, Span};
+use crate::diag::Diagnostic;
+use crate::declare::{parse_declarations, JsDecl};
+use crate::parse::parse_program;
+use crate::scan::ParseError;
 use crate::signature::{parse_signature, ModSig};
 use indexmap::IndexMap;
 use std::collections::HashMap;
+
+/// A draft is visible by its cache location or the generator header.
+pub(crate) fn is_draft(path: &str, marked: bool) -> bool {
+    marked || path.starts_with("node_modules/.rx-types/") || path.contains("/node_modules/.rx-types/")
+}
+
+/// MO-8l: an import can supply a draft's missing purity decision. Installed
+/// package and shared declarations are contracts, even with a generator header.
+pub(crate) fn draft_io(path: &str, generated: bool, row: &JsDecl) -> bool {
+    let installed = path.rsplit_once("/node_modules/").map(|(_, p)| p).or_else(|| path.strip_prefix("node_modules/"));
+    generated && installed.is_none_or(|p| p.starts_with(".rx-types/"))
+        && matches!(row, JsDecl::Fn { pure: false, trusted: false, cleanup: false, .. })
+}
 
 pub struct ModuleSet {
     pub entry: String,
@@ -21,8 +37,16 @@ pub struct ModuleSet {
     /// SV-5a: each declaration's identity, the same in every checkout and on every machine (`package_relative`): after
     /// the nearest named package's name (`shop/src/err.d.rx`), else its path below the project root (`err.d.rx`)
     pub declaration_ids: HashMap<String, String>,
+    /// MO-8l: declarations marked `//@ generated` on their first line. The cache location
+    /// alone also counts for draft diagnostics, but cannot supersede an authored IO row.
+    pub generated: std::collections::HashSet<String>,
+    /// MO-8l (revised 2026-12-14, after review): where a refusal that rests only on a draft's undecided default is
+    /// accepted as advice instead — the package.json that says `"reactivescript": { "drafts": "advice" }`, or the
+    /// command-line flag. `None` (the default): refused, as a declaration a person wrote would be.
+    pub drafts_advice: Option<String>,
     /// MO-9, by `.rx` path
     pub signatures: IndexMap<String, ModSig>,
+    pub package_trust: Vec<String>,
     /// each program's text, which its spans index
     pub sources: HashMap<String, String>,
     /// an editor's load (CP-8e): what the parse recovered from, each with its file
@@ -47,32 +71,6 @@ pub struct DeclarationUse {
     pub spec: String,
 }
 
-pub fn is_rx(from: &str) -> bool {
-    from.ends_with(".rx")
-}
-
-/// POSIX-style join and normalisation, for module keys (no file system involved).
-pub fn join_path(from_file: &str, rel: &str) -> String {
-    let segs: Vec<&str> = from_file.split('/').collect();
-    let base = &segs[..segs.len() - 1];
-    let mut parts: Vec<String> = if rel.starts_with('/') { vec![] } else { base.iter().map(|s| s.to_string()).collect() };
-    for seg in rel.split('/') {
-        if seg.is_empty() || seg == "." {
-            continue;
-        }
-        if seg == ".." {
-            if !parts.is_empty() && parts.last().unwrap() != ".." {
-                parts.pop();
-            } else {
-                parts.push("..".into());
-            }
-        } else {
-            parts.push(seg.into());
-        }
-    }
-    format!("{}{}", if rel.starts_with('/') { "/" } else { "" }, parts.join("/"))
-}
-
 #[derive(PartialEq, Clone, Copy)]
 enum State {
     Busy,
@@ -89,237 +87,23 @@ struct Loader<'r> {
     declarations: IndexMap<String, Vec<JsDecl>>,
     declaration_uses: Vec<DeclarationUse>,
     declaration_ids: HashMap<String, String>,
+    generated: std::collections::HashSet<String>,
     /// SV-5a: each declared error class's wire id (`id#Name`), and the declaration it is
     wire_ids: HashMap<String, String>,
     signatures: IndexMap<String, ModSig>,
+    packages: crate::packages::Validated,
     sources: HashMap<String, String>,
-    type_deps: Vec<String>,
+    type_deps: Vec<(String, Span)>,
     state: HashMap<String, State>,
     server: bool,
     recover: Option<Recover<'r>>,
     parse_errors: Vec<ParseError>,
 }
 
-/// MO-10c: the file a package import resolves to, as a bundler finds it — `node_modules` up from the importer, the
-/// package's `exports` (a subpath, then the first of its conditions that a Solid build sets, in the package's order; `*`
-/// patterns), else `module` or `main`. Its declaration is beside it: the same name, `.d.rx`.
-pub fn package_declaration(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    package_target(from_file, spec, read, false, false)
-}
-
-pub(crate) fn package_target(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>, native: bool, server: bool) -> Option<String> {
-    use serde_json::Value;
-    let seg: Vec<&str> = spec.split('/').collect();
-    let n = if spec.starts_with('@') { 2 } else { 1 };
-    if seg.len() < n || seg.iter().any(|x| matches!(*x, "" | "." | "..") || x.contains('\\')) {
-        return None;
-    }
-    let pkg = seg[..n].join("/");
-    let sub = if seg.len() > n { format!("./{}", seg[n..].join("/")) } else { ".".to_string() };
-    let all: Vec<&str> = from_file.split('/').collect();
-    let dirs = &all[..all.len() - 1];
-    let min = if from_file.starts_with('/') { 1 } else { 0 };
-    fn pick_target(t: &Value, native: bool, server: bool) -> Option<String> {
-        match t {
-            Value::String(s) if !native => Some(s.clone()),
-            Value::Array(xs) => xs.iter().find_map(|v| pick_target(v, native, server)),
-            Value::Object(m) => {
-                if native {
-                    if let Some(v) = m.get("reactivescript") { return pick_target(v, false, server); }
-                }
-                let platform = if server { "node" } else { "browser" };
-                m.iter().filter(|(k, _)| matches!(k.as_str(), "solid" | "import" | "default") || *k == platform)
-                    .find_map(|(_, v)| pick_target(v, native, server))
-            }
-            _ => None,
-        }
-    }
-    let pick = |t: &Value| pick_target(t, native, server);
-    let mut i = dirs.len() as i64;
-    while i >= min {
-        let mut parts: Vec<&str> = dirs[..i as usize].to_vec();
-        parts.push("node_modules");
-        parts.push(&pkg);
-        let root = parts.join("/");
-        i -= 1;
-        let Some(pj) = read(&format!("{root}/package.json")) else { continue };
-        let Ok(json) = serde_json::from_str::<Value>(&pj) else { return None };
-        let exports = json.get("exports");
-        fn advertised(v: &Value) -> bool {
-            match v {
-                Value::Object(m) => m.contains_key("reactivescript") || m.values().any(advertised),
-                Value::Array(xs) => xs.iter().any(advertised),
-                _ => false,
-            }
-        }
-        if native && !exports.is_some_and(advertised) { return None; }
-        let target: Option<String> = match exports {
-            Some(ex) => {
-                let map = match ex {
-                    Value::Object(m) if m.keys().any(|k| k.starts_with('.')) => Some(m),
-                    _ => None,
-                };
-                match map {
-                    None => (sub == ".").then(|| pick(ex)).flatten(),
-                    Some(m) => match m.get(&sub) {
-                        Some(v) => pick(v),
-                        // Node's PATTERN_KEY_COMPARE: the longest part before `*` wins, then the longest key
-                        None => {
-                            let mut best: Option<(&String, usize)> = None;
-                            for k in m.keys() {
-                                let Some(star) = k.find('*') else { continue };
-                                if k.rfind('*') != Some(star) {
-                                    continue;
-                                }
-                                let (pre, post) = (&k[..star], &k[star + 1..]);
-                                if sub.starts_with(pre) && sub.ends_with(post) && sub.len() >= k.len() && best.is_none_or(|(b, bs)| star > bs || (star == bs && k.len() > b.len())) {
-                                    best = Some((k, star));
-                                }
-                            }
-                            best.and_then(|(k, star)| {
-                                let post = k.len() - star - 1;
-                                pick(&m[k]).map(|t| t.replace('*', &sub[star..sub.len() - post]))
-                            })
-                        }
-                    },
-                }
-            }
-            None => {
-                if sub == "." {
-                    Some(json.get("module").and_then(|v| v.as_str()).or_else(|| json.get("main").and_then(|v| v.as_str())).unwrap_or("./index.js").to_string())
-                } else {
-                    Some(sub.clone())
-                }
-            }
-        };
-        // A private subpath must never silently become untyped JS.
-        if native {
-            let Some(t) = target.filter(|t| t.starts_with("./") && t.ends_with(".rx") &&
-                !t[2..].split('/').any(|s| matches!(s, "" | "." | ".." | "node_modules") || s.contains('\\'))) else { return Some(String::new()) };
-            return Some(join_path(&format!("{root}/package.json"), &t));
-        }
-        let target = target?;
-        let file = join_path(&format!("{root}/package.json"), &target);
-        let stem = PKG_EXT.replace(&file, "").to_string();
-        return Some(stem + ".d.rx");
-    }
-    None
-}
-/// Native packages select their own public interface first. For JS packages,
-/// MO-8k: where a package import's declaration is found, first match wins: the project's `rx-types/<spec>.d.rx` (in the
-/// importer's directory or one above it), the package's own beside the file it resolves to (MO-10c), a shared
-/// `node_modules/@rx-types/<scope>__<name>/<subpath or index>.d.rx`, then a generated `node_modules/.rx-types/<spec>.d.rx`
-/// (MO-8l). `None` when none exists.
-pub fn declaration_for(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    package_target(from_file, spec, read, true, false).filter(|s| !s.is_empty())
-        .or_else(|| js_declaration(from_file, spec, read, false))
-}
-fn js_declaration(from_file: &str, spec: &str, read: &dyn Fn(&str) -> Option<String>, server: bool) -> Option<String> {
-    let seg: Vec<&str> = spec.split('/').collect();
-    let n = if spec.starts_with('@') { 2 } else { 1 };
-    if seg.len() < n || seg.iter().any(|x| x.is_empty() || *x == "." || *x == "..") {
-        return None;
-    }
-    let all: Vec<&str> = from_file.split('/').collect();
-    let dirs = &all[..all.len() - 1];
-    let lo = if from_file.starts_with('/') { 1 } else { 0 };
-    let up = |rel: &str| -> Option<String> {
-        let mut i = dirs.len() as i64;
-        while i >= lo {
-            let mut parts: Vec<&str> = dirs[..i as usize].to_vec();
-            parts.push(rel);
-            let f = parts.join("/");
-            if read(&f).is_some() {
-                return Some(f);
-            }
-            i -= 1;
-        }
-        None
-    };
-    let shared = seg[..n].join("/").trim_start_matches('@').replacen('/', "__", 1);
-    let sub = if seg.len() > n { seg[n..].join("/") } else { "index".to_string() };
-    up(&format!("rx-types/{spec}.d.rx"))
-        .or_else(|| package_target(from_file, spec, read, false, server).filter(|f| read(f).is_some()))
-        .or_else(|| up(&format!("node_modules/@rx-types/{shared}/{sub}.d.rx")))
-        .or_else(|| up(&format!("node_modules/.rx-types/{spec}.d.rx")))
-}
-/// SV-5a (ruled 2026-11-22): what a declared error class is identified by. It is read from the declaration's own place
-/// and nothing else — not the entry, not the checkout — so a server and a client name it alike whatever each was built
-/// from, wherever. First match wins:
-/// 1. the nearest folder above `file` whose package.json has a name: that name, then the path below it
-///    (`shop/src/err.d.rx`); a package.json with no name (a `{"type":"module"}` scope) is passed over;
-/// 2. the nearest folder above `file` with a package.json: the path below it (`err.d.rx`, `lib/err.d.rx`);
-/// 3. with none above: the file's own name.
-///
-/// A folder's own name, or any folder above the package, is never part of it, so it holds no machine path. An unnamed
-/// package has nothing to tell its classes from another unnamed one's: two declarations that would name a class alike
-/// in one program are refused where they are loaded (`Loader::visit`), not told apart by where the build started.
-pub fn package_relative(file: &str, read: &dyn Fn(&str) -> Option<String>) -> String {
-    let pj = |dir: &str| if dir.is_empty() { "package.json".to_string() } else { format!("{dir}/package.json") };
-    // the folders above the file, nearest first, with whether each has a package.json and its name
-    let segs: Vec<&str> = file.split('/').collect();
-    let lo = if file.starts_with('/') { 1 } else { 0 };
-    let mut mine: Vec<(String, Option<Option<String>>)> = vec![];
-    let mut i = segs.len() as i64 - 1;
-    while i >= lo {
-        let dir = segs[..i as usize].join("/");
-        let found = read(&pj(&dir)).map(|text| serde_json::from_str::<serde_json::Value>(&text).ok().and_then(|v| v.get("name").and_then(|n| n.as_str()).map(str::to_string)).filter(|n| !n.is_empty()));
-        mine.push((dir, found));
-        i -= 1;
-    }
-    let below = |dir: &str| -> Option<String> {
-        if dir.is_empty() {
-            return (!file.starts_with('/')).then(|| file.to_string());
-        }
-        file.strip_prefix(dir).and_then(|r| r.strip_prefix('/')).map(str::to_string)
-    };
-    if let Some((dir, Some(Some(name)))) = mine.iter().find(|(_, f)| matches!(f, Some(Some(_)))) {
-        if let Some(r) = below(dir) {
-            return format!("{name}/{r}");
-        }
-    }
-    if let Some(r) = mine.iter().find(|(_, f)| f.is_some()).and_then(|(d, _)| below(d)) {
-        return r;
-    }
-    file.rsplit('/').next().unwrap_or(file).to_string()
-}
-static PKG_EXT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\.(m?js|cjs|jsx|ts|tsx)$").unwrap());
-
-/// MO-8 (revised 2026-11-22): the `.d.rx` that declares a relative JS import, first that exists wins: `./x.js` and
-/// `./x.ts` by `x.d.rx`; every other JS or TypeScript module — `./x.mjs`, `./x.cjs`, `./x.jsx`, `./x.tsx`, `./x.mts`,
-/// `./x.cts` — by the file's whole name, `x.tsx.d.rx`, then by `x.d.rx`; anything else by its name and `.d.rx`. The
-/// tooling (rx-tsc's declarations, the boundary check, verify: `beside.js`) reads the same names in the same order.
-/// When none exists, the last.
-pub fn beside_declaration(importer: &str, from: &str, read: &dyn Fn(&str) -> Option<String>) -> String {
-    let names = declaration_names(from);
-    let paths: Vec<String> = names.iter().map(|n| join_path(importer, n)).collect();
-    paths.iter().find(|p| read(p).is_some()).cloned().unwrap_or_else(|| paths.last().unwrap().clone())
-}
-pub fn declaration_names(from: &str) -> Vec<String> {
-    for ext in [".mjs", ".cjs", ".jsx", ".tsx", ".mts", ".cts"] {
-        if let Some(s) = from.strip_suffix(ext) {
-            return vec![format!("{from}.d.rx"), format!("{s}.d.rx")];
-        }
-    }
-    for ext in [".js", ".ts"] {
-        if let Some(s) = from.strip_suffix(ext) {
-            return vec![format!("{s}.d.rx")];
-        }
-    }
-    vec![format!("{from}.d.rx")]
-}
-
-pub(crate) fn canonical(path: &str, read: &dyn Fn(&str) -> Option<String>) -> String {
-    #[cfg(target_arch = "wasm32")]
-    let real = read(&format!("\0realpath:{path}"));
-    #[cfg(not(target_arch = "wasm32"))]
-    let real = std::fs::canonicalize(path).ok().map(|p| p.to_string_lossy().replace('\\', "/"));
-    // A virtual project may use the same path as a disk file without sharing its symlinks.
-    real.filter(|p| p == path || read(p).is_some()).unwrap_or_else(|| path.into())
-}
-
 impl Loader<'_> {
-    fn visit(&mut self, path: &str, stack: &[String]) -> Result<(), ParseError> {
+    // Keep the first edge, including across deferred type imports. The
+    // editor displays diagnostics in the open document, not in dist/.
+    fn visit(&mut self, path: &str, stack: &[String], first: Span) -> Result<(), (ParseError, Span)> {
         if self.state.get(path) == Some(&State::Done) {
             return Ok(());
         }
@@ -329,11 +113,12 @@ impl Loader<'_> {
             self.parse_errors.extend(errs.into_iter().map(|e| ParseError(e.0, e.1, Some(path.to_string()), e.3)));
             p
         } else {
-            parse_program(&src).map_err(|e| ParseError(format!("{}: {}", path, e.0), e.1, Some(path.to_string()), e.3))?
+            parse_program(&src).map_err(|e| (ParseError(format!("{}: {}", path, e.0), e.1, Some(path.to_string()), e.3), first))?
         };
         self.state.insert(path.to_string(), State::Busy);
         for d in p.decls.iter_mut() {
-            let Decl::Import { names, reexport, type_only, from, line, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } = d else { continue };
+            let Decl::Import { names, reexport, type_only, from, line, span, resolved, declared, declared_key, declared_errors, declared_error_fields, declared_pure, declared_side, .. } = d else { continue };
+            let site = if first.is_none() { *span } else { first };
             if !names.is_empty() && matches!(from.split('/').next(), Some("." | "..")) {
                 let base = from.trim_end_matches('/');
                 let leaf = base.rsplit('/').next().unwrap();
@@ -349,38 +134,46 @@ impl Loader<'_> {
                 }
             }
             let bare = !from.starts_with('.') && !from.starts_with('/');
-            let native = if bare { package_target(path, from, self.read, true, self.server) } else { None };
+            let native = if bare { self.packages.manifests.resolve(path, from, self.read, Want::Native, self.server) } else { None };
             let mut source = None;
             if let Some(file) = native {
                 let Some(text) = (!file.is_empty()).then(|| (self.read)(&file)).flatten() else {
-                    self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("no ReactiveScript export {from} for this target") });
+                    // Keep a missing native import out of the unchecked JS fallback.
+                    *resolved = Some(if file.is_empty() { from.clone() } else { file });
+                    self.diags.push(Diagnostic { span: crate::ast::Span::NONE, code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("no ReactiveScript export {from} for this target") });
                     continue;
                 };
                 let file = canonical(&file, self.read);
                 if let Some(stem) = file.strip_suffix(".d.rx") {
                     let key = format!("{stem}.rx");
+                    let stale = |why| (ParseError(why, None, Some(file.clone()), "STALE_PACKAGE"), site);
                     if !self.signatures.contains_key(&key) {
+                        // A broken installed contract needs a rebuild. Source
+                        // and hand-written declaration syntax still use PARSE.
                         let sig = crate::signature::parse_package_signature(&text, &key, self.read, self.server)
-                            .map_err(|e| ParseError(e.0, None, Some(file.clone()), "PARSE"))?;
+                            .map_err(|e| stale(e.0))?;
                         self.signatures.insert(key.clone(), sig);
                     }
+                    self.packages.validate(path, from, self.read, self.server)
+                        .map_err(stale)?;
                     *resolved = Some(key);
                     continue;
                 }
                 source = Some(file);
             }
             if *reexport && !*type_only && source.is_none() && !is_rx(from) {
-                self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("a re-export requires an .rx module: {from}") });
+                self.diags.push(Diagnostic { span: crate::ast::Span::NONE, code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("a re-export requires an .rx module: {from}") });
                 continue;
             }
             // MO-10c: a package's declaration, beside the file it resolves to
-            let pkg_dts = if source.is_none() && !is_rx(from) && bare { js_declaration(path, from, self.read, self.server) } else { None };
+            let pkg_dts = if source.is_none() && !is_rx(from) && bare { self.packages.manifests.js_declaration(path, from, self.read, self.server) } else { None };
             if !is_rx(from) && (from.starts_with('.') || pkg_dts.is_some()) {
                 // MO-8: a JS module with a declaration file beside it
                 let dts = pkg_dts.unwrap_or_else(|| beside_declaration(path, from, &*self.read));
                 if !self.declarations.contains_key(&dts) {
                     if let Some(src) = (self.read)(&dts) {
-                        let ds = parse_declarations(&src).map_err(|e| ParseError(format!("{}: {}", dts, e.0), e.1, Some(dts.clone()), e.3))?;
+                        let ds = parse_declarations(&src).map_err(|e| (ParseError(format!("{}: {}", dts, e.0), e.1, Some(dts.clone()), e.3), site))?;
+                        let ds = with_types(&dts, ds, self.read, bare, &mut vec![]).map_err(|(e, line)| (ParseError(format!("{dts}: line {line}: {e}"), None, Some(dts.clone()), "PARSE"), site))?;
                         // SV-5a: the declaration's identity; two that would name an error class alike are not told apart
                         let id = package_relative(&dts, &*self.read);
                         if from.starts_with('.') {
@@ -388,11 +181,12 @@ impl Loader<'_> {
                                 let JsDecl::Error { name, .. } = x else { continue };
                                 let key = format!("{id}#{name}");
                                 if let Some(other) = self.wire_ids.get(&key) {
-                                    return Err(ParseError(format!("{dts}: the error class {name} would be sent to the client as \"{key}\", and so would the one {other} declares: neither is in a package with a name, so nothing tells them apart — give the package.json above one of them a \"name\" (SV-5a)"), None, Some(dts.clone()), "DUPLICATE_WIRE_ID"));
+                                    return Err((ParseError(format!("{dts}: the error class {name} would be sent to the client as \"{key}\", and so would the one {other} declares: neither is in a package with a name, so nothing tells them apart — give the package.json above one of them a \"name\" (SV-5a)"), None, Some(dts.clone()), "DUPLICATE_WIRE_ID"), site));
                                 }
                                 self.wire_ids.insert(key, dts.clone());
                             }
                         }
+                        if src.starts_with("//@ generated ") { self.generated.insert(dts.clone()); } // MO-8l
                         self.declarations.insert(dts.clone(), ds);
                         self.declaration_ids.insert(dts.clone(), id);
                     }
@@ -401,7 +195,7 @@ impl Loader<'_> {
                     if *type_only {
                         for n in names.iter() {
                             if !ds.iter().any(|x| matches!(x, JsDecl::Type { name, .. } if name == &n.name)) {
-                                self.diags.push(Diagnostic { code: "NOT_EXPORTED".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("{from} does not export type {}", n.name) });
+                                self.diags.push(Diagnostic { span: n.name_span, code: "NOT_EXPORTED".into(), rule: "MO-6".into(), file: Some(path.into()), line: *line as i64, msg: format!("{from} does not export type {}", n.name) });
                             }
                         }
                     }
@@ -410,6 +204,9 @@ impl Loader<'_> {
                         self.declaration_uses.push(u);
                     }
                     *declared = Some(dts.clone());
+                    if bare && ds.iter().any(|d| matches!(d, JsDecl::Error { .. } | JsDecl::Context { .. })) {
+                        *declared_key = self.packages.manifests.js_key(path, from, self.read, self.server);
+                    }
                     *declared_errors = Some(ds.iter().filter_map(|x| if let JsDecl::Error { name, .. } = x { Some(name.clone()) } else { None }).collect());
                     let ef: Vec<(String, Vec<String>)> = ds.iter().filter_map(|x| if let JsDecl::Error { name, fields, .. } = x { (!fields.is_empty()).then(|| (name.clone(), fields.clone())) } else { None }).collect();
                     if !ef.is_empty() {
@@ -417,6 +214,9 @@ impl Loader<'_> {
                     }
                     *declared_pure = Some(ds.iter().filter_map(|x| if let JsDecl::Fn { name, pure: true, .. } = x { Some(name.clone()) } else { None }).collect());
                     *declared_side = Some(ds.iter().filter_map(|x| if let JsDecl::Fn { name, side: Some(s), .. } = x { Some((name.clone(), *s)) } else { None }).collect());
+                } else if *type_only && from.starts_with('.') {
+                    // C-3, O-4b (2026-12-19): the TypeScript file its types are declared in
+                    *declared = self.typescript(path, from);
                 }
                 continue;
             }
@@ -432,6 +232,7 @@ impl Loader<'_> {
                 let mut cyc: Vec<String> = chain[at..].to_vec();
                 cyc.push(to.clone());
                 self.diags.push(Diagnostic {
+                    span: crate::ast::Span::NONE,
                     code: "MODULE_CYCLE".into(),
                     rule: "MO-5".into(),
                     line: *line as i64,
@@ -444,7 +245,7 @@ impl Loader<'_> {
                 // MO-9: no body — its signature, read in place
                 let dts = to.strip_suffix(".rx").map(|s| format!("{}.d.rx", s)).unwrap_or_else(|| to.clone());
                 if let Some(sig) = (self.read)(&dts) {
-                    let s = parse_signature(&sig, &to).map_err(|e| ParseError(e.0, None, Some(dts.clone()), "PARSE"))?;
+                    let s = parse_signature(&sig, &to).map_err(|e| (ParseError(e.0, None, Some(dts.clone()), "PARSE"), site))?;
                     self.signatures.insert(to.clone(), s);
                     continue;
                 }
@@ -453,13 +254,13 @@ impl Loader<'_> {
                 continue;
             }
             if self.state.get(&to) != Some(&State::Done) && (self.read)(&to).is_none() {
-                self.diags.push(Diagnostic { code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: *line as i64, file: Some(path.to_string()), msg: format!("no module {} (from {})", from, path) });
+                self.diags.push(Diagnostic { span: crate::ast::Span::NONE, code: "MODULE_NOT_FOUND".into(), rule: "MO-6".into(), line: *line as i64, file: Some(path.to_string()), msg: format!("no module {} (from {})", from, path) });
                 continue;
             }
-            if *type_only { self.type_deps.push(to); continue; }
+            if *type_only { self.type_deps.push((to, site)); continue; }
             let mut st = stack.to_vec();
             st.push(path.to_string());
-            self.visit(&to, &st)?;
+            self.visit(&to, &st, site)?;
         }
         self.programs.insert(path.to_string(), p);
         self.sources.insert(path.to_string(), src);
@@ -469,34 +270,97 @@ impl Loader<'_> {
     }
 }
 
+/// MO-8 (2026-12-21): a declaration file's rows with the types it imports, and the ones those are made of, written among
+/// them as if the author had copied them: every rule that reads a declared type then reads these. The error comes with its line.
+fn with_types(file: &str, rows: Vec<JsDecl>, read: &dyn Fn(&str) -> Option<String>, package: bool, busy: &mut Vec<String>) -> Result<Vec<JsDecl>, (String, usize)> {
+    if !rows.iter().any(|d| matches!(d, JsDecl::From { .. })) { return Ok(rows); }
+    let types = |rows: &[JsDecl]| rows.iter().filter_map(|d| if let JsDecl::Type { name, text, .. } = d { Some((name.clone(), text.clone())) } else { None }).collect::<IndexMap<String, String>>();
+    let same = |a: &str, b: &str| a.split_whitespace().eq(b.split_whitespace());
+    let own: Vec<String> = rows.iter().filter(|d| !matches!(d, JsDecl::From { .. })).map(|d| d.name().to_string()).collect();
+    let mut all = types(&rows);
+    busy.push(file.to_string());
+    let mut out = vec![];
+    for row in rows {
+        let JsDecl::From { name, path: Some(from), line, .. } = &row else { out.push(row); continue };
+        let line = *line;
+        if package { return Err((format!("a package's declaration holds its own types: write {name} here"), line)); }
+        let at = beside_declaration(file, from, read);
+        let Some(src) = read(&at) else { return Err((format!("{from} has no declaration beside it to import {name} from"), line)) };
+        if busy.contains(&at) { return Err((format!("{} is a cycle of type imports: declare {name} in one of them, or in a third", [&busy[..], &[at]].concat().iter().map(|p| p.rsplit('/').next().unwrap_or(p)).collect::<Vec<_>>().join(" → ")), line)); }
+        let there = parse_declarations(&src).map_err(|e| (format!("{from}: {}", e.0), line))?;
+        let there = types(&with_types(&at, there, read, false, busy).map_err(|e| (format!("{from}: line {}: {}", e.1, e.0), line))?);
+        if !there.contains_key(name) { return Err((format!("{from} declares no type {name}"), line)); }
+        let mut work = vec![name.clone()];
+        while let Some(n) = work.pop() {
+            let Some(text) = there.get(&n) else {
+                if own.contains(&n) { return Err((format!("{from}'s {name} is made of a {n} it does not declare, and this file declares one"), line)); }
+                continue;
+            };
+            if text.split_whitespace().eq(["type", n.as_str()]) { return Err((format!("{from} takes {n} from its TypeScript module: write the type here"), line)); }
+            match all.get(&n) {
+                Some(t) if same(t, text) => continue,
+                Some(_) => return Err((format!("{from}'s {n}, which {name} is made of, is not this file's {n}: rename one"), line)),
+                None if own.contains(&n) => return Err((format!("this file declares {n}, and {from} a type {n}: rename one"), line)),
+                None => {}
+            }
+            all.insert(n.clone(), text.clone());
+            work.extend(crate::ty::names(text).into_iter().filter(|w| *w != n).map(str::to_string));
+            out.push(JsDecl::Type { name: n, line, text: text.clone() });
+        }
+    }
+    busy.pop();
+    Ok(out)
+}
+
+impl Loader<'_> {
+    /// The TypeScript file a relative import names, its types and those of the files they come from among `declarations`.
+    fn typescript(&mut self, importer: &str, from: &str) -> Option<String> {
+        let find = |importer: &str, from: &str, read: &dyn Fn(&str) -> Option<String>| crate::ts::candidates(from).iter().map(|c| join_path(importer, c)).find_map(|p| read(&p).map(|src| (p, src)));
+        let (first, src) = find(importer, from, self.read)?;
+        let mut work = vec![(first.clone(), src)];
+        while let Some((file, src)) = work.pop() {
+            if self.declarations.contains_key(&file) { continue; }
+            let mut rows = crate::ts::types(&src);
+            for row in &mut rows {
+                let JsDecl::From { path: Some(spec), .. } = row else { continue };
+                let found = spec.starts_with('.').then(|| find(&file, spec, self.read)).flatten();
+                *spec = found.as_ref().map(|f| f.0.clone()).unwrap_or_default();
+                work.extend(found);
+            }
+            self.declarations.insert(file, rows);
+        }
+        Some(first)
+    }
+}
+
 /// Load `entry` and everything it imports from `.rx`. `read` returns a module's source, or `None` when there is none.
 pub fn load_modules(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<ModuleSet, ParseError> {
-    load(entry, read, None, false)
+    load(entry, read, None, false).map_err(|(e, _)| e)
 }
 /// CP-8e: an editor's load. Each module is parsed recovering (`parse_program_recovering`), its errors in `parse_errors`;
-/// a declaration file that does not parse is still an error.
-pub fn load_modules_recovering(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<ModuleSet, ParseError> {
+/// a failed dependency carries the import span in the requesting document.
+pub fn load_modules_recovering(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<ModuleSet, (ParseError, Span)> {
     load(entry, read, Some(&|_, src| crate::parse::parse_program_recovering(src)), false)
 }
 pub fn load_target(entry: &str, read: &dyn Fn(&str) -> Option<String>, server: bool) -> Result<ModuleSet, ParseError> {
-    load(entry, read, None, server)
+    load(entry, read, None, server).map_err(|(e, _)| e)
 }
-pub(crate) fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: Option<Recover<'_>>, server: bool) -> Result<ModuleSet, ParseError> {
-    let mut l = Loader { server, read, type_deps: vec![], programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), wire_ids: HashMap::new(), signatures: IndexMap::new(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![] };
-    l.visit(entry, &[])?;
+pub(crate) fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: Option<Recover<'_>>, server: bool) -> Result<ModuleSet, (ParseError, Span)> {
+    let mut l = Loader { server, read, type_deps: vec![], programs: HashMap::new(), order: vec![], diags: vec![], declarations: IndexMap::new(), declaration_uses: vec![], declaration_ids: HashMap::new(), generated: Default::default(), wire_ids: HashMap::new(), signatures: IndexMap::new(), packages: Default::default(), sources: HashMap::new(), state: HashMap::new(), recover, parse_errors: vec![] };
+    l.visit(entry, &[], Span::NONE)?;
     // Finish value DFS first. A type edge can break a cycle in either direction.
     let mut i = 0;
-    while let Some(path) = l.type_deps.get(i).cloned() {
+    while let Some((path, site)) = l.type_deps.get(i).cloned() {
         i += 1;
-        l.visit(&path, &[])?;
+        l.visit(&path, &[], site)?;
     }
     fn has_type(l: &Loader, path: &str, name: &str, seen: &mut std::collections::HashSet<String>) -> bool {
         if !seen.insert(format!("{path}#{name}")) { return false; }
-        if matches!(l.signatures.get(path).and_then(|s| s.exports.get(name)), Some(crate::signature::ExportSig::Type { .. })) { return true; }
+        if l.signatures.get(path).is_some_and(|s| s.types.contains_key(name)) { return true; }
         l.programs.get(path).is_some_and(|p| p.decls.iter().any(|d| match d {
             Decl::TypeDecl { name: n, exported: true, .. } => n == name,
-            Decl::Import { reexport: true, type_only: true, names, resolved, .. } =>
-                names.iter().any(|n| n.alias == name && resolved.as_ref().is_none_or(|r| has_type(l, r, &n.name, seen))),
+            Decl::Import { reexport: true, names, resolved, type_only, .. } =>
+                names.iter().any(|n| n.alias == name && resolved.as_ref().map_or(*type_only, |r| has_type(l, r, &n.name, seen))),
             _ => false,
         }))
     }
@@ -506,12 +370,38 @@ pub(crate) fn load(entry: &str, read: &dyn Fn(&str) -> Option<String>, recover: 
             if !l.programs.contains_key(r) && !l.signatures.contains_key(r) { continue; }
             for n in names {
                 if !has_type(&l, r, &n.name, &mut Default::default()) {
-                    l.diags.push(Diagnostic { code: "NOT_EXPORTED".into(), rule: "MO-6".into(), file: Some(file.clone()), line: *line as i64, msg: format!("{from} does not export type {}", n.name) });
+                    l.diags.push(Diagnostic { span: n.name_span, code: "NOT_EXPORTED".into(), rule: "MO-6".into(), file: Some(file.clone()), line: *line as i64, msg: format!("{from} does not export type {}", n.name) });
                 }
             }
         }
     }
-    Ok(ModuleSet { entry: entry.to_string(), programs: l.programs, order: l.order, diags: l.diags, declarations: l.declarations, declaration_uses: l.declaration_uses, declaration_ids: l.declaration_ids, signatures: l.signatures, sources: l.sources, parse_errors: l.parse_errors })
+    Ok(ModuleSet { entry: entry.to_string(), programs: l.programs, order: l.order, diags: l.diags, declarations: l.declarations, declaration_uses: l.declaration_uses, declaration_ids: l.declaration_ids, generated: l.generated, drafts_advice: drafts_policy(entry, read), signatures: l.signatures, package_trust: l.packages.trust.into_iter().collect(), sources: l.sources, parse_errors: l.parse_errors })
+}
+
+/// MO-8l (revised 2026-12-14, after review): the draft policy a program is checked under. The nearest package.json above
+/// the entry (not past a `node_modules` folder) that says `"reactivescript": { "drafts": … }` decides: `"advice"` accepts
+/// a refusal that rests only on a generated draft's undecided default as `DRAFT_UNDECIDED` advice, which names that
+/// file; anything else, or none, refuses. Permissive checking is a project's explicit, written choice, never a default.
+pub fn drafts_policy(entry: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let all: Vec<&str> = entry.split('/').collect();
+    let dirs = &all[..all.len().saturating_sub(1)];
+    let lo = if entry.starts_with('/') { 1 } else { 0 };
+    let mut i = dirs.len() as i64;
+    while i >= lo {
+        if i > 0 && dirs[i as usize - 1] == "node_modules" { break; }
+        let mut parts: Vec<&str> = dirs[..i as usize].to_vec();
+        parts.push("package.json");
+        let f = parts.join("/");
+        if let Some(text) = read(&f) {
+            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+                if let Some(d) = json.get("reactivescript").and_then(|r| r.get("drafts")) {
+                    return (d.as_str() == Some("advice")).then_some(f);
+                }
+            }
+        }
+        i -= 1;
+    }
+    None
 }
 
 /// E-5a: the module keys that name the hosts (`?rx-lib` imports, CP-4d). A key is the path the program reached the module

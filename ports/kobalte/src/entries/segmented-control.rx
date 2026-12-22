@@ -1,0 +1,34 @@
+export {
+  SegmentedControl as Root,
+  SegmentedControlItem as Item,
+  SegmentedControlIndicator as Indicator,
+  SegmentedControl,
+  segmentedControl
+} from "../segmented-control"
+export {
+  RadioGroupLabel as Label,
+  RadioGroupItemInput as ItemInput,
+  RadioGroupItemLabel as ItemLabel,
+  RadioGroupItemControl as ItemControl,
+  RadioGroupItemDescription as ItemDescription,
+  RadioGroupItemIndicator as ItemIndicator
+} from "../radio-group"
+export { FormDescription as Description, FormErrorMessage as ErrorMessage } from "../form-control"
+export type { CheckInputProps, CheckInputProps as SegmentedControlItemInputProps } from "../checks"
+export type {
+  RadioGroupProps as SegmentedControlRootProps,
+  RadioGroupProps as SegmentedControlProps,
+  RadioGroupItemProps as SegmentedControlItemProps
+} from "../radio-group"
+export type {
+  BoxProps as SegmentedControlLabelProps,
+  BoxProps as SegmentedControlDescriptionProps,
+  BoxProps as SegmentedControlItemLabelProps,
+  BoxProps as SegmentedControlItemControlProps,
+  BoxProps as SegmentedControlItemDescriptionProps,
+  BoxProps as SegmentedControlIndicatorProps
+} from "../elements"
+export type {
+  ForceProps as SegmentedControlErrorMessageProps,
+  ForceProps as SegmentedControlItemIndicatorProps
+} from "../form-control"

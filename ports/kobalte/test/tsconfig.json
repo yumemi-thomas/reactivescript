@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "jsx": "preserve", "jsxImportSource": "@solidjs/web", "noEmit": true,
+    "strict": true, "allowImportingTsExtensions": true, "skipLibCheck": false,
+    "lib": ["DOM", "ES2022"], "types": []
+  },
+  "include": ["*.rx"]
+}

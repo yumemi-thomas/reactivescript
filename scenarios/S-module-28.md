@@ -7,6 +7,9 @@ Rules: MO-10g, MO-10j, SC-4, W-2, 07 §4.
 ```rx
 -- module: ./kit.d.rx
 // the same prop name, `onCompare`, in three declared forms
+export fn listen(f: handler () => void): void
+export fn consume(f: handler () => Promise<void>): void
+export component Waits(props: { onCompare: handler (v: number) => Promise<void> })
 export component Marked(props: { onCompare: handler (v: number) => void })
 export component Plain(props: { onCompare: (v: number) => void })
 export component Tracked(props: { onCompare: tracked (v: number) => void })
@@ -116,3 +119,58 @@ export default component App() {
 
 A `ref` the declaration does not name is pure too: nothing says when the
 component calls it.
+
+**Rejecting handlers**
+
+A callback declared to return `void` can discard a rejected promise.
+The obligation follows a wrapper even when it forwards the callback by name.
+
+```rx
+-- reject: REJECTION_DROPPED
+import { Marked } from "./kit.js"
+action save(v: number) rejects(Error) { let r = await fetch("save") }
+export default component App() {
+  <Marked onCompare={save} />
+}
+```
+
+```rx
+-- reject: REJECTION_DROPPED
+import { Marked } from "./kit.js"
+component Wrap(props: { onCompare: (v: number) => void }) {
+  <Marked onCompare={props.onCompare} />
+}
+action save(v: number) rejects(Error) { let r = await fetch("save") }
+export default component App() {
+  <Wrap onCompare={save} />
+}
+```
+
+```rx
+-- accept
+import { Marked, Waits } from "./kit.js"
+action save(v: number) rejects(Error) { let r = await fetch("save") }
+action handled(v: number) { try { await save(v) } catch (e) {} }
+export default component App() {
+  <Marked onCompare={handled} />
+  <Waits onCompare={save} />
+}
+```
+
+```rx
+-- reject: REJECTION_DROPPED
+import { listen } from "./kit.js"
+action save() rejects(Error) { let r = await fetch("save") }
+export default component App() {
+  <button onClick={() => listen(save)}>register</button>
+}
+```
+
+```rx
+-- accept
+import { consume } from "./kit.js"
+action save() rejects(Error) { let r = await fetch("save") }
+export default component App() {
+  <button onClick={() => consume(save)}>register</button>
+}
+```

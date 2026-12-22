@@ -1,0 +1,30 @@
+// @solid-primitives/active-element. Document focus falls back to the body
+// when no element is focused, which the document-level APIs expose as null.
+import { createHydratableSignal } from "./utils"
+import { browser } from "./resize-platform.js"
+import { ownedRefs } from "./lifecycle-platform.js"
+import { capture, captureOwned } from "./active-element-platform.js"
+
+fn active(doc: Document | undefined): Element | null =>
+  doc?.activeElement === doc?.body ? null : doc?.activeElement ?? null
+fn current(): Element | null => active(browser()?.document)
+
+export fn makeActiveElementListener(callback: (element: Element | null) => void) {
+  clear = captureOwned(browser(), () => callback(current()))
+  clear
+}
+
+export fn createActiveElement() {
+  pair = createHydratableSignal<Element | null>(null, current)
+  listen = makeActiveElementListener(element => pair[1](element))
+  selected = pair[0]()
+  selected
+}
+
+export fn focus(callback: (active: boolean) => void) {
+  attach = ownedRefs<Element>(target => {
+    callback(browser()?.document.activeElement === target)
+    return capture(target, event => callback(event.type === "focus"))
+  }, true)
+  attach
+}

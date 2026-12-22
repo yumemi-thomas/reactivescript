@@ -7,23 +7,28 @@
 // A range npm cannot read is reported, not taken to hold.
 const fs = require("node:fs");
 const path = require("node:path");
-const semver = require("semver");
 
 const PIN = /^\s*\/\/@\s*for\s+(\S+)\s+(.+?)\s*$/;
 
 /** Whether `version` is in `range`, as npm decides; null when the range is not one npm reads. */
 function satisfies(version, range) {
+  const semver = require("semver");
   if (semver.validRange(range) === null) return null;
   return semver.satisfies(version, range);
 }
 /** The installed version of `pkg`, resolved from `dir` as Node would, or undefined. */
-function installed(pkg, dir) {
+function installation(pkg, dir) {
   for (let d = dir; ; d = path.dirname(d)) {
     const f = path.join(d, "node_modules", pkg, "package.json");
-    if (fs.existsSync(f)) { try { return JSON.parse(fs.readFileSync(f, "utf8")).version; } catch { return undefined; } }
+    if (fs.existsSync(f)) {
+      let version;
+      try { version = JSON.parse(fs.readFileSync(f, "utf8")).version; } catch {}
+      return { root: d, version };
+    }
     if (path.dirname(d) === d) return undefined;
   }
 }
+const installed = (pkg, dir) => installation(pkg, dir)?.version;
 /** Each pin in `file` that the installed package does not satisfy: `{ line, message }`. `from`: the modules whose imports
  *  consumed the declaration — the package is resolved from each, as its import resolves it (one workspace may install
  *  two versions); by default, from the declaration's own directory. */
@@ -46,4 +51,4 @@ function checkPins(file, from) {
   return out;
 }
 
-module.exports = { checkPins, satisfies, installed, PIN };
+module.exports = { checkPins, satisfies, installed, installation, PIN };

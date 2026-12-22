@@ -1,0 +1,2 @@
+export component Dynamic(props: { component: string; children?: View; ref?: handler (e: HTMLElement) => void })
+export const isServer: boolean

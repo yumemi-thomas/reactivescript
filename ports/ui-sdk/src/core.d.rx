@@ -1,0 +1,173 @@
+export const button: typeof import("@ui-sdk/core/button").button
+export const separator: typeof import("@ui-sdk/core/separator").separator
+export const tabs: typeof import("@ui-sdk/core/tabs").tabs
+export const toggle: typeof import("@ui-sdk/core/toggle").toggle
+export const toggleGroup: typeof import("@ui-sdk/core/toggle").toggleGroup
+export const toolbar: typeof import("@ui-sdk/core/toolbar").toolbar
+export const tabsIndicator: typeof import("@ui-sdk/core/renderer").tabsIndicator
+export const tabsItemIcons: typeof import("@ui-sdk/core/renderer").tabsItemIcons
+export pure fn makeTabsController<T extends string = string>(): import("@ui-sdk/core/tabs").TabsController<T> instantiates
+export pure fn makeToggleController(): import("@ui-sdk/core/toggle").ToggleController instantiates
+export pure fn makeToggleGroupController<T extends string = string>(): import("@ui-sdk/core/toggle").ToggleGroupController<T> instantiates
+export pure fn makeToolbarController(): import("@ui-sdk/core/toolbar").ToolbarController instantiates
+
+export const dialog: typeof import("@ui-sdk/core/dialog").dialog
+export const alertDialog: typeof import("@ui-sdk/core/alert-dialog").alertDialog
+export pure fn makeDialogController<Payload = unknown, Result = string>(): import("@ui-sdk/core/dialog").DialogController<Payload, Result> instantiates
+export pure fn makeAlertDialogController<Payload = unknown, Result = string>(): import("@ui-sdk/core/alert-dialog").AlertDialogController<Payload, Result> instantiates
+
+export const sharedConfirm: typeof import("@ui-sdk/core/alert-dialog").confirm
+export pure fn makeConfirm<Payload>(options?: { overlays?: import("@ui-sdk/core/overlays").Overlays }): ReturnType<typeof import("@ui-sdk/core/alert-dialog").createConfirm<Payload>> instantiates
+
+export const field: typeof import("@ui-sdk/core/field").field
+export const fieldGroup: typeof import("@ui-sdk/core/field").fieldGroup
+export const fieldSet: typeof import("@ui-sdk/core/field").fieldSet
+export const label: typeof import("@ui-sdk/core/label").label
+export const switchPrimitive: typeof import("@ui-sdk/core/switch").switchPrimitive
+export const checkbox: typeof import("@ui-sdk/core/checkbox").checkbox
+export const checkboxGroup: typeof import("@ui-sdk/core/checkbox").checkboxGroup
+export pure fn makeSwitchController(): import("@ui-sdk/core/switch").SwitchController instantiates
+export pure fn makeCheckboxController(): import("@ui-sdk/core/checkbox").CheckboxController instantiates
+export pure fn makeCheckboxGroupController<T extends string = string>(): import("@ui-sdk/core/checkbox").CheckboxGroupController<T> instantiates
+
+export const accordion: typeof import("@ui-sdk/core/accordion").accordion
+export pure fn makeAccordionController<T extends string = string>(): import("@ui-sdk/core/accordion").AccordionController<T> instantiates
+export const collapsible: typeof import("@ui-sdk/core/collapsible").collapsible
+export pure fn makeCollapsibleController(): import("@ui-sdk/core/collapsible").CollapsibleController instantiates
+export const tooltip: typeof import("@ui-sdk/core/tooltip").tooltip
+export pure fn makeTooltipController<Payload = unknown>(): import("@ui-sdk/core/tooltip").TooltipController<Payload> instantiates
+export const listbox: typeof import("@ui-sdk/core/listbox").listbox
+export pure fn makeListboxController<T = string, Multiple extends boolean | undefined = false>(): import("@ui-sdk/core/listbox").ListboxController<T, Multiple> instantiates
+export const tooltipArrow: typeof import("@ui-sdk/core/renderer").tooltipArrow
+export const tooltipShortcut: typeof import("@ui-sdk/core/renderer").tooltipShortcut
+
+export const radioGroup: typeof import("@ui-sdk/core/radio").radioGroup
+export const segmentedControl: typeof import("@ui-sdk/core/segmented-control").segmentedControl
+export const input: typeof import("@ui-sdk/core/input").input
+export const inputGroup: typeof import("@ui-sdk/core/input").inputGroup
+export const textarea: typeof import("@ui-sdk/core/input").textarea
+export pure fn makeRadioGroupController<T extends string = string>(): import("@ui-sdk/core/radio").RadioGroupController<T> instantiates
+export pure fn makeSegmentedControlController<T extends string = string>(): import("@ui-sdk/core/segmented-control").SegmentedControlController<T> instantiates
+export pure fn makeInputController(): import("@ui-sdk/core/input").InputController instantiates
+export const avatar: typeof import("@ui-sdk/core/avatar").avatar
+export const progress: typeof import("@ui-sdk/core/progress").progress
+export const meter: typeof import("@ui-sdk/core/meter").meter
+export const pagination: typeof import("@ui-sdk/core/pagination").pagination
+export pure fn makePaginationController(): import("@ui-sdk/core/pagination").PaginationController instantiates
+export pure fn rangeOf(options: import("@ui-sdk/core/pagination").PaginationRangeOptions): import("@ui-sdk/core/pagination").PaginationRangeItem[]
+
+export const passwordInput: typeof import("@ui-sdk/core/password-input").passwordInput
+export pure fn makePasswordInputController(): import("@ui-sdk/core/password-input").PasswordInputController instantiates
+export const numberInput: typeof import("@ui-sdk/core/number-input").numberInput
+export pure fn makeNumberInputController(): import("@ui-sdk/core/number-input").NumberInputController instantiates
+export const otpInput: typeof import("@ui-sdk/core/otp-input").otpInput
+export pure fn makeOTPInputController(): import("@ui-sdk/core/otp-input").OTPInputController instantiates
+export const slider: typeof import("@ui-sdk/core/slider").slider
+export pure fn makeSliderController<Value extends number | number[] = number | number[]>(): import("@ui-sdk/core/slider").SliderController<Value> instantiates
+
+export const hoverCard: typeof import("@ui-sdk/core/hover-card").hoverCard
+export pure fn makeHoverCardController<Payload = unknown>(): import("@ui-sdk/core/hover-card").HoverCardController<Payload> instantiates
+export const popover: typeof import("@ui-sdk/core/popover").popover
+export pure fn makePopoverController<Payload = unknown, Result = string>(): import("@ui-sdk/core/popover").PopoverController<Payload, Result> instantiates
+export const drawer: typeof import("@ui-sdk/core/drawer").drawer
+export const drawerPhysics: typeof import("@ui-sdk/core/drawer").sheetPhysics
+export pure fn makeDrawerController<Payload = unknown, Result = string>(): import("@ui-sdk/core/drawer").DrawerController<Payload, Result> instantiates
+
+export const scrollArea: typeof import("@ui-sdk/core/scroll-area").scrollArea
+export pure fn makeScrollAreaController(): import("@ui-sdk/core/scroll-area").ScrollAreaController instantiates
+export const rating: typeof import("@ui-sdk/core/rating").rating
+export pure fn ratingItemValues(index: number, step: number): number[]
+export pure fn makeRatingController(): import("@ui-sdk/core/rating").RatingController instantiates
+
+export const resizable: typeof import("@ui-sdk/core/resizable").resizable
+export pure fn makeResizableController(): import("@ui-sdk/core/resizable").ResizableController instantiates
+export const imageCropper: typeof import("@ui-sdk/core/image-cropper").imageCropper
+export pure fn makeImageCropperController(): import("@ui-sdk/core/image-cropper").ImageCropperController instantiates
+export const timeline: typeof import("@ui-sdk/core/timeline").timeline
+export pure fn makeTimelineController(): import("@ui-sdk/core/timeline").TimelineController instantiates
+export const dateInput: typeof import("@ui-sdk/core/date-input").dateInput
+export pure fn makeDateInputController(): import("@ui-sdk/core/date-input").DateInputController instantiates
+export const timeInput: typeof import("@ui-sdk/core/time-input").timeInput
+export pure fn makeTimeInputController(): import("@ui-sdk/core/time-input").TimeInputController instantiates
+export const storageKey: typeof import("@ui-sdk/core/resizable").resizableStorageKey
+
+export const colorPicker: typeof import("@ui-sdk/core/color-picker").colorPicker
+export pure fn makeColorPickerController(): import("@ui-sdk/core/color-picker").ColorPickerController instantiates
+export const waterfall: typeof import("@ui-sdk/core/waterfall").waterfall
+export pure fn makeWaterfallController(): import("@ui-sdk/core/waterfall").WaterfallController instantiates
+export const visibleRows: typeof import("@ui-sdk/core/waterfall").visibleWaterfallRows
+export const calendar: typeof import("@ui-sdk/core/calendar").calendar
+export pure fn makeCalendarController(): import("@ui-sdk/core/calendar").CalendarController instantiates
+export const tree: typeof import("@ui-sdk/core/tree").tree
+export pure fn makeTreeController(): import("@ui-sdk/core/tree").TreeController instantiates
+export const fileInput: typeof import("@ui-sdk/core/file-input").fileInput
+export pure fn makeFileInputController(): import("@ui-sdk/core/file-input").FileInputController instantiates
+export const carousel: typeof import("@ui-sdk/core/carousel").carousel
+export pure fn makeCarouselController(): import("@ui-sdk/core/carousel").CarouselController instantiates
+// Builds tree items from paths; reads its argument only.
+export pure fn sdkTreeFromPaths(paths: readonly string[]): ReturnType<typeof import("@ui-sdk/core/tree").treeFromPaths>
+export const sdkToggleTreeChecked: typeof import("@ui-sdk/core/tree").toggleTreeChecked
+export const sdkTreeCheckedStates: typeof import("@ui-sdk/core/tree").treeCheckedStates
+export const sdkVisibleTreeRows: typeof import("@ui-sdk/core/tree").visibleTreeRows
+export const sdkFormatFileSize: typeof import("@ui-sdk/core/file-input").formatFileSize
+export const sdkRelativePath: typeof import("@ui-sdk/core/file-input").relativePath
+// A key per file object, assigned on first sight and kept in a WeakMap: the same file always answers the same key.
+export pure fn sdkFileKey(file: object): string
+export const tokenInput: typeof import("@ui-sdk/core/token-input").tokenInput
+export pure fn makeTokenInputController(): import("@ui-sdk/core/token-input").TokenInputController instantiates
+export const sdkDefaultCodec: typeof import("@ui-sdk/core/token-input").defaultCodec
+export const sdkFromText: typeof import("@ui-sdk/core/token-input").fromText
+export const sdkToLabel: typeof import("@ui-sdk/core/token-input").toLabel
+export const sdkToText: typeof import("@ui-sdk/core/token-input").toText
+// The token input's server markup for a value: a string computed from its argument.
+export pure fn sdkRenderStaticHtml(value: Parameters<typeof import("@ui-sdk/core/renderer").renderStaticHtml>[0]): string
+export const toastRegion: typeof import("@ui-sdk/core/toast").toastRegion
+export const sdkToastProgress: typeof import("@ui-sdk/core/renderer").toastProgress
+export const sdkCreateToaster: typeof import("@ui-sdk/core/toast").createToaster
+export const sdkToast: import("@ui-sdk/core/toast").Toaster<import("@solidjs/web").JSX.Element>
+export const sdkCreateOverlays: typeof import("@ui-sdk/core/overlays").createOverlays
+export const sdkOverlays: typeof import("@ui-sdk/core/overlays").overlays
+export const navigationMenu: typeof import("@ui-sdk/core/navigation-menu").navigationMenu
+export pure fn makeNavigationMenuController(): import("@ui-sdk/core/navigation-menu").NavigationMenuController instantiates
+export const datePicker: typeof import("@ui-sdk/core/date-picker").datePicker
+export pure fn makeDatePickerController(): import("@ui-sdk/core/date-picker").DatePickerController instantiates
+export const menubar: typeof import("@ui-sdk/core/menubar").menubar
+export pure fn makeMenubarController(): import("@ui-sdk/core/menubar").MenubarController instantiates
+export const menu: typeof import("@ui-sdk/core/menu").menu
+export pure fn makeMenuController(): import("@ui-sdk/core/menu").MenuController instantiates
+export const menuCheckable: typeof import("@ui-sdk/core/renderer").menuCheckable
+export const menuContextTrigger: typeof import("@ui-sdk/core/renderer").menuContextTrigger
+export const menuItemIcons: typeof import("@ui-sdk/core/renderer").menuItemIcons
+export const menuArrow: typeof import("@ui-sdk/core/renderer").menuArrow
+export const triggerMenu: typeof import("@ui-sdk/core/trigger-menu").triggerMenu
+export pure fn makeTriggerMenuController(): import("@ui-sdk/core/trigger-menu").TriggerMenuController instantiates
+export const sdkTextFieldAdapter: typeof import("@ui-sdk/core/trigger-menu").textFieldAdapter
+export const command: typeof import("@ui-sdk/core/command").command
+export pure fn makeCommandController(): import("@ui-sdk/core/command").CommandController instantiates
+export const select: typeof import("@ui-sdk/core/select").select
+export pure fn makeSelectController(): import("@ui-sdk/core/select").SelectController instantiates
+export const selectArrow: typeof import("@ui-sdk/core/renderer").selectArrow
+export const selectClear: typeof import("@ui-sdk/core/renderer").selectClear
+export const selectEmpty: typeof import("@ui-sdk/core/renderer").selectEmpty
+export const selectSearch: typeof import("@ui-sdk/core/renderer").selectSearch
+export const selectStatus: typeof import("@ui-sdk/core/renderer").selectStatus
+export const selectItemText: typeof import("@ui-sdk/core/renderer").selectItemText
+export const selectItemIndicator: typeof import("@ui-sdk/core/renderer").selectItemIndicator
+export const selectItemIcons: typeof import("@ui-sdk/core/renderer").selectItemIcons
+export const selectSelectAll: typeof import("@ui-sdk/core/renderer").selectSelectAll
+export const comboboxArrow: typeof import("@ui-sdk/core/renderer").comboboxArrow
+export const comboboxChips: typeof import("@ui-sdk/core/renderer").comboboxChips
+export const comboboxClear: typeof import("@ui-sdk/core/renderer").comboboxClear
+export const comboboxCreate: typeof import("@ui-sdk/core/renderer").comboboxCreate
+export const comboboxEmpty: typeof import("@ui-sdk/core/renderer").comboboxEmpty
+export const comboboxItemIcons: typeof import("@ui-sdk/core/renderer").comboboxItemIcons
+export const comboboxItemIndicator: typeof import("@ui-sdk/core/renderer").comboboxItemIndicator
+export const comboboxItemText: typeof import("@ui-sdk/core/renderer").comboboxItemText
+export const comboboxSelectAll: typeof import("@ui-sdk/core/renderer").comboboxSelectAll
+export const comboboxStatus: typeof import("@ui-sdk/core/renderer").comboboxStatus
+export const comboboxTrigger: typeof import("@ui-sdk/core/renderer").comboboxTrigger
+export const comboboxValue: typeof import("@ui-sdk/core/renderer").comboboxValue
+export const combobox: typeof import("@ui-sdk/core/combobox").combobox
+export pure fn makeComboboxController(): import("@ui-sdk/core/combobox").ComboboxController instantiates
+export const autocomplete: typeof import("@ui-sdk/core/autocomplete").autocomplete
+export pure fn makeAutocompleteController(): import("@ui-sdk/core/autocomplete").AutocompleteController instantiates

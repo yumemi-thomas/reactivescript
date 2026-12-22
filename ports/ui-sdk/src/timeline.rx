@@ -1,0 +1,56 @@
+// Adapted from packages/solid/src/timeline.tsx.
+import type { Native } from "./part.rx"
+import { timeline, makeTimelineController } from "./core.js"
+import { Owner, Named, childrenView, uniqueId } from "./host.js"
+import type { TimelineProps, TimelineItemProps, TimelinePartProps, TimelineTimeProps } from "./parts.js"
+import { usePrimitive, usePart, Block, TimeElement } from "./part.rx"
+
+context root: Owner
+context event: Named = {}
+
+export fn createTimelineController() {
+  controller = makeTimelineController()
+  controller
+}
+
+export component Timeline(props: Native<TimelineProps>) {
+  { orientation, loop, feed, busy, controller, debug, ...rest } = props
+  owner = usePrimitive(timeline, { orientation, loop, feed, busy, controller, debug })
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component TimelineItem(props: Native<TimelineItemProps>) {
+  { value, status, ...rest } = props
+  generated = uniqueId()
+  named = { value: value ?? generated, status }
+  item = usePart(use root, "item", named, rest)
+  provide event = named
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component TimelineMarker(props: Native<TimelinePartProps>) {
+  item = usePart(use root, "marker", use event, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component TimelineConnector(props: Native<TimelinePartProps>) {
+  item = usePart(use root, "connector", use event, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component TimelineTime(props: Native<TimelineTimeProps>) {
+  item = usePart(use root, "time", use event, props)
+  <TimeElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component TimelineTitle(props: Native<TimelinePartProps>) {
+  item = usePart(use root, "title", use event, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component TimelineDescription(props: Native<TimelinePartProps>) {
+  item = usePart(use root, "description", use event, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}

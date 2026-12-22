@@ -1,0 +1,9 @@
+// accepted: the click handler names its callback prop and never calls it (the click does nothing; t50)
+component Badge(props: { onCycle: () => void }) {
+  <button onClick={() => { props.onCycle }}>cycle</button>
+}
+export default component App() {
+  source n := 0
+  <Badge onCycle={() => { n := n + 1 }} />
+  <p>{n}</p>
+}

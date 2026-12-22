@@ -1,0 +1,8 @@
+✗ refused G3 try{await; saved(props.id)}catch{failed} [["PROP_AFTER_AWAIT",7,"after an `await`, this reads props.note.id: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one. T"]]
+[deve] G4 control: id taken first: [["ask one"],"saved 1"]  
+✗ refused G5 not closed [["PROP_AFTER_AWAIT",7,"after an `await`, this reads props.note.id: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one. T"]]
+[deve] G6 local draft read after close: [["ask x"],"saved 3"] PROBLEMS ["[RUN_WITH_DISPOSED_OWNER] runWithOwner called with a disposed owner. Children created inside will never be disposed.\n  in <V$App> › <Shown> › value › <V$Ed>\n[RUN_WITH_DISPOSED_OWNER] what it means and how to fix it: http"] 
+[deve] C: {"mount":[1,1,0],"t":"1","b":[2,2,0],"after":"1","c":[1,2,1],"l":["ask j","ask j"]}  
+[deve] C3 async plain handler closure from effect: {"mount":[1,1,0],"t":"1","b":[2,2,0],"l":["ask j0","ask j1"]}  
+✗ refused D preventDefault after await [["EXPIRED_EVENT_FIELD",4,"after an `await`, e.preventDefault() does nothing: by then the browser has sent the event on and done its own part, a form submitted, a link followed. Call it b"]]
+[deve] D2 preventDefault before await: ["/","ok"]  

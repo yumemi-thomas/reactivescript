@@ -27,6 +27,12 @@ symlinkSync(path.join(repo, "runtime"), path.join(ws, "node_modules/@reactivescr
 writeFileSync(path.join(ws, "package.json"), JSON.stringify({ type: "module" }));
 writeFileSync(path.join(ws, "lib.d.rx"), [
   "export pure fn createStore<T>(init: T): [T, (update: (draft state: T) => T | void) => void]",
+  "export pure fn readonlyStore(init: unknown): readonly [unknown, (update: <T>(draft state: T) => T | void) => void]",
+  // valid TypeScript spellings of the same result (2026-12-13): a named tuple, grouping parentheses, a union, a quoted '>'
+  "export pure fn namedStore(init: unknown): [state: unknown, set?: (update: <T>(draft s: T) => void) => void]",
+  "export pure fn groupedStore(init: unknown): ([unknown, ((update: (<T>(draft s: T) => void)) => void)])",
+  "export pure fn unionStore(init: unknown): readonly [unknown, (update: (<T>(draft state: T) => T | void) | unknown) => void]",
+  "export pure fn quotedStore(init: unknown): [unknown, (update: <T>(draft state: T, op?: '>') => T | void) => void]",
   "export pure fn solidStore<T>(init: T): [T, (update: (draft state: T) => T | void) => void]",
   "export fn sink(label: string, x: any): void",
   "export fn later(f: handler () => void): void",
@@ -60,6 +66,8 @@ export const createStore = init => {
   };
   return [state, set];
 };
+export const readonlyStore = createStore;
+export const namedStore = createStore; export const groupedStore = createStore; export const unionStore = createStore; export const quotedStore = createStore;
 export const solidStore = init => solid(init);
 `);
 const head = 'import { createStore, solidStore, sink, later, Run } from "./lib.js"\nfn keep(x) { x }\n';
@@ -90,10 +98,13 @@ const main = `${head}export default component App() {
 `;
 const solid = `${head}export default component App() {
   [todos, setTodos] = solidStore<{ items: string[] }>({ items: ["a"] })
+  replace = (d: { items: string[] }) => ({ items: ["replaced"] })
   <Run go={() => {
     setTodos((d) => { sink("items", d.items); sink("store", d) })
     setTodos((d) => { d.items.push("b") })
     setTodos((d) => { for (const x of ["c", "d"]) { d.items.push(x) }; sink("len", len(d.items)) })
+    setTodos(replace)
+    setTodos((d) => { sink("replacement", d.items) })
   }} />
   <p>{len(todos.items)}</p>
 }
@@ -155,8 +166,32 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 }
 {
   for (const k of Object.keys(lib.sunk)) delete lib.sunk[k];
+  const r = await run("readonly", `import { readonlyStore, sink, Run } from "./lib.js"
+export default component App() {
+  [state, change] = readonlyStore({ value: 7 })
+  <Run go={() => { change(d => { sink("captured", d) }) }} />
+}
+`);
+  let value;
+  try { value = lib.sunk.captured?.value; } catch (e) { value = e.message; }
+  check("a readonly tuple preserves draft copying after revocation", value === 7, r.refused ?? r.threw ?? value);
+}
+for (const [name, bind, set] of [["namedStore", "[state, change]", "change"], ["groupedStore", "[state, change]", "change"], ["unionStore", "[state, change]", "change"], ["quotedStore", "[state, change]", "change"]]) {
+  for (const k of Object.keys(lib.sunk)) delete lib.sunk[k];
+  const r = await run(name, `import { ${name}, sink, Run } from "./lib.js"
+export default component App() {
+  ${bind} = ${name}({ value: 7 })
+  <Run go={() => { ${set}(d => { sink("captured", d) }) }} />
+}
+`);
+  let value;
+  try { value = lib.sunk.captured?.value; } catch (e) { value = e.message; }
+  check(`${name}: the same result spelled another valid way preserves draft copying after revocation`, value === 7, r.refused ?? r.threw ?? value);
+}
+{
   const r = await run("solid", solid);
   check("Solid 2's store: the callbacks run", !r.refused && !r.threw && lib.sunk.len === 4, r.refused ?? r.threw?.stack ?? lib.sunk);
+  check("a named updater returning a replacement store keeps its result (T | void)", same(lib.sunk.replacement, ["replaced"]), lib.sunk);
   check("what was read out of Solid's draft does not follow the store (it is not the store)", same(lib.sunk.items, ["a"]) && same(lib.sunk.store, { items: ["a"] }), lib.sunk);
 }
 // the same guarantee over every way an expression hands a value on, and every pair of them (the matrix the checkers'
@@ -182,7 +217,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   let kept = null, threw = r.threw; try { kept = JSON.stringify(lib.sunk.lent); } catch (e) { threw = e; }
   check("a JS helper with a `draft` parameter is given the draft itself: its change is the store's", !r.refused && !threw && same(state?.items, ["b", "c", "a"]), r.refused ?? threw?.stack ?? state);
   check(`…and one without is lent a copy: what it kept reads after the revocation (${kept}), and what it changed was not the store`, !threw && kept === '["a","c","b"]', threw?.stack ?? kept);
-  check("the compiled call: the draft as it is at the `draft` parameter, `__rt.lend` at the other", /v\$moveItem\(v\$d\?\.items, 0, 2\)/.test(r.code ?? "") && /v\$sortCopy\(__rt\.lend\(v\$d\?\.items, "sortCopy"\)\)/.test(r.code ?? ""), (r.code ?? "").slice((r.code ?? "").indexOf("v$setTodos"), (r.code ?? "").indexOf("v$setTodos") + 300));
+  const code = r.code ?? "";
+  check("the compiled call reads both arguments untracked and lends only the non-draft argument",
+    code.includes("v$moveItem(__rt.untrack(() => v$d?.items), 0, 2)") &&
+    code.includes('v$sortCopy(__rt.untrack(() => __rt.lend(v$d?.items, "sortCopy")))'),
+    code.slice(code.indexOf("v$setTodos"), code.indexOf("v$setTodos") + 300));
 }
 {
   const r = await run("named", named);

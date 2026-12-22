@@ -1,0 +1,16 @@
+{"barrel":false,"version":"source","rust":["EFFECT_WRITES_OWN_SOURCE"],"ts":["EFFECT_WRITES_OWN_SOURCE"]}
+{"barrel":false,"version":"v12","rust":["EFFECT_WRITES_OWN_SOURCE"],"ts":["EFFECT_WRITES_OWN_SOURCE"]}
+{"barrel":false,"version":"v11","previous":[],"rust":"lib.rx: its signature was printed by another version of the compiler (rx-signature=11, this one reads 12): rebuild the package with rxc build --lib, or install the compiler it was built with","ts":"Error: lib.rx: its signature was printed by another version of the compiler (rx-signature=11, this one reads 12): rebuild the package with rxc build --lib, or install the compiler it was built with"}
+{"barrel":false,"version":"v12","rust":["EFFECT_WRITES_OWN_SOURCE"],"ts":["EFFECT_WRITES_OWN_SOURCE"]}
+{"barrel":true,"version":"source","rust":["EFFECT_WRITES_OWN_SOURCE"],"ts":["EFFECT_WRITES_OWN_SOURCE"]}
+{"barrel":true,"version":"v12","rust":["EFFECT_WRITES_OWN_SOURCE"],"ts":["EFFECT_WRITES_OWN_SOURCE"]}
+{"barrel":true,"version":"v11","previous":[],"rust":"lib.rx: its signature was printed by another version of the compiler (rx-signature=11, this one reads 12): rebuild the package with rxc build --lib, or install the compiler it was built with","ts":"Error: lib.rx: its signature was printed by another version of the compiler (rx-signature=11, this one reads 12): rebuild the package with rxc build --lib, or install the compiler it was built with"}
+{"barrel":true,"version":"v12","rust":["EFFECT_WRITES_OWN_SOURCE"],"ts":["EFFECT_WRITES_OWN_SOURCE"]}
+{"editor":0,"codes":["EFFECT_WRITES_OWN_SOURCE"]}
+{"editor":1,"codes":["EFFECT_WRITES_OWN_SOURCE"]}
+{"editor":2,"codes":["PARSE"]}
+{"editor":3,"codes":["EFFECT_WRITES_OWN_SOURCE"]}
+{"editor":4,"codes":["EFFECT_WRITES_OWN_SOURCE"]}
+{"editor":5,"codes":["EFFECT_WRITES_OWN_SOURCE"]}
+{"editor":6,"codes":["PARSE"]}
+{"editor":7,"codes":["EFFECT_WRITES_OWN_SOURCE"]}

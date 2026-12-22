@@ -283,7 +283,7 @@ action save(n: string) {
 Effect
 ========================================
 
-effect (count, user.name) { log($0, $1) }
+effect changes (count, user.name) { log($0, $1) }
 effect () { start() }
 
 ---
@@ -561,3 +561,93 @@ fn createSelection<T>(initial: T) {
         (identifier))
       (object
         (shorthand_property_identifier)))))
+
+================================================================================
+A declaration file's opaque types, open parameters and key words
+================================================================================
+
+export type Todo
+export const queryClient
+export pure fn object(...)
+export fn moveItem(draft list, ...)
+export pure fn useQuery(ref options: { queryKey: key unknown[]; queryFn?: keyed tracked () => Promise<any> }, ...): { data: pending fails(Error) unknown }
+fn min(m: number, key: number) => m < key ? m : key
+
+--------------------------------------------------------------------------------
+
+(program
+  (export_statement
+    (type_signature
+      (type_identifier)))
+  (export_statement
+    (const_signature
+      (identifier)))
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (formal_parameters
+        (open_parameters))))
+  (export_statement
+    (fn_signature
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (draft_modifier)
+          (identifier))
+        (open_parameters))))
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (ref_modifier)
+          (identifier)
+          (type_annotation
+            (object_type
+              (property_signature
+                (property_identifier)
+                (type_annotation
+                  (key_type
+                    (array_type
+                      (predefined_type)))))
+              (property_signature
+                (property_identifier)
+                (type_annotation
+                  (key_type
+                    (callback_type
+                      (function_type
+                        (formal_parameters)
+                        (generic_type
+                          (type_identifier)
+                          (type_arguments
+                            (predefined_type)))))))))))
+        (open_parameters))
+      (type_annotation
+        (object_type
+          (property_signature
+            (property_identifier)
+            (type_annotation
+              (row_type
+                (row_type
+                  (fails_row
+                    (type_identifier))
+                  (predefined_type)))))))))
+  (fn_declaration
+    (identifier)
+    (formal_parameters
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (predefined_type)))
+      (required_parameter
+        (identifier)
+        (type_annotation
+          (predefined_type))))
+    (ternary_expression
+      (binary_expression
+        (identifier)
+        (identifier))
+      (identifier)
+      (identifier))))

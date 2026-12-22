@@ -2,6 +2,7 @@ node_modules/
 compiler/target/
 compiler/*.node
 compiler/test/.out/
+packages/*/dist/
 examples/packages/*/dist/
 examples/packages/*/*.tgz
 compiler/artifacts/
@@ -13,3 +14,5 @@ compiler/compiler.wasi-browser.js
 compiler/wasi-worker.mjs
 compiler/wasi-worker-browser.mjs
 compiler/guide/
+# probe workspaces of an evidence folder (eval/results/*/probes/lib.mjs)
+eval/results/*/probes/out/

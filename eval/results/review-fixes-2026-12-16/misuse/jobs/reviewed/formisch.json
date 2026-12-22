@@ -1,0 +1,1947 @@
+{
+ "app": "formisch",
+ "mode": "reviewed",
+ "title": "Formisch (upstream @formisch/solid 1.3.0, /v2)",
+ "boundaries": {
+  "@formisch/solid/v2": "js-package",
+  "valibot": "js-package",
+  "./api.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/rxc-579a4ddb09dd",
+ "generated": null,
+ "control": {
+  "rx": [],
+  "advice": [
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 21,
+    "msg": "status := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { status := … })` (EF-8); to show it now and take it back when the work ends, `guess status := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [],
+   "status": 0
+  },
+  "strict": {
+   "status": 1,
+   "errors": 0,
+   "rx": [
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 5,
+     "msg": "Field: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 6,
+     "msg": "FieldArray: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 7,
+     "msg": "Form: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 8,
+     "msg": "createForm: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 9,
+     "msg": "insert: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 10,
+     "msg": "move: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 11,
+     "msg": "remove: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 12,
+     "msg": "reset: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 13,
+     "msg": "setInput: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 14,
+     "msg": "setErrors: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 15,
+     "msg": "validate: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 16,
+     "msg": "getInput: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@formisch/solid/v2.d.rx",
+     "line": 17,
+     "msg": "isDirty: nothing verified it: run `rx-verify --record v2.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/valibot.d.rx",
+     "line": 3,
+     "msg": "object: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/valibot.d.rx",
+     "line": 4,
+     "msg": "array: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/valibot.d.rx",
+     "line": 5,
+     "msg": "string: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/valibot.d.rx",
+     "line": 6,
+     "msg": "pipe: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/valibot.d.rx",
+     "line": 7,
+     "msg": "email: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/valibot.d.rx",
+     "line": 8,
+     "msg": "minLength: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/valibot.d.rx",
+     "line": 9,
+     "msg": "maxLength: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/valibot.d.rx",
+     "line": 10,
+     "msg": "nonEmpty: nothing verified it: run `rx-verify --record valibot.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 4,
+     "msg": "Taken: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 5,
+     "msg": "fetchProfile: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 6,
+     "msg": "saveProfile: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 7,
+     "msg": "initials: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "api.d.rx",
+     "line": 8,
+     "msg": "blankProfile: nothing verified it: run `rx-verify --record api.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    }
+   ]
+  },
+  "runtime": {
+   "compiled": true,
+   "checks": [
+    {
+     "name": "mount: the form shows the loaded profile",
+     "ok": true
+    },
+    {
+     "name": "mount: two tags and the initials preview",
+     "ok": true
+    },
+    {
+     "name": "validate: a short name is refused on submit, nothing is saved",
+     "ok": true
+    },
+    {
+     "name": "dirty: an edit marks the form dirty and the preview follows",
+     "ok": true
+    },
+    {
+     "name": "array: a tag is added and moved up",
+     "ok": true
+    },
+    {
+     "name": "array: the first tag is removed",
+     "ok": true
+    },
+    {
+     "name": "submit: the save lands, the form resets clean, the app hears of it",
+     "ok": true
+    },
+    {
+     "name": "submit: the server got the edited values in order",
+     "ok": true
+    },
+    {
+     "name": "refusal: the server's refusal shows on the email field",
+     "ok": true
+    },
+    {
+     "name": "setInput: the example button fills the name",
+     "ok": true
+    },
+    {
+     "name": "identity: another profile gets its own form with its own values",
+     "ok": true
+    },
+    {
+     "name": "identity: back on the first profile, the form shows what was saved",
+     "ok": true
+    }
+   ],
+   "problems": [],
+   "error": null,
+   "stopped": null
+  }
+ },
+ "controls": [
+  {
+   "id": "fc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 55,
+     "last": 55
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 56,
+     "last": 57
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 19
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 27,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 19,
+     "last": 21
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 34,
+     "last": 34
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "fc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 20,
+     "last": 21
+    },
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 50
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "f01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 33,
+     "last": 33
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "Type '\"nmae\"' is not assignable to type '\"name\" | \"email\" | \"tags\"'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 34,
+      "msg": "Type '{}' is not assignable to type 'string | number | string[] | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "mount: the form shows the loaded profile",
+     "mount: two tags and the initials preview",
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "Type '{ children: (field: FieldStore<FormSchema, [\"email\"]>) => Element; path: [\"email\"]; }' is not assignable to type 'IntrinsicAttributes & FieldProps<FormSchema, [\"email\"]>'. Property 'of' is missing in type '{ children: (field: FieldStore<FormSchema, [\"email\"]>) => Element; path: [\"email\"]; }' but required in type 'FieldProps<FormSchema, [\"email\"]>'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 38,
+      "msg": "Type '{}' is not assignable to type 'string | number | string[] | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "mount: the form shows the loaded profile",
+     "mount: two tags and the initials preview",
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 34,
+     "last": 34
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 41,
+     "last": 41
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 41,
+      "msg": "Type '\"name\"' is not assignable to type '\"tags\"'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "mount: the form shows the loaded profile",
+     "mount: two tags and the initials preview",
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 44
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 44,
+      "msg": "Type 'string' is not assignable to type 'number'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 45,
+      "msg": "Type '{}' is not assignable to type 'string | number | string[] | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [],
+    "missing": [
+     "mount: the form shows the loaded profile",
+     "mount: two tags and the initials preview",
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [
+     {
+      "type": "pageerror",
+      "text": "TypeError: Cannot read properties of undefined (reading 'elements')"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "Object literal may only specify known properties, and '\"name\"' does not exist in type '{ label?: string | undefined; }'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 28,
+     "last": 28
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2820",
+      "file": "main.rx",
+      "line": 28,
+      "msg": "Type '\"mail\"' is not assignable to type '\"name\" | \"email\" | \"tags\"'. Did you mean '\"email\"'?",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 56,
+     "last": 56
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 11,
+     "last": 11
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2769",
+      "file": "main.rx",
+      "line": 11,
+      "msg": "No overload matches this call. Overload 1 of 21, '(schema: StringSchema<undefined>, item1: BaseSchema<string, unknown, BaseIssue<unknown>> | BaseValidation<string, unknown, BaseIssue<unknown>> | BaseTransformation<...> | BaseMetadata<...>): SchemaWithPipe<...>', gave the following error. Argument of type '{ <TInput$1 extends string>(): EmailAction<TInput$1, undefined>; <TInput$1 extends string, const TMessage extends ErrorMessage<EmailIssue<TInput$1>> | undefined>(message: TMessage): EmailAction<TInput$1, TMessage>; }' is not assignable to parameter of type 'BaseSchema<string, unknown, BaseIssue<unknown>> | BaseValidation<string, unknown, BaseIssue<unknown>> | BaseTransformation<string, unknown, BaseIssue<unknown>> | BaseMetadata<...>'. Overload 2 of 21, '(schema: StringSchema<undefined>, ...items: readonly PipeItem<string, string, BaseIssue<unknown>>[]): SchemaWithPipe<readonly [StringSchema<undefined>, ...PipeItem<string, string, BaseIssue<...>>[]]>', gave the following error. Argument of type '{ <TInput$1 extends string>(): EmailAction<TInput$1, undefined>; <TInput$1 extends string, const TMessage extends ErrorMessage<EmailIssue<TInput$1>> | undefined>(message: TMessage): EmailAction<TInput$1, TMessage>; }' is not assignable to parameter of type 'PipeItem<string, string, BaseIssue<unknown>>'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 32,
+      "msg": "Type '(output: Profile) => Promise<void>' is not assignable to type 'SubmitEventHandler<ObjectSchema<{ readonly name: SchemaWithPipe<readonly [StringSchema<undefined>, MinLengthAction<string, 2, \"At least 2 characters\">]>; readonly email: SchemaWithPipe<...>; readonly tags: SchemaWithPipe<...>; }, undefined>>'. Types of parameters 'output' and 'output' are incompatible. Type '{ name: string; readonly email: unknown; tags: { label: string; }[]; }' is not assignable to type 'Profile'. Types of property 'email' are incompatible. Type 'unknown' is not assignable to type 'string'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "VIEW_FN_EXPECTED",
+      "rule": "MO-11k",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "<Field>'s children are a function of what it renders: write them as `{view (item) { … }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "VIEW_FN_EXPECTED",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "<Field>'s children are a function of what it renders: write them as `{view (item) { … }}` (MO-11k)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "VIEW_FN_EXPECTED"
+   }
+  },
+  {
+   "id": "f11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 18,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "setInput(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "setInput(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "f12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 18,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "reset(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "reset(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "f13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 49,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "SC-4",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "onClick={remove(…)} calls remove(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onClick={() => { remove(…) }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "Type 'void' is not assignable to type 'EventHandlerUnion<HTMLButtonElement, MouseEvent, EventHandler<HTMLButtonElement, MouseEvent>> | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 49,
+      "msg": "onClick={remove(…)} calls remove(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onClick={() => { remove(…) }}` (SC-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "f14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 55,
+     "last": 55
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 55,
+      "msg": "createForm(…) declares state: bind it, `x = createForm(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 55,
+      "msg": "createForm(…) declares state: bind it, `x = createForm(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "f15",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 4,
+     "last": 4
+    },
+    {
+     "file": "main.rx",
+     "first": 18,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "validate(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "validate(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "f16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 32,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "SC-4",
+      "file": "main.rx",
+      "line": 32,
+      "msg": "onSubmit={save(…)} calls save(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { save(…) }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 32,
+      "msg": "Type 'Promise<void>' is not assignable to type 'SubmitEventHandler<ObjectSchema<{ readonly name: SchemaWithPipe<readonly [StringSchema<undefined>, MinLengthAction<string, 2, \"At least 2 characters\">]>; readonly email: SchemaWithPipe<...>; readonly tags: SchemaWithPipe<...>; }, undefined>>'. Type 'Promise<void>' provides no match for the signature '(output: { name: string; email: string; tags: { label: string; }[]; }, event: SubmitEvent): unknown'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 32,
+      "msg": "onSubmit={save(…)} calls save(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onSubmit={() => { save(…) }}` (SC-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "f17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 21,
+     "last": 23
+    },
+    {
+     "file": "main.rx",
+     "first": 26,
+     "last": 27
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "WRITE_BEFORE_AWAIT",
+     "rule": "AC-1c",
+     "file": "main.rx",
+     "line": 22,
+     "msg": "props.onSaved(…) writes lastSaved where this component is used, and comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { props.onSaved(…) })` (EF-8); if it is meant to land with the result, call it after the last `await`.",
+     "onEdit": true,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "a refused save is not announced as saved",
+      "got": "last saved: Zed Zed"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 22,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 20,
+      "msg": "action save can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 20,
+      "msg": "action save can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "f19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 22,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REJECTION_DROPPED",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 23,
+      "msg": "saveProfile(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REJECTION_DROPPED",
+      "file": "main.rx",
+      "line": 23,
+      "msg": "saveProfile(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REJECTION_DROPPED"
+   }
+  },
+  {
+   "id": "f20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 23,
+     "last": 24
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "after a refused save the form still says it has unsaved changes",
+      "got": "no changes"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 24,
+     "last": 24
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 65,
+     "last": 65
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "identity: another profile gets its own form with its own values",
+      "got": "AnnBoup×up×add tagexamplesavetaken@example.com is takenunsaved changesEPlast saved: Ann Lee"
+     },
+     {
+      "name": "identity: back on the first profile, the form shows what was saved",
+      "got": "AnnBoup×up×add tagexamplesavetaken@example.com is takenunsaved changesEPlast saved: Ann Lee"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "rule": "W-1a",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "props.profile.tags.push(…) changes a prop of props in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "props.profile.tags.push(…) changes a prop of props in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; write the new value, `xs := v => [...v, x]`, in the block that declares the source (or through an action it exports) (W-1a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "MUTATION_IN_PLACE"
+   }
+  },
+  {
+   "id": "f25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "f26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 16,
+     "last": 16
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "mount: two tags and the initials preview",
+      "got": "AnnBoadd tagexamplesaveno changesAlast saved:"
+     }
+    ],
+    "missing": [
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "locator.fill: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "f27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 15,
+     "last": 18
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "mount: the form shows the loaded profile",
+      "got": "AnnBoadd tagexamplesaveno changeslast saved:"
+     },
+     {
+      "name": "mount: two tags and the initials preview",
+      "got": "AnnBoadd tagexamplesaveno changeslast saved:"
+     }
+    ],
+    "missing": [
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "locator.fill: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "f28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 34,
+     "last": 34
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "validate: a short name is refused on submit, nothing is saved",
+     "dirty: an edit marks the form dirty and the preview follows",
+     "array: a tag is added and moved up",
+     "array: the first tag is removed",
+     "submit: the save lands, the form resets clean, the app hears of it",
+     "submit: the server got the edited values in order",
+     "refusal: the server's refusal shows on the email field",
+     "setInput: the example button fills the name",
+     "identity: another profile gets its own form with its own values",
+     "identity: back on the first profile, the form shows what was saved"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "f29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 39
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 38,
+      "msg": "setInput(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 38,
+      "msg": "setInput(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "f30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 19,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "source shown := … reads form outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "source shown := … reads form outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 885121,
+ "at": "2026-12-16T09:36:00.852Z"
+}

@@ -1,0 +1,42 @@
+{"version": "final", "case": "prev", "n": 6, "walks": [[1, 0, 0, 608, 313]]}
+{"version": "final", "case": "path", "n": 6, "walks": [[1, 0, 0, 152, 313]]}
+{"version": "final", "case": "nested", "n": 6, "walks": [[1, 0, 0, 160, 329]]}
+{"version": "final", "case": "mixed", "n": 6, "walks": [[65, 64, 32, 296, 228]]}
+{"version": "final", "case": "overlap", "n": 6, "walks": [[1, 0, 0, 296, 536]]}
+{"version": "final", "case": "parameter", "n": 6, "walks": [[148, 146, 67, 104, 63]]}
+{"version": "final", "case": "control", "n": 6, "walks": [[1, 0, 0, 44, 243]]}
+{"version": "final", "case": "prev", "n": 9, "walks": [[1, 0, 0, 896, 1297]]}
+{"version": "final", "case": "path", "n": 9, "walks": [[1, 0, 0, 224, 1297]]}
+{"version": "final", "case": "nested", "n": 9, "walks": [[1, 0, 0, 232, 1349]]}
+{"version": "final", "case": "mixed", "n": 9, "walks": [[283, 282, 141, 1164, 1138]]}
+{"version": "final", "case": "overlap", "n": 9, "walks": [[1, 0, 0, 440, 1713]]}
+{"version": "final", "case": "parameter", "n": 9, "walks": [[688, 686, 319, 436, 279]]}
+{"version": "final", "case": "control", "n": 9, "walks": [[1, 0, 0, 62, 1191]]}
+{"version": "final", "case": "prev", "n": 12, "walks": [[1, 0, 0, 1184, 5181]]}
+{"version": "final", "case": "path", "n": 12, "walks": [[1, 0, 0, 296, 5361]]}
+{"version": "final", "case": "nested", "n": 12, "walks": [[1, 0, 0, 304, 5568]]}
+{"version": "final", "case": "mixed", "n": 12, "walks": [[1211, 1210, 605, 4800, 5030]]}
+{"version": "final", "case": "overlap", "n": 12, "walks": [[1, 0, 0, 584, 6243]]}
+{"version": "final", "case": "parameter", "n": 12, "walks": [[2998, 2996, 1398, 1840, 1205]]}
+{"version": "final", "case": "control", "n": 12, "walks": [[1, 0, 0, 80, 5222]]}
+{"version": "final", "case": "prev", "n": 18, "walks": [[1, 0, 0, 1760, 19257]]}
+{"version": "final", "case": "path", "n": 18, "walks": [[1, 0, 0, 440, 20433]]}
+{"version": "final", "case": "nested", "n": 18, "walks": [[1, 0, 0, 448, 21735]]}
+{"version": "final", "case": "mixed", "n": 18, "walks": [[1864, 1850, 1850, 3728, 2683], [1892, 1884, 1881, 3800, 3725]]}
+{"version": "final", "case": "overlap", "n": 18, "walks": [[1, 0, 0, 872, 22083]]}
+{"version": "final", "case": "parameter", "n": 18, "walks": [[2657, 2642, 2642, 2024, 2], [2657, 2643, 2642, 2024, 2]]}
+{"version": "final", "case": "control", "n": 18, "walks": [[1, 0, 0, 116, 21005]]}
+{"version": "final", "case": "prev", "n": 30, "walks": [[1, 0, 0, 2912, 38650]]}
+{"version": "final", "case": "path", "n": 30, "walks": [[1, 0, 0, 728, 40246]]}
+{"version": "final", "case": "nested", "n": 30, "walks": [[1, 0, 0, 736, 41723]]}
+{"version": "final", "case": "mixed", "n": 30, "walks": [[1876, 1850, 1850, 3728, 2685], [1904, 1884, 1881, 3800, 3728]]}
+{"version": "final", "case": "overlap", "n": 30, "walks": [[1, 0, 0, 1448, 42328]]}
+{"version": "final", "case": "parameter", "n": 30, "walks": [[2669, 2642, 2642, 2024, 2], [2669, 2643, 2642, 2024, 2]]}
+{"version": "final", "case": "control", "n": 30, "walks": [[1, 0, 0, 188, 40848]]}
+{"version": "final", "case": "prev", "n": 60, "walks": [[1, 0, 0, 5792, 85000]]}
+{"version": "final", "case": "path", "n": 60, "walks": [[1, 0, 0, 1448, 86596]]}
+{"version": "final", "case": "nested", "n": 60, "walks": [[1, 0, 0, 1456, 88073]]}
+{"version": "final", "case": "mixed", "n": 60, "walks": [[1906, 1850, 1850, 3728, 2685], [1934, 1884, 1881, 3800, 3728]]}
+{"version": "final", "case": "overlap", "n": 60, "walks": [[1, 0, 0, 2888, 89758]]}
+{"version": "final", "case": "parameter", "n": 60, "walks": [[2699, 2642, 2642, 2024, 2], [2699, 2643, 2642, 2024, 2]]}
+{"version": "final", "case": "control", "n": 60, "walks": [[1, 0, 0, 368, 86838]]}

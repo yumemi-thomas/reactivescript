@@ -1,0 +1,10 @@
+export type Owner = import("./host.js").Owner
+export type User = import("./host.js").User
+export pure fn isSet(value: unknown): boolean
+export pure fn textProps(user: User, ref name: string | undefined, ref value: string | undefined, ref defaultValue: string | undefined): User instantiates
+export pure fn keepControlled(ref value: string | undefined, ref notify: import("@ui-sdk/core/input").InputOptions["onValueChange"]): { change: NonNullable<import("@ui-sdk/core/input").InputOptions["onValueChange"]>; attach: (owner: import("./host.js").Owner) => () => void } instantiates
+export type Slot = import("./host.js").Slot
+export pure fn splitNames(user: User, otp: boolean): { root: User; input: User } instantiates
+export pure fn startingText(slot: Slot, fixed: boolean): Slot instantiates
+export pure fn withInput(slot: Slot, body: User): Slot instantiates
+export pure fn rangeValue(value: unknown): boolean

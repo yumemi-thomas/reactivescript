@@ -1,0 +1,17 @@
+// (2026-12-14, after review) A setup call given the instance of another, made from a peek of a prop that comes from its
+// parent's await: the second waits for the first, as the first waits for its argument (E-4, f22).
+import { fetchProfile, makeBox } from "./api.js"
+component Editor(props: { name: string }) {
+  a = makeBox(peek(props.name))
+  box = makeBox(a)
+  <p class="seed">{box.value.value}</p>
+}
+component Page() {
+  profile = await fetchProfile(1)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

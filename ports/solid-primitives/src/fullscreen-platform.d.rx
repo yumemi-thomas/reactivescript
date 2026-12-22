@@ -1,0 +1,3 @@
+export pure fn bind(element: HTMLElement, choose: (override?: FullscreenOptions) => FullscreenOptions | undefined): [(options?: FullscreenOptions) => void, () => void] instantiates
+export pure fn observe(target: HTMLElement | (() => HTMLElement | undefined), options: FullscreenOptions | undefined, exitOnCleanup: boolean, active: import("./fullscreen-platform.js").Active, choose: (defaults?: FullscreenOptions, override?: FullscreenOptions) => FullscreenOptions | undefined): { enter: (options?: FullscreenOptions) => void; exit: () => void; isActive: () => boolean } instantiates
+export pure fn directive(options: FullscreenOptions | undefined, active: import("./fullscreen-platform.js").Active): (element: HTMLElement) => void instantiates

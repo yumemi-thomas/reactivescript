@@ -1,0 +1,29 @@
+// Port of Kobalte Breadcrumbs (React Spectrum, Apache-2.0, Copyright 2020 Adobe).
+import { Dynamic } from "@solidjs/web"
+import { Link } from "./elements"
+import type { BoxProps, LinkProps } from "./elements"
+
+export type BreadcrumbsProps = BoxProps & {
+  separator?: View
+  translations?: { breadcrumbs: string }
+}
+export type BreadcrumbsLinkProps = LinkProps & { current?: boolean }
+export context breadcrumbs: { separator: () => View }
+
+export component Breadcrumbs(props: BreadcrumbsProps) {
+  { as: tag = "nav", separator, translations, ...rest } = props
+  provide breadcrumbs = { separator: () => props.separator ?? "/" }
+  <Dynamic component={tag} aria-label={translations?.breadcrumbs ?? "Breadcrumbs"} {...rest} />
+}
+
+export component BreadcrumbsLink(props: BreadcrumbsLinkProps) {
+  { current, disabled, ...rest } = props
+  <Link disabled={disabled || current} data-current={current ? "" : undefined}
+    {...rest} aria-current={current ? props["aria-current"] || "page" : undefined} />
+}
+
+export component BreadcrumbsSeparator(props: BoxProps) {
+  p = use breadcrumbs
+  { as: tag = "span", children, ...rest } = props
+  <Dynamic component={tag} aria-hidden="true" {...rest}>{children ?? p.separator()}</Dynamic>
+}

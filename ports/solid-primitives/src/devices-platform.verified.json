@@ -1,0 +1,23 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module devices-platform.js": "fb0739c381bd34df",
+    "probe": "1c9878ab213ffb5e",
+    "runner": "b9bb23e2be61cb3c",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "470d18bdd8efe2e0": {
+      "line": 1,
+      "status": "ok",
+      "what": "watchDevices: exported, a function; watchDevices: exercise passed (1 successful calls)"
+    },
+    "e33dd7e380101306": {
+      "line": 2,
+      "status": "ok",
+      "what": "selected: exported, a function; selected: its fields read as declared; selected: read is not kept: once the call, its result and its owner are gone, it is collected (O-4a); selected: equals is not kept: once the call, its result and its owner are gone, it is collected (O-4a); selected: read is tracked, as declared: the library calls it inside a computation (MO-10j); selected: equals is pure, as declared; the library calls it outside tracking, so `handler` would let a closure there write (MO-10g)"
+    }
+  }
+}

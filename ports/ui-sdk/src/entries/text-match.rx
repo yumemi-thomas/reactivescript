@@ -1,0 +1,8 @@
+// The Solid adapter delegates this whole subpath to Core.
+import { sdkFuzzyScore, sdkMatchRanges, sdkMatchSegments } from "../utilities.js"
+
+export fuzzyScore = sdkFuzzyScore
+export matchRanges = sdkMatchRanges
+export matchSegments = sdkMatchSegments
+
+export type { MatchRange, MatchSegment } from "@ui-sdk/core/text-match"

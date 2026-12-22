@@ -1,0 +1,18 @@
+export pure fn walk(root: HTMLElement, from: Element | undefined, filter: (node: Element, current: Node) => number): TreeWalker
+export pure fn displayed(element: Element): boolean
+export pure fn radio(node: Node): boolean
+export pure fn siblings(element: HTMLInputElement): HTMLInputElement[]
+export type Group
+export pure fn read<T>(value: T | (() => T)): T | undefined
+export pure fn element(target: EventTarget | undefined | null): Element | undefined
+export pure fn typeOfInput(target: Element): string
+export fn deferFocus(el: HTMLElement): VoidFunction
+export pure fn directive(accept: (element: HTMLElement) => boolean): (element: HTMLElement) => void instantiates
+export pure fn focusListeners(el: Element, change: handler (active: boolean) => void, capture: boolean): () => void instantiates
+export pure fn focusState(): { active: boolean; revision: number; attach: (tracked: unknown, current: unknown) => VoidFunction | undefined } instantiates
+export pure fn press(el: HTMLElement, keep: import("./focus-platform.js").Keep): () => void instantiates
+export pure fn pressRef(keep: import("./focus-platform.js").Keep): (element: HTMLElement) => void instantiates
+export pure fn group<T>(target: import("./focus-platform.js").Target, defaults: (() => T) | undefined, build: (root: HTMLElement, options?: T) => TreeWalker): import("./focus-platform.js").Group<T> instantiates
+export fn groupKeys<T>(root: HTMLElement, commands: import("./focus-platform.js").Group<T>, key: (event: KeyboardEvent, inside: boolean) => string | undefined): VoidFunction
+export fn restore(root: import("./focus-platform.js").Target, resolve: import("./focus-platform.js").Target, final: import("./focus-platform.js").EventHandler, enabled: () => boolean, name: string): VoidFunction
+export fn trap(root: HTMLElement, watch: boolean, targets: (nodes: HTMLElement[]) => HTMLElement[], first: import("./focus-platform.js").Target, initial: import("./focus-platform.js").EventHandler, final: import("./focus-platform.js").Target, restoreEnabled: () => boolean, onFinal: import("./focus-platform.js").EventHandler): VoidFunction

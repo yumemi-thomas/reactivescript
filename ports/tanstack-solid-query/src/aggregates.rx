@@ -1,0 +1,25 @@
+// useIsFetching, useIsMutating and useMutationState (upstream files of the
+// same names, TanStack/query@8bd6698, MIT).
+import type { QueryFilters, MutationFilters, MutationState } from "@tanstack/query-core"
+import type { Mutation, MutationStateOptions, MutationTypeFromResult } from "./types.js"
+import { fetchingCount, mutatingCount, mutationStates } from "./aggregate.js"
+import { clientOf } from "./context.js"
+
+export fn useIsFetching(ref filters?: Omit<QueryFilters, "fetchStatus">, ref queryClient?: import("./client.js").QueryClient): number {
+  client = clientOf(queryClient)
+  count = fetchingCount(client, filters)
+  count
+}
+
+export fn useIsMutating(ref filters?: Omit<MutationFilters, "status">, ref queryClient?: import("./client.js").QueryClient): number {
+  client = clientOf(queryClient)
+  count = mutatingCount(client, filters)
+  count
+}
+
+export fn useMutationState<TResult = MutationState, TMutation extends Mutation<any, any, any, any> = MutationTypeFromResult<TResult>>(ref options?: MutationStateOptions<TResult, TMutation>, ref queryClient?: import("./client.js").QueryClient): Array<TResult> {
+  client = clientOf(queryClient)
+  // Passed on as given: the host defaults an omitted accessor (see README, optional ref reads).
+  states = mutationStates(client, options)
+  states
+}

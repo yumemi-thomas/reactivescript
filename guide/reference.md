@@ -1,8 +1,7 @@
 # .rx reference: the rules on one page
 
-`language.md` and `async.md` are how to write .rx. This page is the rules behind them, one line each, with the id of
-the full rule in `spec/` (250 KB). Read this page instead of the spec; open a spec rule only when a checker message
-cites it and the line here isn't enough (`grep -n "^- \*\*AC-4 " docs/spec/*.md`).
+[Write an app](app.md) comes first. [The language](language.md) explains each form.
+The rule numbers below refer to `spec/`.
 
 ## Grammar
 
@@ -14,29 +13,51 @@ Import    ::= "import" "pure"? "{" Name ("as" Name)?,* "}" "from" String ("fails
 Names     ::= "{" Name ("as" Name)? ("," Name ("as" Name)?)* ","? "}"
 Decl      ::= "export"? Decl' | "export" "default" "component" …
 Decl'     ::= "source" Name Type? ("key" Name)? (":=" | "=") Expr      -- `:=` seed; `=` a question (ST-5)
-            | Name Type? ("key" Name)? "=" Expr                       -- an equation
+            | Name Type? ("key" Name)? "=" Expr                       -- an equation; `const x = e` is the same
             | "type" Name "=" …  |  "interface" Name { … }
             | "effect" "(" Expr,* ")" Block
-            | "fn" Name TypeParameters? "(" Params ")" Type? ("=>" Expr | "{" Decl* "return"? Expr "}")
+            | "fn" Name TypeParameters? "(" Params ")" Type? ("=>" Expr | "{" (Decl | Step)* "return"? Expr "}")
             | "action" Name "(" Params ")" Block
             | "component" Name "(" Name Type? ")" "{" Decl* Markup* "}"
             | "error" Name ("(" Params ")")? ("=>" Expr)?
             | "context" Name (":" Type)? ("=" Expr)?  |  "provide" Name "=" Expr
+Step      ::= ("let" | "const") Name "=" Expr | "if" "(" Expr ")" "{" Step* "}" ("else" …)? | "return" Expr   -- a computation's
 Control   ::= "if" Expr "{" … "}" ("else" ("{" … "}" | "if" …))?    -- `else if` chains, in markup too
             | "for" Name "in" Expr "{" … "}"
             | "loading" ("on" "(" Expr ")")? "fallback" "{" … "}" "{" … "}"
             | "errored" "fallback" ("(" Name (":" Classes)? ")")? "{" … "}" "{" … "}"
 Stmt      ::= Target ":=" Expr | "guess" Target ":=" Expr | "refresh" Name | "affects" Name
             | ("let" | "const") Name "=" Expr | "await" Expr | ("let" | "const") Name "=" "await" Expr
+            | Name "=" Expr                                           -- a `let` of the same body
+            | "for" "(" "const" Name "of" Expr ")" Block
             | "if" "(" Expr ")" … ("else" …)? | "try" … "catch" … "finally" … | "throw" Expr | "return" Expr? | Expr
 Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on reactive values
-            | "await" Expr | "pending?" Expr | "latest" Expr | "peek" "(" Expr ")" | "use" Name
+            | "await" Expr | "await" "Promise.all" "(" … ")" | "pending?" Expr | "latest" Expr | "peek" "(" Expr ")" | "use" Name
             | "await" Expr "catch" ("(" Name (":" Classes)? ")")? "=>" Expr   -- only after an await (CATCH_NOT_ON_AWAIT)
             | "throw" Expr
 ```
 
+## Built-in values
+
+- `String(x)` and `Number(x)` take a primitive. `Boolean(x)` tests any value. `str(record)` shows JSON.
+- `Number.isInteger`, `Number.isSafeInteger`, `Number.isFinite` and `Number.isNaN` test without converting.
+- `Math.abs`, `ceil`, `floor`, `round`, `sign`, `trunc`, `min` and `max` take numbers. `Math.min(...xs)`
+  and `Math.max(...xs)` accept spreads. Constants include `Math.PI`, `Math.E`, `Infinity` and `NaN`.
+- Regular expressions are JavaScript's. One with the flag `g` or `y` is written where it is used (`REGEX_STATE`).
+- `x == null` covers `null` and `undefined`, not `0` or `""` (E-6a). `===` tells the two apart.
+- A local binding of the same name wins. Import other host operations from JavaScript.
+
+## Helpers
+
+- `fn double(n: number) => n * 2` computes a value. A [block](language.md#calculations) names its steps with `const`,
+  chooses with `if (…) { return … }` and answers with `return`. Return several results with `{ fee, total: n - fee }`.
+- Bind a factory once, as in `cart = createCart()`. State, effects, `ref` parameters, nested setup and
+  publishing a local equation by name require an instance. See [reusable state](language.md#reusable-state).
+
 ## Callback effects
 
+- An action or an io function is a value: choose it, keep it, hand it on. It is refused where it is called in an
+  equation, a view or a prop's value, through any `fn` that calls it (R-io-2, R-io-3).
 - A helper that calls a parameter inherits the callback's effect at each call. A returned function carries
   its own requirements until called. A promise-returning callback needs an await on its forwarded result
   and cannot serve as a synchronous collection callback (R-io-5, MO-3a).
@@ -52,7 +73,17 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
   `open := false; page := 2`, the menu closes when page 2 lands. To land a write on its own, `onFlush` (EF-8).
 - An `effect (a, b) { … }` runs after an instant in which `a` or `b` changed, once, with `$0`, `$1` the values; its
   writes are a new instant; `return () => …` is its cleanup (EF-2, EF-3, EF-5). It may not write what it reads (C-3),
-  nor write a source declared beside it from reactive values: that is an equation (C-3a, `EFFECT_RELAY_TEAR`).
+  in its body, its cleanup or an `onSettled`/`onFlush` it registers, nor write a source declared beside it from
+  reactive values: that is an equation (C-3a, `EFFECT_RELAY_TEAR`). A loop that escapes the check is slowed at run
+  time once effects and flush callbacks have run 1,000 times without the browser getting a turn for over a second
+  (each later run waits for a task, so the page stays responsive and a finite burst finishes), and stopped
+  (`REACTIVE_FEEDBACK`) when it keeps restarting itself through those turns for another second.
+- A call declared `cleanup () => void` that an effect's apply makes, directly or in a callback that runs during the
+  call it is given to (`forEach`, `map`, a helper), is released before the effect's next run and when the component
+  goes. In setup it belongs to the instance. In an action, an async handler, `onFlush`, `onSettled`, or a listener the
+  apply hands on to be called later (even one another effect makes run at once, as `focus()` runs a focus listener),
+  keep the release yourself (EF-5a, `DISPOSER_DROPPED`). `stop :=
+  start()` is refused (`RELEASE_AS_UPDATER`): `let r = start(); stop := () => r`.
 
 ## Actions
 
@@ -63,7 +94,8 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
 - A call passes one argument per parameter (AC-1f, `ARGUMENT_COUNT`).
 - A handler launches an action and goes on without waiting for it. An action that awaits another action waits for
   it; that await can't fail, since every action catches its own failures (AC-1, R-f-6).
-- `await` is a statement: `await f(x)` or `let r = await f(x)`, optionally `… catch (e) => alt` (AC-1).
+- `await` is a statement: `await f(x)` or `let r = await f(x)`, optionally `… catch (e) => alt` (AC-1). Several at once:
+  `let [a, b] = await Promise.all([f(x), g(y)])` (R-io-5b).
 - A failure inside the body must be caught there: `try { … } catch (e) { … }` (R-f-6, AC-7). The catch runs inside the
   same change: its writes land with the body's end. A rejected body commits its plain writes and reverts its guesses
   (AC-1, DV-2).
@@ -71,9 +103,24 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
   answer differs (AC-3, H-11); on a `:=` source the truth is its plain writes, which land with that change. Guesses on one source hold together.
 - `refresh x`: asks `x` again, quietly (no `pending?`; the old value stays up until the new one lands). Inside an
   action, the answer lands with the action's commit (AC-4).
-- `affects x`: `pending? x` is true until this change commits (AC-5).
+- `affects x` makes `pending? x` true until this change commits (AC-5). Probe the source the action updates.
+- A plain write before the `await` of a declared action, or beside an inline `action` or a prop that awaits, shows only
+  when the work ends: advice, `WRITE_BEFORE_AWAIT` (AC-1c). `onFlush` shows it now and keeps it, `guess` shows it now and takes it back.
+- A parameter or `let` read after an `await`, or by a later closure, is still the value taken: plain data is copied,
+  an object with functions or getters, a class instance, a `Map` or a `Date` stays live (SC-2d). Compare it by id, never
+  as an object (`KEPT_IDENTITY`).
+- A component's run may not read its props' data after its own `await`: take it before (`let id = props.note.id`), or
+  say `peek(props.…)` (SC-2e, `PROP_AFTER_AWAIT`). Calling a callback prop afterwards is fine. Event controls such as
+  `preventDefault()` come before the first `await` (SC-4a, `EXPIRED_EVENT_FIELD`).
+- Work keeps going when its view closes: an action or async handler runs to its end, `catch` and `finally` included,
+  even an `await` inside `finally`. Only what it set up for the view is gone.
+- Actions started after the same commit are one change, in whatever component: one handler that starts two, two apply
+  blocks, two mounts. None of their plain writes shows until the last one ends. A later click is not held by them
+  (AC-1, DV-35). Start each in an `onFlush` to give it an instant of its own. Two that one run starts get advice,
+  `STARTED_TOGETHER` (AC-1n).
 - `onFlush(() => { … })`: runs right after this run's instant, even while the action holds it. Use it for a write
-  that must land now, such as clearing an input or an error (EF-8). `onSettled(() => { … })` runs when the change
+  that must land now, such as clearing an input or an error (EF-8). Each callback gets its own instant,
+  in registration order. `onSettled(() => { … })` runs when the change
   commits (EF-7).
 - Reading in a handler gives the committed value (what the screen shows). A handler that reads an equation that may
   have no value yet (first load) or may have failed must handle that: a `try`, a first value on the equation
@@ -87,8 +134,9 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
 - A `loading` region shows its fallback instead of holding while it is **armed**: before it first showed content,
   and again each time its `on(x)` value changes. Otherwise a change below it holds (H-5). Put a read that waits on
   `x` inside the `loading on(x)` region; a read of it outside holds the change (CN-3e).
-- `pending? x` is true while a new answer for `x` is out; `latest x` is the value `x` is moving to (R-9). Use them to
-  show work in progress without a fallback.
+- `pending? x` includes time waiting for the change to commit. `latest x` reads ahead (R-9).
+  Use `pending? latest x` with `latest x` to show [answers as they arrive](async.md#showing-answers-as-they-arrive)
+  while a plain read waits for a group of answers. An explicit `affects x` lasts until commit.
 - Only the probe reads ahead. Beside it, a plain read of the same `x` shows what is on screen, and a plain read of
   another held value waits for its change, probe or not (R-11). `loading on(latest x)` shows its fallback at once;
   `loading on(x)` shows it with `x`'s change (H-6).
@@ -112,5 +160,8 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
 
 - `rows key id = …` or `source xs key id = …` keeps rows' identity by `id` (ST-4); `for r in rows` gives each row
   its own region. Write one row with `xs[i].field := v` or a functional write (W-6).
+- `<Page key={id} />`: the component starts over when `id` changes (RG-2e). `key` is not given to it
+  (`KEY_IS_IDENTITY` if it has a prop of that name), and it is a string or a number, not a record (`KEY_NOT_SCALAR`). On
+  an element it is an ordinary attribute.
 - `source xs = f(server)` is a client-owned layer over server data: written locally, reset when the server answer
   changes (ST-5). A write on server data guesses on the answers the screen reads (`async.md`, "Guesses go on the answer").

@@ -1,0 +1,23 @@
+// @tracker/domain: the rules over the tracker's data. The API client and its types are the `./api` subpath.
+import type { Role, Status, Issue } from "./api.js"
+
+export statuses: Status[] = ["open", "doing", "done"]
+
+// who may change a project's issues
+export fn canWrite(role: Role | undefined): boolean => role == "admin" || role == "member"
+export fn roleIn(roles: Record<string, Role> | undefined, project: string): Role | undefined => roles == undefined ? undefined : roles[project]
+
+// a click on an issue's status moves it along
+export fn nextStatus(status: Status): Status => status == "open" ? "doing" : status == "doing" ? "done" : "open"
+export fn statusLabel(status: Status): string => status == "open" ? "Open" : status == "doing" ? "In progress" : "Done"
+
+// the list after moving `id` before `before` (null: last), as the server orders it
+export fn moved(items: Issue[], id: number, before: number | null): Issue[] =>
+  placed(items.filter(i => i.id != id), items.find(i => i.id == id), before)
+fn placed(rest: Issue[], item: Issue | undefined, before: number | null): Issue[] =>
+  item == undefined ? rest : at(rest, before) < 0 ? [...rest, item] : [...rest.slice(0, at(rest, before)), item, ...rest.slice(at(rest, before))]
+fn at(rest: Issue[], before: number | null): number => before == null ? -1 : rest.findIndex(i => i.id == before)
+
+// the issue with its fields changed, as the server will answer
+export fn changed(issue: Issue, title: string | undefined, status: Status | undefined): Issue =>
+  ({ ...issue, title: title ?? issue.title, status: status ?? issue.status })

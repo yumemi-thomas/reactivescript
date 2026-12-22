@@ -1,0 +1,7 @@
+//@ for valibot 1.x
+// What the features' forms call: schema builders and actions make plain descriptions from their arguments.
+export pure fn object(entries: any, message?: string): any
+export pure fn string(message?: string): any
+export pure fn pipe(...items: any[]): any
+export pure fn nonEmpty(message?: string): any
+export pure fn maxLength(requirement: number, message?: string): any

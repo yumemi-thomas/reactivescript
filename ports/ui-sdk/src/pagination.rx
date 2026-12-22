@@ -1,0 +1,90 @@
+// Adapted from packages/solid/src/pagination.tsx.
+import type { Native } from "./part.rx"
+import { pagination, makePaginationController, rangeOf } from "./core.js"
+import { Owner, Slot, childrenView, fallbackProps } from "./host.js"
+import { pageList } from "./list-host.js"
+import type {
+  PaginationProps, PaginationListProps, PaginationItemProps, PaginationLinkProps,
+  PaginationStepProps, PaginationEllipsisProps, PaginationRangeOptions
+} from "./parts.js"
+import { usePrimitive, usePart, Navigation, UnorderedList, ListElement, ButtonElement, Link, Inline } from "./part.rx"
+
+context root: Owner
+context links: boolean
+
+export fn createPaginationController() {
+  controller = makePaginationController()
+  controller
+}
+
+export fn paginationRange(options: PaginationRangeOptions) {
+  rangeOf(options)
+}
+
+export component Pagination(props: Native<PaginationProps>) {
+  {
+    page, defaultPage, onPageChange, pageCount, total, pageSize, siblings, boundaries,
+    getHref, disabled, controller, debug, ...rest
+  } = props
+  owner = usePrimitive(pagination, {
+    page, defaultPage, onPageChange, pageCount, total, pageSize, siblings, boundaries,
+    getHref, disabled, controller, debug
+  })
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  provide links = !!getHref
+  <Navigation slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component PaginationList(props: Native<PaginationListProps>) {
+  user = pageList(peek props)
+  item = usePart(use root, "list", {}, user)
+  <UnorderedList slot={item} children={childrenView(user.children, item.state)} />
+}
+
+export component PaginationItem(props: Native<PaginationItemProps>) {
+  item = usePart(use root, "item", {}, props)
+  <ListElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+component PageElement(props: { item: Slot }) {
+  item = props.item
+  {if use links {
+    <Link slot={item} children={childrenView(item.user.children, item.state)} />
+  } else {
+    <ButtonElement slot={item} children={childrenView(item.user.children, item.state)} />
+  }}
+}
+
+export component PaginationLink(props: Native<PaginationLinkProps>) {
+  { page, ...rest } = props
+  user = fallbackProps(rest, page)
+  item = usePart(use root, "link", { page, id: "" + page }, user)
+  <PageElement item={item} />
+}
+
+export component PaginationPrevious(props: Native<PaginationStepProps>) {
+  item = usePart(use root, "previous", {}, props)
+  <PageElement item={item} />
+}
+
+export component PaginationNext(props: Native<PaginationStepProps>) {
+  item = usePart(use root, "next", {}, props)
+  <PageElement item={item} />
+}
+
+export component PaginationFirst(props: Native<PaginationStepProps>) {
+  item = usePart(use root, "first", {}, props)
+  <PageElement item={item} />
+}
+
+export component PaginationLast(props: Native<PaginationStepProps>) {
+  item = usePart(use root, "last", {}, props)
+  <PageElement item={item} />
+}
+
+export component PaginationEllipsis(props: Native<PaginationEllipsisProps>) {
+  user = fallbackProps(props, "…")
+  item = usePart(use root, "ellipsis", {}, user)
+  <Inline slot={item} children={childrenView(user.children, item.state)} />
+}

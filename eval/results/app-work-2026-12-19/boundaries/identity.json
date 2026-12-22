@@ -1,0 +1,55 @@
+{
+  "compiler": "92bb672572066582fe05157eb24773bf9e18c268b63fe6818ab907eb9189b15e",
+  "cases": [
+    {
+      "name": "direct",
+      "rust": [],
+      "reference": [],
+      "text": "12",
+      "requests": 1
+    },
+    {
+      "name": "renamed twice",
+      "rust": [],
+      "reference": [],
+      "text": "12",
+      "requests": 1
+    },
+    {
+      "name": "same spelling in another package",
+      "rust": [
+        "UNHANDLED_FAILURE"
+      ],
+      "reference": [
+        "UNHANDLED_FAILURE"
+      ],
+      "text": "escaped",
+      "requests": 1
+    },
+    {
+      "name": "symlink",
+      "rust": [],
+      "reference": [],
+      "text": "12",
+      "requests": 1
+    },
+    {
+      "name": "nested copy with shared declaration",
+      "rust": [
+        "UNHANDLED_FAILURE"
+      ],
+      "reference": [
+        "UNHANDLED_FAILURE"
+      ],
+      "text": "escaped",
+      "requests": 1
+    },
+    {
+      "name": "deduplicated",
+      "rust": [],
+      "reference": [],
+      "text": "12",
+      "requests": 1
+    }
+  ]
+}

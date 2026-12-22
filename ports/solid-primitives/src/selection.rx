@@ -1,0 +1,20 @@
+import { instantiate, evaluate } from "./instantiate.js"
+import { INTERNAL_OPTIONS } from "./utils"
+import { connect } from "./selection-platform.js"
+
+export type HTMLSelection = import("./contracts/selection/index.js").HTMLSelection
+
+fn position(index: number, texts: any[], offset: number): number => index === -1 ? 0 / 0 : texts.slice(0, index).reduce((n: number, node: any) => n + node.data.length, 0) + offset
+fn getParent(node: any): any => node === null || node.contentEditable === "true" ? node : getParent(node.parentNode || null)
+fn getRangeArgs(offset: number, texts: any[]): any => texts.reduce((pair: any, text: any) => pair[0] ? pair : pair[1] <= text.data.length ? [text, pair[1]] : [null, pair[1] - text.data.length], [null, offset])
+fn getRangePos(container: any, offset: number, texts: any[]): any => position(texts.findIndex((text: any) => text === container || text.parentElement === container), texts, offset)
+bindings = connect(peek({ INTERNAL_OPTIONS, getParent, getRangeArgs, getRangePos }))
+
+type GetTextNodesFn = typeof import("./contracts/selection/index.js").getTextNodes
+export fn getTextNodes(...args: Parameters<GetTextNodesFn>) => evaluate<GetTextNodesFn>(bindings.getTextNodes, args)
+
+type CreateSelectionFn = typeof import("./contracts/selection/index.js").createSelection
+export fn createSelection(...args: Parameters<CreateSelectionFn>) {
+  result = instantiate<CreateSelectionFn>(peek(bindings.createSelection), args)
+  result
+}

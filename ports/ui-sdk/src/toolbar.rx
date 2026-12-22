@@ -1,0 +1,68 @@
+// Adapted from packages/solid/src/toolbar.tsx and toolbar-context.ts.
+import type { Native, Renderable } from "./part.rx"
+import { childrenView } from "./host.js"
+import { toolbar, makeToolbarController } from "./core.js"
+import { Owner, toolbarScope, uniqueId } from "./host.js"
+import type { ToolbarProps, ToolbarGroupProps, ToolbarButtonProps, ToolbarLinkProps, ToolbarInputProps, ToolbarSeparatorProps } from "./parts.js"
+import { usePrimitive, usePart, ButtonElement, Block, Link, TextInput } from "./part.rx"
+
+context bar: Owner
+context optionalBar: Owner | null = null
+context groupDisabled: boolean = false
+
+export fn createToolbarController() {
+  controller = makeToolbarController()
+  controller
+}
+
+// Toggles can also stand alone. A group's disabled state changes their roving scope.
+export fn useToolbarScope() {
+  parent = use optionalBar
+  disabled = use groupDisabled
+  parent == null ? undefined : toolbarScope(parent, disabled)
+}
+
+export component Toolbar(props: Native<ToolbarProps>) {
+  { orientation, loop, disabled, controller, debug, ...rest } = props
+  owner = usePrimitive(toolbar, { orientation, loop, disabled, controller, debug })
+  root = usePart(owner, "root", {}, rest)
+  provide bar = owner
+  provide optionalBar = owner
+  <Block slot={root} children={childrenView(props.children, root.state)} />
+}
+
+export component ToolbarGroup(props: Native<ToolbarGroupProps>) {
+  { disabled, ...rest } = props
+  id = uniqueId()
+  item = usePart(use bar, "group", { id, disabled }, rest)
+  provide groupDisabled = item.state.disabled
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ToolbarButton(props: Native<ToolbarButtonProps>) {
+  { disabled, focusableWhenDisabled, ...rest } = props
+  generated = uniqueId()
+  args = { id: props.id ?? generated, disabled, focusableWhenDisabled, groupDisabled: use groupDisabled }
+  item = usePart(use bar, "button", args, rest)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ToolbarInput(props: Renderable<ToolbarInputProps>) {
+  { disabled, focusableWhenDisabled, ...rest } = props
+  generated = uniqueId()
+  args = { id: props.id ?? generated, disabled, focusableWhenDisabled, groupDisabled: use groupDisabled }
+  item = usePart(use bar, "input", args, rest)
+  <TextInput slot={item} />
+}
+
+export component ToolbarLink(props: Native<ToolbarLinkProps>) {
+  generated = uniqueId()
+  item = usePart(use bar, "link", { id: props.id ?? generated, groupDisabled: use groupDisabled }, props)
+  <Link slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ToolbarSeparator(props: Native<ToolbarSeparatorProps>) {
+  item = usePart(use bar, "separator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+

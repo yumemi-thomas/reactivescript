@@ -1,0 +1,2 @@
+export { Link as Root, Link } from "../elements"
+export type { LinkProps as LinkRootProps, LinkProps } from "../elements"

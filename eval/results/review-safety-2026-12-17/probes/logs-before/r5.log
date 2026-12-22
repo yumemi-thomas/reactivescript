@@ -1,0 +1,7 @@
+[deve] H1 action from effect: ["ab|","ab|","ab|",["ask ab"],"abcd|"]  
+[deve] H2 plain closure in effect: ["ab|","abc|","abcd|",["ask ab","ask abc","ask abcd"],"abcd|"]  
+[deve] H3 action from onInput: ["a|","a|","a|",["ask ab","ask abc","ask abcd"],"abcd|"]  advice WRITE_BEFORE_AWAIT
+[deve] H4 action from onFlush in onInput: ["ab|","abc|","abcd|",["ask ab","ask abc","ask abcd"],"abcd|"]  
+[deve] H5 action from effect via onFlush: ["ab|","abc|","abcd|",["ask ab","ask abc","ask abcd"],"abcd|"]  
+[deve] H6 action from effect via later: ["ab|","abc|","abcd|",["ask ab","ask abc","ask abcd"],"abcd|"]  
+[deve] H7 unrelated source while effect action in flight: "ab|0"  

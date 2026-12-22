@@ -1,0 +1,26 @@
+DIFF typed record source | want KEY_NOT_SCALAR | ref -
+DIFF untyped record source | want KEY_NOT_SCALAR | ref -
+DIFF a row by index | want KEY_NOT_SCALAR | ref -
+DIFF a row found | want KEY_NOT_SCALAR | ref -
+DIFF an answer | want KEY_NOT_SCALAR | ref -
+DIFF a nullable selection | want KEY_NOT_SCALAR | ref -
+DIFF a list literal | want KEY_NOT_SCALAR | ref -
+DIFF a record literal | want KEY_NOT_SCALAR | ref -
+DIFF a list source | want KEY_NOT_SCALAR | ref -
+DIFF a nested record | want KEY_NOT_SCALAR | ref -
+DIFF a prop that is a record | want KEY_NOT_SCALAR | ref -
+DIFF a prop that is a nullable record | want KEY_NOT_SCALAR | ref -
+DIFF a row of a list | want KEY_NOT_SCALAR | ref -
+ok   number source | want nothing | ref -
+ok   nullable id | want nothing | ref -
+ok   id of a record | want nothing | ref -
+ok   id of a chosen row | want nothing | ref -
+ok   guarded id | want nothing | ref -
+ok   template | want nothing | ref -
+ok   joined list | want nothing | ref -
+ok   length | want nothing | ref -
+ok   condition | want nothing | ref -
+ok   a prop id | want nothing | ref -
+ok   a nullable string prop | want nothing | ref -
+ok   unknown type: said at run time | want nothing | ref -
+ok   latest | want nothing | ref -

@@ -1,0 +1,6 @@
+export const ReactiveCollection: unknown
+export const ReactiveWeakCollection: unknown
+export pure fn list<T>(set: ReadonlySet<T>): T[]
+export pure fn normal<T>(items: T[]): ReadonlySet<T>
+export pure fn weakCollection<T extends object>(items?: T[]): { add: (item: T) => void; delete: (item: T) => void; has: (item: T) => boolean } instantiates
+export pure fn signalCollection<T>(items?: T[]): { add: (item: T) => void; delete: (item: T) => void; clear: () => void; has: (item: T) => boolean } instantiates

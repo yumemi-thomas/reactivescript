@@ -1,0 +1,9 @@
+{"at":"2026-12-20T14:01:48.724Z","ms":26,"cmd":"check","ok":false,"out":"$DESKS/a/src/main.rx:51: error INSTANTIATION_NOT_BOUND [E-9] place(…) declares state: bind it, `x = place(…)` (RG-6)"}
+{"at":"2026-12-20T14:02:48.485Z","ms":51412,"cmd":"test","ok":true,"build":true,"passed":26,"total":26}
+{"at":"2026-12-20T14:03:31.632Z","ms":19,"cmd":"test","ok":false,"build":false,"passed":0,"total":33}
+{"at":"2026-12-20T14:04:47.882Z","ms":66903,"cmd":"test","ok":true,"build":true,"passed":33,"total":33}
+{"at":"2026-12-20T14:06:34.658Z","ms":63832,"cmd":"test","ok":false,"build":true,"passed":31,"total":32}
+{"at":"2026-12-20T14:08:09.157Z","ms":72839,"cmd":"test","ok":false,"build":true,"passed":33,"total":34}
+{"at":"2026-12-20T14:09:32.615Z","ms":74797,"cmd":"test","ok":false,"build":true,"passed":33,"total":34}
+{"at":"2026-12-20T14:10:56.785Z","ms":72552,"cmd":"test","ok":false,"build":true,"passed":33,"total":34}
+{"at":"2026-12-20T14:12:17.246Z","ms":73114,"cmd":"test","ok":true,"build":true,"passed":34,"total":34}

@@ -1,0 +1,5 @@
+export type Post = { id: string; title: string }
+// a read of the backend: `posts` (`posts:q` filters by title), `post:id` (null for none)
+export pure fn request(key: string): Promise<any>
+// the request's URL on the server, the page's in the browser
+export fn pageHistory(): import("@rx-ports/tanstack-solid-router").RouterHistory instantiates

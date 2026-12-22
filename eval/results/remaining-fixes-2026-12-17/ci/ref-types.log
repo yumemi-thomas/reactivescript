@@ -1,0 +1,696 @@
+
+> types
+> node --experimental-strip-types types/run.ts
+
+PASS S-action-1
+  ✓ Program: types check
+  ✓ Variant: a panic ends the body — the held writes still commit: types check
+  ✓ Variant: throw caught in a plain handler: types check
+PASS S-action-10
+  ✓ Program: types check
+PASS S-action-11
+  ✓ Program: types check
+PASS S-action-12
+  ✓ Program: types check
+PASS S-action-2
+  ✓ Program: types check
+PASS S-action-3
+  ✓ Program: types check
+PASS S-action-4
+  ✓ Program: types check
+PASS S-action-5
+  ✓ Program: types check
+PASS S-action-6
+  ✓ Program: types check
+PASS S-action-7
+  ✓ Program: types check
+PASS S-action-8
+  ✓ Program: types check
+PASS S-action-9
+  ✓ Program: types check
+PASS S-affects-keyed
+  ✓ Program: types check
+PASS S-ai-feed
+  ✓ Program: types check
+PASS S-ai-grid
+  ✓ Program: types check
+PASS S-ai-wizard
+  ✓ Program: types check
+PASS S-ai2-search
+  ✓ Program: types check
+PASS S-ai2-settings
+  ✓ Program: types check
+PASS S-ai2-tracker
+  ✓ Program: types check
+PASS S-app-cart
+  ✓ Program: types check
+PASS S-app-factories
+  ✓ Program: types check
+PASS S-app-notes
+  ✓ Program: types check
+PASS S-app-shop
+  ✓ Program: types check
+PASS S-app-signup
+  ✓ Program: types check
+PASS S-app-todo
+  ✓ Program: types check
+PASS S-app-todos
+  ✓ Program: types check
+PASS S-app-users
+  ✓ Program: types check
+PASS S-await-1
+  ✓ Program: types check
+  ✓ Variant: a typed catch passes other classes to the `try` around it: types check
+PASS S-callback-1
+  ✓ Program: types check
+  ✓ types TS2322: TS2322 main.rx:2: Type 'string' is not assignable to type 'number'.
+PASS S-callback-2
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:2: Argument of type 'string' is not assignable to parameter of type 'number'.
+PASS S-callback-3
+  ✓ Program: types check
+PASS S-callback-4
+  ✓ Program: types check
+PASS S-callback-5
+  ✓ Program: types check
+PASS S-callback-6
+  ✓ Program: types check
+PASS S-catch-snapshot
+  ✓ Program: types check
+PASS S-check-1
+  ✓ Program: types check
+PASS S-check-2
+  ✓ Program: types check
+PASS S-check-3
+  ✓ Program: types check
+PASS S-context-1
+  ✓ Program: types check
+PASS S-context-2
+  ✓ Program: types check
+PASS S-context-3
+  ✓ Program: types check
+PASS S-core-1
+  ✓ Program: types check
+  ✓ Variant: no effect (`double` undemanded while `show` is false): types check
+PASS S-destructuring
+  ✓ Program: types check
+PASS S-effect-changes-1
+  ✓ Program: types check
+PASS S-effect-changes-2
+  ✓ Program: types check
+PASS S-effect-cleanup-1
+  ✓ Program: types check
+PASS S-effect-cleanup-2
+  ✓ Program: types check
+PASS S-effect-receiver
+  ✓ Program: types check
+PASS S-effect-store-1
+  ✓ Program: types check
+PASS S-effect-store-2
+  ✓ Program: types check
+PASS S-factory-1
+  ✓ Program: types check
+PASS S-factory-2
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:4: Argument of type 'string' is not assignable to parameter of type 'number'.
+PASS S-factory-3
+  ✓ Program: types check
+PASS S-factory-4
+  ✓ Program: types check
+PASS S-fail-1
+  ✓ Program: types check
+  ✓ Variant: a boundary that lists `Error` takes everything: types check
+PASS S-fail-2
+  ✓ Program: types check
+PASS S-fail-3
+  ✓ Program: types check
+PASS S-fail-4
+  ✓ Program: types check
+PASS S-fail-5
+  ✓ Program: types check
+  ✓ Variant: remount on its key only while the fallback shows: types check
+  ✓ Variant: a row per identity also resets healthy content: types check
+PASS S-fail-6
+  ✓ Program: types check
+PASS S-flush-1
+  ✓ Program: types check
+PASS S-flush-2
+  ✓ Program: types check
+PASS S-guard-snapshot
+  ✓ Program: types check
+PASS S-guess-equation-store
+  ✓ Program: types check
+PASS S-guess-equation
+  ✓ Program: types check
+PASS S-guess-reask-refresh
+  ✓ Program: types check
+  ✓ Variant: read by an effect alone: types check
+PASS S-guess-writable-1
+  ✓ Program: types check
+PASS S-guess-writable-2
+  ✓ Program: types check
+PASS S-guess-writable-3
+  ✓ Program: types check
+PASS S-hold-1
+  ✓ Program: types check
+PASS S-hold-2
+  ✓ Program: types check
+  ✓ Variant: the audit panel takes its own skeleton with `on`: types check
+  ✓ Variant: audit lands first — its skeleton is never seen: types check
+PASS S-hold-3
+  ✓ Program: types check
+  ✓ Variant: superseded flight: types check
+PASS S-hold-4
+  ✓ Program: types check
+PASS S-hold-5
+  ✓ Program: types check
+PASS S-hold-6
+  ✓ Program: types check
+PASS S-infer-1
+  ✓ Program: types check
+PASS S-infer-10
+  ✓ Program: types check
+PASS S-infer-11
+  ✓ Program: types check
+PASS S-infer-12
+  ✓ Program: types check
+PASS S-infer-13
+  ✓ Program: types check
+  ✓ Variant a callback whose result the component awaits: types check
+  ✓ Variant view read: types check
+  ✓ Variant fn call: types check
+  ✓ Variant fn call in the view: types check
+  ✓ Variant fn call in a provision: types check
+  ✓ Variant fn call in the view, stale rejection: types check
+  ✓ Variant fn call in the view, failure under errored: types check
+  ✓ Variant fn call in the view, nested beside a direct read: types check
+  ✓ Variant fn call in the view, nested in another: types check
+  ✓ Variant fn call in an attribute: types check
+  ✓ Variant fn call in an if head, guarded: types check
+  ✓ Variant equation, call not its result: types check
+  ✓ Variant sync fn call in the view: types check
+  ✓ Variant view read, stale rejection: types check
+  ✓ Variant view read, current failure: types check
+  ✓ Variant view read, answers out of order: types check
+  ✓ Variant view read, independent work: types check
+  ✓ Variant view read, later update: types check
+  ✓ Variant view read beside a direct read: types check
+  ✓ Variant view read in an attribute: types check
+  ✓ Variant view read in an if head: types check
+  ✓ Variant view read through a prop: types check
+PASS S-infer-14
+  ✓ Program: types check
+  ✓ Variant imported fn call in the view: types check
+PASS S-infer-15
+  ✓ Program: types check
+PASS S-infer-2
+  ✓ Program: types check
+  ✓ Variant: held on purpose: types check
+PASS S-infer-3
+  ✓ Program: types check
+PASS S-infer-4
+  ✓ Program: types check
+PASS S-infer-5
+  ✓ Program: types check
+PASS S-infer-6
+  ✓ Program: types check
+PASS S-infer-7
+  ✓ Program: types check
+PASS S-infer-8
+  ✓ Program: types check
+PASS S-infer-9
+  ✓ Program: types check
+PASS S-keyed-refresh
+  ✓ Program: types check
+PASS S-latest-reask
+  ✓ Program: types check
+PASS S-module-1
+  ✓ Program: types check
+PASS S-module-10
+  ✓ Program: types check
+PASS S-module-11
+  ✓ Program: types check
+PASS S-module-12
+  ✓ Program: types check
+PASS S-module-13
+  ✓ Program: types check
+  ✓ types TS2362: TS2362 main.rx:4: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+PASS S-module-14
+  ✓ Program: types check
+PASS S-module-15
+  ✓ Program: types check
+PASS S-module-16
+  ✓ Program: types check
+PASS S-module-17
+  ✓ Program: types check
+PASS S-module-18
+  ✓ Program: types check
+PASS S-module-19
+  ✓ Program: types check
+PASS S-module-2
+  ✓ Program: types check
+PASS S-module-20
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:4: Argument of type 'number' is not assignable to parameter of type 'string | ((p: string) => string)'.
+PASS S-module-21
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:3: Argument of type 'Signal<number>' is not assignable to parameter of type 'Signal<string>'.   Type at position 0 in source is not compatible with type at position 0 in target.     Type 'SourceAccessor<number>' is not assi
+PASS S-module-22
+  ✓ Program: types check
+PASS S-module-23
+  ✓ Program: types check
+PASS S-module-24
+  ✓ Program: types check
+  ✓ types TS2322: TS2322 main.rx:3: Type 'string' is not assignable to type 'boolean | undefined'.
+PASS S-module-25
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:4: Argument of type 'string' is not assignable to parameter of type 'number | ((p: number) => number)'.
+PASS S-module-26
+  ✓ Program: types check
+PASS S-module-27
+  ✓ Program: types check
+PASS S-module-28
+  ✓ Program: types check
+PASS S-module-29
+  ✓ Program: types check
+PASS S-module-3
+  ✓ Program: types check
+PASS S-module-30
+  ✓ Program: types check
+PASS S-module-31
+  ✓ Program: types check
+PASS S-module-32
+  ✓ Program: types check
+PASS S-module-33
+  ✓ Program: types check
+PASS S-module-34
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:4: Argument of type 'number' is not assignable to parameter of type 'string'.
+PASS S-module-35
+  ✓ Program: types check
+PASS S-module-36
+  ✓ Program: types check
+PASS S-module-37
+  ✓ Program: types check
+  ✓ types TS2339: TS2339 main.rx:3: Property 'toUpperCase' does not exist on type 'number'.
+  ✓ types TS2345: TS2345 main.rx:2: Argument of type 'number' is not assignable to parameter of type 'string'.
+PASS S-module-38
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:2: Argument of type 'string' is not assignable to parameter of type 'number'.
+  ✓ types TS2554: TS2554 main.rx:2: Expected 1-2 arguments, but got 0.
+PASS S-module-39
+  ✓ Program: types check
+PASS S-module-4
+  ✓ Program: types check
+PASS S-module-40
+  ✓ Program: types check
+PASS S-module-41
+  ✓ Program: types check
+PASS S-module-42
+  ✓ Program: types check
+  ✓ types TS2322: TS2322 main.rx:3: Type 'number' is not assignable to type 'string'.
+  ✓ types TS2339: TS2339 main.rx:3: Property 'getTime' does not exist on type '"red"'.
+PASS S-module-43
+  ✓ Program: types check
+  ✓ types TS2349: TS2349 main.rx:3: This expression is not callable.   Type 'Number' has no call signatures.
+  ✓ types TS2322: TS2322 main.rx:3: Type 'string' is not assignable to type 'number'.
+  ✓ types MISSING_AWAIT: MISSING_AWAIT main.rx:2: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)
+  ✓ types MISSING_AWAIT: MISSING_AWAIT main.rx:2: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)
+PASS S-module-44
+  ✓ Program: types check
+  ✓ types TS2339: TS2339 main.rx:2: Property 'getTime' does not exist on type 'string'.
+PASS S-module-45
+  ✓ Program: types check
+  ✓ types TS2339: TS2339 main.rx:3: Property 'toUpperCase' does not exist on type 'number'.
+PASS S-module-46
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:2: Argument of type '"loud"' is not assignable to parameter of type '"assertive" | "polite" | undefined'.
+PASS S-module-47
+  ✓ Program: types check
+  ✓ types TS2322: TS2322 main.rx:3: Type 'number' is not assignable to type 'string'.
+PASS S-module-48
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:2: Argument of type 'string' is not assignable to parameter of type 'number'.
+PASS S-module-49
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:2: Argument of type 'number' is not assignable to parameter of type 'string'.
+PASS S-module-5
+  ✓ Program: types check
+  ✓ types TS2322: TS2322 main.rx:3: Type 'number' is not assignable to type 'string'.
+PASS S-module-50
+  ✓ Program: types check
+PASS S-module-51
+  ✓ Program: types check
+PASS S-module-52
+  ✓ Program: types check
+PASS S-module-53
+  ✓ Program: types check
+PASS S-module-54
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:2: Argument of type 'string' is not assignable to parameter of type 'number'.
+PASS S-module-55
+  ✓ Program: types check
+PASS S-module-56
+  ✓ Program: types check
+PASS S-module-57
+  ✓ Program: types check
+PASS S-module-58
+  ✓ Program: types check
+PASS S-module-59
+  ✓ Program: types check
+PASS S-module-6
+  ✓ Program: types check
+PASS S-module-60
+  ✓ Program: types check
+PASS S-module-61
+  ✓ Program: types check
+PASS S-module-62
+  ✓ Program: types check
+  ✓ types TS2394: TS2394 main.rx:1: This overload signature is not compatible with its implementation signature.
+  ✓ types TS2769: TS2769 main.rx:3: No overload matches this call.   Overload 1 of 2, '(o: { n: number; d: number; }): Def', gave the following error.     Type 'string' is not assignable to type 'number'.   Overload 2 of 2, '(o: { n: number; d?: number | u
+  ✓ types TS18048: TS18048 main.rx:4: 'q.def' is possibly 'undefined'.
+PASS S-module-63
+  ✓ Program: types check
+PASS S-module-64
+  ✓ Program: types check
+PASS S-module-65
+  ✓ Program: types check
+PASS S-module-66
+  ✓ Program: types check
+PASS S-module-67
+  ✓ Program: types check
+PASS S-module-68
+  ✓ Program: types check
+PASS S-module-69
+  ✓ Program: types check
+  ✓ types TS2353: TS2353 main.rx:4: Object literal may only specify known properties, and '"path"' does not exist in type '{ to: string; }'.
+PASS S-module-7
+  ✓ Program: types check
+PASS S-module-70
+  ✓ Program: types check
+PASS S-module-71
+  ✓ Program: types check
+PASS S-module-72
+  ✓ Program: types check
+  ✓ types TS2367: TS2367 main.rx:4: This comparison appears to be unintentional because the types '"__root__"' and '"/posts"' have no overlap.
+  ✓ types MISSING_AWAIT: MISSING_AWAIT main.rx:2: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)
+PASS S-module-73
+  ✓ Program: types check
+PASS S-module-74
+  ✓ Program: types check
+PASS S-module-75
+  ✓ Program: types check
+PASS S-module-76
+  ✓ Program: types check
+PASS S-module-77
+  ✓ Program: types check
+PASS S-module-8
+  ✓ Program: types check
+  ✓ types TS2322: TS2322 main.rx:3: Type '(props: { params: { id: string; }; }) => Element' is not assignable to type 'Component<{ params: {}; children?: Element; }>'.   Types of parameters 'props' and 'props' are incompatible.     Type '{ params: {}; chil
+  ✓ types TS2322: TS2322 main.rx:3: Type '(props: { params: { id: string; }; }) => Element' is not assignable to type 'Component<{ params: {}; children?: Element; }>'.   Types of parameters 'props' and 'props' are incompatible.     Type '{ params: {}; chil
+  ✓ types TS2322: TS2322 main.rx:3: Type '(props: { params: { id: string; }; }) => Element' is not assignable to type 'Component<{ params: {} | { id: string; }; children?: Element; }>'.   Types of parameters 'props' and 'props' are incompatible.     Type '
+PASS S-module-9
+  ✓ Program: types check
+PASS S-parse-hints
+  ✓ Program: types check
+PASS S-refresh-catch
+  ✓ Program: types check
+PASS S-region-1
+  ✓ Program: types check
+PASS S-region-10
+  ✓ Program: types check
+PASS S-region-11
+  ✓ Program: types check
+PASS S-region-12
+  ✓ Program: types check
+PASS S-region-13
+  ✓ Program: types check
+PASS S-region-14
+  ✓ Program: types check
+PASS S-region-15
+  ✓ Program: types check
+  ✓ Variant: rows that wait — the list waits for its rows: types check
+PASS S-region-16
+  ✓ Program: types check
+PASS S-region-17
+  ✓ Program: types check
+  ✓ Variant: without the row — state carries over: types check
+  ✓ Variant: a guess held when the identity changes: types check
+PASS S-region-18
+  ✓ Program: types check
+  ✓ Variant: a page that loads its own data: types check
+  ✓ Variant: the key is compared, not read: types check
+PASS S-region-19
+  ✓ Program: types check
+  ✓ Variant: a key of unknown type, refused when it is read: types check
+PASS S-region-2
+  ✓ Program: types check
+PASS S-region-3
+  ✓ Program: types check
+PASS S-region-4
+  ✓ Program: types check
+PASS S-region-5
+  ✓ Program: types check
+PASS S-region-6
+  ✓ Program: types check
+PASS S-region-7
+  ✓ Program: types check
+PASS S-region-8
+  ✓ Program: types check
+PASS S-region-9
+  ✓ Program: types check
+PASS S-remount-refresh
+  ✓ Program: types check
+PASS S-seed-peek-setup-2
+  ✓ Program: types check
+PASS S-seed-peek-setup-3
+  ✓ Program: types check
+  ✓ Variant: the awaited value fails: types check
+  ✓ Variant: the component goes before the value answers: types check
+  ✓ Variant: closures that read nothing pending when called: types check
+PASS S-seed-peek-setup-4
+  ✓ Program: types check
+  ✓ Variant: the live arm runs once its value is there: types check
+  ✓ Variant: a closure that reads nothing pending, through the same shapes: types check
+PASS S-seed-peek-setup
+  ✓ Program: types check
+PASS S-seed-peek
+  ✓ Program: types check
+  ✓ Variant: the same component awaits: types check
+PASS S-server-1
+  ✓ Program: types check
+PASS S-server-2
+  ✓ Program: types check
+PASS S-server-3
+  ✓ Program: types check
+PASS S-server-4
+  ✓ Program: types check
+PASS S-settled-1
+  ✓ Program: types check
+PASS S-settled-2
+  ✓ Program: types check
+PASS S-sf-1
+  ✓ Program: types check
+PASS S-sf-2
+  ✓ Program: types check
+  ✓ types WIRE_VALUE: WIRE_VALUE main.rx:4: its result is not data (a function, or an instance of a class, does not cross)
+PASS S-snapshot-1
+  ✓ Program: types check
+  ✓ Variant: closures, records and an inner action: types check
+PASS S-snapshot-2
+  ✓ Program: types check
+  ✓ Variant: an inline action in the callback: types check
+  ✓ Variant: closures a callback makes: types check
+  ✓ Variant: closures in a functional write, and one called where it stands: types check
+  ✓ Variant: a callback that reads now reads in place: types check
+PASS S-snapshot-3
+  ✓ Program: types check
+  ✓ Variant: before the `await`, edited or not: types check
+  ✓ Variant: a kept record, written to a source: types check
+  ✓ Variant: held whole, compared within: types check
+PASS S-solid-1
+  ✓ Program: types check
+PASS S-solid-10
+  ✓ Program: types check
+PASS S-solid-11
+  ✓ Program: types check
+  ✓ Variant: without `Sum` the two are independent: types check
+PASS S-solid-12
+  ✓ Program: types check
+PASS S-solid-13
+  ✓ Program: types check
+PASS S-solid-14
+  ✓ Program: types check
+  ✓ Variant: a plain read beside the boundary holds the mount (2b): types check
+PASS S-solid-15
+  ✓ Program: types check
+PASS S-solid-16
+  ✓ Program: types check
+PASS S-solid-17
+  ✓ Program: types check
+PASS S-solid-18
+  ✓ Program: types check
+  ✓ Variant: comments land first — no spinner ever: types check
+  ✓ Variant: nothing outside holds: types check
+PASS S-solid-19
+  ✓ Program: types check
+PASS S-solid-2
+  ✓ Program: types check
+PASS S-solid-20
+  ✓ Program: types check
+PASS S-solid-21
+  ✓ Program: types check
+PASS S-solid-22
+  ✓ Program: types check
+  ✓ Variant: content lands first — the fallback is never seen: types check
+PASS S-solid-23
+  ✓ Program: types check
+PASS S-solid-24
+  ✓ Program: types check
+  ✓ Variant: once the boundary has shown content, the lane holds on `details`: types check
+PASS S-solid-25
+  ✓ Program: types check
+PASS S-solid-26
+  ✓ Program: types check
+  ✓ Variant: a guess over `user` is verdict-inert (row 7): types check
+PASS S-solid-27
+  ✓ Program: types check
+  ✓ Variant: an equation probes `n` and reads it plainly: types check
+  ✓ Variant: an equation probes `n` and reads another held value plainly: types check
+PASS S-solid-28
+  ✓ Program: types check
+PASS S-solid-29
+  ✓ Program: types check
+PASS S-solid-3
+  ✓ Program: types check
+PASS S-solid-30
+  ✓ Program: types check
+PASS S-solid-31
+  ✓ Program: types check
+PASS S-solid-32
+  ✓ Program: types check
+PASS S-solid-33
+  ✓ Program: types check
+PASS S-solid-34
+  ✓ Program: types check
+PASS S-solid-35
+  ✓ Program: types check
+  ✓ Variant: a derived flight keeps the hold open: types check
+  ✓ Variant: the guess's own question re-asked holds the change: types check
+PASS S-solid-36
+  ✓ Program: types check
+PASS S-solid-37
+  ✓ Program: types check
+PASS S-solid-38
+  ✓ Program: types check
+PASS S-solid-39
+  ✓ Program: types check
+  ✓ Variant: the other order: types check
+  ✓ Variant: inside a fresh `loading` the throw is caught (row 1′): types check
+PASS S-solid-4
+  ✓ Program: types check
+  ✓ Variant: through a shared derivation the write waits: types check
+PASS S-solid-40
+  ✓ Program: types check
+PASS S-solid-41
+  ✓ Program: types check
+  ✓ Variant: plain async equations — one hold, gated on the slowest: types check
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold: types check
+PASS S-solid-42
+  ✓ Program: types check
+PASS S-solid-44
+  ✓ Program: types check
+PASS S-solid-46
+  ✓ Program: types check
+  ✓ Variant: the content reads `latest id`: types check
+  ✓ Variant: the content is inside a `loading`: types check
+PASS S-solid-48
+  ✓ Program: types check
+PASS S-solid-49
+  ✓ Program: types check
+PASS S-solid-5
+  ✓ Program: types check
+  ✓ Variant: both branches under one `errored` boundary: types check
+PASS S-solid-50
+  ✓ Program: types check
+PASS S-solid-6
+  ✓ Program: types check
+  ✓ Variant: `fast` slower than `slow`: types check
+PASS S-solid-7
+  ✓ Program: types check
+  ✓ Variant: with a boundary: types check
+PASS S-solid-8
+  ✓ Program: types check
+PASS S-solid-9
+  ✓ Program: types check
+PASS S-store-1
+  ✓ Program: types check
+PASS S-store-2
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:3: Argument of type '"yes"' is not assignable to parameter of type 'boolean | ((p: boolean) => boolean)'.
+PASS S-store-3
+  ✓ Program: types check
+PASS S-store-4
+  ✓ Program: types check
+  ✓ Variant: an async question, re-asked quietly: types check
+PASS S-store-5
+  ✓ Program: types check
+PASS S-store-6
+  ✓ Program: types check
+  ✓ Variant: a path guess on a record: types check
+PASS S-store-7
+  ✓ Program: types check
+PASS S-store-8
+  ✓ Program: types check
+  ✓ Variant: two guesses on one key: types check
+PASS S-store-9
+  ✓ Program: types check
+PASS S-store-keyed-reorder
+  ✓ Program: types check
+PASS S-surface-1
+  ✓ Program: types check
+PASS S-surface-10
+  ✓ Program: types check
+PASS S-surface-11
+  ✓ Program: types check
+PASS S-surface-12
+  ✓ Program: types check
+PASS S-surface-2
+  ✓ Program: types check
+PASS S-surface-3
+  ✓ Program: types check
+  ✓ types TS2339: TS2339 main.rx:3: Property 'wran' does not exist on type '{ readonly warn: string; }'.
+PASS S-surface-4
+  ✓ Program: types check
+PASS S-surface-5
+  ✓ Program: types check
+PASS S-surface-6
+  ✓ Program: types check
+PASS S-surface-7
+  ✓ Program: types check
+  ✓ types TS2365: TS2365 main.rx:6: Operator '>' cannot be applied to types 'boolean' and 'number'.
+  ✓ types TS2365: TS2365 main.rx:5: Operator '>' cannot be applied to types 'boolean' and 'number'.
+  ✓ types TS2365: TS2365 main.rx:4: Operator '>' cannot be applied to types 'boolean' and 'number'.
+PASS S-surface-8
+  ✓ Program: types check
+PASS S-surface-9
+  ✓ Program: types check
+PASS S-types-1
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:4: Argument of type 'string' is not assignable to parameter of type 'number | ((p: number) => number)'.
+  ✓ types TS2322: TS2322 main.rx:4: Type 'number' is not assignable to type 'string'.
+  ✓ types TS2322: TS2322 main.rx:4: Type '{}' is not assignable to type 'IntrinsicAttributes & { label: string; }'.   Property 'label' is missing in type '{}' but required in type '{ label: string; }'.
+  ✓ types TS18047: TS18047 main.rx:5: 'user' is possibly 'null'.
+  ✓ types TS2339: TS2339 main.rx:4: Property 'max' does not exist on type 'TooShort$'.
+  ✓ types TS2345: TS2345 main.rx:3: Argument of type 'number' is not assignable to parameter of type 'string'.
+  ✓ types TS2345: TS2345 main.rx:4: Argument of type 'number' is not assignable to parameter of type 'string'.
+  ✓ types WIRE_VALUE: WIRE_VALUE main.rx:2: its result is not data (a function, or an instance of a class, does not cross)
+  ✓ types MISSING_AWAIT: MISSING_AWAIT main.rx:4: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)
+  ✓ types MISSING_AWAIT: MISSING_AWAIT main.rx:4: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)
+PASS S-types-2
+  ✓ Program: types check
+  ✓ types TS2345: TS2345 main.rx:3: Argument of type 'false' is not assignable to parameter of type 'true | ((p: true) => true)'.
+  ✓ types TS2345: TS2345 main.rx:3: Argument of type '"other"' is not assignable to parameter of type '"ready" | "done" | ((p: "ready" | "done") => "ready" | "done")'.
+  ✓ types TS2345: TS2345 main.rx:3: Argument of type '"no"' is not assignable to parameter of type 'boolean | ((p: boolean) => boolean)'.
+
+412 pass, 0 fail (TypeScript 6.0.3, 599 projected modules, 1649 ms)

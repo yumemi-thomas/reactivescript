@@ -253,7 +253,7 @@ How each enforcer is realised:
   is the checker's job.
 - **Rows.** `io` is a symbol property: actions and non-`pure` imports carry
   it, an equation bound to one inherits it; a call of an `io` value in
-  reactive scope is refused (in a `fn` body, as `IO_IN_FN`). A closure
+  reactive scope is refused, through the `fn` or closure that makes it (R-io-2). A closure
   written in reactive scope is reactive scope (SC-3). `pending` / `lane`
   are inferred per equation through the equations it reads (R-13) and
   compared only where a row is written (CN-4a).

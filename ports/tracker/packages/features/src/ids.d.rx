@@ -1,0 +1,2 @@
+// a fresh id for a new issue (each call answers another)
+export fn mintId(): number

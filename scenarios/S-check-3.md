@@ -199,3 +199,170 @@ export default component App() {
 
 the rows an updater answers. A written row whose key the list may already
 hold (`[...ls, { id: 1 }]`) is not refused: what `ls` holds is the run's.
+
+A literal method name has the same meaning in brackets. Taking a snapshot
+changes when a value is read. It still refers to the same array.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [3, 1, 2]
+  <button onClick={() => { rows["reverse"]() }}>{len(rows)}</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [3, 1, 2]
+  <button onClick={() => { let xs = peek(rows); xs.push(4) }}>{len(rows)}</button>
+}
+```
+
+Either branch of a conditional can supply the original array.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [3, 1, 2]
+  source copy := false
+  <button onClick={() => { let xs = copy ? [...rows] : rows; xs.sort() }}>{len(rows)}</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [3, 1, 2]
+  <button onClick={() => { let xs = rows ?? []; xs.splice(0, 1) }}>{len(rows)}</button>
+}
+```
+
+```rx
+-- accept
+export default component App() {
+  source rows := [3, 1, 2]
+  source copy := false
+  <button onClick={() => { let xs = copy ? [...rows] : rows.slice(); xs["sort"](); rows := xs }}>{len(rows)}</button>
+}
+```
+
+A loop and an immediate array callback both receive the actual rows.
+The callback's array parameter is also the original collection.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [[1], [2]]
+  <button onClick={() => { for (const row of rows) { row.push(0) } }}>change</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [{ items: [1] }]
+  <button onClick={() => { rows.forEach(row => { row.items.push(0) }) }}>change</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [1, 2]
+  <button onClick={() => { rows.map((row, i, list) => list.splice(i, 1)) }}>change</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [[1], [2]]
+  <button onClick={() => { rows.reduce((acc, row) => row.reverse(), []) }}>change</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [[1], [2]]
+  <button onClick={() => { rows[0] := row => row.reverse() }}>change</button>
+}
+```
+
+```rx
+-- accept
+export default component App() {
+  source rows := [[1], [2]]
+  <button onClick={() => { rows.forEach(row => { let copy = [...row]; copy.push(0) }); rows.reduce((acc, row) => { acc.push(row); return acc }, []) }}>copy</button>
+}
+```
+
+A shallow copy owns its list but still shares its rows with the source.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [[1], [2]]
+  <button onClick={() => { let copy = rows.slice(); copy[0].push(3) }}>change</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [[1], [2]]
+  <button onClick={() => { let copy = [...rows]; copy.forEach(row => { row.push(3) }) }}>change</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [[1], [2]]
+  <button onClick={() => { let row = rows.at(0); row.push(3) }}>change</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [[1], [2]]
+  <button onClick={() => { let row = rows.filter(x => true).find(x => true); row.push(3) }}>change</button>
+}
+```
+
+```rx
+-- accept
+export default component App() {
+  source rows := [[1], [2]]
+  <button onClick={() => { let copy = rows.slice(); copy.push([3]); let row = [...copy[0]]; row.push(4) }}>copy</button>
+}
+```
+
+```rx
+-- reject: MUTATION_IN_PLACE
+export default component App() {
+  source rows := [1, 2]
+  <button onClick={() => { rows.push.call(rows, 3) }}>change</button>
+}
+```
+
+`rows.push.call(copy, …)` changes the copy only, and is refused for how it
+is written (R-io-5a): the method is called on the list itself.
+
+```rx
+-- reject: FUNCTION_ADAPTER
+export default component App() {
+  source rows := [1, 2]
+  <button onClick={() => { let copy = [...rows]; rows.push.call(copy, 3) }}>copy</button>
+}
+```
+
+```rx
+-- accept
+export default component App() {
+  source rows := [1, 2]
+  <button onClick={() => { let copy = [...rows]; copy.push(3) }}>copy</button>
+}
+```

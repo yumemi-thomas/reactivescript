@@ -1,0 +1,3 @@
+effect launches action ["a|0","ab|0","ab|0","abc|0","abc|1"]
+effect launches via queueMicrotask ["a|0","ab|0","ab|1","abc|1","abc|1"]
+effect, plain async ["a|0","ab|0","ab|1","abc|1","abc|1"]

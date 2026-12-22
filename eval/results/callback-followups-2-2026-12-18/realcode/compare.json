@@ -1,0 +1,22 @@
+{
+ "files": 5075,
+ "compared": 4923,
+ "versionRefused": {
+  "before": 152,
+  "after": 152,
+  "either": 152
+ },
+ "changed": [],
+ "beforeMsTotal": 274345,
+ "afterMsTotal": 168553,
+ "loads": {
+  "before": [
+   "{ 39.46 48.22 41.90 }",
+   "{ 34.89 45.23 41.29 }"
+  ],
+  "after": [
+   "{ 9.96 9.33 8.91 }",
+   "{ 8.39 9.05 8.83 }"
+  ]
+ }
+}

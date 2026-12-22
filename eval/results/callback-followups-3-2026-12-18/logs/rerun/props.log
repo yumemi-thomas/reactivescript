@@ -1,0 +1,216 @@
+
+> props
+> node --experimental-strip-types props.ts
+
+FAIL astra R-f-6: [save].concat([quiet])[1]("a") [probe]
+  [save].concat([quiet])[1]("a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL astra R-f-6: ({ k: save, ...(on ? { k: quiet } : { k: quiet }) }).k("a") [probe]
+  ({ k: save, ...(on ? { k: quiet } : { k: quiet }) }).k("a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL astra W-1a: [roles].concat([["x"]])[1] [probe]
+  [roles].concat([["x"]])[1]
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL regression 0x2084bdca [helper → field a choice of spreads writes over → .apply] (rerun: --case 0x2084bdca)
+  ({ k: same(save), ...(on ? { k: quiet } : { k: quiet }) }).k.apply(null, ["a"])
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL regression 0x31521e5e [helper → concatenated item] (rerun: --case 0x31521e5e)
+  [["x"]].concat([same(roles)])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL regression 0x400189ac [item of a copy → called closure → concatenated item] (rerun: --case 0x400189ac)
+  [["x"]].concat([(() => [roles].slice()[0])()])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL regression 0x4457eb73 [entry's value → concatenated item → mapped into a record] (rerun: --case 0x4457eb73)
+  [[["x"]].concat([[roles].entries().next().value[1]])[1]].map(y => ({ c: y }))[0].c
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL regression 0x47593f53 [other item of a concat → call] (rerun: --case 0x47593f53)
+  [save].concat([quiet])[1]("a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL regression 0x5295a774 [other item of a concat → mapped item by place → mapped into a record] (rerun: --case 0x5295a774)
+  [[["x"], [roles].concat([["x"]])[1]].map(y => y)[1]].map(y => ({ c: y }))[0].c
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL regression 0x7367813d [item of valueOf → concatenated item] (rerun: --case 0x7367813d)
+  [["x"]].concat([[roles].valueOf()[0]])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL regression 0x8f7149f2 [concatenated item] (rerun: --case 0x8f7149f2)
+  [["x"]].concat([roles])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL regression 0x9200ee85 [field a choice of spreads writes over → call] (rerun: --case 0x9200ee85)
+  ({ k: save, ...(on ? { k: quiet } : { k: quiet }) }).k("a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL regression 0xfe5dd61a [concatenated item] (rerun: --case 0xfe5dd61a)
+  [["x"]].concat([roles])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL case 0x2084bdca [helper → field a choice of spreads writes over → .apply] (rerun: --case 0x2084bdca)
+  ({ k: same(save), ...(on ? { k: quiet } : { k: quiet }) }).k.apply(null, ["a"])
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x7367813d [item of valueOf → concatenated item] (rerun: --case 0x7367813d)
+  [["x"]].concat([[roles].valueOf()[0]])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL case 0x23f7c0f7 [other item of a concat → entry's value] (rerun: --case 0x23f7c0f7)
+  [[roles].concat([["x"]])[1]].entries().next().value[1]
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x4457eb73 [entry's value → concatenated item → mapped into a record] (rerun: --case 0x4457eb73)
+  [[["x"]].concat([[roles].entries().next().value[1]])[1]].map(y => ({ c: y }))[0].c
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL case 0x32357cf8 [field a choice may write → iterator's value → other item of a concat → .apply] (rerun: --case 0x32357cf8)
+  [[({ k: save, ...(on ? { k: quiet } : {}) }).k].values().next().value].concat([quiet])[1].apply(null, ["a"])
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x5295a774 [other item of a concat → mapped item by place → mapped into a record] (rerun: --case 0x5295a774)
+  [[["x"], [roles].concat([["x"]])[1]].map(y => y)[1]].map(y => ({ c: y }))[0].c
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x5d606048 [other choice → item of a cut → choice] (rerun: --case 0x5d606048)
+  (on ? [["x"], (on ? ["x"] : roles)].slice(1)[0] : ["x"])
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x60d36375 [mapped item by place → field named bind → other item of a concat] (rerun: --case 0x60d36375)
+  [({ bind: [["x"], roles].map(y => y)[1] }).bind].concat([["x"]])[1]
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0xf10378b3 [item written by with → field a choice of spreads writes over → .apply] (rerun: --case 0xf10378b3)
+  ({ k: [quiet].with(0, save)[0], ...(on ? { k: quiet } : { k: quiet }) }).k.apply(null, ["a"])
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0xbe80dfbc [mapped item by place → other item of a concat → .call] (rerun: --case 0xbe80dfbc)
+  [[quiet, save].map(y => y)[1]].concat([quiet])[1].call(null, "a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x698ea5b [a closure's record, written last → other item of a concat] (rerun: --case 0x698ea5b)
+  [(() => ({ k: ["x"], ...{ k: roles } }))().k].concat([["x"]])[1]
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x47593f53 [other item of a concat → call] (rerun: --case 0x47593f53)
+  [save].concat([quiet])[1]("a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x8f7149f2 [concatenated item] (rerun: --case 0x8f7149f2)
+  [["x"]].concat([roles])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL case 0x5223f827 [item written by with → second item → other item of a concat → .bind()] (rerun: --case 0x5223f827)
+  [[quiet, [quiet].with(0, save)[0]][1]].concat([quiet])[1].bind(null)("a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x400189ac [item of a copy → called closure → concatenated item] (rerun: --case 0x400189ac)
+  [["x"]].concat([(() => [roles].slice()[0])()])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL case 0xd3a4a217 [and → field a choice of spreads writes over → .bind()] (rerun: --case 0xd3a4a217)
+  ({ k: (quiet && save), ...(on ? { k: quiet } : { k: quiet }) }).k.bind(null)("a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x9657504c [other item of a concat] (rerun: --case 0x9657504c)
+  [roles].concat([["x"]])[1]
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x31521e5e [helper → concatenated item] (rerun: --case 0x31521e5e)
+  [["x"]].concat([same(roles)])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL case 0xf404cc93 [field written last → field a choice of spreads writes over → .apply] (rerun: --case 0xf404cc93)
+  ({ k: ({ k: quiet, k: save }).k, ...(on ? { k: quiet } : { k: quiet }) }).k.apply(null, ["a"])
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0xd717a544 [entry's value → other item of a concat → .apply] (rerun: --case 0xd717a544)
+  [[save].entries().next().value[1]].concat([quiet])[1].apply(null, ["a"])
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x4a5a9333 [other item of a concat → field of a spread → or] (rerun: --case 0x4a5a9333)
+  (({ ...{ k: [roles].concat([["x"]])[1] } }).k || ["x"])
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x383824b8 [other item of a concat → reversed copy's last item] (rerun: --case 0x383824b8)
+  [[roles].concat([["x"]])[1], ["x"]].toReversed()[1]
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0xfe5dd61a [concatenated item] (rerun: --case 0xfe5dd61a)
+  [["x"]].concat([roles])[1]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL case 0xf7062073 [other item of a concat → bound → closure given it → .apply] (rerun: --case 0xf7062073)
+  ((y) => y)([save].concat([quiet])[1].bind(null)).apply(null, ["a"])
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x9200ee85 [field a choice of spreads writes over → call] (rerun: --case 0x9200ee85)
+  ({ k: save, ...(on ? { k: quiet } : { k: quiet }) }).k("a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x223103c3 [choice → other choice → .bind()] (rerun: --case 0x223103c3)
+  (on ? quiet : (on ? save : quiet)).bind(null)("a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x5f0ca641 [field a choice of spreads writes over → field of a copying helper → .call] (rerun: --case 0x5f0ca641)
+  rec({ k: ({ k: save, ...(on ? { k: quiet } : { k: quiet }) }).k }).k.call(null, "a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x69d75f15 [field of a copying helper → field a choice of spreads writes over → field → .call] (rerun: --case 0x69d75f15)
+  ({ k: ({ k: rec({ k: save }).k, ...(on ? { k: quiet } : { k: quiet }) }).k }).k.call(null, "a")
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x3754c61e [cut with an extra argument → other item of a concat → field written last → .apply] (rerun: --case 0x3754c61e)
+  ({ k: quiet, k: [[save].slice(0, 1, 2)[0]].concat([quiet])[1] }).k.apply(null, ["a"])
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+
+427/469 generated programs (seed 20261215, 400 cases + 25 probes + 44 regressions): 0 with a refusal missed, 42 with a valid program refused wrongly, 156 refused for how it is written (restrictions.ts), 0 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences

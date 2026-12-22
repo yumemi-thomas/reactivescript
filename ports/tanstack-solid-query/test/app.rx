@@ -1,0 +1,71 @@
+// A native ReactiveScript consumer of the port, compiled for the DOM and for
+// streamed SSR by test/native.mjs. Every response is held by backend.js until
+// the browser test settles it, in the order the test chooses.
+import { QueryClient, QueryClientProvider, useQuery, useInfiniteQuery, useMutation, useQueries, useIsFetching, useQueryClient } from "@rx-ports/tanstack-solid-query"
+import { request, saveName, expose, construct } from "./backend.js"
+
+component User(props: { id: number }) {
+  user = useQuery({ queryKey: ["user", props.id], queryFn: () => request("user:" + props.id, "user " + props.id) })
+  <p id="user">{user.data}</p>
+  // Every result field, so streamed SSR and hydration must agree on each.
+  <p id="f1">{user.status} {user.fetchStatus} {user.isPending} {user.isSuccess} {user.isError} {user.isLoading}</p>
+  <p id="f2">{user.isFetching} {user.isRefetching} {user.isPaused} {user.isEnabled} {user.isLoadingError} {user.isRefetchError}</p>
+  <p id="f3">{user.isPlaceholderData} {user.isStale} {user.isFetched} {user.isFetchedAfterMount} {user.dataUpdatedAt > 0} {user.errorUpdatedAt}</p>
+  <p id="f4">{user.failureCount} {user.errorUpdateCount} {user.error === null}</p>
+}
+
+component Rename() {
+  client = useQueryClient()
+  name = useQuery({ queryKey: ["name"], queryFn: () => request("name", "ada") })
+  rename = useMutation({
+    mutationFn: (next: string) => saveName(next),
+    onSuccess: (next: string) => client.setQueryData(["name"], next),
+  })
+  <p id="name">{name.data}</p>
+  <p id="rename-status">{rename.status}</p>
+  <button id="rename" onClick={() => { rename.mutate("grace") }}>rename</button>
+}
+
+component Pages() {
+  pages = useInfiniteQuery({
+    queryKey: ["pages"],
+    queryFn: (context: { pageParam: number }) => request("page:" + context.pageParam, context.pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last: number) => last < 2 ? last + 1 : undefined,
+  })
+  <p id="pages">{pages.data.pages.join(",")}</p>
+  <p id="has-next">{pages.hasNextPage ? "more" : "end"}</p>
+  // Every infinite-only field, for the same reason.
+  <p id="g1">{pages.hasPreviousPage} {pages.isFetchingNextPage} {pages.isFetchingPreviousPage} {pages.isFetchNextPageError} {pages.isFetchPreviousPageError} {pages.isRefetching} {pages.isRefetchError} {pages.isFetchedAfterMount} {pages.status}</p>
+  <button id="next-page" onClick={() => { pages.fetchNextPage() }}>next page</button>
+}
+
+component Items(props: { ids: number[] }) {
+  rows = useQueries({ queries: props.ids.map((id: number) => ({ queryKey: ["item", id], queryFn: () => request("item:" + id, "item " + id) })) })
+  <p id="items">{rows.map((row: { data: string }) => row.data).join(",")}</p>
+}
+
+export default component App() {
+  client = construct(peek(QueryClient), { defaultOptions: { queries: { staleTime: 60000, retry: false } } })
+  exposed = expose(client)
+  fetching = useIsFetching(undefined, client)
+  source id := 1
+  source shown := true
+  source ids: number[] := [1, 2]
+  <QueryClientProvider client={client}>
+    <p id="fetching">{fetching}</p>
+    <button id="next-user" onClick={() => { id := (v: number) => v + 1 }}>next user</button>
+    <button id="toggle" onClick={() => { shown := !shown }}>toggle</button>
+    <button id="more" onClick={() => { ids := (v: number[]) => [...v, v.length + 1] }}>more</button>
+    {errored fallback(e) { <p id="user-error">{e.message}</p> } {
+      {loading fallback { <p id="user-wait">loading user</p> } { <User id={id} /> }}
+    }}
+    {errored fallback(e) { <p id="error">{e.message}</p> } {
+      {loading fallback { <p id="wait">loading</p> } {
+        <Rename />
+        <Items ids={ids} />
+        {if shown { <Pages /> }}
+      }}
+    }}
+  </QueryClientProvider>
+}

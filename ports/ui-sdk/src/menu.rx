@@ -1,0 +1,244 @@
+// Adapted from packages/solid/src/menu.tsx.
+import { menu, menuCheckable, menuContextTrigger, menuArrow, menuItemIcons, makeMenuController } from "./core.js"
+import { Owner, User, childrenView, apiOf, uniqueId, withFeature } from "./host.js"
+import { childCount, markChild, ChildCount, isString } from "./list-host.js"
+import { Container, register, targetOf } from "./popup-host.js"
+import { formatKeys } from "./hooks-host.js"
+import { nearestBar } from "./menubar.rx"
+import { PopupLocation, SheetViewport, inherited } from "./popup.rx"
+import { Block, ButtonElement, Inline, usePart, usePrimitive } from "./part.rx"
+import type { Native } from "./part.rx"
+import type { MenuProps, MenuSubProps, MenuTriggerView, MenuContextTriggerView, MenuItemView,
+  MenuCheckboxItemView, MenuRadioItemView, MenuRadioGroupView, MenuContentView, MenuBlockView,
+  MenuShortcutView, MenuItemIconView, MenuItemIndicatorView, MenuSubTriggerView, MenuArrowView } from "./parts.js"
+
+type Data = import("@ui-sdk/core/menu").MenuData
+context root: Owner
+context nearest: Owner | null = null
+context location: Container
+context explicit: ChildCount | null
+context group: string
+context radio: { name: string; value: unknown }
+context check: { item: string; itemKey: string; group?: string; checked?: boolean }
+
+export fn createMenuController<Payload = unknown, Result = string>() {
+  controller = makeMenuController<Payload, Result>()
+  controller
+}
+
+export component Menu(props: MenuProps) {
+  { children, container, ...options } = props
+  bar = use nearestBar
+  owner = usePrimitive(menu, { ...options, menubar: bar != null ? () => apiOf(bar) : undefined })
+  effect (props.controller, owner) { return register($0, $1) }
+  count = childCount()
+  provide root = owner
+  provide nearest = owner
+  provide location = container
+  provide explicit = count
+  <MenuChildren children={children} />
+  {if props.items && !count.present() {
+    <Panel user={{}}><MenuItems items={props.items ?? []} /></Panel>
+  }}
+}
+
+// A member reads its enclosing bar. Descendant menus are independent.
+component MenuChildren(props: { children?: View }) {
+  provide nearestBar = null
+  {props.children}
+}
+
+export component MenuSub(props: MenuSubProps) {
+  { children, ...options } = props
+  parent = use root
+  owner = usePrimitive(menu, { ...options, parent: apiOf(parent) })
+  provide root = owner
+  provide nearest = owner
+  provide explicit = null
+  {children}
+}
+
+export component MenuTrigger(props: Native<MenuTriggerView>) {
+  { disabled, focusableWhenDisabled, payload, shortcut, controller, ...rest } = props
+  owner = targetOf(controller) ?? (use nearest)
+  {if owner != null {
+    id = uniqueId()
+    item = usePart(owner, "trigger", { id, disabled, focusableWhenDisabled, payload, shortcut }, rest)
+    <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    attrs = { type: "button", disabled: disabled && !focusableWhenDisabled, "aria-disabled": (disabled && focusableWhenDisabled) || undefined }
+    state = { open: false, disabled: !!disabled }
+    <ButtonElement slot={{ part: null, attrs, state, user: rest, present: true }} children={childrenView(props.children, state)} />
+  }}
+}
+
+export component MenuContextTrigger(props: Native<MenuContextTriggerView>) {
+  { disabled, payload, controller, ...rest } = props
+  owner = targetOf(controller) ?? (use nearest)
+  {if owner != null {
+    {for target in [owner] {
+      id = uniqueId()
+      active = withFeature(target, menuContextTrigger)
+      item = usePart(active, "context-trigger", { id, disabled, payload }, rest)
+      <Block slot={item} children={childrenView(props.children, item.state)} />
+    }}
+  } else {
+    state = { open: false, disabled: !!disabled }
+    <Block slot={{ part: null, attrs: {}, state, user: rest, present: true }} children={childrenView(props.children, state)} />
+  }}
+}
+
+export component MenuSubTrigger(props: Native<MenuSubTriggerView>) {
+  { disabled, ...rest } = props
+  item = usePart(use root, "trigger", { disabled }, rest)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component MenuContent<Payload = unknown>(props: Native<MenuContentView<Payload>>) {
+  own = markChild(use explicit)
+  <Panel user={props} />
+}
+export component MenuSubContent<Payload = unknown>(props: Native<MenuContentView<Payload>>) {
+  <MenuContent {...props} />
+}
+component Panel(props: { user: User; children?: View }) {
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, finalFocus, keepMounted, container, ...rest } = props.user
+  target = container ?? (use location) ?? (use inherited)
+  owner = use root
+  nested = (use explicit) == null
+  item = usePart(owner, "content", { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, finalFocus, keepMounted }, rest)
+  {if item.present {
+    {if nested {
+      <Block slot={item} children={childrenView(props.user.children, item.state)} />
+    } else {
+      <PopupLocation container={target}>
+        <SheetViewport owner={owner}>
+          <Block slot={item} children={props.children ?? childrenView(props.user.children, item.state)} />
+        </SheetViewport>
+      </PopupLocation>
+    }}
+  }}
+}
+
+export component MenuItem(props: Native<MenuItemView>) {
+  { value, label, disabled, shortcut, closeOnSelect, destructive, onSelect, ...rest } = props
+  id = uniqueId()
+  owner = use root
+  item = usePart(owner, "item", { id, value, label, disabled, shortcut, closeOnSelect, destructive, onSelect }, rest)
+  <Block slot={item}>
+    {childrenView(props.children, item.state)}
+    {if shortcut { <MenuShortcut>{formatKeys(shortcut, menuState(owner, item.revision()).apple)}</MenuShortcut> }}
+  </Block>
+}
+fn menuState(owner: Owner, revision: number): User => owner.instance.get()
+export component MenuShortcut(props: Native<MenuShortcutView>) {
+  item = usePart(use root, "shortcut", {}, props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component MenuCheckboxItem(props: Native<MenuCheckboxItemView>) {
+  { value, label, disabled, checked, defaultChecked, onCheckedChange, closeOnSelect, ...rest } = props
+  owner = withFeature(use root, menuCheckable)
+  item = usePart(owner, "checkbox-item", { value, label, disabled, checked, defaultChecked, onCheckedChange, closeOnSelect }, rest)
+  provide check = { item: "checkbox-item", itemKey: value, checked }
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component MenuRadioGroup<T extends string = string>(props: Native<MenuRadioGroupView<T>>) {
+  { name, value, defaultValue, onValueChange, children, ...rest } = props
+  generated = uniqueId()
+  id = name ?? generated
+  owner = withFeature(use root, menuCheckable)
+  item = usePart(owner, "radio-group", { name: id, id, unnamed: name == undefined, value, defaultValue, onValueChange }, rest)
+  provide group = id
+  provide radio = { name: id, value: item.state.value }
+  <Block slot={item} children={childrenView(children, item.state)} />
+}
+export component MenuRadioItem(props: Native<MenuRadioItemView>) {
+  { value, label, disabled, closeOnSelect, ...rest } = props
+  current = use radio
+  item = usePart(use root, "radio-item", { group: current.name, value, label, disabled, closeOnSelect }, rest)
+  provide check = { item: "radio-item", itemKey: value, group: current.name }
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component MenuItemIndicator(props: Native<MenuItemIndicatorView>) {
+  { keepMounted, ...rest } = props
+  id = uniqueId()
+  current = use check
+  item = usePart(use root, "item-indicator", { id, item: current.item, itemKey: current.itemKey, group: current.group, keepMounted }, rest)
+  {if item.present { <Inline slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component MenuItemIcon(props: Native<MenuItemIconView>) {
+  { mirror, ...rest } = props
+  id = uniqueId()
+  owner = withFeature(use root, menuItemIcons)
+  item = usePart(owner, "item-icon", { id, mirror }, rest)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+export component MenuArrow(props: Native<MenuArrowView>) {
+  owner = withFeature(use root, menuArrow)
+  item = usePart(owner, "arrow", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component MenuGroup(props: Native<MenuBlockView>) {
+  id = uniqueId()
+  item = usePart(use root, "group", { id }, props)
+  provide group = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component MenuGroupLabel(props: Native<MenuBlockView>) {
+  id = use group
+  item = usePart(use root, "group-label", { id, group: id }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component MenuSeparator(props: Native<MenuBlockView>) {
+  item = usePart(use root, "separator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+fn menuKey(item: User, index: number, kind: string) =>
+  kind + ":" + str(kind == "radio-group" ? item.name : kind == "item" || kind == "checkbox" ? item.value : index)
+fn menuRow(item: User, index: number) => ({ id: menuKey(item, index, item.type ?? "item"), item })
+fn rowOf(entry: Data[number], index: number) =>
+  menuRow(isString(entry) ? { value: entry, label: entry, type: "item" } : entry, index)
+
+export component MenuItems(props: { items: Data }) {
+  rows key id = props.items.map(rowOf)
+  {for row in rows { <MenuEntry item={row.item} /> }}
+}
+component MenuEntry(props: { item: User }) {
+  item = props.item
+  {if item.type == "separator" {
+    <MenuSeparator />
+  } else {
+    {if item.type == "group" {
+      <MenuGroup>
+        {if item.label { <MenuGroupLabel>{item.label}</MenuGroupLabel> }}
+        <MenuItems items={item.items} />
+      </MenuGroup>
+    } else {
+      {if item.type == "radio-group" {
+        <MenuRadioGroup name={item.name} value={item.value} defaultValue={item.defaultValue}>
+          {if item.label { <MenuGroupLabel>{item.label}</MenuGroupLabel> }}
+          {for option in item.items {
+            <MenuRadioItem value={option.value} disabled={option.disabled}>{option.label}</MenuRadioItem>
+          }}
+        </MenuRadioGroup>
+      } else {
+        {if item.type == "checkbox" {
+          <MenuCheckboxItem value={item.value} disabled={item.disabled} checked={item.checked}
+            defaultChecked={item.defaultChecked} closeOnSelect={item.closeOnSelect}>{item.label}</MenuCheckboxItem>
+        } else {
+          {if item.type == "submenu" {
+            <MenuSub>
+              <MenuSubTrigger disabled={item.disabled}>{item.label}</MenuSubTrigger>
+              <MenuSubContent><MenuItems items={item.items} /></MenuSubContent>
+            </MenuSub>
+          } else {
+            <MenuItem value={item.value} disabled={item.disabled} shortcut={item.shortcut}
+              closeOnSelect={item.closeOnSelect} destructive={item.destructive}>{item.label}</MenuItem>
+          }}
+        }}
+      }}
+    }}
+  }}
+}

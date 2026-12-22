@@ -1,0 +1,36 @@
+✓ todo (build): Add0 leftallopendone
+✓ cart (build): Cart (0)Tea4-0+Mug10-0+Pot25-0+Coupon Subtotal 0Total 0Checkout
+✓ signup (build): UsernameEmailPasswordSign up
+✓ users (build): 2 users1Annann@example.com2Bobbob@example.comNext page (1)
+✓ shop (build): Cart (0)Tea4-0+Mug10-0+Pot25-0+Coupon Subtotal 0Total 0Checkout
+✓ notes (build): widecould not load: Internal Server Error
+✓ ai-feed (build): general * random - ann: welcome to room 1 send
+✓ ai-grid (build): 0 selectedname*ageready[ ] ann (30)[ ] bob (25)Page 1 of 3 (5 rows)prevnext
+✓ ai-wizard (build): Step 1 of 3 (reached 1)next
+✓ ai2-search (build): pick a result
+✓ ai2-settings (build): Settings [comfortable] Could not load settings: ./api has no loadSettings Retry
+✓ ai2-tracker (build): open closed list error: ./api has no fetchIssues / select an issue
+✓ router (build): Home Ann Bo NobodyPeopleMeet Bo
+[31m✗[39m Build failed in 1.21s
+✓ router (typed build): refused, src/router/routes.rx(8,43): error TS2769: No overload matches this call.
+✓ router (build, a page's URL): Home Ann Bo NobodyBodesigner, #2Promote
+✓ virtual (build): picked -110000 rows, picked -1row 0row 1row 2row 3row 4row 5row 6row 7row 8row 9row 10row 
+✓ virtual-headless (build): jumprow 0row 1row 2row 3row 4row 5row 6row 7row 8row 9row 10
+✓ query (build): milkeggsaddsaved 0
+✓ primitives (build): wide 1280x720tickingquery: focus: nonepage 1 of 5next pagekey: -mouse 0,0theme: lightonetw
+✓ tanstack (build): Home Ann Bo NobodyPeopleMeet Bo
+[31m✗[39m Build failed in 844ms
+✓ tanstack (typed build): refused, src/tanstack/main.rx(6,39): error TS2820: Type '"/peeple/$id"' is not assignable to type '"/" | "/pe
+✓ host (TSX renders .rx components): TSX hostclicks: 0same clicks: 0Annengineerno person 9
+✓ router (ssr build, /people/2 served and hydrated): Home Ann Bo NobodyBodesigner, #2Promote (self.$R=self.$R||{})[""]=[];_$HY.r["links"]=1;_$H
+✓ router (ssr build, /people/9: NotFound across the wire): Home Ann Bo Nobodyno person 9(self.$R=self.$R||{})[""]=[];_$HY.r["links"]=1;_$HY.r["person
+✓ shared (build): Cart (0)Tea4-0+Mug10-0+Pot25-0+Coupon Subtotal 0Total 0Checkout
+[2m7:30:03 PM[22m [33m[1m[vite][22m[39m [33m[2m(client)[22m[39m [2m[console.warn] [22m[IMMUTABLE_UPDATE_IN_STORE] "store.0" was replaced with a fresh object whose leaves are mostly the same values (2 of 3 unchanged, 1 changed) — a spread-copy update. The store already tracks leaves; a new container makes every reader of "store.0" re-run for the one that moved. Instead, assign the leaf on the draft (`store.0.<key> = …`) so only readers of that key re-run. For data arriving from outside (a fetch result), merge it with reconcile(data, key)(store.0).
+[IMMUTABLE_UPDATE_IN_STORE] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/immutable-update-in-store
+[IMMUTABLE_UPDATE_IN_STORE] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#immutable_update_in_store — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#immutable_update_in_store
+[IMMUTABLE_UPDATE_IN_STORE] deeper evidence: import { attribution } from "solid-js/attribution"; attribution.enable() explains every re-run — why-chains, costs(), feedback(), history("hold" | "waterfall") — agent loop: node_modules/@solidjs/diagnostics/skills/agent-loops/SKILL.md — https://github.com/solidjs/solid/blob/next/packages/diagnostics/skills/agent-loops/SKILL.md
+✓ todo (dev): Add0 leftallopendone
+✓ styles (dev): badge
+✓ cold dependency: compiled from the program that holds it, or that program's diagnostics
+
+28 pass, 0 fail (vite 8.1.5, @solidjs/vite-plugin 3.0.1)

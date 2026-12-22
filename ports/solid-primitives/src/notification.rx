@@ -1,0 +1,28 @@
+import { INTERNAL_OPTIONS, access, isDev, noop } from "./utils"
+import { createPermission } from "./permission"
+import { connect, startMakeNotification, startCreateNotification, startCreateNotificationPermission } from "./notification-platform.js"
+
+export type NotificationEventHandlers = import("./contracts/notification/index.js").NotificationEventHandlers
+
+fn denied(permission: string): boolean => permission !== "granted"
+fn supported(server: boolean, available: boolean): boolean => !server && available
+bindings = connect(peek({ INTERNAL_OPTIONS, access, isDev, noop, createPermission, denied, supported }))
+export isNotificationSupported = bindings.isNotificationSupported
+
+type MakeNotificationFn = typeof import("./contracts/notification/index.js").makeNotification
+export fn makeNotification(...args: Parameters<MakeNotificationFn>) {
+  result = startMakeNotification<MakeNotificationFn>(peek(bindings.makeNotification), args)
+  result
+}
+
+type CreateNotificationFn = typeof import("./contracts/notification/index.js").createNotification
+export fn createNotification(...args: Parameters<CreateNotificationFn>) {
+  result = startCreateNotification<CreateNotificationFn>(peek(bindings.createNotification), args)
+  result
+}
+
+type CreateNotificationPermissionFn = typeof import("./contracts/notification/index.js").createNotificationPermission
+export fn createNotificationPermission(...args: Parameters<CreateNotificationPermissionFn>) {
+  result = startCreateNotificationPermission<CreateNotificationPermissionFn>(peek(bindings.createNotificationPermission), args)
+  result
+}

@@ -1,0 +1,91 @@
+// The board: what it shows (the answers with the edits on them) and what each event does to it. See ops.rx.
+import { allRows, answered, withEdits } from "./cards.rx"
+import { itemsWith, countedView } from "./items.rx"
+import { isItemOp, live } from "./ops.rx"
+import type { Card, Item } from "./api"
+import type { Board, Col, Column, ColumnAnswer, ItemRow, Op, Pair, Place, Row, View } from "./ops.rx"
+
+/** when the oldest column answer on screen (or still on its way) was asked */
+fn columnsStamp(b: Board): number =>
+  Math.min(...[b.todo, b.doing, b.done].filter(c => c.error == null).map(c => c.stamp))
+
+fn prune(b: Board): Board {
+  onColumns = live(b.ops, columnsStamp(b))
+  onList = b.list == null ? [] : live(b.ops, b.list.stamp).filter(op => isItemOp(op) && op.card === b.list?.card)
+  ({
+    ...b,
+    ops: b.ops.filter(op => onColumns.some(k => k.key === op.key) || onList.some(k => k.key === op.key)),
+    pairs: b.pairs.filter(p => onColumns.some(op => isItemOp(op) && op.card === p.card)),
+  })
+}
+
+// What is shown
+
+/** the three columns with the edits on them; a column that has no answer is null */
+export fn boardView(b: Board): View {
+  ops = live(b.ops, columnsStamp(b))
+  countedView(withEdits(answered(b.todo.rows, b.doing.rows, b.done.rows), ops), b.pairs, ops)
+}
+
+/** the open checklist with the edits on it, or null while it has no answer */
+export fn listView(b: Board): ItemRow[] | null =>
+  b.list == null || b.list.items == null ? null : itemsWith(b.list.items, live(b.ops, b.list.stamp), b.list.card)
+
+/** where the selected card is, as shown */
+export fn selectedPlace(b: Board, v: View): Place | null {
+  id = b.list == null ? null : b.list.card
+  row = id == null ? undefined : allRows(v).find(r => r.id === id)
+  row == null ? null
+    : { row: { ...row }, column: (v.todo ?? []).some(r => r.id === id) ? "todo" : (v.doing ?? []).some(r => r.id === id) ? "doing" : "done" }
+}
+
+// What happens to it
+
+fn withColumn(b: Board, column: Column, col: Col): Board => ({
+  ...b,
+  todo: column === "todo" ? col : b.todo,
+  doing: column === "doing" ? col : b.doing,
+  done: column === "done" ? col : b.done,
+})
+fn colOf(b: Board, column: Column): Col => column === "todo" ? b.todo : column === "doing" ? b.doing : b.done
+
+export fn columnAsked(b: Board, column: Column, stamp: number): Board => withColumn(b, column, { rows: null, error: null, stamp })
+export fn columnAnswered(b: Board, column: Column, stamp: number, rows: Card[]): Board =>
+  colOf(b, column).stamp !== stamp ? b : prune(withColumn(b, column, { rows, error: null, stamp }))
+export fn columnFailed(b: Board, column: Column, stamp: number, error: string): Board =>
+  colOf(b, column).stamp !== stamp ? b : withColumn(b, column, { rows: null, error, stamp })
+
+export fn listAsked(b: Board, card: number, stamp: number): Board => ({ ...b, list: { card, items: null, error: null, stamp } })
+export fn listAnswered(b: Board, stamp: number, items: Item[]): Board =>
+  b.list == null || b.list.stamp !== stamp ? b : prune({ ...b, list: { ...b.list, items } })
+export fn listFailed(b: Board, stamp: number, error: string): Board =>
+  b.list == null || b.list.stamp !== stamp ? b : { ...b, list: { ...b.list, error } }
+export fn deselected(b: Board): Board => ({ ...b, list: null })
+
+export fn started(b: Board, op: Op): Board {
+  first = isItemOp(op) && b.list != null && b.list.items != null && !b.pairs.some(p => p.card === op.card)
+  ({ ...b, ops: [...b.ops, op], pairs: first ? [...b.pairs, { card: op.card, items: b.list?.items ?? [] }] : b.pairs })
+}
+export fn accepted(b: Board, key: string, at: number, id: number, text: string): Board =>
+  prune({ ...b, ops: b.ops.map(op => op.key !== key ? op : { ...op, accepted: at, newId: id, text }) })
+export fn declined(b: Board, key: string): Board => prune({ ...b, ops: b.ops.filter(op => op.key !== key) })
+
+/** the columns to ask again after an accepted edit: those on screen */
+export fn loadedColumns(b: Board): Column[] {
+  columns: Column[] = ["todo", "doing", "done"]
+  columns.filter(c => colOf(b, c).rows != null)
+}
+/** the checklists to ask with them, so that a card's count and its edits are read together */
+export fn editedLists(b: Board): number[] => b.pairs.map(p => p.card)
+
+/** the answers of one re-ask, all at once; an older one than what is shown changes nothing */
+export fn reloaded(b: Board, stamp: number, columns: ColumnAnswer[], lists: Pair[]): Board {
+  late = columns.some(a => colOf(b, a.column).stamp > stamp)
+  withColumns = columns.reduce((r: Board, a: ColumnAnswer) => withColumn(r, a.column, { rows: a.rows, error: null, stamp }), b)
+  open = lists.find(l => l.card === b.list?.card)
+  late ? b : prune({
+    ...withColumns,
+    pairs: b.pairs.map(p => lists.find(l => l.card === p.card) ?? p),
+    list: b.list != null && open != null && b.list.stamp < stamp ? { card: open.card, items: open.items, error: null, stamp } : b.list,
+  })
+}

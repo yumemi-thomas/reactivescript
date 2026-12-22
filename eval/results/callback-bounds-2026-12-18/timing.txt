@@ -1,0 +1,9 @@
+ 9:26  up 1 day,  1:56, 4 users, load averages: 40.75 39.87 31.53
+{"id":"records 64 deep (existing)","load":"40.8","beforeMs":505,"afterMs":433,"before":"accepted","after":"accepted"}
+{"id":"copies 14 deep (existing)","load":"38.5","beforeMs":14,"afterMs":15,"before":"accepted","after":"accepted"}
+{"id":"closures 40 deep","load":"38.5","beforeMs":301,"afterMs":339,"before":"accepted","after":"EFFECT_WRITES_OWN_SOURCE"}
+{"id":"a chain of 130 actions","load":"38.5","beforeMs":155,"afterMs":162,"before":"accepted","after":"EFFECT_WRITES_OWN_SOURCE"}
+{"id":"a chain of 400 actions","load":"37.3","beforeMs":2409,"afterMs":2666,"before":"accepted","after":"EFFECT_WRITES_OWN_SOURCE"}
+{"id":"fields 48 deep","load":"42.4","beforeMs":17,"afterMs":17,"before":"accepted","after":"EFFECT_WRITES_OWN_SOURCE"}
+{"id":"one of 400 fields","load":"42.4","beforeMs":18,"afterMs":19,"before":"EFFECT_WRITES_OWN_SOURCE","after":"EFFECT_WRITES_OWN_SOURCE"}
+ 9:26  up 1 day,  1:57, 4 users, load averages: 42.41 40.13 31.95

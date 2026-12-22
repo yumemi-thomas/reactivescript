@@ -1,0 +1,10 @@
+export const NotReadyError: Function
+export pure fn instance(callback: handler () => void, options?: object, elements?: Element[]): IntersectionObserver instantiates
+export fn observe(el: Element, instance: IntersectionObserver): void
+export fn attach(el: Element, instance: IntersectionObserver): void
+export fn detach(el: Element, instance: IntersectionObserver): void
+export fn disconnect(instance: IntersectionObserver): void
+export pure fn entryStore(): { record: (...args: never[]) => void; isVisible: Function } instantiates
+export pure fn viewport(make: Function, access: Function): Function instantiates
+export pure fn decorate<F>(access: Function, extract: Function, compute: Function): Function
+export fn replaceObserver(callback: handler () => void, options?: object, elements?: Element[]): IntersectionObserver

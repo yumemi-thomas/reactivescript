@@ -1,0 +1,26 @@
+{
+  "stack": "fork",
+  "id": "board-rx-haiku-4",
+  "check": {
+    "ok": true,
+    "out": "src/main.rx: ok\n",
+    "ms": 51
+  },
+  "visible": [],
+  "hidden": [],
+  "hidden-overlap": [
+    {
+      "name": "a move into a column that is still loading shows once it loads, or waits for it",
+      "error": "expected [col-doing] cards [\"#3 Review PR · 2/2\",\"#4 Deploy · 0/1\",\"#2 Fix login · 1/3\"], got []"
+    }
+  ],
+  "hidden-limit": [],
+  "holds": [],
+  "kept": [
+    "a move into a column that is still loading shows once it loads, or waits for it"
+  ],
+  "fuzz": [],
+  "limit": [],
+  "defects": 1,
+  "gradeMs": 396935
+}

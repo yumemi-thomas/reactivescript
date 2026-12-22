@@ -1,0 +1,22 @@
+import { INTERNAL_OPTIONS } from "./utils"
+import { connect, startCreateMachine } from "./state-machine-platform.js"
+
+export type StatesBase<TStateNames extends PropertyKey> = import("./contracts/state-machine/index.js").StatesBase<TStateNames>
+export type StateInput<T extends { input?: any; }> = import("./contracts/state-machine/index.js").StateInput<T>
+export type StateValue<T extends { value?: any; }> = import("./contracts/state-machine/index.js").StateValue<T>
+export type MachineStates<T extends StatesBase<keyof T>> = import("./contracts/state-machine/index.js").MachineStates<T>
+export type MachineInitial<T extends StatesBase<keyof T>> = import("./contracts/state-machine/index.js").MachineInitial<T>
+export type MachineOptions<T extends StatesBase<keyof T>> = import("./contracts/state-machine/index.js").MachineOptions<T>
+export type MachineState<T extends StatesBase<keyof T>, K extends keyof T> = import("./contracts/state-machine/index.js").MachineState<T, K>
+export type MachineNext<T extends StatesBase<keyof T>, TKey extends keyof T> = import("./contracts/state-machine/index.js").MachineNext<T, TKey>
+
+fn sameState(a: any, b: any): boolean => a.type === b.type
+fn initialPayload(initial: any, to: any, structured: boolean): any => structured ? { type: initial.type, value: initial.input, to } : { type: initial, value: undefined, to }
+fn canTransition(nextType: any, type: any): boolean => nextType !== type
+bindings = connect(peek({ INTERNAL_OPTIONS, sameState, initialPayload, canTransition }))
+
+type CreateMachineFn<T extends StatesBase<keyof T>> = typeof import("./contracts/state-machine/index.js").createMachine<T>
+export fn createMachine<T extends StatesBase<keyof T>>(...args: Parameters<CreateMachineFn<T>>) {
+  result = startCreateMachine<CreateMachineFn<T>>(peek(bindings.createMachine), args)
+  result
+}

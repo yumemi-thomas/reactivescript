@@ -1,0 +1,8 @@
+export source count := 0
+export action bump() { count := count + 1 }
+source v0: any := 0
+source v1: any := 0
+export action set0() { v0 := [v1] }
+export action set1() { v1 := [v0] }
+export action install() { v1 := () => bump }
+export fn read() => v0

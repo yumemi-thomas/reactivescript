@@ -1,0 +1,13 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after [deve] MessageChannel 3000: {"postTask":true,"otherAnsweredMs":2758,"doneMs":3093,"p":"3000 1"}  
+after [deve] worker 3000: {"postTask":true,"otherAnsweredMs":2764,"doneMs":3082,"p":"3000 1"}  
+after [deve] cached 1500: {"postTask":true,"otherAnsweredMs":14,"doneMs":1361,"p":"1500 1"}  
+after [deve] MessageChannel 3000 no postTask: {"postTask":false,"otherAnsweredMs":762,"doneMs":1094,"p":"3000 1"}  
+after [deve] worker 3000 no postTask: {"postTask":false,"otherAnsweredMs":1431,"doneMs":1752,"p":"3000 1"}  
+after [deve] cached 1500 no postTask: {"postTask":false,"otherAnsweredMs":35,"doneMs":1377,"p":"1500 1"}  
+after [prod] MessageChannel 3000: {"postTask":true,"otherAnsweredMs":2765,"doneMs":3082,"p":"3000 1"}  
+after [prod] worker 3000: {"postTask":true,"otherAnsweredMs":2762,"doneMs":3087,"p":"3000 1"}  
+after [prod] cached 1500: {"postTask":true,"otherAnsweredMs":15,"doneMs":1357,"p":"1500 1"}  
+after [prod] MessageChannel 3000 no postTask: {"postTask":false,"otherAnsweredMs":764,"doneMs":1091,"p":"3000 1"}  
+after [prod] worker 3000 no postTask: {"postTask":false,"otherAnsweredMs":1296,"doneMs":1626,"p":"3000 1"}  
+after [prod] cached 1500 no postTask: {"postTask":false,"otherAnsweredMs":9,"doneMs":1354,"p":"1500 1"}  

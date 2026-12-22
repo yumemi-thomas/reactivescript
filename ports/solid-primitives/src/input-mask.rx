@@ -1,0 +1,33 @@
+import { instantiate, evaluate } from "./instantiate.js"
+import { connect } from "./input-mask-platform.js"
+
+export type Selection = import("./contracts/input-mask/index.js").Selection
+export type InputMaskFn = import("./contracts/input-mask/index.js").InputMaskFn
+export type InputMaskArray = import("./contracts/input-mask/index.js").InputMaskArray
+export type ReplaceArgs = import("./contracts/input-mask/index.js").ReplaceArgs
+export type InputMaskRegex = import("./contracts/input-mask/index.js").InputMaskRegex
+export type InputMask = import("./contracts/input-mask/index.js").InputMask
+export type EventLike = import("./contracts/input-mask/index.js").EventLike
+
+fn selectionDelta(index: number, pos: number, size: number, original: number): number => index < pos ? 0 : (size - original) / original * (pos - index > original ? pos - index : original)
+fn attributeAction(value: string): string => value === "" ? "removeAttribute" : "setAttribute"
+bindings = connect(peek({ selectionDelta, attributeAction }))
+export anyMaskToFn = bindings.anyMaskToFn
+export maskArrayToFn = bindings.maskArrayToFn
+export regexMaskToFn = bindings.regexMaskToFn
+export stringMaskRegExp = bindings.stringMaskRegExp
+
+type StringMaskToArrayFn = typeof import("./contracts/input-mask/index.js").stringMaskToArray
+export fn stringMaskToArray(...args: Parameters<StringMaskToArrayFn>) => evaluate<StringMaskToArrayFn>(bindings.stringMaskToArray, args)
+
+type CreateInputMaskFn<MaskEvent extends EventLike = KeyboardEvent | InputEvent | ClipboardEvent> = typeof import("./contracts/input-mask/index.js").createInputMask<MaskEvent>
+export fn createInputMask<MaskEvent extends EventLike = KeyboardEvent | InputEvent | ClipboardEvent>(...args: Parameters<CreateInputMaskFn<MaskEvent>>) {
+  result = instantiate<CreateInputMaskFn<MaskEvent>>(peek(bindings.createInputMask), args)
+  result
+}
+
+type CreateMaskPatternFn<MaskEvent extends EventLike = KeyboardEvent | InputEvent | ClipboardEvent> = typeof import("./contracts/input-mask/index.js").createMaskPattern<MaskEvent>
+export fn createMaskPattern<MaskEvent extends EventLike = KeyboardEvent | InputEvent | ClipboardEvent>(...args: Parameters<CreateMaskPatternFn<MaskEvent>>) {
+  result = instantiate<CreateMaskPatternFn<MaskEvent>>(peek(bindings.createMaskPattern), args)
+  result
+}

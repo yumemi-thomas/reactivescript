@@ -1,0 +1,19 @@
+//@ for @tanstack/solid-router ^2.0.0-rc.10
+// @tanstack/solid-router 2 (Solid 2.0), reviewed. The router carries the route components until the provider renders
+// them; a child renders at the outlet of the route its getParentRoute returns; a route's loader and beforeLoad run later,
+// when the router navigates (handlers). The hooks read the router's context and throw without it; the params, search and
+// loader data are accessors; navigating and invalidating are commands. The types are the package's own.
+export context router
+export type AnyRouter
+export pure fn createRootRoute(...) renders(later) methods(addChildren)
+export pure fn createRoute(options: { getParentRoute: () => any; component?: Component; loader?: handler (...args: any[]) => any; beforeLoad?: handler (...args: any[]) => any; [key: string]: any }, ...) renders(later) methods(addChildren) nests(component under getParentRoute)
+export pure fn createRouter(...) instantiates
+export component RouterProvider(props: { router: renders any }) provides(router)
+export component Outlet(props: {}) uses(router) outlet
+export component Link(props: { to: string; params?: any; search?: any; class?: string; children?: View }) uses(router)
+export pure fn useParams(...): ref unknown uses(router)
+export pure fn useSearch(...): ref unknown uses(router)
+export pure fn useLoaderData(...): ref unknown uses(router)
+export pure fn useNavigate(...): (...args: any[]) => Promise<void> uses(router)
+export pure fn useRouter(...): { invalidate: (...args: any[]) => Promise<void>; navigate: (...args: any[]) => Promise<void> } uses(router)
+export fn redirect(...)

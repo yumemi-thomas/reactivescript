@@ -1,0 +1,30 @@
+✓ an entry whose project type-checks compiles
+✓ an entry of another project in the same build is checked against its own tsconfig (TS2322), not passed on the first's result
+✓ ...and the first project's entry still compiles: each project's outcome is its own
+✓ a build that starts with one project failing fails
+✓ once that project's file is fixed, a rebuild re-checks it alone and starts
+✓ ...and its entry compiles
+✓ a whole-program build the whole-program checker accepts passes its type-check gate (no per-module SNAPSHOT_KEPT)
+✓ per module (no wholeProgram), the same program is refused, as the editor refuses it
+✓ whole-program, TypeScript's errors still fail the gate (TS2322)
+✓ a project whose ok.ts re-exports ./dep compiles
+✓ once dep.ts is deleted, the next build start re-checks and fails (TS2307), though no file is newer
+✓ ...as a fresh front end does
+✓ a project with an erroneous bad.ts is refused (TS2322)
+✓ deleting the only erroneous .ts file lets the next build start, with no file newer than the failed check
+✓ a project with no .ts module compiles
+✓ a file added with an older mtime (copied, checked out) is still checked at the next build start (TS2322)
+✓ a file restored with an older mtime (git checkout, mv of a backup): the next build start re-checks and fails (TS2322), as a fresh front end does
+✓ a checkJs .js file edited: the next build start re-checks and fails (TS2322), as a fresh front end does
+✓ a file outside the tsconfig's folder that its include names: the next build start re-checks and fails (TS2322), as a fresh front end does
+✓ a file saved while the check ran, after it was read (its mtime before the check ended): the next build start re-checks and fails (TS2322), as a fresh front end does
+✓ an imported .json edited: the next build start re-checks and fails (TS2322), as a fresh front end does
+✓ two files swapped with mv (the same paths, no newer mtime): the next build start re-checks and fails (TS2322), as a fresh front end does
+✓ with nothing changed, the next build start passes without checking again (1 ms, the check took 317 ms)
+✓ a project whose tsconfig includes "**/*" compiles
+✓ a README, and what a build writes under dist/ (html, css, hashed js with no allowJs), leave the gate fresh (1 ms, the check took 315 ms)
+✓ a .ts file added in a new folder below is still checked at the next build start (TS2322)
+✓ the same with allowJs compiles
+✓ under allowJs a .js file is one of the program's: added, it is checked (TS2322)
+
+28 passed, 0 failed

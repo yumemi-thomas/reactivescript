@@ -1,0 +1,62 @@
+ok   A1 unsafe hofAns(identity, bump): o(f)() runs f
+ok   A2 unsafe hofAns(thunk maker, bump)
+BAD  A3 safe hofAns(const maker, bump)  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   A4 unsafe hofLet(identity, bump)
+ok   A5 unsafe hofInv(identity, bump)
+ok   A6 unsafe hofFn(identity, bump)() — the answer called by the caller
+ok   A7 unsafe hofFn(identity, bump)() inline
+BAD  A8 safe hofFn(identity, bump) not called  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   A9 unsafe hofAns(ident fn, bump)
+ok   A10 unsafe hofWAns(identity): o(bump)()
+ok   A11 unsafe hofWAns(ident fn)
+BAD  A12 safe hofWAns(const maker)  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   A13 unsafe hofCurry(x => y => y(), 0, bump)
+BAD  A14 safe hofCurry(x => y => 0, 0, bump)  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   A15 unsafe hofCurry(identity, invoke, bump): a(b)(c) = invoke(bump)
+ok   P1 unsafe hof3 rest parameter
+ok   P2 unsafe hof3 third parameter
+BAD  P3 safe hof3 first parameter called (it is 0)  | want ok | src: rust W ref W | pkg: rust W ref W
+BAD  P4 unsafe hof default parameter aliases the first  | want W | src: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+ok   P5 unsafe hof rest
+ok   P6 unsafe hof rest forEach
+ok   R1 unsafe hofRec(r => r.k(), bump)
+ok   R2 unsafe hofArr(xs => xs[0](), bump)
+ok   R3 unsafe hofThunk(t => t()(), bump)
+ok   R4 unsafe hofWRec(r => r.k())
+ok   R5 unsafe hofWThunk(t => t()())
+ok   C1 unsafe hofAlias(invoke, bump)
+ok   C2 unsafe hofChoice(invoke, bump, true)
+ok   C3 unsafe hofList(invoke, bump)
+ok   C4 unsafe hofInner(invoke, bump)
+ok   C5 unsafe hofClos(invoke, bump)
+ok   C6 unsafe hofRet(invoke, bump)()
+ok   C7 safe hofRet(invoke, bump) not called
+ok   C8 unsafe hofSwap(invoke... f(o)): bump is the callee
+ok   G1 unsafe hof(mk(), bump): a returned closure calls it
+ok   G2 unsafe hof(let of mk())
+ok   G3 unsafe hof(record field invoke)
+ok   G4 unsafe hof(list item)
+ok   G5 unsafe hof(closure → invoke(g))
+ok   G6 unsafe hof(closure aliasing)
+ok   G7 unsafe hof(closure list forEach)
+ok   G8 unsafe hof(closure .call)
+ok   G9 unsafe hof(closure optional call)
+ok   G10 unsafe hof(closure → hof(invoke, g))
+BAD  G11 safe hof(closure → hof(ignore, g))  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   G12 unsafe hof(ident(invoke), bump)
+BAD  G13 unsafe hof.call(null, invoke, bump)  | want W | src: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER | pkg: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER
+BAD  G14 unsafe hof.bind(null, invoke)(bump)  | want W | src: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER | pkg: rust FUNCTION_ADAPTER ref FUNCTION_ADAPTER
+ok   G15 unsafe hof(invoke ?? ignore, bump)
+ok   G16 unsafe nested choice
+BAD  G17 unsafe (0, invoke) comma  | want W | src: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+ok   G18 unsafe hof(closure → Promise? no: sync array map)
+ok   H1 unsafe hofGiveInvoke(g => g(bump))
+BAD  H2 safe hofGiveIgnore(g => g(bump))  | want ok | src: rust W ref W | pkg: rust W ref W
+BAD  H3 safe hofW((g) => keep(g))  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   H4 unsafe hofW((g) => hof(invoke, g))
+BAD  H5 safe hofW((g) => hof(ignore, g))  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   H6 unsafe hofW(ident(invoke))
+ok   H7 unsafe hofW(mk())
+BAD  H8 safe hofW(mkIgnore())  | want ok | src: rust W ref W | pkg: rust W ref W
+BAD  H9 safe hof(mkIgnore(), bump)  | want ok | src: rust W ref W | pkg: rust W ref W
+15 bad

@@ -1,0 +1,12 @@
+export function listenReset(root: HTMLElement, reset: () => void, restore: () => void): (() => void) | undefined;
+export function syncInput(input: HTMLInputElement | undefined, checked: boolean, mixed: boolean): void;
+export function isInternal(event: Event): boolean;
+export function readCheck(event: Event): boolean;
+export function signalCheck(input: HTMLInputElement): void;
+export function readText(event: Event): string;
+export function readCaret(event: InputEvent): number | null;
+export function syncText(input: HTMLInputElement | HTMLTextAreaElement | undefined, text: string, caret: number | null): void;
+export function adjustHeight(input: HTMLTextAreaElement): void;
+export function submitTextArea(event: KeyboardEvent): void;
+export function syncRadios(root: HTMLElement | undefined, name: string, value: string | undefined): void;
+export function isFocused(input?: HTMLInputElement): boolean;

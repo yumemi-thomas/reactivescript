@@ -1,0 +1,15 @@
+The schedules of this round (record keys; a first list that is never answered) on the package as it was before.
+1000 schedules from seed 1 (development build), 3.1 s: {"steps":41618,"held":19033,"hungSaves":1115,"hungReads":504,"hungLists":808,"lateLists":457,"broughtBack":697,"afterFailing":52,"refused":3769,"accepted":4252,"failedReads":862,"aheadOfServer":3088,"refusedShown":175,"failureHidden":0,"restWron
+  ✗ 424 of them wrong
+    seed 1: {"step":13,"what":"list all@13","got":"a=a b=b","bad":["rows, want a=a c=cx"]}
+    seed 6: {"step":23,"what":"list all@21","got":"a=a b=br1","bad":["rows, want a=ar2 c=cx n4=n4x"]}
+    seed 7: {"step":15,"what":"list open@6","got":"a=a b=b c=cx","bad":["rows, want a=a n1=n1 n3=n3"]}
+    seed 10: {"step":8,"what":"list closed@6","got":"a=a b=b c=cx","bad":["rows, want c=cx n1=n1x"]}
+    seed 17: {"step":16,"what":"list closed@17","got":"UNREAD","bad":["rows, want c=cx n1=n1x n2=n2x"]}
+1000 schedules from seed 1 (development build, a record key), 3.1 s: {"steps":41606,"held":20645,"hungSaves":1114,"hungReads":507,"hungLists":815,"lateLists":455,"broughtBack":176,"afterFailing":10,"refused":3769,"accepted":4248,"failedReads":859,"aheadOfServer":1812,"refusedShown":52,"failureHidden
+  ✗ 241 of them wrong
+    seed 7: {"step":34,"what":"list all@30","got":"a=a b=b","bad":["rows, want "]}
+    seed 8: {"step":24,"what":"list all@19","got":"c=cx","bad":["rows, want "]}
+    seed 17: {"step":16,"what":"list closed@17","got":"UNREAD","bad":["rows, want c=cx n1=n1x n2=n2x"]}
+    seed 18: {"step":28,"what":"list open@25","got":"a=ar3 b=br2","bad":["rows, want c=cx"]}
+    seed 21: {"step":22,"what":"list open@18","got":"b=br3","bad":["rows, want c=cx"]}

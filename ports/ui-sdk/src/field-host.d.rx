@@ -1,0 +1,14 @@
+export type FieldOutsideSlot = import("./field-host.js").FieldOutsideSlot
+export type Slot = import("./field-host.js").Slot
+export type User = import("./host.js").User
+export type FieldScope = import("./field-host.js").FieldScope
+export type FieldView = import("./field-host.js").FieldView
+export pure fn outside(slot: FieldOutsideSlot, user: User): Slot instantiates
+export pure fn errorProps(user: User): User
+export pure fn nativeName(user: User, ref name: string | undefined): User instantiates
+export pure fn fieldUser(element: User, ref user: User): User instantiates
+export pure fn fieldAttrs(attrs: User, element: User): User
+export pure fn fieldOutsideErrorShown(props: object): boolean
+
+export pure fn controlBindings(ref scope: FieldScope | null, own: User | undefined, ref tick: number): (props: User) => User instantiates
+export pure fn controlId(field: FieldScope | null): string | undefined

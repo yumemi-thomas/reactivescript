@@ -1,0 +1,4 @@
+export pure fn connect(bindings: object): object instantiates
+export pure fn startCreateCopyToClipboard<F extends (...args: any[]) => { copy: (...args: any[]) => void; reset: (...args: any[]) => void }>(factory: F, args: Parameters<F>): { copy: (...args: any[]) => void; reset: (...args: any[]) => void } instantiates
+export pure fn startMakeClipboard<F extends (...args: any[]) => [(...args: any[]) => void, (...args: any[]) => void, unknown]>(factory: F, args: Parameters<F>): [(...args: any[]) => void, (...args: any[]) => void, unknown] instantiates
+export pure fn startCreateClipboard<F extends (...args: any[]) => [unknown, (...args: any[]) => void, (...args: any[]) => void]>(factory: F, args: Parameters<F>): [unknown, (...args: any[]) => void, (...args: any[]) => void] instantiates

@@ -1,0 +1,24 @@
+import { evaluate } from "./instantiate.js"
+import { arrayEquals, chain } from "./utils"
+import { connect } from "./refs-platform.js"
+
+export type RefProps<T> = import("./contracts/refs/index.js").RefProps<T>
+export type ResolveChildrenReturn<T extends object> = import("./contracts/refs/index.js").ResolveChildrenReturn<T>
+
+fn nonempty(results: any[]): any => results.length ? results : null
+fn asElements(value: any, many: boolean): any => many ? value : value ? [value] : []
+bindings = connect(peek({ arrayEquals, chain, nonempty, asElements }))
+export type RefValue<T> = import("./contracts/refs/index.js").Ref<T>
+export type Ref<T> = RefValue<T>
+export Ref = bindings.Ref
+export Refs = bindings.Refs
+export defaultElementPredicate = bindings.defaultElementPredicate
+export mergeRefs = bindings.mergeRefs
+export resolveElements = bindings.resolveElements
+export resolveFirst = bindings.resolveFirst
+
+type GetResolvedElementsFn<T extends object> = typeof import("./contracts/refs/index.js").getResolvedElements<T>
+export fn getResolvedElements<T extends object>(...args: Parameters<GetResolvedElementsFn<T>>) => evaluate<GetResolvedElementsFn<T>>(bindings.getResolvedElements, args)
+
+type GetFirstChildFn<T extends object> = typeof import("./contracts/refs/index.js").getFirstChild<T>
+export fn getFirstChild<T extends object>(...args: Parameters<GetFirstChildFn<T>>) => evaluate<GetFirstChildFn<T>>(bindings.getFirstChild, args)

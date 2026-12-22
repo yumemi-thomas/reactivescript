@@ -1,0 +1,6635 @@
+{
+  "total": 372,
+  "stats": {
+    "local": {
+      "cases": 80,
+      "accepted": 32,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 48
+      }
+    },
+    "signature": {
+      "cases": 80,
+      "accepted": 80,
+      "codes": {}
+    },
+    "retain": {
+      "cases": 64,
+      "accepted": 32,
+      "codes": {
+        "REGION_ESCAPE": 32
+      }
+    },
+    "fallback": {
+      "cases": 32,
+      "accepted": 8,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 32
+      }
+    },
+    "barrel": {
+      "cases": 80,
+      "accepted": 32,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 48
+      }
+    },
+    "depth": {
+      "cases": 36,
+      "accepted": 16,
+      "codes": {
+        "ANALYSIS_TOO_DEEP": 20
+      }
+    }
+  },
+  "changed": [
+    {
+      "id": 0,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 1,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 2,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 3,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 4,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 5,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 6,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 7,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 8,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 9,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 10,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 11,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          6721,
+          1181
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 12,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 13,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 14,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 15,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          8379,
+          1276
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 16,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 17,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          9600,
+          1477
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 18,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 19,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          9367,
+          1510
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 20,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 21,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 22,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 23,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          10412,
+          1598
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 24,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 25,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 26,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": [
+        [],
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            18,
+            "the effect's cleanup writes count, which its compute half reads: the cleanup runs each time count changes, so the write undoes the change, or makes another — write count from the event that changes it; to reset it when the region ends, use an effect that does not read it, `effect () { return () => { … } }`"
+          ]
+        ]
+      ],
+      "other": false
+    },
+    {
+      "id": 27,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 28,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 29,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 30,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 31,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 32,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 33,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 34,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 35,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 36,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 37,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 38,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 39,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6435,
+          968
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 40,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 41,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 42,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 43,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          8073,
+          1062
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 44,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 45,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          9199,
+          1258
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 46,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 47,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          8966,
+          1287
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 48,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 49,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 50,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 51,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          10011,
+          1375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 52,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 53,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 54,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": [
+        [],
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            13,
+            "the effect's cleanup writes count, which its compute half reads: the cleanup runs each time count changes, so the write undoes the change, or makes another — write count from the event that changes it; to reset it when the region ends, use an effect that does not read it, `effect () { return () => { … } }`"
+          ]
+        ]
+      ],
+      "other": false
+    },
+    {
+      "id": 55,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 56,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 57,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 58,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 59,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 60,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 61,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 62,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 63,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 64,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 65,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7301,
+          1210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 66,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 67,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          6721,
+          1181
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 68,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 69,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 70,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 71,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          8379,
+          1276
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 72,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 73,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          9600,
+          1477
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 74,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 75,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          9367,
+          1510
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 76,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 77,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 78,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 79,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          10412,
+          1598
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 80,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 81,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 82,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": [
+        [],
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            18,
+            "the effect's cleanup writes count, which its compute half reads: the cleanup runs each time count changes, so the write undoes the change, or makes another — write count from the event that changes it; to reset it when the region ends, use an effect that does not read it, `effect () { return () => { … } }`"
+          ]
+        ]
+      ],
+      "other": false
+    },
+    {
+      "id": 83,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 84,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 85,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 86,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 87,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 88,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 89,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 90,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 91,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 92,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 93,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6995,
+          996
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 94,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 95,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          6435,
+          968
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 96,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 97,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 98,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 99,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          8073,
+          1062
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 100,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 101,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          9199,
+          1258
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 102,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 103,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          8966,
+          1287
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 104,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 105,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 106,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 107,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          10011,
+          1375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 108,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 109,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 110,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": [
+        [],
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            13,
+            "the effect's cleanup writes count, which its compute half reads: the cleanup runs each time count changes, so the write undoes the change, or makes another — write count from the event that changes it; to reset it when the region ends, use an effect that does not read it, `effect () { return () => { … } }`"
+          ]
+        ]
+      ],
+      "other": false
+    },
+    {
+      "id": 111,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 112,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 113,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 114,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 115,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 116,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 117,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 118,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 119,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 120,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 121,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 122,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 123,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7409,
+          1072
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 124,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 125,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 126,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 127,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          9210,
+          1155
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 128,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 129,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          10187,
+          1253
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 130,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 131,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          10332,
+          1268
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 132,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 133,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 134,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 135,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          11553,
+          1323
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 136,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 137,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 138,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": [
+        [],
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            18,
+            "the effect's cleanup writes count, which its compute half reads: the cleanup runs each time count changes, so the write undoes the change, or makes another — write count from the event that changes it; to reset it when the region ends, use an effect that does not read it, `effect () { return () => { … } }`"
+          ]
+        ]
+      ],
+      "other": false
+    },
+    {
+      "id": 139,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 140,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 141,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 142,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 143,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 144,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 145,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 146,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 147,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 148,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 149,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 150,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 151,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7110,
+          860
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 152,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 153,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 154,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 155,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          8891,
+          942
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 156,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 157,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          9767,
+          1037
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 158,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 159,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          9902,
+          1050
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 160,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 161,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 162,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 163,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          11123,
+          1105
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 164,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 165,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 166,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": [
+        [],
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            13,
+            "the effect's cleanup writes count, which its compute half reads: the cleanup runs each time count changes, so the write undoes the change, or makes another — write count from the event that changes it; to reset it when the region ends, use an effect that does not read it, `effect () { return () => { … } }`"
+          ]
+        ]
+      ],
+      "other": false
+    },
+    {
+      "id": 167,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 168,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 169,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 170,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 171,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 172,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 173,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 174,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 175,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 176,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 177,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7989,
+          1100
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 178,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 179,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          7409,
+          1072
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 180,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 181,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 182,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 183,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          9210,
+          1155
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 184,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 185,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          10187,
+          1253
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 186,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 187,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          10332,
+          1268
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 188,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 189,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 190,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 191,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          11553,
+          1323
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 192,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 193,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 194,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": [
+        [],
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            18,
+            "the effect's cleanup writes count, which its compute half reads: the cleanup runs each time count changes, so the write undoes the change, or makes another — write count from the event that changes it; to reset it when the region ends, use an effect that does not read it, `effect () { return () => { … } }`"
+          ]
+        ]
+      ],
+      "other": false
+    },
+    {
+      "id": 195,
+      "group": "fallback",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 196,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 197,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 198,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 199,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 200,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 201,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 202,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 203,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 204,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 205,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7670,
+          887
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 206,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 207,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          7110,
+          860
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 208,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 209,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 210,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 211,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          8891,
+          942
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 212,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 213,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          9767,
+          1037
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 214,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 215,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          9902,
+          1050
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 216,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 217,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 218,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 219,
+      "group": "signature",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          11123,
+          1105
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 220,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 221,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 222,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": [
+        [],
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            13,
+            "the effect's cleanup writes count, which its compute half reads: the cleanup runs each time count changes, so the write undoes the change, or makes another — write count from the event that changes it; to reset it when the region ends, use an effect that does not read it, `effect () { return () => { … } }`"
+          ]
+        ]
+      ],
+      "other": false
+    },
+    {
+      "id": 223,
+      "group": "fallback",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 224,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 225,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 226,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 227,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 228,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 229,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 230,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 231,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 232,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 233,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 234,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 235,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 236,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 237,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 238,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 239,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 240,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 241,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 242,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 243,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 244,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 245,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 246,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 247,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 248,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 249,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 250,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 251,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 252,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 253,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 254,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 255,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 256,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 257,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 258,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 259,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 260,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 261,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 262,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 263,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 264,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 265,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 266,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 267,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 268,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 269,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 270,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 271,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 272,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 273,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 274,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 275,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 276,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 277,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 278,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 279,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 280,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 281,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 282,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 283,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 284,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 285,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 286,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 287,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 288,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 289,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 290,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 291,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 292,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 293,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 294,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 295,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 296,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 297,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 298,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 299,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 300,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 301,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 302,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 303,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 304,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 305,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 306,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 307,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 308,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 309,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 310,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 311,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 312,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 313,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 314,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 315,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 316,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 317,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 318,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 319,
+      "group": "local",
+      "sigs": [
+        [
+          "main.rx",
+          361,
+          361
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 320,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 321,
+      "group": "retain",
+      "sigs": [
+        [
+          "main.rx",
+          375,
+          375
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 322,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 323,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 324,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 325,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 326,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 327,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 328,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 329,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 330,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 331,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 332,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 333,
+      "group": "barrel",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          153,
+          153
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 334,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 335,
+      "group": "retain",
+      "sigs": [
+        [
+          "lib.rx",
+          305,
+          305
+        ],
+        [
+          "barrel.rx",
+          429,
+          429
+        ],
+        [
+          "main.rx",
+          167,
+          167
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 336,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 337,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 338,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 339,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 340,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 341,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 342,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 343,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 344,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 345,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          6849,
+          1193
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 346,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          6849,
+          1193
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 347,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          6849,
+          1193
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 348,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 349,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 350,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 351,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 352,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 353,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 354,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 355,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 356,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 357,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 358,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          7487,
+          1103
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 359,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 360,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 361,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 362,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 363,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          6849,
+          1193
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 364,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          6849,
+          1193
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 365,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          6849,
+          1193
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 366,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 367,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 368,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 369,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 370,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 371,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          283,
+          283
+        ]
+      ],
+      "diags": null,
+      "other": false
+    }
+  ]
+}

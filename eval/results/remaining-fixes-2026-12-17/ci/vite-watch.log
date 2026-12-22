@@ -1,0 +1,7 @@
+✓ the first build is checked and passes
+✓ a type error in a .ts module alone fails the rebuild (TY-1d, by buildStart)
+✓ fixing it builds again
+✓ an undeclared JS module's call in reactive scope fails the rebuild
+✓ a .d.rx created since is read by the next rebuild, whatever starts it (MO-8k)
+✓ under the dev server, the undeclared call is refused
+✓ and the next compile reads a .d.rx created since, with no restart (MO-8k)

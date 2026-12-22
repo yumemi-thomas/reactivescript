@@ -1,0 +1,114 @@
+// Adapted from packages/solid/src/waterfall.tsx.
+import type { Native } from "./part.rx"
+import { waterfall, makeWaterfallController, visibleRows } from "./core.js"
+import { Owner, Slot, childrenView, uniqueId, fallbackProps } from "./host.js"
+import { listContent } from "./list-host.js"
+import type {
+  WaterfallProps, WaterfallPartProps, WaterfallAxisProps, WaterfallTimeProps, WaterfallRowProps,
+  WaterfallRowPartProps, WaterfallIndicatorProps, WaterfallDataItem
+} from "./parts.js"
+import { usePrimitive, usePart, Block, Inline } from "./part.rx"
+
+context root: Owner
+context row: string | undefined = undefined
+
+export visibleWaterfallRows = visibleRows
+
+export fn createWaterfallController() {
+  controller = makeWaterfallController()
+  controller
+}
+
+export component Waterfall(props: Native<WaterfallProps>) {
+  {
+    items, range, value, defaultValue, onValueChange, expanded, defaultExpanded, onExpandedChange,
+    onHighlight, format, locale, getBarLabel, controller, debug, ...rest
+  } = props
+  owner = usePrimitive(waterfall, {
+    items, range, value, defaultValue, onValueChange, expanded, defaultExpanded, onExpandedChange,
+    onHighlight, format, locale, getBarLabel, controller, debug
+  })
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <Content slot={item} content={props.children}>
+    <Rows items={items} />
+  </Content>
+}
+
+component Content(props: { slot: Slot; content?: unknown; children?: View }) {
+  item = listContent(peek props.slot, peek props)
+  <Block slot={item} children={childrenView(item.user.children, item.state)} />
+}
+
+component Rows(props: { items: WaterfallDataItem[] }) {
+  {for item in props.items {
+    <WaterfallRow value={item.value}>
+      <WaterfallRowHeader>
+        {if item.children != undefined { <WaterfallIndicator /> }}
+        {item.label}
+      </WaterfallRowHeader>
+      <WaterfallBar />
+    </WaterfallRow>
+    {if item.children != undefined { <Rows items={item.children} /> }}
+  }}
+}
+
+export component WaterfallHeaderRow(props: Native<WaterfallPartProps>) {
+  item = usePart(use root, "header-row", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component WaterfallColumnHeader(props: Native<WaterfallPartProps>) {
+  item = usePart(use root, "column-header", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component WaterfallAxis(props: Native<WaterfallAxisProps>) {
+  { maxTicks, ...rest } = props
+  item = usePart(use root, "axis", { maxTicks }, rest)
+  ticks key time = item.state.ticks
+  <Content slot={item} content={props.children}>
+    {for tick in ticks { <WaterfallTick time={tick.time} /> }}
+  </Content>
+}
+
+export component WaterfallTick(props: Native<WaterfallTimeProps>) {
+  { time, ...rest } = props
+  user = fallbackProps(rest, (state: { label: string }) => state.label)
+  item = usePart(use root, "tick", { time }, user)
+  <Inline slot={item} children={childrenView(user.children, item.state)} />
+}
+
+export component WaterfallMark(props: Native<WaterfallTimeProps>) {
+  { time, ...rest } = props
+  item = usePart(use root, "mark", { time }, rest)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component WaterfallRow(props: Native<WaterfallRowProps>) {
+  { value, ...rest } = props
+  item = usePart(use root, "row", { value }, rest)
+  provide row = value
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component WaterfallRowHeader(props: Native<WaterfallRowPartProps>) {
+  item = usePart(use root, "row-header", { value: use row }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component WaterfallIndicator(props: Native<WaterfallIndicatorProps>) {
+  item = usePart(use root, "indicator", { value: use row }, props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component WaterfallCell(props: Native<WaterfallRowPartProps>) {
+  generated = uniqueId()
+  item = usePart(use root, "cell", { id: props.id ?? generated, value: use row }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component WaterfallBar(props: Native<WaterfallRowPartProps>) {
+  item = usePart(use root, "bar", { value: use row }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}

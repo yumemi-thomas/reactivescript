@@ -1,0 +1,4 @@
+{
+  "extends": "../../ui-sdk/test/tsconfig.json",
+  "include": ["names.rx", "signature.rx", "incompatible.rx", "indirect.rx", "typed.rx", "later.rx", "path.rx"]
+}

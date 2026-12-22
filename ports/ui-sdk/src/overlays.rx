@@ -1,0 +1,64 @@
+// Adapted from packages/solid/src/overlays.tsx.
+import { sdkCreateOverlays, sdkOverlays } from "./core.js"
+import { hasRegion, openConfirm } from "./overlay-host.js"
+import { Region } from "./toast.rx"
+import { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "./alert-dialog.rx"
+import type { OverlayHostProps } from "./parts.js"
+
+type Entry = import("@ui-sdk/core/overlays").OverlayEntry
+type Confirm = import("@ui-sdk/core/dialog").ConfirmEntry
+type Toaster = import("@ui-sdk/core/toast").Toaster<View>
+export createOverlays = sdkCreateOverlays
+export overlays = sdkOverlays
+// Keep opaque Core controllers out of the keyed store.
+fn dataOf(entry: Entry): any => entry.data
+fn overlayRow(entry: Entry) => ({ id: entry.id, type: entry.type, payload: () => dataOf(entry) })
+fn questionOf(entry: Confirm): any => entry.payload ?? {}
+
+export component OverlayHost(props: OverlayHostProps) {
+  registry = props.overlays ?? overlays
+  source active: { id: string; type: string; payload: () => any }[] := []
+  effect (registry) {
+    let current = $0
+    active := peek(current.entries().map(overlayRow))
+    let unsubscribe = current.subscribe(() => { active := peek(current.entries().map(overlayRow)) })
+    let release = current.attachHost()
+    return () => {
+      unsubscribe()
+      release()
+    }
+  }
+  rows key id = active
+  {for row in rows {
+    {if row.type == "toaster" {
+      <HostedToaster toaster={row.payload().toaster} region={props.toast} />
+    } else {
+      {if row.type == "confirm" { <HostedConfirm entry={row.payload()} /> }}
+    }}
+  }}
+}
+
+component HostedToaster(props: { toaster: Toaster; region?: OverlayHostProps["toast"] }) {
+  source placed := peek(hasRegion(props.toaster))
+  effect (props.toaster) {
+    let toaster = $0
+    placed := peek(hasRegion(toaster))
+    return toaster.subscribe(() => { placed := peek(hasRegion(toaster)) })
+  }
+  {if !placed { <Region {...props.region} toaster={props.toaster} placed={false} /> }}
+}
+
+component HostedConfirm(props: { entry: Confirm }) {
+  effect (props.entry) { return openConfirm($0) }
+  question = questionOf(props.entry)
+  <AlertDialog controller={props.entry.controller} onOpenChangeComplete={open => !open && props.entry.done()}>
+    <AlertDialogContent>
+      <AlertDialogTitle>{question.title}</AlertDialogTitle>
+      {if question.description { <AlertDialogDescription>{question.description}</AlertDialogDescription> }}
+      <div>
+        <AlertDialogClose>{question.cancelLabel ?? "Cancel"}</AlertDialogClose>
+        <AlertDialogClose value="confirm">{question.confirmLabel ?? "Continue"}</AlertDialogClose>
+      </div>
+    </AlertDialogContent>
+  </AlertDialog>
+}

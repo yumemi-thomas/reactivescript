@@ -1,0 +1,98 @@
+{
+  "compiler": "29e0dfa66b46a2387516132131ad7eed246f8c5200f761e472750bef480b2691",
+  "entries": 527,
+  "comparisons": 3960,
+  "summary": {
+    "open": {
+      "inputs": 527,
+      "matches": 527,
+      "withDiagnostics": 62,
+      "checkedFresh": 1357,
+      "checkedWarm": 581,
+      "parsedFresh": 1369,
+      "parsedWarm": 527
+    },
+    "repeat": {
+      "inputs": 527,
+      "matches": 527,
+      "withDiagnostics": 62,
+      "checkedFresh": 1357,
+      "checkedWarm": 0,
+      "parsedFresh": 1369,
+      "parsedWarm": 0
+    },
+    "entry": {
+      "inputs": 527,
+      "matches": 527,
+      "withDiagnostics": 62,
+      "checkedFresh": 1357,
+      "checkedWarm": 519,
+      "parsedFresh": 1369,
+      "parsedWarm": 527
+    },
+    "brokenEntry": {
+      "inputs": 527,
+      "matches": 527,
+      "withDiagnostics": 527,
+      "checkedFresh": 1357,
+      "checkedWarm": 527,
+      "parsedFresh": 1369,
+      "parsedWarm": 527
+    },
+    "restored": {
+      "inputs": 527,
+      "matches": 527,
+      "withDiagnostics": 62,
+      "checkedFresh": 1357,
+      "checkedWarm": 519,
+      "parsedFresh": 1369,
+      "parsedWarm": 527
+    },
+    "dependency": {
+      "inputs": 265,
+      "matches": 265,
+      "withDiagnostics": 9,
+      "checkedFresh": 1100,
+      "checkedWarm": 524,
+      "parsedFresh": 1107,
+      "parsedWarm": 530
+    },
+    "brokenDependency": {
+      "inputs": 265,
+      "matches": 265,
+      "withDiagnostics": 9,
+      "checkedFresh": 1100,
+      "checkedWarm": 262,
+      "parsedFresh": 1107,
+      "parsedWarm": 265
+    },
+    "brokenDependencyAll": {
+      "inputs": 265,
+      "matches": 265,
+      "withDiagnostics": 265,
+      "checkedFresh": 952,
+      "checkedWarm": 0,
+      "parsedFresh": 1107,
+      "parsedWarm": 0
+    },
+    "removedExports": {
+      "inputs": 265,
+      "matches": 265,
+      "withDiagnostics": 265,
+      "checkedFresh": 793,
+      "checkedWarm": 577,
+      "parsedFresh": 923,
+      "parsedWarm": 265
+    },
+    "dependencyRestored": {
+      "inputs": 265,
+      "matches": 265,
+      "withDiagnostics": 17,
+      "checkedFresh": 952,
+      "checkedWarm": 566,
+      "parsedFresh": 1107,
+      "parsedWarm": 265
+    }
+  },
+  "changed": []
+}

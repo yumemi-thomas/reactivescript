@@ -1,0 +1,189 @@
+
+> @rx-ports/tanstack-solid-query@0.1.0 test
+> node test/link.mjs && node upstream.mjs && node test/server.mjs && node test/mutation-callback.mjs && node --conditions=browser test/mutation-callback.mjs && node test/native.mjs && node test/split.mjs && node test/gaps.mjs && node test/abi.mjs
+
+original types: 0 diagnostics
+
+original
+
+ RUN  v5.0.5 /Users/thomas/dev/reactivescript/ports/tanstack-solid-query/.cache/original/packages/solid-query
+
+ ✓ |@tanstack/solid-query| src/__tests__/transition-landing.test.tsx (1 test) 60ms
+ ✓ |@tanstack/solid-query| src/__tests__/useIsMutating.test.tsx (5 tests) 65ms
+ ✓ |@tanstack/solid-query| src/__tests__/useIsFetching.test.tsx (6 tests | 1 skipped) 187ms
+ ✓ |@tanstack/solid-query| src/__tests__/useMutationState.test.tsx (3 tests) 209ms
+ ✓ |@tanstack/solid-query| src/__tests__/useInfiniteQuery-semantics.test.tsx (5 tests) 233ms
+ ✓ |@tanstack/solid-query| src/__tests__/useMutation-semantics.test.tsx (9 tests) 252ms
+ ✓ |@tanstack/solid-query| src/__tests__/useQuery-semantics.test.tsx (17 tests) 315ms
+ ✓ |@tanstack/solid-query| src/__tests__/suspense.test.tsx (16 tests) 328ms
+ ✓ |@tanstack/solid-query| src/__tests__/mutationOptions.test.tsx (14 tests) 329ms
+stderr | src/__tests__/useQuery.test.tsx > useQuery > should throw error if queryFn throws and throwOnError is in use
+Error: Error test
+    at /Users/thomas/dev/reactivescript/ports/tanstack-solid-query/.cache/original/packages/solid-query/src/__tests__/useQuery.test.tsx:1448:47
+
+stderr | src/__tests__/useQuery.test.tsx > useQuery > should throw error inside the same component if queryFn throws and throwOnError is in use
+Error: Error test
+    at /Users/thomas/dev/reactivescript/ports/tanstack-solid-query/.cache/original/packages/solid-query/src/__tests__/useQuery.test.tsx:1476:47
+
+ ✓ |@tanstack/solid-query| src/__tests__/useMutation.test.tsx (33 tests) 508ms
+ ✓ |@tanstack/solid-query| src/__tests__/useInfiniteQuery.test.tsx (29 tests) 538ms
+stderr | src/__tests__/flightData.test.tsx > single-flight data source > hydrates the slice into the cache and mounted queries update
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in <QueryClientProvider> › <QueryClientContext> › provider.c › <Page> › span.children
+  at http://localhost:3000/src/__tests__/flightData.test.tsx:67:20
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/async-outside-loading-boundary
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary
+
+stderr | src/__tests__/flightData.test.tsx > single-flight data source > X-Revalidate sweep > refetches active queries a declared key matches beyond the payload
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in <QueryClientProvider> › <QueryClientContext> › provider.c › <Page> › span.children
+  at http://localhost:3000/src/__tests__/flightData.test.tsx:133:22
+
+stderr | src/__tests__/flightData.test.tsx > single-flight data source > X-Revalidate sweep > exempts payload-covered queries from the sweep
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in <QueryClientProvider> › <QueryClientContext> › provider.c › <Page> › span.children
+  at http://localhost:3000/src/__tests__/flightData.test.tsx:169:22
+
+ ✓ |@tanstack/solid-query| src/__tests__/flightData.test.tsx (12 tests) 37ms
+ ✓ |@tanstack/solid-query| src/__tests__/dehydrateSettled.test.tsx (3 tests) 53ms
+ ✓ |@tanstack/solid-query| src/__tests__/useQueries-semantics.test.tsx (3 tests) 34ms
+ ✓ |@tanstack/solid-query| src/__tests__/infiniteQueryOptions.test.tsx (1 test) 1ms
+ ✓ |@tanstack/solid-query| src/__tests__/queryOptions.test.tsx (1 test) 1ms
+ ✓ |@tanstack/solid-query| src/__tests__/useQueries.test.tsx (3 tests) 30ms
+ ✓ |@tanstack/solid-query| src/__tests__/transition.test.tsx (1 test) 23ms
+ ✓ |@tanstack/solid-query| src/__tests__/QueryClientProvider.test.tsx (5 tests) 25ms
+ ✓ |@tanstack/solid-query| src/__tests__/useQuery.test.tsx (122 tests | 1 skipped) 751ms
+ ✓ |@tanstack/solid-query| src/__tests__/hydration.test.tsx (11 tests) 1605ms
+
+ Test Files  21 passed (21)
+      Tests  298 passed | 2 skipped (300)
+   Start at  10:26:49
+   Duration  2.63s (environment 37%, tests 26%, transform 24%, setup 11%, import 2%)
+
+    Isolate  21 workers spawned · ~465ms startup each (spawn + environment, per file)
+             at least ~286ms faster with isolate: false — reuses workers across files instead of one per file
+
+JSON report written to /Users/thomas/dev/reactivescript/ports/tanstack-solid-query/.cache/original.json
+@rx-ports/tanstack-solid-query built 6 modules (67 files)
+rx types: 0 diagnostics
+✓ adapter declarations checked, negative control rejected
+
+rx
+
+ RUN  v5.0.5 /Users/thomas/dev/reactivescript/ports/tanstack-solid-query/.cache/rx/packages/solid-query
+
+ ✓ |@tanstack/solid-query| src/__tests__/useQueries-semantics.test.tsx (3 tests) 42ms
+ ✓ |@tanstack/solid-query| src/__tests__/transition-landing.test.tsx (1 test) 85ms
+ ✓ |@tanstack/solid-query| src/__tests__/useIsFetching.test.tsx (6 tests | 1 skipped) 119ms
+ ✓ |@tanstack/solid-query| src/__tests__/mutationOptions.test.tsx (14 tests) 137ms
+ ✓ |@tanstack/solid-query| src/__tests__/useInfiniteQuery-semantics.test.tsx (5 tests) 181ms
+ ✓ |@tanstack/solid-query| src/__tests__/useMutationState.test.tsx (3 tests) 189ms
+ ✓ |@tanstack/solid-query| src/__tests__/useMutation-semantics.test.tsx (9 tests) 238ms
+ ✓ |@tanstack/solid-query| src/__tests__/useQuery-semantics.test.tsx (17 tests) 333ms
+ ✓ |@tanstack/solid-query| src/__tests__/suspense.test.tsx (16 tests) 337ms
+stderr | src/__tests__/useQuery.test.tsx > useQuery > should throw error if queryFn throws and throwOnError is in use
+Error: Error test
+    at /Users/thomas/dev/reactivescript/ports/tanstack-solid-query/.cache/rx/packages/solid-query/src/__tests__/useQuery.test.tsx:1448:47
+
+stderr | src/__tests__/useQuery.test.tsx > useQuery > should throw error inside the same component if queryFn throws and throwOnError is in use
+Error: Error test
+    at /Users/thomas/dev/reactivescript/ports/tanstack-solid-query/.cache/rx/packages/solid-query/src/__tests__/useQuery.test.tsx:1476:47
+
+ ✓ |@tanstack/solid-query| src/__tests__/useMutation.test.tsx (33 tests) 826ms
+ ✓ |@tanstack/solid-query| src/__tests__/useInfiniteQuery.test.tsx (29 tests) 857ms
+ ✓ |@tanstack/solid-query| src/__tests__/dehydrateSettled.test.tsx (3 tests) 55ms
+stderr | src/__tests__/flightData.test.tsx > single-flight data source > hydrates the slice into the cache and mounted queries update
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in <QueryClientProvider> › <ClientScope> › <provider> › provider.c › <Page> › span.children
+  at http://localhost:3000/src/__tests__/flightData.test.tsx:67:20
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/async-outside-loading-boundary
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#async_outside_loading_boundary
+
+stderr | src/__tests__/flightData.test.tsx > single-flight data source > X-Revalidate sweep > refetches active queries a declared key matches beyond the payload
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in <QueryClientProvider> › <ClientScope> › <provider> › provider.c › <Page> › span.children
+  at http://localhost:3000/src/__tests__/flightData.test.tsx:133:22
+
+stderr | src/__tests__/flightData.test.tsx > single-flight data source > X-Revalidate sweep > exempts payload-covered queries from the sweep
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary. The root mount will be deferred until all pending async settles.
+  in <QueryClientProvider> › <ClientScope> › <provider> › provider.c › <Page> › span.children
+  at http://localhost:3000/src/__tests__/flightData.test.tsx:169:22
+
+ ✓ |@tanstack/solid-query| src/__tests__/flightData.test.tsx (12 tests) 137ms
+ ✓ |@tanstack/solid-query| src/__tests__/useQueries.test.tsx (3 tests) 168ms
+stderr | src/__tests__/QueryClientProvider.test.tsx > QueryClientProvider > useQueryClient > should throw an error if no query client has been set
+[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted
+[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#reactivity_halted — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#reactivity_halted
+
+ ✓ |@tanstack/solid-query| src/__tests__/QueryClientProvider.test.tsx (5 tests) 88ms
+ ✓ |@tanstack/solid-query| src/__tests__/queryOptions.test.tsx (1 test) 5ms
+ ✓ |@tanstack/solid-query| src/__tests__/transition.test.tsx (1 test) 40ms
+ ✓ |@tanstack/solid-query| src/__tests__/useIsMutating.test.tsx (5 tests) 62ms
+ ✓ |@tanstack/solid-query| src/__tests__/infiniteQueryOptions.test.tsx (1 test) 3ms
+ ✓ |@tanstack/solid-query| src/__tests__/useQuery.test.tsx (122 tests | 1 skipped) 1682ms
+ ✓ |@tanstack/solid-query| src/__tests__/hydration.test.tsx (11 tests) 2429ms
+
+ Test Files  21 passed (21)
+      Tests  298 passed | 2 skipped (300)
+   Start at  10:26:56
+   Duration  3.51s (environment 40%, tests 28%, transform 19%, setup 11%, import 3%)
+
+Environment  |@tanstack/solid-query| jsdom was created 21 times · 11.38s total, 40% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+JSON report written to /Users/thomas/dev/reactivescript/ports/tanstack-solid-query/.cache/rx.json
+✓ all 187 upstream exports, same value/type kinds
+original: 298 passed, 0 failed, 2 skipped/todo of 300
+rx: 298 passed, 0 failed, 2 skipped/todo of 300
+✓ all 300 outcomes match
+✓ server: mutate drains with upstream's callback order and failure routing, callbacks outside the calling computation
+✓ async onMutate failure aborts before writing and allows retry server
+✓ async onMutate failure aborts before writing and allows retry client
+✓ rx-tsc over the native consumer
+✓ streamed SSR of the native consumer
+✓ native consumer, client mount: out-of-order responses, mutation, pages, parallel rows, cleanup, disposal
+✓ native consumer, SSR and hydration: out-of-order responses, mutation, pages, parallel rows, cleanup, disposal
+✓ split: the row names the projection before `types`, which names JavaScript's view
+✓ split: a dependent split package builds over it (both published-type checks)
+✓ split: published declarations resolve with only direct dependencies and peers
+✓ split: plain strict TypeScript: the factory and types check, every named value use is refused
+✓ split: under verbatimModuleSyntax the named import itself is refused (TS1485)
+✓ split: with rx-projection (RX tools) the named values check as the projection
+✓ split: ...and without it each is refused (TS1362 only)
+✓ split: the named import fails at run time on the server build
+✓ split: the factories run on the server build
+✓ split: the named import fails at run time on the browser build
+✓ split: the factories run on the browser build
+✓ split: rx-tsc checks an .rx module over the named projection
+✓ split: rx-tsc refuses a TS host file's named value import (it runs against the factory)
+split: 13 passed, 0 failed
+✓ G1 no `new`: a consumer cannot construct QueryClient (PARSE)
+✓ G2 (fixed) words in an .rx signature: accepted (rx-tsc too, below) (compiles)
+✓ G3 (fixed) key misses input, through the native port: reported (KEY_MISSES_INPUT)
+✓ G3 positive control: the key reads the input (compiles)
+✓ G3 control, JS row with key/keyed: reported (KEY_MISSES_INPUT)
+✓ G4 (fixed) writing onSuccess, native port: accepted (handler proven by the body) (compiles)
+✓ G4 control, JS row with handler: accepted (compiles)
+✓ G3/G4 second use case through a barrel: key enforced, handler accepted (KEY_MISSES_INPUT)
+✓ G3/G4 second use case, positive control (compiles)
+✓ G4 malicious: an unproven handler admits no write to importers (HANDLER_NOT_PROVEN, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE)
+✓ G4 malicious: handler forwarded to a tracked host position: refused (HANDLER_NOT_PROVEN, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE)
+✓ G4 host control: throwOnError runs in the host's computation, a writing closure is refused (REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE)
+✓ MO-10m: a word in a nested record is refused, not stripped (CONTRACT_WORD_UNREAD)
+✓ G5 control: promise closure for `tracked (...) => any` (the host promises nothing about a promise): refused (ASYNC_CALLBACK)
+✓ G5 (fixed) promise closure for `tracked (...) => unknown | Promise<unknown>`: accepted (compiles)
+✓ G6 (fixed) `id := id + 1` held by a query: reported (LOST_UPDATE)
+✓ G6 positive control: `id := v => v + 1` (compiles)
+✓ G7 control: an action that declares nothing still may not let a failure out (UNCAUGHT_ACTION_FAILURE)
+✓ G7 fixed: an action declaring rejects(Error) hands the failure to its awaiting caller (compiles)
+✓ G7 negative: a handler that drops a rejecting action's promise (REJECTION_DROPPED)
+✓ G8 control: a factory in a map callback stays refused (INSTANTIATION_NOT_BOUND)
+✓ G8 fixed: a row list instantiates per element (RG-2d) (compiles)
+✓ G8 open: a row list of results whose fields hold (RESULT_AS_VALUE)
+✓ G9 (fixed) optional ref: compiles (compiles)
+✓ G2 (fixed) rx-tsc accepts the words (no TS1005)
+✓ G9 (fixed) a JS caller of the module factory: pick() = 0, pick(() => ({ n: 4 })) = 4, pick({ n: 5 }) = 5
+✓ abi consumer: tsc --strict, 0 diagnostics (positives and @ts-expect-error negatives)
+✓ abi consumer: runtime calls answer as declared
+✓ JS adapter returns the explicit and provided client by identity

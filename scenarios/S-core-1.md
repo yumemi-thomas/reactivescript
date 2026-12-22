@@ -27,7 +27,7 @@ export default component App() {
 | 4       | handler `show := false`          | `- prev 2`   | —         |
 | 5       | handler `count := 8`             | `- prev 14`  | `log(16)` |
 
-## Variant: no effect (`double` undemanded while `show` is false)
+## Variant: no effect (the reader hides `double`)
 
 ```rx
 export default component App() {
@@ -45,7 +45,7 @@ export default component App() {
 | 4       | handler `show := false` | `- prev 2`  |
 | 5       | handler `count := 8`    | `- prev 14` |
 
-`pre double` demands `double` (C-2), so `double` is evaluated even while no
+By E-3, `double` is evaluated even while no
 reader shows it, and `pre` is its value before its last change — `14` —
 whether or not that change was on screen. (Ruled 2026-10-23, DV-5: Solid's
 evaluation-indexed `pre`; the earlier frame-indexed rule gave `prev 0`

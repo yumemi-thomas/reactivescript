@@ -1,0 +1,21 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module tween-platform.js": "3244085880b3f3c2",
+    "probe": "b66570f68c943434",
+    "runner": "b9bb23e2be61cb3c"
+  },
+  "rows": {
+    "adf2afad88e6584a": {
+      "line": 1,
+      "status": "ok",
+      "what": "output: exported, a function; output: its fields read as declared; output: read is not kept: once the call, its result and its owner are gone, it is collected (O-4a); output: read is pure, as declared; the library calls it outside tracking, so `handler` would let a closure there write (MO-10g)"
+    },
+    "9d473780a535fccb": {
+      "line": 2,
+      "status": "ok",
+      "what": "frames: exported, a function; frames: a fn; frames: tick is not kept: once the call, its result and its owner are gone, it is collected (O-4a); frames: callback tick holds: the library calls it outside tracking, as a handler"
+    }
+  }
+}

@@ -10,9 +10,15 @@
 // With --editor: compare repeated worker requests with fresh analyses (CP-8f).
 // With --spa (08 CN-3d): every program is checked as a client-only build, on both sides.
 // With --whole-program (E-5a): every program is checked as the whole program, on both sides.
-// Usage: node --experimental-strip-types ref/crate.ts [--lower|--project|--editor|--spa|--whole-program] [filter]     (builds compiler/ with cargo first; VERBOSE=1 lists each;
-//        DUMP=dir writes the first differing module of a failure, both sides, to dir/{ref,crate}.<target>.js)
-import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
+// With --nodes: the programs of ref/nodes.ts (each kind of node, each binder) in place of the scenarios, in any mode.
+// With --types: those of ref/typewords.ts (each word of a declaration, in each place a type has) and ref/literals.ts.
+// With --signatures: those of ref/signatures.ts (each row of a printed signature, and each cut short or changed).
+// Usage: node --experimental-strip-types ref/crate.ts [--lower|--project|--editor|--spa|--whole-program] [--nodes] [--types] [--signatures] [filter]     (builds compiler/ with cargo first; VERBOSE=1 lists each;
+//        RXC=path tests that binary and builds nothing, RXC_SHA=hex refuses another; --requests out.json only writes the
+//        programs, for ref/compare.mjs; DUMP=dir writes the first differing module of a failure, both sides, to dir/{ref,crate}.<target>.js)
+import { runCompiler } from "../tooling/rx-language-server/src/rxc-process.js";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -20,13 +26,18 @@ import { parseScenario } from "./src/scenario.ts";
 import { loadModules, joinPath } from "./src/modules.ts";
 import { checkModules } from "./src/check.ts";
 import { printSignature } from "./src/signature.ts";
+import { nodeRequests } from "./nodes.ts";
+import { typeRequests } from "./typewords.ts";
+import { literalRequests, nameRequests } from "./literals.ts";
+import { moduleRequests, signatureRequests } from "./signatures.ts";
+import { conform } from "./conform.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const lowerMode = process.argv.includes("--lower");
 const projectMode = process.argv.includes("--project");
 const spaMode = process.argv.includes("--spa");
 const wholeMode = process.argv.includes("--whole-program");   // E-5a: every program checked as the whole program, on both sides   // 08 CN-3d: every program checked as a client-only build, on both sides
-const filter = process.argv.slice(2).find(a => !a.startsWith("--"));
+const filter = process.argv.slice(2).find((a, i, all) => !a.startsWith("--") && all[i - 1] !== "--requests");
 const verbose = !!process.env.VERBOSE;
 type Req = { id: string; entry: string; files: Record<string, string>; extra?: string[]; spa?: boolean; whole?: boolean; hosts?: string[] };   // spa: 08 CN-3d
 const reqs: Req[] = [];
@@ -41,8 +52,11 @@ function add(id: string, entry: string, read: (p: string) => string | undefined,
 }
 const disk = (p: string) => existsSync(p) && statSync(p).isFile() ? readFileSync(p, "utf8") : undefined;
 
+const generated = [...process.argv.includes("--nodes") ? nodeRequests() : [], ...process.argv.includes("--types") ? [...typeRequests(), ...literalRequests(), ...nameRequests()] : [], ...process.argv.includes("--signatures") ? [...signatureRequests(), ...moduleRequests()] : []], nodesMode = generated.length > 0;
+for (const r of generated) add(r.id, r.entry, p => r.files[p], lowerMode ? [] : undefined);
+
 const sdir = join(root, "scenarios");
-for (const f of readdirSync(sdir).filter(f => f.endsWith(".md") && f !== "TEMPLATE.md").sort()) {
+for (const f of nodesMode ? [] : readdirSync(sdir).filter(f => f.endsWith(".md") && f !== "TEMPLATE.md").sort()) {
   const sc = parseScenario(f.replace(/\.md$/, ""), readFileSync(join(sdir, f), "utf8"), sdir);
   const read = (src: string) => (p: string) => p === sc.entry ? src : sc.modules.get(p) ?? disk(p);
   if (lowerMode) {                                                     // what compile/run.ts compiles: each table, with its handler rows
@@ -61,12 +75,12 @@ for (const f of readdirSync(sdir).filter(f => f.endsWith(".md") && f !== "TEMPLA
   sc.accepted.forEach((a, i) => add(`${sc.name} accept${a.whole ? "(whole-program)" : ""} #${i}`, sc.entry, read(a.program), undefined, false, a.whole));
 }
 const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith(".rx") && !e.name.endsWith(".d.rx") ? [join(d, e.name)] : []);
-for (const f of walk(join(root, "examples")).sort()) add(`examples/${f.slice(join(root, "examples").length + 1)}`, f, disk, lowerMode ? [] : undefined);
+if (!nodesMode) for (const f of walk(join(root, "examples")).sort()) add(`examples/${f.slice(join(root, "examples").length + 1)}`, f, disk, lowerMode ? [] : undefined);
 
 const plain = (x: unknown) => JSON.parse(JSON.stringify(x, (_k, v) => v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? [...v] : v));
 function refOf(r: Req) {
   const read = (p: string) => r.files[p];
-  let set; try { set = loadModules(r.entry, read); } catch (e) { return { error: (e as Error).message }; }
+  let set; try { set = loadModules(r.entry, read); } catch (e) { return { error: (e as Error).message, code: (e as { code?: string }).code }; }
   let checked; try { checked = checkModules(set, !!r.spa, !!r.whole, r.hosts ?? []); } catch (e) { return { throws: (e as Error).message }; }
   return plain({
     order: set.order,
@@ -80,6 +94,13 @@ function refOf(r: Req) {
 /** The first place two JSON values differ, as a path. */
 function diff(a: any, b: any, at = ""): string | null {
   if (a === b) return null;
+  if (typeof a === "string" && typeof b === "string") {
+    // two texts (a signature): where they part, not only how they start
+    let k = 0;
+    while (a[k] === b[k]) k++;
+    const from = Math.max(0, k - 80);
+    return `${at || "/"}: at ${k}: ref …${JSON.stringify(a.slice(from, k + 160))} ≠ crate …${JSON.stringify(b.slice(from, k + 160))}`;
+  }
   if (typeof a !== typeof b || a === null || b === null || typeof a !== "object" || Array.isArray(a) !== Array.isArray(b))
     return `${at || "/"}: ref ${JSON.stringify(a)?.slice(0, 200)} ≠ crate ${JSON.stringify(b)?.slice(0, 200)}`;
   const keys = Array.isArray(a) ? [...Array(Math.max(a.length, b.length)).keys()] : [...new Set([...Object.keys(a), ...Object.keys(b)])];
@@ -87,7 +108,15 @@ function diff(a: any, b: any, at = ""): string | null {
   return null;
 }
 
-execFileSync("cargo", ["build", "--release", "--quiet"], { cwd: join(root, "compiler"), stdio: "inherit" });
+const at = process.argv.indexOf("--requests");
+if (at > 0) { writeFileSync(process.argv[at + 1], JSON.stringify(reqs)); console.log(`${reqs.length} requests`); process.exit(0); }
+// the crate in compiler/, built here; RXC=path takes a binary as it is. The one tested is named, so that a run that took
+// another for it shows.
+const rxc = process.env.RXC ?? join(root, "compiler/target/release/rxc");
+if (!process.env.NO_BUILD && !process.env.RXC) execFileSync("cargo", ["build", "--release", "--quiet"], { cwd: join(root, "compiler"), stdio: "inherit" });
+const sha = createHash("sha256").update(readFileSync(rxc)).digest("hex");
+if (process.env.RXC_SHA && !sha.startsWith(process.env.RXC_SHA)) { console.error(`${rxc} is ${sha}, not ${process.env.RXC_SHA}`); process.exit(2); }
+console.error(`testing ${rxc} (${sha.slice(0, 16)})`);
 // CP-8f: replay every program in one worker. Variants share a path and
 // exercise changing dependencies, recovery and repeated edits to an entry.
 function editor(): number {
@@ -95,7 +124,7 @@ function editor(): number {
     JSON.stringify({ id: 3 * i + mode, method: "analyze", params: {
       file: entry, overlays: files, spa, editor: mode !== 0, incremental: mode === 2,
     } }))).join("\n");
-  const text = execFileSync(join(root, "compiler/target/release/rxc"), ["serve"], { input, maxBuffer: 1 << 30 }).toString();
+  const text = runCompiler(rxc, ["serve"], { input, maxBuffer: 1 << 30 });
   const results = text.trim().split("\n").filter(Boolean).map(line => JSON.parse(line).result);
   let failures = 0;
   for (const [i, req] of reqs.entries()) {
@@ -121,11 +150,12 @@ function editor(): number {
 if (process.argv.includes("--editor")) process.exit(editor());
 if (lowerMode) process.exit(await lower());
 if (projectMode) process.exit(await project());
-const out = execFileSync(join(root, "compiler/target/release/rxc"), ["conform"], { input: JSON.stringify(reqs), maxBuffer: 1 << 30 }).toString();
-const got = new Map((JSON.parse(out) as any[]).map(x => [x.id, x]));
+const got = new Map((await conform(rxc, reqs, "crate " + process.argv.slice(2).join(" "), 600)).map(x => [x.id, x]));
 let bad = 0;
 for (const r of reqs) {
   const want = refOf(r); const { id: _, spans, ...have } = got.get(r.id) ?? {};
+  // where two readers give up on the same broken row may differ; that both do, and on which line, may not
+  if (r.id.startsWith("changed ")) for (const x of [want, have]) if (x.error) x.error = x.error.split(": ", 1)[0];
   const d = diff(want, have) ?? (spans && Object.keys(spans).length ? `spans (CP-8): ${JSON.stringify(spans).slice(0, 400)}` : null);
   if (d) { bad++; console.log(`FAIL ${r.id}\n  ${d}`); } else if (verbose) console.log(`ok   ${r.id}`);
 }
@@ -139,7 +169,7 @@ async function lower(): Promise<number> {
   const { transformSync } = await import("esbuild");
   const { parseStmts } = await import("./src/parse.ts");
   const norm = (code: string) => { try { return transformSync(code, { loader: "js", format: "esm", legalComments: "none" }).code; } catch (e) { return `esbuild: ${(e as Error).message}\n${code}`; } };
-  const out = execFileSync(join(root, "compiler/target/release/rxc"), ["lower"], { input: JSON.stringify(reqs.map(r => ({ ...r, renderer: STRING_RENDERER, maps: true }))), maxBuffer: 1 << 30 }).toString();
+  const out = runCompiler(rxc, ["lower"], { input: JSON.stringify(reqs.map(r => ({ ...r, renderer: STRING_RENDERER, maps: true }))), maxBuffer: 1 << 30 });
   const got = new Map((JSON.parse(out) as any[]).map(x => [x.id, x]));
   let bad = 0, compiled = 0, modules = 0, mapped = 0;
   for (const r of reqs) {
@@ -160,7 +190,7 @@ async function lower(): Promise<number> {
           want = { entry: c.entry, css: c.css, files };
         }
       }
-    } catch (e) { want = { error: (e as Error).message }; }
+    } catch (e) { want = { error: (e as Error).message, code: (e as { code?: string }).code }; }
     let d: string | null = null;
     if (want.files && have?.files) {
       compiled++;
@@ -233,7 +263,7 @@ function checkMap(code: string, map: string | undefined, prog: any, text: string
 /** --project: types/project.ts's projection against the crate's, and the crate's mappings onto the `.rx`. */
 async function project(): Promise<number> {
   const { projectModules, PRELUDE } = await import("./types/project.ts");
-  const out = JSON.parse(execFileSync(join(root, "compiler/target/release/rxc"), ["project"], { input: JSON.stringify(reqs), maxBuffer: 1 << 30 }).toString());
+  const out = JSON.parse(runCompiler(rxc, ["project"], { input: JSON.stringify(reqs), maxBuffer: 1 << 30 }));
   const got = new Map((out.programs as any[]).map(x => [x.id, x]));
   let bad = 0, n = 0, maps = 0, files = 0;
   if (out.prelude !== PRELUDE) { bad++; console.log("FAIL prelude: compiler/src/prelude.ts is not types/project.ts's PRELUDE"); }

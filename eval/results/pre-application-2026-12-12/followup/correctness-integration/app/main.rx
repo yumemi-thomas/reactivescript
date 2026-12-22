@@ -1,0 +1,44 @@
+// Integration app for the 2026-12-13 audit: optimistic likes under rapid clicks (AC-1h), a caught equation that is
+// refreshed after a server-side failure (AC-4 + catch), an effect that launches an action whose later answer wins
+// (EF-3a), and a typed boundary for a missing post. Rendered on the server, hydrated in the browser.
+import { loadPost, loadQuote, saveLike, logView, Missing } from "./api.js"
+
+export default component App() {
+  source likes := 0
+  source saved := 0
+  source postId := 1
+  source viewed := 0
+  quote = await loadQuote() catch (e) => "quote unavailable"
+  post = await loadPost(postId)
+  action like() {
+    likes := v => v + 1
+    let n = await saveLike(postId) catch (e) => 0
+    saved := v => v + 1
+  }
+  action markView(id: number) {
+    let n = await logView(id) catch (e) => 0
+    viewed := n
+  }
+  action recheck() {
+    affects quote
+    refresh quote
+    let n = await logView(0) catch (e) => 0
+  }
+  effect (postId) { markView($0) }
+  <div>
+    <p class="quote">{quote}{pending? quote ? " (refreshing)" : ""}</p>
+    <button class="again" onClick={() => { refresh quote }}>again</button>
+    <button class="recheck" onClick={() => { recheck() }}>recheck</button>
+    <button class="like" onClick={() => { like() }}>likes: {likes}</button>
+    <p class="saved">saved: {saved}</p>
+    <p class="viewed">viewed: {viewed}</p>
+    <button class="p1" onClick={() => { postId := 1 }}>one</button>
+    <button class="p2" onClick={() => { postId := 2 }}>two</button>
+    <button class="p9" onClick={() => { postId := 9 }}>nine</button>
+    {errored fallback(e: Missing) { <p class="missing">{e.message}</p> } {
+      loading fallback { <p class="wait">loading…</p> } {
+        <h1 class="title">{post.title}</h1>
+      }
+    }}
+  </div>
+}

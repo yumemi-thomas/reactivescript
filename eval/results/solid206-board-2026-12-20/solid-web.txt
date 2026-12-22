@@ -1,0 +1,43 @@
+
+ RUN  v4.1.6 $FORK/ref/node_modules/.release/solid/packages/web
+
+stderr | test/failed-fetch-brings-back-previous-list.spec.tsx > a failed fetch for a new selection does not bring back the previous selection's list
+Error: declined
+    at fail ($FORK/ref/node_modules/.release/solid/packages/web/test/failed-fetch-brings-back-previous-list.spec.tsx:17:74)
+    at $FORK/ref/node_modules/.release/solid/packages/web/test/failed-fetch-brings-back-previous-list.spec.tsx:66:9
+    at file://$FORK/ref/node_modules/.release/solid/node_modules/.pnpm/@vitest+runner@4.1.6/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20
+
+stdout | test/failed-fetch-brings-back-previous-list.spec.tsx > a failed fetch for a new selection does not bring back the previous selection's list
+card 4 selected: #4 Deployrelease
+toggle answered: #4 Deployrelease
+deselect: #4 Deployrelease
+select card 2: #4 Deployrelease
+checklist 2 fails: #4 Deployrelease
+
+ ❯ test/failed-fetch-brings-back-previous-list.spec.tsx (1 test | 1 failed) 100ms
+   × a failed fetch for a new selection does not bring back the previous selection's list 100ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/failed-fetch-brings-back-previous-list.spec.tsx > a failed fetch for a new selection does not bring back the previous selection's list
+AssertionError: expected 'select card 2: #4 Deployrelease' to be 'select card 2: #4 Deployloading check…' // Object.is equality
+
+Expected: "select card 2: #4 Deployloading checklist"
+Received: "select card 2: #4 Deployrelease"
+
+ ❯ test/failed-fetch-brings-back-previous-list.spec.tsx:71:19
+     69|   // leaves that hold and says it is loading card 2. When card 2's che…
+     70|   // instead of the error: the screen goes back to a state it had alre…
+     71|   expect(seen[3]).toBe("select card 2: #4 Deployloading checklist");
+       |                   ^
+     72|   expect(seen[4]).not.toBe("checklist 2 fails: #4 Deployrelease");
+     73| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 2 passed (3)
+   Start at  22:54:39
+   Duration  946ms (transform 657ms, setup 739ms, import 297ms, tests 321ms, environment 1.05s)
+

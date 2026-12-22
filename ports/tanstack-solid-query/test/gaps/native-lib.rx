@@ -1,0 +1,19 @@
+// G2-G4, a second use case (not Query): a native library whose signatures carry the words, exported
+// through a barrel (native-barrel.rx).
+import { useJsQuery } from "./api.js"
+export fn useIt(ref options: { queryKey: key readonly unknown[]; queryFn: keyed tracked () => Promise<any> }) {
+  q = useJsQuery(options)
+  { data: q.data }
+}
+export fn useSave(ref options: { save: (v: number) => Promise<string>; onDone?: handler (s: string) => void }) {
+  action run(v: number) {
+    let o: any = options
+    try {
+      let r = await o.save(v)
+      if (o.onDone) { o.onDone(r) }
+    } catch (e) {
+      return e
+    }
+  }
+  { run }
+}

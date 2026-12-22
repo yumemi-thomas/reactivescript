@@ -1,0 +1,3 @@
+ok   I0 direct m.b() in effect (m.c)
+ok   I0b invoke(m.b)
+0 bad

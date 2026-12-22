@@ -1,0 +1,8 @@
+// The Solid adapter delegates this whole subpath to Core.
+import { sdkElementOf, sdkObserve, sdkWithSource } from "../utilities.js"
+
+export elementOf = sdkElementOf
+export observe = sdkObserve
+export withSource = sdkWithSource
+
+export type { ObservedChange } from "@ui-sdk/core/observe"

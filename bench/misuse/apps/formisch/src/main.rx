@@ -1,0 +1,78 @@
+// A profile editor on Formisch (upstream @formisch/solid 1.3 Solid 2 build, declared in rx-types/) with a valibot
+// schema: typed field paths, a tag list (FieldArray: insert, remove, move), a submit that saves through the app's API,
+// shows the server's refusal on the field it concerns, and resets the form to what was saved. One editor per profile.
+import { createForm, Form, Field, FieldArray, insert, remove, move, reset, setInput, setErrors, getInput, isDirty } from "@formisch/solid/v2"
+import { object, string, array, pipe, email, minLength, maxLength, nonEmpty } from "valibot"
+import { fetchProfile, saveProfile, initials } from "./api.js"
+import type { Profile } from "./api.js"
+
+schema = object({
+  name: pipe(string(), minLength(2, "At least 2 characters")),
+  email: pipe(string(), email("Enter a valid email")),
+  tags: pipe(array(object({ label: pipe(string(), nonEmpty("Name the tag")) })), maxLength(3, "At most 3 tags")),
+})
+
+component Editor(props: { id: number; profile: Profile; onSaved: (name: string) => void }) {
+  form = createForm({ schema: schema, initialInput: peek(props.profile) })
+  source status := ""
+  dirty = isDirty(form)
+  shown = getInput(form, { path: ["name"] })
+  action save(output: Profile) {
+    status := "saving"
+    try {
+      let saved = await saveProfile(props.id, output)
+      reset(form, { initialInput: saved })
+      status := "saved"
+      props.onSaved(saved.name)
+    } catch (e) {
+      if (e.name == "Taken") { setErrors(form, { path: ["email"], errors: [e.message] }) }
+      status := e.message
+    }
+  }
+  <Form of={form} onSubmit={save}>
+    <Field of={form} path={["name"]}>{view (field) {
+      <input class="name" {...field.props} value={field.input ?? ""} />
+      if (field.errors) { <p class="name-err">{field.errors[0]}</p> }
+    }}</Field>
+    <Field of={form} path={["email"]}>{view (field) {
+      <input class="email" {...field.props} type="email" value={field.input ?? ""} />
+      if (field.errors) { <p class="email-err">{field.errors[0]}</p> }
+    }}</Field>
+    <FieldArray of={form} path={["tags"]}>{view (list) {
+      <ol class="tags">{for item in list.items {
+        <li>
+          <Field of={form} path={["tags", list.items.indexOf(item), "label"]}>{view (field) {
+            <input class="tag" {...field.props} value={field.input ?? ""} />
+            if (field.errors) { <small class="tag-err">{field.errors[0]}</small> }
+          }}</Field>
+          <button class="up" type="button" disabled={list.items.indexOf(item) == 0} onClick={() => { let i = list.items.indexOf(item); move(form, { path: ["tags"], from: i, to: i - 1 }) }}>up</button>
+          <button class="drop" type="button" onClick={() => { remove(form, { path: ["tags"], at: list.items.indexOf(item) }) }}>×</button>
+        </li>
+      }}</ol>
+      if (list.errors) { <p class="tags-err">{list.errors[0]}</p> }
+    }}</FieldArray>
+    <button class="add-tag" type="button" onClick={() => { insert(form, { path: ["tags"], initialInput: { label: "" } }) }}>add tag</button>
+    <button class="example" type="button" onClick={() => { setInput(form, { path: ["name"], input: "Example Person" }) }}>example</button>
+    <button class="submit" type="submit">save</button>
+  </Form>
+  <p class="status">{status}</p>
+  <p class="dirty">{dirty ? "unsaved changes" : "no changes"}</p>
+  <p class="preview">{initials(shown ?? "")}</p>
+}
+
+component Page(props: { id: number; onSaved: (name: string) => void }) {
+  profile = await fetchProfile(props.id)
+  loading fallback { <p class="wait">loading profile…</p> } { <Editor id={props.id} profile={profile} onSaved={props.onSaved} /> }
+}
+
+export default component App() {
+  source id := 1
+  source lastSaved := ""
+  <nav><button class="p1" onClick={() => { id := 1 }}>Ann</button><button class="p2" onClick={() => { id := 2 }}>Bo</button></nav>
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } {
+      {for pid in [id] { <Page id={pid} onSaved={n => { lastSaved := n }} /> }}
+    }
+  }
+  <p class="last">last saved: {lastSaved}</p>
+}

@@ -1,0 +1,4 @@
+export fn acquire(options: MediaStreamConstraints, display: boolean, publish: handler (value: MediaStream) => void): VoidFunction
+export fn muteTracks(stream: MediaStream | undefined, muted: boolean): void
+export fn requestPermission(options: MediaStreamConstraints): Promise<void>
+export pure fn meter(sample: handler (level: number) => void): { initial: number; attach: (stream: MediaStream) => VoidFunction; stop: VoidFunction } instantiates

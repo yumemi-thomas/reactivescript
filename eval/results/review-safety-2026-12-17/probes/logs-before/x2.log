@@ -1,0 +1,5 @@
+[deve] host registers and returns (documented: must be idempotent): ["1/1/0/","k:0/2/2/","x:-2/2/4/","0"]  
+[deve] nested action rejection after close: ["0/0/0/","h:0/0/0/","x:0/0/0/","no:0/0/0/caught no","ok:0/0/0/caught no,fin","1"]  
+[deve] cleanup launches action on close that bumps parent: ["0/0/0/","x:0/0/0/","ok:0/0/0/","1"]  
+[deve] loop of awaits continues after close: ["0/0/0/","h:0/0/0/","x:0/0/0/","ok:0/0/0/1","ok:0/0/0/1,2","ok:0/0/0/1,2,3","0"]  
+[deve] plain handler started work, sibling closes twice: ["0/0/0/","h:1/1/0/","h:2/2/0/","x:2/2/0/","ok:0/2/2/","0"]  

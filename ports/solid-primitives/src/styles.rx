@@ -1,0 +1,16 @@
+import { measure, rem, serverSize } from "./styles-platform.js"
+
+fn hidden() => {
+  border: "0", padding: "0", visibility: "hidden", position: "absolute",
+  top: "-9999px", left: "-9999px", width: "1rem"
+}
+export getRemSize = measure
+export fn createRemSize() {
+  pixels = rem(false, hidden())
+  pixels
+}
+export fn useRemSize() {
+  pixels = rem(true, hidden())
+  pixels
+}
+export setServerRemSize = serverSize

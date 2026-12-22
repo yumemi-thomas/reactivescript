@@ -1,0 +1,108 @@
+// Adapted from packages/solid/src/navigation-menu.tsx.
+import { navigationMenu, makeNavigationMenuController } from "./core.js"
+import { Owner, apiOf, childrenView, uniqueId } from "./host.js"
+import { panelLocation } from "./list-host.js"
+import { Container, PopupPortal } from "./popup-host.js"
+import { PopupLocation, inherited } from "./popup.rx"
+import { usePart, usePrimitive, Navigation, Block, UnorderedList, ListElement, ButtonElement, Inline, Link } from "./part.rx"
+import type { Native } from "./part.rx"
+import type { NavigationMenuProps, NavListView, NavItemView, NavTriggerView, NavContentView,
+  NavLinkView, NavLinkIconView, NavIndicatorView, NavViewportView } from "./parts.js"
+
+context menu: Owner
+context nearestMenu: Owner | null = null
+context nearestItem: string | null = null
+context itemValue: string
+context location: Container
+
+export fn createNavigationMenuController<T extends string = string>() {
+  controller = makeNavigationMenuController<T>()
+  controller
+}
+
+export component NavigationMenu<T extends string = string>(props: Native<NavigationMenuProps<T>>) {
+  { value, defaultValue, onValueChange, onOpenChangeComplete, delay, closeDelay, openOnHover, closeOnSelect,
+    orientation, controller, debug, container, ...rest } = props
+  outer = use nearestMenu
+  item = use nearestItem
+  parent = outer != null && item != null ? { api: apiOf(outer), item } : undefined
+  owner = usePrimitive(navigationMenu, { value, defaultValue, onValueChange, onOpenChangeComplete, delay,
+    closeDelay, openOnHover, closeOnSelect, orientation, controller, debug, container, parent })
+  root = usePart(owner, "root", {}, rest)
+  provide menu = owner
+  provide nearestMenu = owner
+  provide nearestItem = null
+  provide location = container
+  {if parent != undefined {
+    <Block slot={root} children={childrenView(props.children, root.state)} />
+  } else {
+    <Navigation slot={root} children={childrenView(props.children, root.state)} />
+  }}
+}
+
+export component NavigationMenuList(props: Native<NavListView>) {
+  part = usePart(use menu, "list", {}, props)
+  <UnorderedList slot={part} children={childrenView(props.children, part.state)} />
+}
+export component NavigationMenuItem(props: Native<NavItemView>) {
+  { value, ...rest } = props
+  generated = uniqueId()
+  keyValue = value ?? generated
+  part = usePart(use menu, "item", { value: keyValue }, rest)
+  provide itemValue = keyValue
+  provide nearestItem = keyValue
+  <ListElement slot={part} children={childrenView(props.children, part.state)} />
+}
+export component NavigationMenuTrigger(props: Native<NavTriggerView>) {
+  { disabled, ...rest } = props
+  part = usePart(use menu, "trigger", { value: use itemValue, disabled }, rest)
+  <ButtonElement slot={part} children={childrenView(props.children, part.state)} />
+}
+export component NavigationMenuLink(props: Native<NavLinkView>) {
+  { current, closeOnSelect, ...rest } = props
+  id = uniqueId()
+  part = usePart(use menu, "link", { id, current, closeOnSelect }, rest)
+  <Link slot={part} children={childrenView(props.children, part.state)} />
+}
+export component NavigationMenuLinkIcon(props: Native<NavLinkIconView>) {
+  { mirror, ...rest } = props
+  id = uniqueId()
+  part = usePart(use menu, "link-icon", { id, mirror }, rest)
+  <Inline slot={part} children={childrenView(props.children, part.state)} />
+}
+export component NavigationMenuIndicator(props: Native<NavIndicatorView>) {
+  { followHover, ...rest } = props
+  part = usePart(use menu, "indicator", { followHover }, rest)
+  {if part.present { <Block slot={part} children={childrenView(props.children, part.state)} /> }}
+}
+export component NavigationMenuViewport(props: Native<NavViewportView>) {
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, container, ...rest } = props
+  target = container ?? (use location) ?? (use inherited)
+  part = usePart(use menu, "viewport", { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor }, rest)
+  {if part.present {
+    <PopupLocation container={target}>
+      <Block slot={part} children={childrenView(props.children, part.state)} />
+    </PopupLocation>
+  }}
+}
+export component NavigationMenuContent(props: Native<NavContentView>) {
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, container,
+    keepMounted, hiddenUntilFound, ...rest } = props
+  target = container ?? (use location) ?? (use inherited)
+  owner = use menu
+  value = use itemValue
+  part = usePart(owner, "content", { value, side, align, sideOffset, alignOffset, collisionPadding,
+    arrowPadding, anchor, keepMounted, hiddenUntilFound }, rest)
+  {if part.present {
+    where = panelLocation(owner, value, part.revision())
+    {if where == "inline" || where == "popup" {
+      <PopupLocation container={target} inline={where == "inline"}>
+        <Block slot={part} children={childrenView(props.children, part.state)} />
+      </PopupLocation>
+    } else {
+      <PopupPortal mount={where}>
+        <Block slot={part} children={childrenView(props.children, part.state)} />
+      </PopupPortal>
+    }}
+  }}
+}

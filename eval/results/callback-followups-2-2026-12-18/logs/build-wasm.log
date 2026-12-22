@@ -1,0 +1,3 @@
+   Compiling reactivescript v0.3.1 (/Users/thomas/dev/reactivescript/compiler)
+    Finished `release` profile [optimized] target(s) in 18.06s
+cargo build --lib --release --target wasm32-unknown-unknown  52.92s user 0.82s system 296% cpu 18.104 total

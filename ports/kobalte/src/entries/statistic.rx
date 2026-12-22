@@ -1,0 +1,17 @@
+export {
+  Statistic as Root,
+  StatisticLabel as Label,
+  StatisticDescription as Description,
+  StatisticValue as Value,
+  StatisticTrend as Trend,
+  Statistic,
+  statistic,
+  STATISTIC_INTL_TRANSLATIONS
+} from "../card"
+export type { StatisticIntlTranslations, LabelledGroup, StatisticValueProps, StatisticTrendProps } from "../card"
+export type {
+  BoxProps as StatisticRootProps,
+  BoxProps as StatisticProps,
+  BoxProps as StatisticLabelProps,
+  BoxProps as StatisticDescriptionProps
+} from "../elements"

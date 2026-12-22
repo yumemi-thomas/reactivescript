@@ -7,6 +7,18 @@ use std::process::Command;
 
 fn main() {
     if env::var_os("CARGO_FEATURE_NODE").is_none() {
+        // No setup inputs for the CLI or bare wasm. Cargo's default package
+        // scan can race the removal of a temporary library under test/.out.
+        // rustc tracks source files and include_str! inputs independently.
+        println!("cargo:rerun-if-changed=build.rs");
+        // CP-9c (2026-12-18): the editor's in-process build (src/wasm.rs) runs
+        // the checker on wasm's own stack, 1 MB by default: a chain of 128
+        // fns trapped there before the checker's depth limit refused it.
+        // The native builds run the check on a thread of `lib::STACK`.
+        if env::var("TARGET").is_ok_and(|t| t == "wasm32-unknown-unknown") {
+            println!("cargo:rustc-link-arg=-zstack-size={}", wasm_stack());
+            println!("cargo:rerun-if-env-changed=RX_WASM_STACK");
+        }
         return;
     }
     let target = env::var("TARGET").unwrap_or_default();
@@ -19,6 +31,11 @@ fn main() {
     } else {
         napi_build::setup();
     }
+}
+
+/// The wasm stack in bytes: RX_WASM_STACK (for measuring), else 64 MB.
+fn wasm_stack() -> u64 {
+    env::var("RX_WASM_STACK").ok().and_then(|v| v.parse().ok()).unwrap_or(64 << 20)
 }
 
 fn setup_wasi_emnapi_v1(target: &str) {

@@ -1,0 +1,11 @@
+// The app's own JS (team.js), reviewed: reads are questions, saves are io and say what they reject with.
+export type Role
+export type Member
+export type Settings
+export error Refused
+export pure fn fetchMembers(...): Promise<unknown>
+export fn saveMember(...): Promise<unknown> rejects(Refused)
+export pure fn fetchSettings(...): Promise<unknown>
+export fn saveSettings(...): Promise<unknown> rejects(Error)
+export const roles
+export pure fn roleOf(...)

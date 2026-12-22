@@ -1,0 +1,80 @@
+import { access } from "./utils"
+import { array, chainOf, objectKeys } from "./utils-platform.js"
+import { callable, present, set } from "./utils/immutable-platform.js"
+import { bind, dictionary, enumerableKeys, memo, merged, stripHyphens, trailingName, traps, view } from "./props-platform.js"
+
+export propTraps = traps
+type Predicate<T> = (key: keyof T) => boolean
+fn filtered<T extends object>(props: T, include: Predicate<T>, predicate: Predicate<T>): T =>
+  view<T>((key: any) => include(key) ? props[key] : undefined, include, () => objectKeys(props).filter(predicate))
+export fn filterProps<T extends object>(props: T, predicate: Predicate<T>): T =>
+  filtered(props, key => present(props, key) && predicate(key), predicate)
+export fn partitionProps<T extends object>(props: T, predicate: Predicate<T>): [T, T] =>
+  [filterProps(props, predicate), filterProps(props, key => !predicate(key))]
+
+fn cached<T>(cache: Record<PropertyKey, any>, predicate: Predicate<T>, key: keyof T): boolean =>
+  cache[key] ?? set(cache, key, predicate(key))[key]
+export fn createPropsPredicate<T extends object>(props: T, predicate: Predicate<T>) {
+  // Replacing the key list invalidates the whole predicate cache.
+  cache = memo(() => dictionary(objectKeys(props)))
+  check = (key: keyof T) => cached(cache, predicate, key)
+  check
+}
+
+type Style = import("@solidjs/web").JSX.CSSProperties
+type InputStyle = Style | string | undefined
+fn normalize(name: string): string =>
+  name.startsWith("--") && name.length > 2 && name[2] !== "-" ? name : stripHyphens(name)
+fn property(part: string): string => normalize(trailingName(part.trimEnd()))
+fn declaration(styles: any, parts: string[], index: number): any =>
+  index < 0 ? styles : set(styles, property(parts[index]), parts.slice(index + 1).join(":").trimStart())
+// Only the first valid property consumes a colon. Rejoin the rest to preserve URLs.
+fn parse(styles: any, parts: string[]): any =>
+  declaration(styles, parts, parts.findIndex((part, i) => i < parts.length - 1 && property(part) !== ""))
+export fn stringStyleToObject(style: string): Style =>
+  style.split(";").reduce((styles, text) => parse(styles, text.split(":")), {})
+fn string(value: any): boolean => typeof (value) === "string"
+fn asStyle(value: any): any => string(value) ? stringStyleToObject(value) : value
+fn styles(a: any, b: any): any =>
+  string(a) && string(b) ? a + ";" + b : { ...asStyle(a), ...asStyle(b) }
+
+export fn combineStyle<A extends InputStyle, B extends InputStyle>(a: A, b: B): A extends string ? B extends string ? string : Style : Style => styles(a, b)
+
+type Handler = (...args: any[]) => any
+fn handlers(callbacks: any[]): any =>
+  callbacks.length < 2 ? callbacks[0] : chainOf(callbacks, false)
+export fn combineHandlers<T extends Handler>(...callbacks: (T | null | undefined | false)[]): T | undefined =>
+  handlers(callbacks.filter(callable))
+
+export type CombinePropsOptions = { reverseEventHandlers?: boolean }
+type Source = Record<string, any> | (() => Record<string, any>)
+type Inputs = Source[] | [[] | Source[], CombinePropsOptions?]
+type Combined<T extends Inputs> = T extends [infer S extends Source[], CombinePropsOptions?] ? import("solid-js").Merge<S> : import("solid-js").Merge<T>
+fn eventKey(key: string): boolean => key.startsWith("on") && key.length > 2
+fn callback(value: any): any =>
+  callable(value) ? value : array(value) ? (value.length === 1 ? value[0] : bind(value[0], value[1])) : undefined
+fn append(list: Handler[], handler: Handler): Handler[] => set(list, list.length, handler)
+fn register(table: any, name: string, handler: any): any =>
+  set(table, name, handler ? append(table[name] ?? [], handler) : undefined)
+// Event handlers are collected once. Classes, styles and refs resolve on each read.
+fn listeners(table: any, props: any): any =>
+  enumerableKeys(props).filter(eventKey).reduce((acc, key) => register(acc, key.toLowerCase(), callback(props[key])), table)
+fn classes(parts: any[]): any =>
+  parts.length < 2 ? parts[0] : parts.every(string) ? parts.join(" ") : parts
+fn stylePair(a: any, b: any): any => !a ? b : b ? combineStyle(a, b) : a
+fn read(sources: Source[], props: any, events: any, reverse: boolean, key: any): any =>
+  !string(key) ? props[key] :
+  key === "style" ? sources.reduce((a: any, source) => stylePair(a, access(source).style), undefined) :
+  key === "ref" ? chainOf(sources.map(item => access(item).ref).filter(callable), reverse) :
+  eventKey(key) && events[key.toLowerCase()] ? chainOf(events[key.toLowerCase()], reverse) :
+  key === "class" || key === "className" ? classes(sources.map(item => access(item)[key]).filter(value => value !== undefined)) :
+  props[key]
+fn combined(sources: Source[], events: any, props: any, reverse: boolean): any =>
+  view<any>((key: any) => read(sources, props, events, reverse, key), (key: any) => present(props, key), () => objectKeys(props))
+fn combine(sources: Source[], reverse: boolean): any =>
+  sources.length === 1 ? sources[0] : combined(sources,
+    sources.reduce((table, source) => listeners(table, access(source)), dictionary()),
+    merged(sources), reverse)
+fn fromArgs(args: any[]): any =>
+  array(args[0]) ? combine(args[0], args[1]?.reverseEventHandlers ?? false) : combine(args, false)
+export fn combineProps<T extends Inputs>(...args: T): Combined<T> => fromArgs(args)

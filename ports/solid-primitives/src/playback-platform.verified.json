@@ -1,0 +1,66 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "types": "ed79f68938f3",
+    "module playback-platform.js": "8e65a4af1577ec3d",
+    "probe": "none",
+    "fixture": "05ed45dbea9208fe",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "b1336bd6457464bc": {
+      "line": 12,
+      "status": "ok",
+      "what": "playMedia: async playback"
+    },
+    "54d1295c5b272a44": {
+      "line": 1,
+      "status": "unverified",
+      "what": "audio: the export not checked by running"
+    },
+    "f4dbb6d605ff46b7": {
+      "line": 2,
+      "status": "unverified",
+      "what": "video: the export not checked by running"
+    },
+    "35fb1c1045310db7": {
+      "line": 3,
+      "status": "unverified",
+      "what": "configure: the export not checked by running"
+    },
+    "acecd6095ad37fb6": {
+      "line": 7,
+      "status": "unverified",
+      "what": "observe: the export not checked by running"
+    },
+    "32b02a6af7175f6d": {
+      "line": 8,
+      "status": "unverified",
+      "what": "setVideoSrc: the export not checked by running"
+    },
+    "ddad259e3d5aedd3": {
+      "line": 9,
+      "status": "unverified",
+      "what": "setAudioSrc: the export not checked by running"
+    },
+    "affa9289a777e6ba": {
+      "line": 10,
+      "status": "unverified",
+      "what": "seekTo: the export not checked by running"
+    },
+    "f39426e3a3c084c0": {
+      "line": 11,
+      "status": "unverified",
+      "what": "setProperty: the export not checked by running"
+    },
+    "f2c27c1c76032b0a": {
+      "line": 13,
+      "status": "unverified",
+      "what": "frames: the export not checked by running; frames: callback callback (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

@@ -94,7 +94,7 @@ does for `.tsrx`. Nothing here is a second type system.
 
 | form | to TypeScript |
 | --- | --- |
-| `x = e` (an equation) | a `const` of `e`'s type; with `x: T = e`, of `T` (row words such as `pending` are not types, CN-4a) |
+| `x = e` (an equation) | a `const` of `e`'s type, a literal kept as a `const` keeps it (`x = coreId` of a `"__root__"` is `"__root__"`; S-module-72); with `x: T = e`, of `T` (row words such as `pending` are not types, CN-4a) |
 | `source x := e`, `source x = e` | with a written type, that type — not what the initializer narrows it to; without one, the initializer's type widened: a literal to its primitive, `null`, `undefined` and `[]` to `any` (they say nothing about later writes) |
 | `x := v`, `x.a := v` | `v` (or a function of the slot, W-6) checked against the target's type |
 | `await e` | the answer's type (`Awaited`); `await* e` the stream's element type; `-> v` adds `v`'s type |
@@ -105,6 +105,12 @@ does for `.tsrx`. Nothing here is a second type system.
 | `fn`, `action`, `server fn` | functions of their parameters; an action and a server fn return a promise |
 | `if x { … }` | the branch narrows `x` (RG-1c); a handler is a closure that runs later, and TypeScript's rules for closures apply to it |
 | `for x in xs { … }` | `x` is an element of `xs` |
+
+A string, numeric or boolean literal used as a first paint (`->`) or
+`catch` answer keeps its literal type. Thus a fallback of `"offline"`
+can distinguish a failed lookup from its result. A comparison bound to
+a local equation can narrow the tested value in another equation, as
+a local `const` does in TypeScript. Arrays and records remain mutable.
 
 Generic equations defer the missing-await diagnostic while TypeScript cannot
 resolve the result. A concrete `Promise<T>` or `AsyncIterable<T>` is already
@@ -234,6 +240,14 @@ Instantiation and ownership are independent of the type arguments
   other row is `UNVERIFIED_ROW`, on the row's line: nothing verified it,
   it changed since the record, rx-verify found a mismatch, or rx-verify
   could not check it (no probe, no scene).
+  Both `rx-tsc --rx-strict` and `rx-audit --strict` report an undeclared
+  `import pure` at the import, including inside local RX dependencies.
+  For installed native packages the consumer may explicitly accept a
+  package's JS boundary in `package.json` under `reactivescript.trust`.
+  Check each package reached through the installed graph independently.
+  Acceptance is visible in the audit and grants no local declaration,
+  version, type or dependency exemption. Strict audit still flags local
+  `trusted` assertions for review.
 - **TY-7b.** TY-6 checks what types can see; TY-7 asks that the rest
   (`pure`, `uses`, `provides`, `pending`, `fails`, placement, drafts,
   callbacks) was run, or that someone said in the row they trust it.

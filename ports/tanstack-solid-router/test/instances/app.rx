@@ -1,0 +1,38 @@
+// A native consumer of the installed Router and Query ports that renders no <RouterProvider> and no
+// <QueryClientProvider>: each hook is given its instance. useRouterState's signature says
+// `uses(…#router unless opts.router)` and useQueryClient's `uses(…#client unless queryClient)` (spec/09 MO-12e), so
+// these calls need no provider; test/instances.mjs checks that the compiler accepts them, that the server render reads
+// the given instances, and that each variant leaving an instance out is refused (CONTEXT_NOT_FOUND).
+import { useRouterState } from "@rx-ports/tanstack-solid-router"
+import { createRouter, createRootRoute } from "@rx-ports/tanstack-solid-router/api"
+import { QueryClient, useQueryClient } from "@rx-ports/tanstack-solid-query"
+import { memoryHistory, makeClient } from "./backend.js"
+
+type Instance = { stores: any }
+
+// a props field its type requires, and types as never nothing: the caller gives a router
+component Typed(props: { router: Instance }) {
+  path = useRouterState({ router: props.router, select: (s: any) => s.location.pathname })
+  <p id="typed">typed {path}</p>
+}
+
+// an .rx hook that passes its own options on: it needs the context only where its caller's options carry no router
+fn pathOf(opts?: { router?: any }) {
+  state = useRouterState({ router: opts?.router })
+  state.location.pathname
+}
+
+rootRoute = createRootRoute({})
+history = memoryHistory("/start")
+router = createRouter({ routeTree: rootRoute, history: history })
+
+export default component App() {
+  path = useRouterState({ router: router, select: (s: any) => s.location.pathname })
+  via = pathOf({ router: router })
+  client = makeClient(peek(QueryClient))
+  own = useQueryClient(client)
+  <p id="path">path {path}</p>
+  <p id="via">via {via}</p>
+  <p id="client">{own === client ? "own client" : "another client"}</p>
+  <Typed router={router} />
+}

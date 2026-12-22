@@ -1,0 +1,59 @@
+// Adapted from packages/solid/src/scroll-area.tsx.
+import type { Native } from "./part.rx"
+import { scrollArea, makeScrollAreaController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import type {
+  ScrollAreaProps, ScrollAreaPartProps, ScrollAreaScrollbarProps,
+  ScrollAreaThumbProps, ScrollAreaCornerProps, ScrollAreaScrollToEndProps
+} from "./parts.js"
+import { usePrimitive, usePart, Block, ButtonElement } from "./part.rx"
+
+context root: Owner
+context axis: "horizontal" | "vertical" = "vertical"
+
+export fn createScrollAreaController() {
+  controller = makeScrollAreaController()
+  controller
+}
+
+export component ScrollArea(props: Native<ScrollAreaProps>) {
+  { type, scrollHideDelay, stickToEnd, controller, debug, ...rest } = props
+  owner = usePrimitive(scrollArea, { type, scrollHideDelay, stickToEnd, controller, debug })
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ScrollAreaViewport(props: Native<ScrollAreaPartProps>) {
+  item = usePart(use root, "viewport", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ScrollAreaContent(props: Native<ScrollAreaPartProps>) {
+  item = usePart(use root, "content", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ScrollAreaScrollbar(props: Native<ScrollAreaScrollbarProps>) {
+  { orientation, ...rest } = props
+  direction = orientation ?? "vertical"
+  item = usePart(use root, "scrollbar", { id: direction, orientation: direction }, rest)
+  provide axis = direction
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ScrollAreaThumb(props: Native<ScrollAreaThumbProps>) {
+  orientation = use axis
+  item = usePart(use root, "thumb", { id: orientation, orientation }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ScrollAreaCorner(props: Native<ScrollAreaCornerProps>) {
+  item = usePart(use root, "corner", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ScrollAreaScrollToEnd(props: Native<ScrollAreaScrollToEndProps>) {
+  item = usePart(use root, "scroll-to-end", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}

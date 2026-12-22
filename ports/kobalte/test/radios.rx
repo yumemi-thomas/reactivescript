@@ -1,0 +1,34 @@
+import { RadioGroup, RadioGroupLabel, RadioGroupDescription, RadioGroupErrorMessage, RadioGroupItem } from "@rx-ports/kobalte"
+import { RadioGroupItemInput, RadioGroupItemLabel, RadioGroupItemControl, RadioGroupItemDescription, RadioGroupItemIndicator } from "@rx-ports/kobalte"
+
+component Choice(props: { value: string; disabled?: boolean }) {
+  <RadioGroupItem id={"choice-" + props.value} value={props.value} disabled={props.disabled}>
+    <RadioGroupItemInput aria-describedby="terms" />
+    <RadioGroupItemLabel>{props.value}</RadioGroupItemLabel>
+    <RadioGroupItemDescription>About {props.value}</RadioGroupItemDescription>
+    <RadioGroupItemControl>Choose <RadioGroupItemIndicator>Selected</RadioGroupItemIndicator></RadioGroupItemControl>
+  </RadioGroupItem>
+}
+
+export component Radios() {
+  source log: string[] := []
+  source readOnly := false
+  <form id="shipping">
+    <RadioGroup id="choice" name="method" defaultValue="slow" orientation="horizontal" validationState="invalid"
+      onChange={value => { log := xs => [...xs, value] }} readOnly={readOnly}>
+      <RadioGroupLabel>Shipping</RadioGroupLabel>
+      <RadioGroupDescription>Choose a method</RadioGroupDescription>
+      <RadioGroupErrorMessage>Requires confirmation</RadioGroupErrorMessage>
+      <Choice value="slow" />
+      <Choice value="free" disabled />
+      <Choice value="fast" />
+    </RadioGroup>
+    <button type="reset" id="reset-radio">Reset</button>
+  </form>
+  <button id="protect" onClick={() => { readOnly := !readOnly }}>Protect</button>
+  <RadioGroup id="fixed-shipping" value="first" onChange={value => { log := xs => [...xs, value] }}>
+    <Choice value="first" />
+    <Choice value="second" />
+  </RadioGroup>
+  <span id="radio-events">{log.join(",")}</span>
+}

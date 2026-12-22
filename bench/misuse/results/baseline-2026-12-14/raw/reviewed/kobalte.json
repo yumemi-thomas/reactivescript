@@ -1,0 +1,1930 @@
+{
+ "app": "kobalte",
+ "mode": "reviewed",
+ "title": "Kobalte (upstream @kobalte/core 2.1.0)",
+ "boundaries": {
+  "@kobalte/core/tabs": "js-package",
+  "@kobalte/core/dialog": "js-package",
+  "@kobalte/core/select": "js-package",
+  "@kobalte/core/switch": "js-package",
+  "@kobalte/core/text-field": "js-package",
+  "./team.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/reactivescript/bench/misuse/.out/rxc-6dba3f1f477f",
+ "generated": null,
+ "control": {
+  "rx": [],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [],
+   "status": 0
+  },
+  "runtime": {
+   "compiled": true,
+   "checks": [
+    {
+     "name": "mount: the members tab lists the team",
+     "ok": true
+    },
+    {
+     "name": "dialog: edit opens a dialog with the member's draft",
+     "ok": true
+    },
+    {
+     "name": "select: picking a role shows it",
+     "ok": true
+    },
+    {
+     "name": "save: the dialog closes and the list shows the saved member",
+     "ok": true
+    },
+    {
+     "name": "save: the server got the draft and the role's id",
+     "ok": true
+    },
+    {
+     "name": "identity: another member's dialog starts from that member",
+     "ok": true
+    },
+    {
+     "name": "refusal: the server's refusal shows in the open dialog",
+     "ok": true
+    },
+    {
+     "name": "cancel: the close button closes the dialog",
+     "ok": true
+    },
+    {
+     "name": "cancel: reopening after a cancel starts from the server's value, no stale error",
+     "ok": true
+    },
+    {
+     "name": "escape: Escape closes the dialog",
+     "ok": true
+    },
+    {
+     "name": "tabs: the settings tab shows the setting",
+     "ok": true
+    },
+    {
+     "name": "switch: toggling saves the setting and shows it",
+     "ok": true
+    },
+    {
+     "name": "switch: a refused save reverts the switch and says why",
+     "ok": true
+    },
+    {
+     "name": "tabs: back on members, the list is still there",
+     "ok": true
+    },
+    {
+     "name": "tabs: the nav button switches the tab (controlled tabs)",
+     "ok": true
+    }
+   ],
+   "problems": [],
+   "error": null,
+   "stopped": null
+  }
+ },
+ "controls": [
+  {
+   "id": "kc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 105,
+     "last": 108
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "kc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 82,
+     "last": 83
+    },
+    {
+     "file": "main.rx",
+     "first": 104,
+     "last": 104
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "kc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 82,
+     "last": 83
+    },
+    {
+     "file": "main.rx",
+     "first": 88,
+     "last": 88
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "kc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 63
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "kc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 19,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "kc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "kc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 26
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "kc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 52
+    },
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "kc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 83,
+     "last": 85
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "k01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 103,
+     "last": 104
+    },
+    {
+     "file": "main.rx",
+     "first": 109,
+     "last": 110
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 104,
+      "msg": "use coreDialog (in <Dialog.Portal>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 105,
+      "msg": "use coreDialog (in <Dialog.Overlay>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 106,
+      "msg": "use coreDialog (in <Dialog.Content>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "use coreDialog (in <Dialog.Title>) (in <EditMember>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 47,
+      "msg": "use coreDialog (in <Dialog.CloseButton>) (in <EditMember>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 5
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 104,
+      "msg": "use coreDialog (in <Dialog.Portal>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 105,
+      "msg": "use coreDialog (in <Dialog.Overlay>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 106,
+      "msg": "use coreDialog (in <Dialog.Content>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "use coreDialog (in <Dialog.Title>) (in <EditMember>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 47,
+      "msg": "use coreDialog (in <Dialog.CloseButton>) (in <EditMember>) (in <App>): no provision of coreDialog (declared in dialog.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": false,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "k02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 42
+    },
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 45
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 42,
+      "msg": "use select (in <Select.Portal>) (in <EditMember>) (in <App>): no provision of select (declared in select.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "use select (in <Select.Content>) (in <EditMember>) (in <App>): no provision of select (declared in select.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "use select (in <Select.Listbox>) (in <EditMember>) (in <App>): no provision of select (declared in select.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 3
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 42,
+      "msg": "use select (in <Select.Portal>) (in <EditMember>) (in <App>): no provision of select (declared in select.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "use select (in <Select.Content>) (in <EditMember>) (in <App>): no provision of select (declared in select.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "use select (in <Select.Listbox>) (in <EditMember>) (in <App>): no provision of select (declared in select.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "k03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 95,
+     "last": 98
+    },
+    {
+     "file": "main.rx",
+     "first": 102,
+     "last": 103
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 98,
+      "msg": "use tabs (in <Tabs.Content>) (in <App>): no provision of tabs (declared in tabs.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 98,
+      "msg": "use tabs (in <Tabs.Content>) (in <App>): no provision of tabs (declared in tabs.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "k04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 71,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "use formControl (in <Switch.Control>) (in <SettingsPanel>) (in <App>): no provision of formControl (declared in switch.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "use switch (in <Switch.Control>) (in <SettingsPanel>) (in <App>): no provision of switch (declared in switch.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "use formControl (in <Switch.Thumb>) (in <SettingsPanel>) (in <App>): no provision of formControl (declared in switch.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "use switch (in <Switch.Thumb>) (in <SettingsPanel>) (in <App>): no provision of switch (declared in switch.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 4
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "use formControl (in <Switch.Control>) (in <SettingsPanel>) (in <App>): no provision of formControl (declared in switch.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "use switch (in <Switch.Control>) (in <SettingsPanel>) (in <App>): no provision of switch (declared in switch.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "use formControl (in <Switch.Thumb>) (in <SettingsPanel>) (in <App>): no provision of formControl (declared in switch.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "use switch (in <Switch.Thumb>) (in <SettingsPanel>) (in <App>): no provision of switch (declared in switch.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "k05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 34,
+     "last": 35
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 35,
+      "msg": "use formControl (in <TextField.Input>) (in <EditMember>) (in <App>): no provision of formControl (declared in text-field.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "rule": "RG-7b",
+      "file": "main.rx",
+      "line": 35,
+      "msg": "use textField (in <TextField.Input>) (in <EditMember>) (in <App>): no provision of textField (declared in text-field.d.rx) above this region on any path that renders it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 35,
+      "msg": "use formControl (in <TextField.Input>) (in <EditMember>) (in <App>): no provision of formControl (declared in text-field.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "CONTEXT_NOT_FOUND",
+      "file": "main.rx",
+      "line": 35,
+      "msg": "use textField (in <TextField.Input>) (in <EditMember>) (in <App>): no provision of textField (declared in text-field.d.rx) above this region on any path that renders it (RG-7b)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "CONTEXT_NOT_FOUND, CONTEXT_NOT_FOUND"
+   }
+  },
+  {
+   "id": "k06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 52,
+     "last": 52
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 52,
+      "msg": "Type 'Role | null' is not assignable to type 'Role'. Type 'null' is not assignable to type 'Role'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "mount: the members tab lists the team",
+      "got": "settingsMembersSettingsContext has no provider above this read and no default value. Mount a provider above this read, or create the context with a default; for an optional context, use `null` as the empty default (`createContext<T | null>(null)`), not `undefined`."
+     }
+    ],
+    "missing": [
+     "dialog: edit opens a dialog with the member's draft",
+     "select: picking a role shows it",
+     "save: the dialog closes and the list shows the saved member",
+     "save: the server got the draft and the role's id",
+     "identity: another member's dialog starts from that member",
+     "refusal: the server's refusal shows in the open dialog",
+     "cancel: the close button closes the dialog",
+     "cancel: reopening after a cancel starts from the server's value, no stale error",
+     "escape: Escape closes the dialog",
+     "tabs: the settings tab shows the setting",
+     "switch: toggling saves the setting and shows it",
+     "switch: a refused save reverts the switch and says why",
+     "tabs: back on members, the list is still there",
+     "tabs: the nav button switches the tab (controlled tabs)"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "locator.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "k07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 90,
+     "last": 90
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "tabs: the settings tab shows the setting",
+     "switch: toggling saves the setting and shows it",
+     "switch: a refused save reverts the switch and says why",
+     "tabs: back on members, the list is still there",
+     "tabs: the nav button switches the tab (controlled tabs)"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "k08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "Argument of type 'string | undefined' is not assignable to parameter of type 'Role | ((p: Role | null) => Role | null) | null'. Type 'undefined' is not assignable to type 'Role | ((p: Role | null) => Role | null) | null'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "select: picking a role shows it",
+      "got": "undefined"
+     },
+     {
+      "name": "save: the dialog closes and the list shows the saved member",
+      "got": "settingsMembersSettingsAnn — Admin editBob — undefined edit"
+     },
+     {
+      "name": "save: the server got the draft and the role's id",
+      "got": "{\"id\":2,\"patch\":{\"name\":\"Bob\"}}"
+     },
+     {
+      "name": "tabs: back on members, the list is still there",
+      "got": "settingsMembersSettingsAnn — Admin editBob — undefined edit"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "k09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "Type '\"key\"' is not assignable to type 'keyof Role | ((option: Role) => string | number) | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "select: picking a role shows it",
+     "save: the dialog closes and the list shows the saved member",
+     "save: the server got the draft and the role's id",
+     "identity: another member's dialog starts from that member",
+     "refusal: the server's refusal shows in the open dialog",
+     "cancel: the close button closes the dialog",
+     "cancel: reopening after a cancel starts from the server's value, no stale error",
+     "escape: Escape closes the dialog",
+     "tabs: the settings tab shows the setting",
+     "switch: toggling saves the setting and shows it",
+     "switch: a refused save reverts the switch and says why",
+     "tabs: back on members, the list is still there",
+     "tabs: the nav button switches the tab (controlled tabs)"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "k10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "select: picking a role shows it",
+     "save: the dialog closes and the list shows the saved member",
+     "save: the server got the draft and the role's id",
+     "identity: another member's dialog starts from that member",
+     "refusal: the server's refusal shows in the open dialog",
+     "cancel: the close button closes the dialog",
+     "cancel: reopening after a cancel starts from the server's value, no stale error",
+     "escape: Escape closes the dialog",
+     "tabs: the settings tab shows the setting",
+     "switch: toggling saves the setting and shows it",
+     "switch: a refused save reverts the switch and says why",
+     "tabs: back on members, the list is still there",
+     "tabs: the nav button switches the tab (controlled tabs)"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "locator.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "k11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 103,
+     "last": 103
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 103,
+      "msg": "Type 'Member | null' is not assignable to type 'boolean | undefined'. Type 'null' is not assignable to type 'boolean | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "k12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 69,
+     "last": 69
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 69,
+      "msg": "Type 'Settings' is not assignable to type 'boolean | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "switch: toggling saves the setting and shows it",
+      "got": "settingsMembersSettingsEmail me about changesoff"
+     },
+     {
+      "name": "switch: a refused save reverts the switch and says why",
+      "got": "settingsMembersSettingsEmail me about changesoffsettings not saved"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "k13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 103,
+     "last": 103
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "cancel: the close button closes the dialog",
+      "got": "1"
+     }
+    ],
+    "missing": [
+     "cancel: reopening after a cancel starts from the server's value, no stale error",
+     "escape: Escape closes the dialog",
+     "tabs: the settings tab shows the setting",
+     "switch: toggling saves the setting and shows it",
+     "switch: a refused save reverts the switch and says why",
+     "tabs: back on members, the list is still there",
+     "tabs: the nav button switches the tab (controlled tabs)"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "locator.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "k14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 69,
+     "last": 69
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "switch: toggling saves the setting and shows it",
+      "got": "settingsMembersSettingsEmail me about changeson"
+     }
+    ],
+    "missing": [
+     "switch: a refused save reverts the switch and says why",
+     "tabs: back on members, the list is still there",
+     "tabs: the nav button switches the tab (controlled tabs)"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "k15",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 87,
+     "last": 87
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "tabs: the settings tab shows the setting",
+     "switch: toggling saves the setting and shows it",
+     "switch: a refused save reverts the switch and says why",
+     "tabs: back on members, the list is still there",
+     "tabs: the nav button switches the tab (controlled tabs)"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "k16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 87,
+     "last": 87
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "tabs: the nav button switches the tab (controlled tabs)",
+      "got": "settingsMembersSettingsAnn — Admin editBob — Viewer edit"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "k17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 69,
+     "last": 69
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "switch: a refused save reverts the switch and says why",
+      "got": "settingsMembersSettingsEmail me about changesoffsettings not saved"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "k18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 69,
+     "last": 69
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "SC-4",
+      "file": "main.rx",
+      "line": 69,
+      "msg": "onChange={setNotify(…)} calls setNotify(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onChange={() => { setNotify(…) }}`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 69,
+      "msg": "Type 'Promise<void>' is not assignable to type '(isChecked: boolean) => void'. Type 'Promise<void>' provides no match for the signature '(isChecked: boolean): void'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 69,
+      "msg": "onChange={setNotify(…)} calls setNotify(…) while the view computes, and gives the handler what it answers: a handler is a function, called when its event happens — `onChange={() => { setNotify(…) }}` (SC-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "k19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 63
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "action setNotify can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "action setNotify can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "k20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 24,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 22,
+      "msg": "action save can fail with Refused and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 22,
+      "msg": "action save can fail with Refused and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "k21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [
+     {
+      "name": "save: the dialog closes and the list shows the saved member",
+      "got": "settingsMembersSettingsAnn — Admin editBo — Editor edit"
+     }
+    ],
+    "missing": [
+     "refusal: the server's refusal shows in the open dialog",
+     "cancel: the close button closes the dialog",
+     "cancel: reopening after a cancel starts from the server's value, no stale error",
+     "escape: Escape closes the dialog",
+     "tabs: the settings tab shows the setting",
+     "switch: toggling saves the setting and shows it",
+     "switch: a refused save reverts the switch and says why",
+     "tabs: back on members, the list is still there",
+     "tabs: the nav button switches the tab (controlled tabs)"
+    ],
+    "errors": [
+     {
+      "type": "pageerror",
+      "text": "Refused: a member needs a name"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "k22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 24,
+     "last": 29
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "save: the dialog closes and the list shows the saved member",
+      "got": "settingsMembersSettingsAnn — Admin editBo — Editor edit"
+     }
+    ],
+    "missing": [
+     "refusal: the server's refusal shows in the open dialog",
+     "cancel: the close button closes the dialog",
+     "cancel: reopening after a cancel starts from the server's value, no stale error",
+     "escape: Escape closes the dialog",
+     "tabs: the settings tab shows the setting",
+     "switch: toggling saves the setting and shows it",
+     "switch: a refused save reverts the switch and says why",
+     "tabs: back on members, the list is still there",
+     "tabs: the nav button switches the tab (controlled tabs)"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "k23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 83,
+     "last": 84
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "save: the dialog closes and the list shows the saved member",
+      "got": "settingsMembersSettingsAnn — Admin editBo — Editor edit"
+     },
+     {
+      "name": "tabs: back on members, the list is still there",
+      "got": "settingsMembersSettingsAnn — Admin editBo — Editor edit"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "k24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 63,
+     "last": 64
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "switch: toggling saves the setting and shows it",
+      "got": "settingsMembersSettingsEmail me about changeson"
+     },
+     {
+      "name": "switch: a refused save reverts the switch and says why",
+      "got": "settingsMembersSettingsEmail me about changesonsettings not saved"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "k25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 107,
+     "last": 107
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "k26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 19,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "source name := … reads props outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "source name := … reads props outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "k27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "k28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 23,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ASSIGNMENT",
+      "rule": "W-1",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "expression near '= name' — a source is written with `:=`, as a statement in a handler or action: `props.member.name := props.member.name + 1`, or `props.member.name := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2304",
+      "file": "main.rx",
+      "line": 108,
+      "msg": "Cannot find name 'EditMember'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ASSIGNMENT",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "statement or closing brace near '= name' — a source is written with `:=`, as a statement in a handler or action: `props.member.name := props.member.name + 1`, or `props.member.name := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state (W-1)",
+      "onEdit": true,
+      "expected": false
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ASSIGNMENT"
+   }
+  },
+  {
+   "id": "k29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 94,
+     "last": 94
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "rule": "E-5a",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "`peek members` is kept where it is read, but members changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek members`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "`peek members` is kept where it is read, but members changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek members` (E-5a)",
+      "onEdit": true,
+      "expected": false
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_KEPT"
+   }
+  },
+  {
+   "id": "k30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 86,
+     "last": 87
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 86,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 86,
+      "msg": "…(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 2
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 86,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 86,
+      "msg": "…(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ]
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 697169,
+ "at": "2026-12-14T01:41:20.185Z"
+}

@@ -1,0 +1,6 @@
+import { invoke } from "./typed.js"
+export component Counter() {
+  source count := 0
+  next = invoke(() => { count := count + 1 })
+  <span>{next}</span>
+}

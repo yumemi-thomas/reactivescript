@@ -1,0 +1,2 @@
+export pure fn descriptor(name: import("./permission-platform.js").Request): { name: import("./permission-platform.js").Request } | PermissionDescriptor
+export pure fn query(request: object, fallback: (error: string) => string | undefined, update: handler (state: PermissionState) => void): void instantiates

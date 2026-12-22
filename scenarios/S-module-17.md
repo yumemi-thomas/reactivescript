@@ -33,7 +33,7 @@ export paths = pathsOf([people])
 import { useSearchParams } from "./router.js"
 import { paths } from "./defs.rx"
 export component People() {
-  [search, setSearch] = useSearchParams(peek paths.people)
+  [search, setSearch] = useSearchParams(paths.people)
   next = search.page + 1
   <p>page {search.page}</p>
   <button onClick={() => { setSearch({ page: `${next}` }) }}>next</button>
@@ -57,14 +57,14 @@ components to the same definitions. A schema is a value its module exports:
 import { createRouter } from "./router.js"
 import { people } from "./defs.rx"
 import { People } from "./pages.rx"
-Router = createRouter({ routes: [{ ...(peek people), component: People }] })
+Router = createRouter({ routes: [{ ...people, component: People }] })
 export default component App() {
   <Router />
 }
 ```
 
-Accepted. `peek` reads the definitions once: they are equations, and the
-call is an instantiation, which reads its arguments once (E-10).
+Accepted. The signature proves that the route definitions are fixed.
+A setup call may take them directly (E-10).
 
 ## Rejected variants
 
@@ -73,13 +73,14 @@ call is an instantiation, which reads its arguments once (E-10).
 import { createRouter } from "./router.js"
 import { people } from "./defs.rx"
 import { People } from "./pages.rx"
-Router = createRouter({ routes: [{ ...people, component: People }] })
+source route := people
+Router = createRouter({ routes: [{ ...route, component: People }] })
 export default component App() {
   <Router />
 }
 ```
 
-Without `peek`, a later change of `people` would be missed: E-10 says so.
+The source can be replaced. Setup would miss a later change to `route` (E-10).
 
 ```rx
 -- reject: NOT_EXPORTED
@@ -90,3 +91,40 @@ export default component App() {
 ```
 
 A declared value is the name the declaration gives.
+
+```rx
+-- reject: IO_IN_REACTIVE
+import { pageSearch } from "./schema.js"
+export default component App() {
+  source raw := "1"
+  parsed = pageSearch(raw)
+  <p>{parsed}</p>
+}
+```
+
+```rx
+-- reject: IO_IN_REACTIVE
+import { pageSearch } from "./schema.js"
+export default component App() {
+  source raw := "1"
+  check = pageSearch
+  parsed = check(raw)
+  <p>{parsed}</p>
+}
+```
+
+A declared value says nothing of what calling it does, so a call of it is a
+JS call, io (R-io-4), directly or through another name (found porting
+TanStack Query: `QueryClient` is declared a value, and `client =
+QueryClient()` compiled). Reading it, or handing it on, is not a call. A
+function that writes nothing is declared `pure fn`.
+
+```rx
+-- accept
+import { pageSearch } from "./schema.js"
+export default component App() {
+  source raw := "1"
+  source parsed := 0
+  <button onClick={() => { parsed := pageSearch(raw) }}>{parsed}</button>
+}
+```

@@ -4,17 +4,49 @@
 // its guards hold; the equation reads that node where the `await` was.
 import type { Expr, Markup } from "./ast.ts";
 
+/** R-io-5b (2026-12-21): the callee of `await Promise.all(…)` over asks written in it (`asksTogether`), one name to all that
+ *  reads it: a pure function that waits for the promises it is given and answers their answers. */
+export const PROMISE_ALL = "Promise.all";
+/** The asks of `Promise.all(…)`: a list literal of calls, or `xs.map(x => ask(x))`, one ask for each item. The crate's
+ *  `asks_together`. */
+export function asksTogether(list: Expr): { each: Expr[] } | { map: Expr; by: Expr } | undefined {
+  if (list.k === "arr") return list.items.length && list.items.every(x => x.k === "call") ? { each: list.items } : undefined;
+  if (list.k !== "call" || list.f.k !== "member" || list.f.p !== "map" || list.args.length !== 1) return;
+  const by = list.args[0];
+  return by.k === "id" || by.k === "fn" && !by.stmts && !by.rest && by.body.k === "call" ? { map: list, by } : undefined;
+}
+
 export type Guard = { e: Expr; neg?: boolean; nullish?: boolean };
-export type Hoisted = { node: Extract<Expr, { k: "await" }>; guards: Guard[] };
+export type Hoisted = { node: Extract<Expr, { k: "await" }> | Extract<Expr, { k: "call" }>; guards: Guard[] };
 export type HoistedCatch = { node: Extract<Expr, { k: "catch" }>; guards: Guard[] };
 
 /** `tail = false`: every await of `root` — a reader of a view, an effect's input or a provision, whose expression is not an
  *  equation's own memo, so even its result-position `await` is a flight of its own (07 §3). */
-export function nonTailAwaits(root: Expr, tail = true): Hoisted[] {
+/** `later`: the calls that answer later (the checker's, 07 §3: a `fn` whose own body awaits, an import whose value is
+ *  pending). Each is lifted as an `await` of it would be: its own flight wherever it is not the equation's result. */
+export function nonTailAwaits(root: Expr, tail = true, later?: ReadonlySet<Expr>): Hoisted[] {
   const out: Hoisted[] = [];
   const walk = (x: Expr, tail: boolean, g: Guard[]): void => {
+    // innermost first: an operand's own flight is made before the one that reads it (`{load(load(id))}`, 2026-12-13: the
+    // outer memo was made first and called `load` with the inner call's promise)
+    if (x.k === "call" && later?.has(x)) { walk(x.f, false, g); for (const a of x.args) walk(a.k === "spread" ? a.e : a, false, g); if (!tail) out.push({ node: x, guards: g }); return; }
     switch (x.k) {
-      case "await": if (!tail) out.push({ node: x, guards: g }); walk(x.e, false, g); if (x.init) walk(x.init, false, g); return;
+      case "await": {
+        // R-io-5b: the asks given to `Promise.all`, or mapped for a JS function that waits for them, are this flight's, not one
+        // each and not a value of their own: what they are asked with may wait
+        const ask = x.e, all = ask.k === "call" && ask.f.k === "id" && ask.f.name === PROMISE_ALL;
+        const asked = (a: Expr): Expr[] => { const s = asksTogether(a); return !s ? [] : "map" in s ? [s.map] : all ? s.each : []; };
+        if (ask.k !== "call" || !ask.args.some(a => asked(a).length)) walk(ask, false, g);
+        else {
+          walk(ask.f, false, g);
+          for (const a of ask.args) {
+            const each = asked(a);
+            if (!each.length) walk(a.k === "spread" ? a.e : a, false, g);
+            for (const y of each) if (y.k === "call") for (const c of [y.f, ...y.args]) walk(c.k === "spread" ? c.e : c, false, g);
+          }
+        }
+        if (x.init) walk(x.init, false, g); if (!tail) out.push({ node: x, guards: g }); return;
+      }
       case "if": walk(x.c, false, g); walk(x.t, tail, [...g, { e: x.c }]); walk(x.f, tail, [...g, { e: x.c, neg: true }]); return;
       case "bin":
         walk(x.l, false, g);
@@ -57,9 +89,9 @@ export function viewReaders(ms: Markup[]): Expr[] {
 /** R-f-4 inside an equation: each `x catch alt` that is not the equation's result and holds no `await` — the compiler gives it
  *  one boundary of its own, made once beside the equation, not a new boundary on every run of the equation's memo. Its guards
  *  are the conditions under which the equation reaches it. Closures and drafts keep theirs. */
-export function innerCatches(root: Expr): HoistedCatch[] {
+export function innerCatches(root: Expr, later?: ReadonlySet<Expr>): HoistedCatch[] {
   const out: HoistedCatch[] = [];
-  const hasAwait = (x: unknown): boolean => { if (!x || typeof x !== "object") return false; if (Array.isArray(x)) return x.some(hasAwait); const o = x as Record<string, unknown>; if (o.k === "fn") return false; if (o.k === "await" || o.k === "pre") return true; return Object.values(o).some(hasAwait); };
+  const hasAwait = (x: unknown): boolean => { if (!x || typeof x !== "object") return false; if (Array.isArray(x)) return x.some(hasAwait); const o = x as Record<string, unknown>; if (o.k === "fn") return false; if (o.k === "await" || o.k === "pre" || later?.has(o as Expr)) return true; return Object.values(o).some(hasAwait); };
   const walk = (x: Expr, root: boolean, g: Guard[]): void => {
     switch (x.k) {
       case "catch": if (root) { walk(x.e, false, g); walk(x.alt, false, g); } else if (!hasAwait(x)) out.push({ node: x, guards: g }); return;

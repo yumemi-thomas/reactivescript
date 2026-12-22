@@ -1,0 +1,19 @@
+{
+  "stack": "upstream",
+  "id": "board-rx-opus-1",
+  "check": {
+    "ok": true,
+    "out": "src/main.rx: ok\n",
+    "ms": 51
+  },
+  "visible": [],
+  "hidden": [],
+  "hidden-overlap": [],
+  "hidden-limit": [],
+  "holds": [],
+  "kept": [],
+  "fuzz": [],
+  "limit": [],
+  "defects": 0,
+  "gradeMs": 589244
+}

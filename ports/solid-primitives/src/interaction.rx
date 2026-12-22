@@ -1,0 +1,104 @@
+// @solid-primitives/interaction. Based on Kobalte (MIT, Copyright 2022
+// Kobalte contributors), Radix UI (MIT, Copyright 2022 WorkOS) and Zag
+// (MIT, Copyright 2021 Chakra UI). See NOTICE for source links.
+import type { MaybeAccessor } from "./utils"
+import { access, isServer } from "./utils"
+import { absolute, bindInert, connectOutside, directive, hide, hideNow, inert, mac, shadowHost, watch } from "./interaction-platform.js"
+
+export type EventDetails<T> = { originalEvent: T; isContextMenu: boolean }
+export type PointerDownOutsideEvent = CustomEvent<EventDetails<PointerEvent>>
+export type FocusOutsideEvent = CustomEvent<EventDetails<FocusEvent>>
+export type InteractOutsideEvent = PointerDownOutsideEvent | FocusOutsideEvent
+export type CreateInteractOutsideOptions = {
+  disabled?: MaybeAccessor<boolean | undefined>
+  shouldExcludeElement?: (element: Element) => boolean
+  onPointerDownOutside?: (event: PointerDownOutsideEvent) => void
+  onFocusOutside?: (event: FocusOutsideEvent) => void
+  onInteractOutside?: (event: InteractOutsideEvent) => void
+}
+export type MakeInteractOutsideOptions = Omit<CreateInteractOutsideOptions, "disabled">
+export type CreateHideOutsideOptions = {
+  targets: MaybeAccessor<Element[]>
+  root?: MaybeAccessor<HTMLElement | undefined>
+  disabled?: MaybeAccessor<boolean | undefined>
+  alwaysVisibleSelector?: string
+  inert?: MaybeAccessor<boolean>
+}
+
+// Resolve the origin relative to the listening element's tree. Retain every
+// host between it and the source so exclusion also works across portals.
+type Origin = { target: Element; path: EventTarget[] }
+fn composed(parent: Node, child: Node | null): boolean =>
+  !!child && (child === parent || parent.contains(child) || composed(parent, shadowHost(child)))
+fn chain(node: Element, observer: Element, host: Element | null): Element[] =>
+  !host || composed(node.getRootNode(), observer) ? [node] : [...chain(host, observer, shadowHost(host)), node]
+fn visibleTarget(elements: Element[], exclude?: (node: Element) => boolean): Element | undefined =>
+  exclude && elements.some(node => exclude(node)) ? undefined : elements[0]
+fn outside(el: Element, doc: Document, origin: Origin | undefined, options: MakeInteractOutsideOptions): Element | undefined =>
+  !el.isConnected || !origin || !composed(doc, origin.target) || origin.path.includes(el) || composed(el, origin.target) ?
+    undefined : visibleTarget(chain(origin.target, el, shadowHost(origin.target)), options.shouldExcludeElement)
+fn contextMenu(e: PointerEvent): boolean =>
+  e.button === 2 || (e.button === 0 && (e.ctrlKey || (mac() && e.metaKey)))
+fn near(a: MouseEvent, b: MouseEvent): boolean =>
+  absolute(a.clientX - b.clientX) <= 10 && absolute(a.clientY - b.clientY) <= 10
+fn events() => { outside, contextMenu, near, expiry: 700 }
+export fn makeInteractOutside<T extends Element>(element: T, options: MakeInteractOutsideOptions) {
+  clear = connectOutside(element, options, events())
+  clear
+}
+export fn interactOutside(options: MakeInteractOutsideOptions) {
+  attach = directive(options, events())
+  attach
+}
+export fn createInteractOutside<T extends Element>(options: CreateInteractOutsideOptions, refElement: () => T | undefined) {
+  effect (!isServer && !access(options.disabled), isServer ? undefined : refElement()) {
+    if ($0 && $1) return watch($1, options, events())
+  }
+  undefined
+}
+
+fn branch(el: Element, visible: Element[]): string =>
+  visible.includes(el) ? "visible" : visible.some(node => el.contains(node)) ? "ancestor" : "hide"
+export fn ariaHideOutside(targets: Element[], root?: Element, alwaysVisibleSelector?: string, useInert?: boolean) {
+  clear = hideNow(targets, root, alwaysVisibleSelector, !!useInert, branch)
+  clear
+}
+export fn createHideOutside(options: CreateHideOutsideOptions) {
+  effect (!isServer && !access(options.disabled), isServer ? [] : access(options.targets), isServer ? undefined : access(options.root), !isServer && !!access(options.inert)) {
+    if ($0) return hide($1, $2, options.alwaysVisibleSelector, $3, branch)
+  }
+  undefined
+}
+
+export type InertStrategy = "aria-hidden" | "inert" | "both"
+export type InertTargets = HTMLElement | readonly HTMLElement[] | null | undefined
+type Ignore = Element | readonly (Element | null | undefined)[] | null | undefined
+export type InertOthersOptions = {
+  strategy?: InertStrategy
+  ignore?: Ignore
+  ignoreSelector?: string
+  root?: Element
+}
+export type CreateInertOthersOptions = Omit<InertOthersOptions, "ignore"> & { ignore?: MaybeAccessor<Ignore> }
+
+fn exposed(element: Element, targets: Element[]): boolean =>
+  targets.some(node => element.contains(node) || node.contains(element))
+fn eligible(element: Element, targets: Element[]): boolean =>
+  !["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT", "LINK", "META"].includes(element.tagName) && !exposed(element, targets)
+fn focused(el: Element, active: Element | null): boolean =>
+  !!active && (el.contains(active) || focused(el, active.shadowRoot?.activeElement ?? null))
+fn policy(strategy?: InertStrategy) => {
+  eligible, exposed, focused, aria: strategy !== "inert", inert: !!strategy && strategy !== "aria-hidden",
+  live: !strategy || strategy === "aria-hidden" ? "[aria-live]:not([aria-live=off]),[role=alert],[role=status],[role=log]" : ""
+}
+export fn makeInertOthers(targets: InertTargets, options?: InertOthersOptions) {
+  clear = inert(targets, options?.ignore, options ?? {}, policy(options?.strategy))
+  clear
+}
+export fn createInertOthers(targets: MaybeAccessor<InertTargets>, enabled?: MaybeAccessor<boolean>, options?: CreateInertOthersOptions) {
+  binding = bindInert(options ?? {}, policy(options?.strategy))
+  effect (!isServer && access(enabled) !== false ? access(targets) : undefined, isServer ? undefined : access(options?.ignore)) {
+    binding.update($0, $1)
+  }
+  undefined
+}

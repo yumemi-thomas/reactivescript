@@ -1,0 +1,52 @@
+import { Root, List, Item, Trigger, Indicator, Separator, Content, CompletedContent, Progress, NextTrigger, PrevTrigger } from "@rx-ports/kobalte/steps"
+import { steps } from "@rx-ports/kobalte"
+import { createTagName, createDisclosureState, createToggleState } from "@rx-ports/kobalte/primitives"
+
+component StepSummary() {
+  state = use steps
+  <button id="reset-wizard" onClick={() => { state.resetStep() }}>Reset</button>
+  <output id="summary">{state.value} of {state.count}</output>
+}
+
+export component Wizard() {
+  source current := 0
+  source valid := false
+  source completed := 0
+  source invalid: number[] := []
+  source element: HTMLElement | undefined := undefined
+  functionTag = createTagName(() => element, () => "fallback")
+  disclosure = createDisclosureState({ defaultOpen: true })
+  toggle = createToggleState({ isReadOnly: () => !disclosure.isOpen() })
+  <div id="primitives">
+    <button ref={el => { element := el }} onClick={() => { disclosure.setIsOpen(prev => !prev) }}>
+      {functionTag()}-{disclosure.isOpen() ? "opened" : "closed"}
+    </button>
+    <button onClick={() => { toggle.toggle() }}>{toggle.isSelected() ? "yes" : "no"}</button>
+  </div>
+  <button id="wizard-validate" onClick={() => { valid := true }}>Validate</button>
+  <Root id="wizard" count={3} value={current} linear orientation="vertical"
+    onChange={step => { current := step }}
+    isStepValid={index => index !== 0 || valid}
+    isStepSkippable={index => index === 1}
+    onStepComplete={() => { completed := n => n + 1 }}
+    onStepInvalid={details => { invalid := xs => [...xs, details.step] }}>
+    <List>
+      {for index in [0, 1, 2] {
+        <Item index={index}>
+          <Trigger><Indicator as="span">{index}</Indicator></Trigger>
+          <Separator />
+        </Item>
+      }}
+    </List>
+    <Content index={0}>Pick</Content>
+    <Content index={1} forceMount>Optional</Content>
+    <Content index={2}>Confirm</Content>
+    <CompletedContent>Done</CompletedContent>
+    <Progress style={{ height: "4px" }} />
+    <NextTrigger id="advance">Next</NextTrigger>
+    <PrevTrigger id="retreat">Back</PrevTrigger>
+    <StepSummary />
+  </Root>
+  <output id="blocked">{invalid.join(",")}</output>
+  <output id="completed">{completed}</output>
+}

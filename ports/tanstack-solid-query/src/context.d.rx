@@ -1,0 +1,19 @@
+//@ for solid-js 2.0.6
+// Solid contexts and the provider's lifecycle (context.js).
+// The client's context (QueryClientContext): ClientScope provides it; a hook reads it only when it is given no client
+// (MO-12e), so a page outside QueryClientProvider that passes its own client is accepted, and one that passes none is
+// refused (CONTEXT_NOT_FOUND).
+export context client
+export component ClientScope(props: { client: any; children?: View }) provides(client)
+// Solid context objects. JS renders them (`<IsRestoringContext value={…}>`)
+// and reads them (`useContext(QueryClientContext)`); RX consumers use the
+// provider component and the hooks.
+export const IsRestoringContext: import("solid-js").Context<() => boolean>
+export const QueryClientContext: import("solid-js").Context<(() => any) | null>
+export pure fn mountClient(client: any): void instantiates
+export pure fn useQueryClient(queryClient?: any): any uses(client unless queryClient)
+// A hook's client, as an accessor made where the hook is bound (context.js)
+export pure fn clientOf(ref queryClient?: any): ref any uses(client unless queryClient)
+export pure fn useIsRestoring(): () => boolean
+export const FLIGHT_DATA_SOURCE: string
+export const HYDRATION_KEY_PREFIX: string

@@ -1,0 +1,3 @@
+seed 2 exit=0 33s 9747/10010 generated programs (seed 2, 10000 extended cases + 10 regressions): 0 with a refusal missed, 263 with a valid program refused wrongly, 3989 refused for how it is written (restrictions.ts), 
+seed 3 exit=0 24s 9725/10010 generated programs (seed 3, 10000 extended cases + 10 regressions): 0 with a refusal missed, 285 with a valid program refused wrongly, 4056 refused for how it is written (restrictions.ts), 
+seed 2027 exit=0 41s 9738/10010 generated programs (seed 2027, 10000 extended cases + 10 regressions): 0 with a refusal missed, 272 with a valid program refused wrongly, 4141 refused for how it is written (restrictions.ts

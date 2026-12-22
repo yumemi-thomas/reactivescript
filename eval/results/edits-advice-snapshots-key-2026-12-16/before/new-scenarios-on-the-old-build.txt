@@ -1,0 +1,87 @@
+== test
+FAIL S-action-8
+  ✓ Frames instant 0: open
+  ✓ Frames instant 1: shut
+  ✓ Frames instant 2: open
+  ✓ Frames instant 3: open offline
+  ✓ Frames instant 4: shut offline
+  ✓ Frames instant 5: shut
+  ✓ Frames instant 6: open B
+  ✗ accepted #1 (per module): expected advice WRITE_BEFORE_AWAIT, got none
+  ✓ accepted #2 (per module) advice none
+  ✗ accepted #3 (per module): expected advice WRITE_BEFORE_AWAIT, got none
+  ✓ accepted #4 (per module) advice none
+  ✗ accepted #5 (per module): expected advice WRITE_BEFORE_AWAIT, got none
+  ✓ accepted #6 (per module) advice none
+  ✓ accepted #7 (per module) advice none
+  ✓ accepted #8 (per module) advice none
+  ✓ accepted #9 (per module) advice none
+  ✓ accepted #10 (per module)
+  ✓ accepted #11 (per module)
+  ✓ accepted #12 (per module)
+  ✓ accepted #13 (per module)
+  ✗ rejected(LOST_UPDATE): accepted
+  ✗ rejected(LOST_UPDATE): accepted
+  ✗ rejected(LOST_UPDATE): accepted
+  ✓ Frames instant 0: a::
+  ✓ Frames instant 1: a::
+  ✓ Frames instant 2: a::
+  ✓ Frames instant 3: a:empty:
+  ✓ Frames instant 4: b:empty:
+  ✓ Frames instant 5: b::
+  ✓ Frames instant 6: a::
+  ✓ Frames instant 7: a:taken:
+FAIL S-region-18
+  ✓ Program: checked against its imports' .d.rx as against their bodies (MO-9)
+  ✓ Frames instant 0: 1:10:0t10  [log(open 1)]
+  ✓ Frames instant 1: 1:15:0t10
+  ✓ Frames instant 2: 1:15:0t10
+  ✗ Frames instant 3: expected frame '2:20:0t20' effects [log(close 1); log(open 2)], got '2:15:0t10' effects [log(close 1); log(open 2)]
+  ✗ Frames instant 4: expected frame '2:20:0t20' effects [], got '2:15:1t10' effects []
+  ✗ Frames instant 5: expected frame '2:25:0t20' effects [], got '2:25:1t10' effects []
+  ✗ Frames instant 6: expected frame '2:25:0t20' effects [], got '2:25:1t10' effects []
+  ✗ Frames instant 7: expected frame '2:25:0t21' effects [], got '2:25:1t11' effects []
+  ✗ Frames instant 8: no flight "save2-0"
+  ✓ Variant: a page that loads its own data instant 0: …  [log(open 1)]
+  ✓ Variant: a page that loads its own data instant 1: one
+  ✓ Variant: a page that loads its own data instant 2: one
+  ✗ Variant: a page that loads its own data instant 3: expected frame '…' effects [log(close 1); log(open 2)], got 'one' effects []
+  ✗ Variant: a page that loads its own data instant 4: expected frame '…' effects [], got 'one!' effects []
+  ✗ Variant: a page that loads its own data instant 5: expected frame 'two' effects [], got 'two!' effects [log(close 1); log(open 2)]
+  ✓ Variant: the key is compared, not read instant 0: Ann0
+  ✓ Variant: the key is compared, not read instant 1: Ann5
+  ✓ Variant: the key is compared, not read instant 2: Anna5
+  ✓ Variant: the key is compared, not read instant 3: Anne5
+  ✗ Variant: the key is compared, not read instant 4: expected frame 'Bob0' effects [], got 'Bob5' effects []
+  ✓ accepted #1 (per module) advice none
+  ✓ accepted #2 (per module)
+  ✓ accepted #3 (per module)
+  ✗ rejected(KEY_IS_IDENTITY): accepted
+FAIL S-snapshot-1
+  ✓ Frames instant 0: onetwo
+  ✓ Frames instant 1: onetwo
+  ✓ Frames instant 2: ONEtwo
+  ✓ Frames instant 3: ONEtwo
+  ✓ Frames instant 4: ONEtwo
+  ✗ Frames instant 5: expected frame 'ONEtwo Sone/a/1' effects [], got 'ONEtwo SONE/z/9' effects []
+  ✓ Variant: a list and a row in locals instant 0: onetwo
+  ✓ Variant: a list and a row in locals instant 1: onetwo
+  ✓ Variant: a list and a row in locals instant 2: ONEtwo
+  ✓ Variant: a list and a row in locals instant 3: ONE
+  ✓ Variant: a list and a row in locals instant 4: ONE
+== oracle
+  ✓ Frames instant 0: a::
+  ✓ Frames instant 1: a::
+  ✓ Frames instant 3: a:empty:
+  ✓ Frames instant 5: b::
+  ✓ Frames instant 7: a:taken:
+
+1 pass, 0 fail, 0 skip; 0 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+== compiled
+  ✓ Frames instant 0: a::
+  ✓ Frames instant 1: a::
+  ✓ Frames instant 3: a:empty:
+  ✓ Frames instant 5: b::
+  ✓ Frames instant 7: a:taken:
+
+1 pass, 0 fail, 0 skip; 0 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))

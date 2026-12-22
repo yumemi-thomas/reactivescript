@@ -1,0 +1,5 @@
+
+> @rx-ports/solid-primitives@0.1.0 build
+> node ../../compiler/build-lib.mjs
+
+@rx-ports/solid-primitives built 110 modules (1253 files)

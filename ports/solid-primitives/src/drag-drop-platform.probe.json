@@ -1,0 +1,7 @@
+{
+  "listenDrop": {"events": [["dragenter", "respond"], ["dragleave", "respond"], ["dragover", "respond"], ["drop", "respond"]], "owner": false},
+  "bindDrop": {"events": [["dragenter", "respond"], ["dragleave", "respond"], ["dragover", "respond"], ["drop", "respond"]], "owner": false},
+  "bindPointerDrop": {"events": [["pointerenter", "respond"], ["pointerleave", "respond"], ["pointerup", "respond"]], "owner": false},
+  "listenDrag": {"events": [["pointerdown", "down"], ["keydown", "key"]], "owner": false},
+  "targets": {"instantiates": true}
+}

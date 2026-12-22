@@ -1,0 +1,85 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module timer-platform.js": "2d9fa9ed65c3a8ad",
+    "probe": "none",
+    "fixture": "ca48eb558fe75a9a",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "049c0b6d43762d6d": {
+      "line": 10,
+      "status": "ok",
+      "what": "derived: accessor delivery and cleanup"
+    },
+    "8b84486c41cdaa5e": {
+      "line": 6,
+      "status": "ok",
+      "what": "clock: instantiates holds for the call: two calls under an owner add nothing to the global object and start no timer or listener that outlives the owner (its answer's methods are not run)"
+    },
+    "e281aba26e23e17f": {
+      "line": 1,
+      "status": "unverified",
+      "what": "now: the export not checked by running"
+    },
+    "a845a2475a18b8e6": {
+      "line": 2,
+      "status": "unverified",
+      "what": "untracked: the export not checked by running; untracked: callback run (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "be4babb283134e77": {
+      "line": 3,
+      "status": "unverified",
+      "what": "isTimeout: the export not checked by running; isTimeout: pure not checked by running: give it in a probe, or mark the row `trusted`; isTimeout: callback schedule (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a115fbeaff918b4a": {
+      "line": 4,
+      "status": "unverified",
+      "what": "interval: the export not checked by running; interval: callback run (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "7babca5bb048cce8": {
+      "line": 5,
+      "status": "unverified",
+      "what": "milliseconds: the export not checked by running; milliseconds: pure not checked by running: give it in a probe, or mark the row `trusted`; milliseconds: callback delay (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "af73b5ec6ddb72ad": {
+      "line": 7,
+      "status": "unverified",
+      "what": "constantTimer: the export not checked by running; constantTimer: its cleanup result not checked by running: give it in a probe, or mark the row `trusted`; constantTimer: callback run (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; constantTimer: callback schedule (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "d7be3d7b57190bb0": {
+      "line": 8,
+      "status": "unverified",
+      "what": "managedTimer: the export not checked by running; managedTimer: callback run (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; managedTimer: callback schedule (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; managedTimer: callback timeout (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "9727dd563f6dd6f0": {
+      "line": 9,
+      "status": "unverified",
+      "what": "arm: the export not checked by running; arm: callback schedule (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; arm: callback tick (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "c45b5aa6dbcfa9a5": {
+      "line": 11,
+      "status": "unverified",
+      "what": "neverTime: the export not checked by running"
+    },
+    "108624bc8e0e409d": {
+      "line": 12,
+      "status": "unverified",
+      "what": "finite: the export not checked by running; finite: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "80139d943f94b9a4": {
+      "line": 13,
+      "status": "unverified",
+      "what": "readDelay: the export not checked by running; readDelay: pure not checked by running: give it in a probe, or mark the row `trusted`; readDelay: callback value (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "4c538487df143fd7": {
+      "line": 14,
+      "status": "unverified",
+      "what": "countdown: the export not checked by running; countdown: callback run (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; countdown: callback transition (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; countdown: callback remaining (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

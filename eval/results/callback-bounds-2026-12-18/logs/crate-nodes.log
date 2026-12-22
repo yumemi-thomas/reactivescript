@@ -1,0 +1,24 @@
+
+> crate
+> node --experimental-strip-types crate.ts --nodes
+
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (f167ca3b324613e8)
+8839/8839 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+
+> crate
+> node --experimental-strip-types crate.ts --nodes --lower
+
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (f167ca3b324613e8)
+8839/8839 programs lowered alike (3748 compiled, 3748 modules × universal, dom, ssr; 11244 source maps onto .rx checked)
+
+> crate
+> node --experimental-strip-types crate.ts --types
+
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (f167ca3b324613e8)
+11909/11909 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+
+> crate
+> node --experimental-strip-types crate.ts --types --project
+
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (f167ca3b324613e8)
+9395/9395 accepted programs: the crate's projection is types/project.ts's (18160 files, 140864 mappings onto .rx, all holding)

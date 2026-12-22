@@ -1,0 +1,60 @@
+import { aggregate, control, array, retrying, stream, ending } from "./async-platform.js"
+
+export type AbortableReturn = [signal: () => AbortSignal, abort: (reason?: string) => void, filterAbortError: (error: any) => void]
+export type AbortableOptions = { autoAbort?: boolean; timeout?: number; chainTo?: () => AbortSignal }
+export type RetryOptions = { delay?: number; retries?: number }
+
+// A structural reader works with both browser streams and node:stream/web.
+type Input = Response | { getReader(): { read(): Promise<{ done: boolean; value?: unknown }> } }
+type Fetcher<A extends unknown[]> = (...args: A) => Input | Promise<Input>
+type Cursor = { close: string; quoted: boolean; escape: boolean }
+fn brackets(close: string, char: string): string =>
+  char === "[" ? "]" + close : char === "{" ? "}" + close :
+    char === close[0] ? close.slice(1) : close
+fn scan(cursor: Cursor, char: string): Cursor =>
+  cursor.escape ? { ...cursor, escape: false } :
+  char === '"' ? { ...cursor, quoted: !cursor.quoted } :
+  cursor.quoted ? { ...cursor, escape: char === "\\" } :
+  { ...cursor, close: brackets(cursor.close, char) }
+fn finish(raw: string, cursor: Cursor): string =>
+  cursor.quoted ? raw + '"' + cursor.close : ending(raw) + cursor.close
+fn complete(raw: string): string =>
+  finish(raw, raw.split("").reduce(scan, { close: "", quoted: false, escape: false }))
+export fn fromStream<A extends unknown[]>(fetcher: Fetcher<A>) {
+  read = stream<A, string>(fetcher)
+  read
+}
+export fn fromJSONStream<A extends unknown[]>(fetcher: Fetcher<A>) {
+  read = stream<A, any>(fetcher, complete)
+  read
+}
+
+fn replace(auto: boolean | undefined, aborted: boolean) => auto !== false && !aborted
+fn ignored(name: string) => name === "AbortError"
+export fn makeAbortable(options?: AbortableOptions) {
+  commands = control(options, false, replace, ignored)
+  commands
+}
+export fn createAbortable(options?: AbortableOptions) {
+  commands = control(options, true, replace, ignored)
+  commands
+}
+fn retry(attempt: number, limit: number) => attempt < limit
+export fn makeRetrying<T>(fetcher: (previous?: T) => PromiseLike<T> | AsyncIterable<T> | T, options?: RetryOptions) {
+  read = retrying<T>(fetcher, options?.delay ?? 5000, options?.retries ?? 3, retry)
+  read
+}
+
+fn items(value: any): any[] => array(value) ? value : value ? [value] : []
+fn collect(previous: any, current: any): any =>
+  (current === null || current === undefined) && (previous === null || previous === undefined) ? previous :
+  array(previous || current) ? [...items(previous), ...items(current)] :
+  typeof (previous || current) === "object" ? { ...previous, ...current } :
+  typeof (previous) === "string" || typeof (current) === "string" ?
+    (previous?.toString() || "") + (current || "") :
+  previous ? [previous, current] : [current]
+export type Aggregate<R, I> = I | R | {} | R[] | I[] | undefined
+export fn createAggregated<R, I extends R | R[] = R>(read: () => R, initial?: I, options?: import("solid-js").MemoOptions<Aggregate<R, I>>) {
+  result = aggregate<R, I>(read, initial, options, collect)
+  result
+}

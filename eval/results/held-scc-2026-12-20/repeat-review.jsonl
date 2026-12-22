@@ -1,0 +1,6 @@
+{"n": 8, "version": "base", "wall": 12.55, "cpu": 12.52, "rss": 60.95, "instructions": 226259553965, "sha": "667004f706fe038f", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4], ["EFFECT_WRITES_OWN_SOURCE", 23]]}
+{"n": 8, "version": "final", "wall": 0.09, "cpu": 0.08, "rss": 18.14, "instructions": 1598454708, "sha": "667004f706fe038f", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4], ["EFFECT_WRITES_OWN_SOURCE", 23]]}
+{"n": 8, "version": "refFinal", "wall": 1.31, "cpu": 1.9, "rss": 230.88, "instructions": 31026448473, "sha": "974c9e47b663707d", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4], ["EFFECT_WRITES_OWN_SOURCE", 23]]}
+{"n": 9, "version": "base", "wall": 14.68, "cpu": 14.65, "rss": 59.14, "instructions": 269744648836, "sha": "908bea9c9b3c9390", "diagnostics": [["ANALYSIS_TOO_DEEP", 12]]}
+{"n": 9, "version": "final", "wall": 0.1, "cpu": 0.09, "rss": 18.16, "instructions": 1821846010, "sha": "60e4e385b98b732b", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4], ["EFFECT_WRITES_OWN_SOURCE", 25]]}
+{"n": 9, "version": "refFinal", "wall": 1.35, "cpu": 1.85, "rss": 240.39, "instructions": 33130003441, "sha": "a306015547f92268", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4], ["EFFECT_WRITES_OWN_SOURCE", 25]]}

@@ -1,0 +1,53 @@
+// Port of Kobalte ToggleGroupRoot, Base and Item. See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { callHandler, asList } from "./dom.js"
+import { ToggleButton } from "./toggle-button"
+import type { ToggleButtonProps } from "./toggle-button"
+import type { BoxProps } from "./elements"
+import { createSelection, createSelectableItem } from "./selection"
+import type { Selection, Orientation } from "./selection"
+
+export type ToggleGroupProps = Omit<BoxProps, "onChange"> & {
+  disabled?: boolean
+  orientation?: Orientation
+} & (
+  { multiple?: false; value?: string | null; defaultValue?: string; onChange?: (value: string | null) => void }
+  | { multiple: true; value?: string[]; defaultValue?: string[]; onChange?: (value: string[]) => void }
+)
+export type ToggleGroupItemProps = Omit<ToggleButtonProps, "pressed" | "defaultPressed" | "onChange" | "value"> & { value: string }
+export context toggleGroup: { id: string; disabled: boolean; multiple: boolean; orientation: Orientation; list: Selection }
+
+export component ToggleGroup(props: ToggleGroupProps) {
+  { value, defaultValue, multiple = false, disabled = false, orientation = "horizontal",
+    as: tag = "div", id, onChange, onKeyDown, onMouseDown, onFocusIn, ...rest } = props
+  uid = createUniqueId()
+  name = id ?? "group-" + uid
+  action notify(next: string[]) {
+    if (props.multiple) {
+      if (props.onChange) { props.onChange(next) }
+    } else {
+      if (props.onChange) { props.onChange(next[0] ?? null) }
+    }
+  }
+  list = createSelection(asList(value), asList(defaultValue), multiple, true, orientation, true, undefined, notify)
+  provide toggleGroup = { id: name, disabled, multiple, orientation, list }
+  <Dynamic component={tag} id={name} role="group" data-orientation={orientation}
+    tabindex={disabled ? undefined : list.focused === undefined ? 0 : -1}
+    onKeyDown={(e: KeyboardEvent) => { callHandler(e, onKeyDown); if (!disabled) { list.onKeyDown(e) } }}
+    onFocusIn={(e: FocusEvent) => { callHandler(e, onFocusIn); if (!disabled) { list.onFocusIn(e) } }}
+    onMouseDown={(e: MouseEvent) => { callHandler(e, onMouseDown); if (e.target === e.currentTarget) { e.preventDefault() } }}
+    {...rest} />
+}
+
+export component ToggleGroupItem(props: ToggleGroupItemProps) {
+  g = use toggleGroup
+  { value, disabled, id, ref: userRef, onPointerDown, onClick, onKeyDown, onMouseDown, onFocus, ...rest } = props
+  uid = createUniqueId()
+  off = g.disabled || disabled || false
+  handlers = createSelectableItem(g.list, value, off, props, false)
+  <ToggleButton id={id ?? g.id + "-item-" + uid} disabled={off} data-orientation={g.orientation}
+    pressed={g.list.selected.includes(value)}
+    tabindex={off ? undefined : g.list.focused === value ? 0 : -1}
+    {...handlers} {...rest} />
+}

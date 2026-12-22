@@ -1,0 +1,1 @@
+export pure fn install(open: handler (url: string | URL, options: object) => [EventSource, VoidFunction], format: object): void instantiates

@@ -1,0 +1,2 @@
+export { Button as Root, Button } from "../button"
+export type { ButtonProps as ButtonRootProps, ButtonProps } from "../button"

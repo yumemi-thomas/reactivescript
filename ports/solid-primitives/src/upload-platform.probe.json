@@ -1,0 +1,5 @@
+{
+  "startRequest": {"async": "request"},
+  "all": {"async": "ordered-batch"},
+  "store": {"instantiates": true}
+}

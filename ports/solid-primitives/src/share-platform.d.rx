@@ -1,0 +1,4 @@
+export pure fn encode(value: string): string
+export pure fn sender(denial: Function): (data: ShareData) => Promise<void> instantiates
+export pure fn web(send: handler (data: ShareData) => Promise<void>): { share: (data: ShareData) => Promise<void>; pending: () => boolean; status: () => boolean | undefined; message: () => string | undefined } instantiates
+export pure fn popup(read: () => import("./share.js").SocialShareOptions, host: Window | undefined, rules: object): { share: (network?: string) => void; close: () => void; isSharing: () => boolean } instantiates

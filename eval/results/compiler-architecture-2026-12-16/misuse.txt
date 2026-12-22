@@ -1,0 +1,5 @@
+The misuse benchmark (bench/misuse/run.mjs --jobs 4, in a copy of the integrated checkout) against
+eval/results/review-fixes-2026-12-16/misuse/results.json, the run of the same day on rxc 579a4ddb, by that folder's compare.py:
+
+permissive cases 228 (+2 invalid), RX direct 65 (2 promoted), projected only 5, TS 43, either 104, raw either 103/229, misleading 1, build failure 1, missed 123 (advice only 19, no runtime evidence 0) {"runtime-error":17,"silent-wrong":65,"dev-warning+wrong":7,"no-observed-effect":31,"dev-warning":3} controls RX FP 0, TS FP 0, runtime FP 0 (faulty 1) of 60
+870 rows; 0 differ in diagnostics or outcome; 0 in advice

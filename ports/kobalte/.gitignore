@@ -1,0 +1,8 @@
+dist/
+.test/
+.upstream/
+*.log
+.DS_Store
+
+node_modules/
+.scratch/

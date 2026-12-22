@@ -1,0 +1,7 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before [deve] let p = props.note: ["1:one"]  
+before [prod] let p = props.note: ["1:one"]  
+before [deve] let p = props: ["2:one"]  
+before [prod] let p = props: ["2:one"]  
+before [deve] let i = props.note.id: ["1:one"]  
+before [prod] let i = props.note.id: ["1:one"]  

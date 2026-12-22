@@ -1,0 +1,95 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before [deve] worker 3000 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":3067,"p":"3000|1"}  
+before [deve] MessageChannel 3000 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":3057,"p":"3000|1"}  
+before [deve] cached awaits 1500 at 1 ms (postTask): {"postTask":true,"finished":false,"ms":41036,"p":"1000|0"} 
+      PROBLEMS(5) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbac 
+before [deve] WebSocket log pane 2000 at 4x (postTask): {"postTask":true,"finished":true,"ms":4312,"p":"2000|1"}  
+before [deve] worker 3000 at 1 ms (no postTask): {"postTask":false,"finished":false,"ms":40028,"p":"1000|0"} 
+      PROBLEMS(5) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbac 
+before [deve] MessageChannel 3000 at 1 ms (no postTask): {"postTask":false,"finished":false,"ms":40025,"p":"1002|0"} 
+      PROBLEMS(5) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbac 
+before [deve] cached awaits 1500 at 1 ms (no postTask): {"postTask":false,"finished":false,"ms":41134,"p":"1000|0"} 
+      PROBLEMS(5) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbac 
+before [deve] WebSocket log pane 2000 at 4x (no postTask): {"postTask":false,"finished":false,"ms":40037,"p":"1783|0"} 
+      PROBLEMS(5) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbac 
+before [prod] worker 3000 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":3054,"p":"3000|1"}  
+before [prod] MessageChannel 3000 at 1 ms (postTask): {"postTask":true,"finished":true,"ms":3065,"p":"3000|1"}  
+before [prod] cached awaits 1500 at 1 ms (postTask): {"postTask":true,"finished":false,"ms":41048,"p":"1001|0"} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [prod] WebSocket log pane 2000 at 4x (postTask): {"postTask":true,"finished":true,"ms":3463,"p":"2000|1"}  
+before [prod] worker 3000 at 1 ms (no postTask): {"postTask":false,"finished":false,"ms":40021,"p":"1000|0"} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [prod] MessageChannel 3000 at 1 ms (no postTask): {"postTask":false,"finished":false,"ms":40022,"p":"1002|0"} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [prod] cached awaits 1500 at 1 ms (no postTask): {"postTask":false,"finished":false,"ms":41072,"p":"1000|0"} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [prod] WebSocket log pane 2000 at 4x (no postTask): {"postTask":false,"finished":false,"ms":40255,"p":"1113|0"} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [deve] loop prop onFlush (postTask): {"stopped":true,"ticks":496188,"after":496188,"ranMs":1116} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <V$C> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and 
+before [development] loop keyed remount (postTask) THREW page.click: Timeout 3000ms exceeded.
+Call log:
+  - waiting for locator('#t')
+    - locator resolved to <button id="t">go</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - done scrolling
+    - performing click action
+ []
+before [deve] loop prop onFlush (no postTask): {"stopped":true,"ticks":456015,"after":456015,"ranMs":1114} 
+      PROBLEMS(4) ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <V$C> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and 
+before [development] loop keyed remount (no postTask) THREW page.click: Timeout 3000ms exceeded.
+Call log:
+  - waiting for locator('#t')
+    - locator resolved to <button id="t">go</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - done scrolling
+    - performing click action
+ []
+before [prod] loop prop onFlush (postTask): {"stopped":true,"ticks":618155,"after":618155,"ranMs":1168} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [production] loop keyed remount (postTask) THREW page.click: Timeout 3000ms exceeded.
+Call log:
+  - waiting for locator('#t')
+    - locator resolved to <button id="t">go</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - done scrolling
+    - performing click action
+ []
+before [prod] loop prop onFlush (no postTask): {"stopped":true,"ticks":642289,"after":642289,"ranMs":1095} 
+      PROBLEMS(3) ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that  
+before [production] loop keyed remount (no postTask) THREW page.click: Timeout 3000ms exceeded.
+Call log:
+  - waiting for locator('#t')
+    - locator resolved to <button id="t">go</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - done scrolling
+    - performing click action
+ []
+FAILED
+cached awaits 1500 at 1 ms (postTask) development {"out":{"postTask":true,"finished":false,"ms":41036,"p":"1000|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"error","text":"[REACTIVITY_HALTED] Update ignored: the reactive system was halted by an earlier uncaught error.\n  in <V$App> › effect"},{"type":"warning","text":"[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#reactivity_halted — https://github.com/solidjs/solid/blob/next/packages/"}]}
+worker 3000 at 1 ms (no postTask) development {"out":{"postTask":false,"finished":false,"ms":40028,"p":"1000|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"warning","text":"[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#reactivity_halted — https://github.com/solidjs/solid/blob/next/packages/"},{"type":"error","text":"[REACTIVITY_HALTED] Update ignored: the reactive system was halted by an earlier uncaught error.\n  in <V$App> › effect"}]}
+MessageChannel 3000 at 1 ms (no postTask) development {"out":{"postTask":false,"finished":false,"ms":40025,"p":"1002|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"warning","text":"[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#reactivity_halted — https://github.com/solidjs/solid/blob/next/packages/"},{"type":"error","text":"[REACTIVITY_HALTED] Update ignored: the reactive system was halted by an earlier uncaught error.\n  in <V$App> › effect"}]}
+cached awaits 1500 at 1 ms (no postTask) development {"out":{"postTask":false,"finished":false,"ms":41134,"p":"1000|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"error","text":"[REACTIVITY_HALTED] Update ignored: the reactive system was halted by an earlier uncaught error.\n  in <V$App> › effect"},{"type":"warning","text":"[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#reactivity_halted — https://github.com/solidjs/solid/blob/next/packages/"}]}
+WebSocket log pane 2000 at 4x (no postTask) development {"out":{"postTask":false,"finished":false,"ms":40037,"p":"1783|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"warning","text":"[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#reactivity_halted — https://github.com/solidjs/solid/blob/next/packages/"},{"type":"error","text":"[REACTIVITY_HALTED] Update ignored: the reactive system was halted by an earlier uncaught error.\n  in <V$App> › effect"}]}
+cached awaits 1500 at 1 ms (postTask) production {"out":{"postTask":true,"finished":false,"ms":41048,"p":"1001|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED]"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"error","text":"[REACTIVITY_HALTED]"}]}
+worker 3000 at 1 ms (no postTask) production {"out":{"postTask":false,"finished":false,"ms":40021,"p":"1000|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED]"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"error","text":"[REACTIVITY_HALTED]"}]}
+MessageChannel 3000 at 1 ms (no postTask) production {"out":{"postTask":false,"finished":false,"ms":40022,"p":"1002|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED]"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"error","text":"[REACTIVITY_HALTED]"}]}
+cached awaits 1500 at 1 ms (no postTask) production {"out":{"postTask":false,"finished":false,"ms":41072,"p":"1000|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED]"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"error","text":"[REACTIVITY_HALTED]"}]}
+WebSocket log pane 2000 at 4x (no postTask) production {"out":{"postTask":false,"finished":false,"ms":40255,"p":"1113|0"},"problems":[{"type":"error","text":"[REACTIVITY_HALTED]"},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"pageerror","text":"Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."},{"type":"error","text":"[REACTIVITY_HALTED]"}]}
+loop keyed remount (postTask) development undefined
+loop keyed remount (no postTask) development undefined
+loop keyed remount (postTask) production undefined
+loop keyed remount (no postTask) production undefined
+exit=1

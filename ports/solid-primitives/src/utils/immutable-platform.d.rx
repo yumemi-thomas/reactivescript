@@ -1,0 +1,9 @@
+export pure fn set<T, K extends PropertyKey, V>(copy: T, key: K, value: V): T & Record<K, V>
+export pure fn mutate<T>(copy: T, write: (value: T) => void): T
+export pure fn spliced<T>(copy: T[], start: number, count: number, items: T[]): T[]
+export pure fn present<T extends object>(obj: T, key: keyof T): boolean
+export pure fn fields<T extends object>(value: T): (keyof T)[]
+export pure fn from(entries: unknown[]): any
+export pure fn array(value: unknown): boolean
+export pure fn callable(value: unknown): boolean
+export pure fn pow(base: number, exponent: number): number

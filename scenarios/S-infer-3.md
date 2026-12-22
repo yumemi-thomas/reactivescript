@@ -32,3 +32,49 @@ the same instant's change (D-7), so the guess lives until `like` ends.
 | 0       | mount                                          | `no`  |
 | 1       | handler `guess liked := "yes"; like()`    | `yes` |
 | 2       | reject "like" "offline"                        | `no`  |
+
+## Rejected variants and accepted handlers
+
+A guess infers an action even if nothing in its body keeps the change
+open. This is legal. The handler may have forgotten to start the work.
+
+```rx
+-- accept
+-- advice: GUESS_WITHOUT_WORK
+export default component App() {
+  source liked := false
+  <button onClick={() => { guess liked := true }}>like</button>
+}
+```
+
+A separate action can supply the hold. A scheduled reset by itself
+does not supply it.
+
+```rx
+-- accept
+-- advice: none
+export default component App() {
+  source liked := false
+  action save() { try { await fetch("save"); liked := true } catch {} }
+  <button onClick={() => { guess liked := true; save() }}>like</button>
+}
+```
+
+```rx
+-- accept
+-- advice: GUESS_WITHOUT_WORK
+export default component App() {
+  source liked := false
+  source input := ""
+  <button onClick={() => { let v = input; onFlush(() => { input := "" }); guess liked := v == "yes" }}>like</button>
+}
+```
+
+```rx
+-- accept
+-- advice: none
+export default component App() {
+  source liked := false
+  <button onClick={() => { guess liked := true; try { await fetch("save"); liked := true } catch {} }}>like</button>
+}
+```

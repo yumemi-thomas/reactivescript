@@ -1,0 +1,5 @@
+
+> equiv
+> node --experimental-strip-types equiv.ts
+
+219/219 rewrites: the verdict each rule expects, the same from the crate and ref/ (78 valid ones refused for how they are written)

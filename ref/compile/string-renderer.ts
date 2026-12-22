@@ -5,7 +5,8 @@ export { Show, For, Switch, Match, Loading, Errored, Repeat, Reveal } from "soli
 
 type N = { kind: "el"; tag: string; children: N[]; parent?: N; props: Record<string, unknown> } | { kind: "text"; text: string; parent?: N };
 const stringNodes = {
-  createElement: (tag: string) => ({ kind: "el", tag, children: [], props: {} }) as N,
+  // Keep initial props as well as later setProperty writes so tests can invoke the emitted event handler.
+  createElement: (tag: string, props?: Record<string, unknown>) => ({ kind: "el", tag, children: [], props: Object.create(props ?? null) }) as N,
   createTextNode: (text: string) => ({ kind: "text", text }) as N,
   replaceText: (n: N, v: string) => { (n as Extract<N, { kind: "text" }>).text = v; },
   isTextNode: (n: N) => n.kind === "text",

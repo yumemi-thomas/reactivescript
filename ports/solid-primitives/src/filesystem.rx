@@ -1,0 +1,257 @@
+import { handler } from "./handler.js"
+import { instantiate } from "./instantiate.js"
+import { connect, virtualTree, child, put, erase, names, resolved, cache, subscribe, recursiveMove, recursiveCopy, readEntry, selectFactory, invalidMove, startMakeChokidarWatcher } from "./filesystem-platform.js"
+
+export type DirectoryPickerOptions = import("./contracts/filesystem/index.js").DirectoryPickerOptions
+export type ObjectFileSystem = import("./contracts/filesystem/index.js").ObjectFileSystem
+export type ObjectFileSystemItem = import("./contracts/filesystem/index.js").ObjectFileSystemItem
+export type ItemType = import("./contracts/filesystem/index.js").ItemType
+export type DirEntries = import("./contracts/filesystem/index.js").DirEntries
+export type SyncFileSystemAdapter = import("./contracts/filesystem/index.js").SyncFileSystemAdapter
+export type AsyncFileSystemAdapter = import("./contracts/filesystem/index.js").AsyncFileSystemAdapter
+export type FileSystemAdapter = import("./contracts/filesystem/index.js").FileSystemAdapter
+export type SyncFileSystem = import("./contracts/filesystem/index.js").SyncFileSystem
+export type AsyncFileSystem = import("./contracts/filesystem/index.js").AsyncFileSystem
+export type Operation = import("./contracts/filesystem/index.js").Operation
+export type Watcher = import("./contracts/filesystem/index.js").Watcher
+
+export fn getParentDir(path: string): string => path.split("/").slice(0, -1).join("/") || "/"
+export fn getItemName(path: string): string | undefined => path.split("/").at(-1)
+fn joinPath(basePath: string, parts: string[]): string => (basePath.startsWith("/") ? "/" : "") + parts.join("/")
+fn segment(parts: string[], value: string, path: string): string[] =>
+  !value ? parts : value !== ".." ? [...parts, value] : parts.length > 0 ? parts.slice(0, -1) :
+    invalidMove(`cannot go below root path: ${path}`)
+fn within(base: string, result: string, path: string): string =>
+  result.startsWith(base) ? result : invalidMove(`cannot go below base path: ${path}`)
+export fn limitPath(base: string) => (path: string) =>
+  within(base, joinPath(base, (base + "/" + path).split("/").reduce<string[]>((parts, value) => segment(parts, value, path), [])), path)
+bindings = connect(peek({ limitPath }))
+export createFileSystem = selectFactory(createSyncFileSystem, createAsyncFileSystem)
+export makeNodeFileSystem = bindings.makeNodeFileSystem
+export makeWebAccessFileSystem = bindings.makeWebAccessFileSystem
+export toPromise = bindings.toPromise
+
+fn relativeItem(path: string, item: string): string =>
+  path + (path.endsWith("/") ? "" : "/") + getItemName(item)
+export rsync = recursiveCopy((copy, from, src, to, dest) => {
+  let kind = await readEntry<ItemType>(from, () => from.getType(src), toPromise)
+  if (kind === null) return invalidMove(`${src} does not exist in src filesystem`)
+  if (kind === "file") {
+    let data = await readEntry<string>(from, () => from.readFile(src), toPromise)
+    await to.writeFile(dest, data)
+    return
+  }
+  let entries = await readEntry<DirEntries>(from, () => from.readdir(src), toPromise)
+  let target = await readEntry<ItemType>(to, () => to.getType(dest), toPromise)
+  if (target === "file") return invalidMove(`cannot overwrite file ${dest} with directory`)
+  if (target === null) await to.mkdir(dest)
+  for (const item of entries) {
+    if (item) await copy(from, relativeItem(src, item), to, relativeItem(dest, item))
+  }
+})
+
+type MakeTauriFileSystemFn = typeof import("./contracts/filesystem/index.js").makeTauriFileSystem
+export fn makeTauriFileSystem(...args: Parameters<MakeTauriFileSystemFn>) {
+  result = instantiate<MakeTauriFileSystemFn>(peek(bindings.makeTauriFileSystem), args)
+  result
+}
+
+type MakeChokidarWatcherFn = typeof import("./contracts/filesystem/index.js").makeChokidarWatcher
+export fn makeChokidarWatcher(...args: Parameters<MakeChokidarWatcherFn>) {
+  result = startMakeChokidarWatcher<MakeChokidarWatcherFn>(peek(bindings.makeChokidarWatcher), args)
+  result
+}
+
+fn added(items: string[], path: string, unique: boolean): string[] =>
+  unique && items.includes(getItemName(path) ?? "") ? items : [...items, getItemName(path) ?? ""]
+fn removed(items: string[], path: string): string[] => items.filter(item => item !== getItemName(path))
+
+fn observed(adapter: FileSystemAdapter, watcher?: Watcher) {
+  types = cache<ItemType>(path => adapter.getType(path), peek(adapter.async))
+  dirs = cache<DirEntries>(path => adapter.readdir(path), peek(adapter.async))
+  files = cache<string>(path => adapter.readFile(path), peek(adapter.async))
+  insert = handler((path: string, unique: boolean) => {
+    dirs.update(getParentDir(path), items => added(items ?? [], path, unique))
+  })
+  remove = handler((path: string) => {
+    dirs.update(getParentDir(path), items => removed(items ?? [], path))
+  })
+  invalidate = handler((path: string) => {
+    types.drop(path)
+    for (const key of dirs.keys()) {
+      if (key.startsWith(path + "/")) types.drop(key)
+    }
+  })
+  watch = subscribe(watcher, (operation: Operation, path: string) => {
+    if (operation === "mkdir") insert(path, true)
+    else if (operation === "rm") {
+      types.update(path, null)
+      remove(path)
+    } else if (operation === "writeFile") files.refresh(path)
+  })
+  check = handler((from: string, to: string, before: ItemType, after: ItemType) => {
+    if (before === "dir" && after === "file") invalidMove(`Cannot overwrite file "${to}" with directory "${from}"`)
+    if (before === "file" && after === "dir") invalidMove(`cannot overwrite directory "${to}" with file "${from}"`)
+  })
+  { types, dirs, files, insert, remove, invalidate, check }
+}
+
+export fn createSyncFileSystem(adapter: SyncFileSystemAdapter, watcher?: Watcher) {
+  index = observed(adapter, watcher)
+  mkdir = handler((path: string) => {
+    adapter.mkdir(path)
+    index.insert(path, false)
+  })
+  writeFile = handler((path: string, data: string) => {
+    let fresh = adapter.getType(path) === null
+    adapter.writeFile(path, data)
+    index.files.update(path, data)
+    if (fresh) {
+      index.types.read(path, true)
+      index.insert(path, false)
+    }
+  })
+  rename = recursiveMove<void>((move, from, to) => {
+    let before = adapter.getType(from)
+    let after = adapter.getType(to)
+    index.check(from, to, before, after)
+    if (adapter.rename) adapter.rename(from, to)
+    else if (before === "dir") {
+      if (after === null) adapter.mkdir(to)
+      for (const item of adapter.readdir(from)) { move(from + "/" + item, to + "/" + item) }
+    } else adapter.writeFile(to, adapter.readFile(from))
+    index.types.drop(from)
+    index.remove(from)
+    index.insert(to, false)
+  })
+  rm = handler((path: string) => {
+    adapter.rm(path)
+    index.invalidate(path)
+    index.files.drop(path)
+    index.remove(path)
+  })
+  result: SyncFileSystem = { getType: index.types.read, readdir: index.dirs.read, readFile: index.files.read,
+    mkdir, writeFile, rename, rm }
+  result
+}
+
+export fn createAsyncFileSystem(adapter: AsyncFileSystemAdapter, watcher?: Watcher) {
+  index = observed(adapter, watcher)
+  mkdir = handler((path: string) => {
+    await adapter.mkdir(path)
+    let parts = path.split("/")
+    parts.forEach((part, i) => index.types.refresh(parts.slice(0, i + 1).join("/"), true))
+    index.dirs.refresh(getParentDir(path))
+  })
+  writeFile = handler((path: string, data: string) => {
+    await adapter.writeFile(path, data)
+    index.files.update(path, data)
+    index.insert(path, true)
+  })
+  rename = recursiveMove<Promise<void>>((move, from, to) => {
+    let before = await adapter.getType(from)
+    let after = await adapter.getType(to)
+    index.check(from, to, before, after)
+    if (adapter.rename) await adapter.rename(from, to)
+    else {
+      if (before === "dir") {
+        if (after === null) await adapter.mkdir(to)
+        let entries = await adapter.readdir(from)
+        for (const item of entries) { await move(from + "/" + item, to + "/" + item) }
+      } else {
+        let data = await adapter.readFile(from)
+        await adapter.writeFile(to, data)
+      }
+      await adapter.rm(from)
+    }
+    index.types.drop(from)
+    let parent = getParentDir(from)
+    index.dirs.refresh(parent)
+    if (parent !== getParentDir(to)) index.dirs.refresh(getParentDir(to))
+  })
+  rm = handler((path: string) => {
+    await adapter.rm(path)
+    index.invalidate(path)
+    index.dirs.refresh(getParentDir(path))
+  })
+  result: AsyncFileSystem = { getType: index.types.read, readdir: index.dirs.read, readFile: index.files.read,
+    mkdir, writeFile, rename, rm }
+  result
+}
+
+export fn makeNoFileSystem() {
+  ignore = handler(() => { return undefined })
+  result: SyncFileSystemAdapter = { async: false, getType: () => null, readFile: () => "", readdir: () => [],
+    mkdir: ignore, rm: ignore, rename: ignore, writeFile: ignore }
+  result
+}
+export fn makeNoAsyncFileSystem() {
+  ignore = handler(() => { return resolved() })
+  getType = handler(() => { return resolved(null) })
+  readFile = handler(() => { return resolved("") })
+  readdir = handler(() => { return resolved<string[]>([]) })
+  result: AsyncFileSystemAdapter = { async: true, getType, readFile, readdir,
+    mkdir: ignore, rm: ignore, rename: ignore, writeFile: ignore }
+  result
+}
+
+fn partsOf(path: string): string[] => (path.startsWith("/") ? path.slice(1) : path).split("/")
+fn directory(value: ObjectFileSystemItem, path: string): ObjectFileSystem =>
+  typeof value === "object" ? value : invalidMove(`"${path}" is not a directory`)
+fn lookup(root: ObjectFileSystem, parts: string[], strict: boolean): ObjectFileSystemItem =>
+  parts.reduce<ObjectFileSystemItem>((node, part, i) => !part ? node :
+    typeof node === "object" ? child(node, part) :
+    strict ? invalidMove(`"${parts.slice(0, i).join("/")}" is not a directory`) : undefined, root)
+fn parentOf(root: ObjectFileSystem, parts: string[]): ObjectFileSystem =>
+  directory(lookup(root, parts.slice(0, -1), true), parts.slice(0, -1).join("/"))
+fn kindOf(item: ObjectFileSystemItem): ItemType =>
+  item === undefined ? null : typeof item === "string" ? "file" : "dir"
+fn fileData(item: ObjectFileSystemItem, path: string): string =>
+  typeof item === "string" ? item : invalidMove(`"${path}" is not a file`)
+
+export fn makeVirtualFileSystem(initial?: ObjectFileSystem, storage?: Storage, key?: string) {
+  tree = virtualTree(initial, storage, peek(key ?? "solid-primitive-filesystem"))
+  mkdir = handler((path: string) => {
+    let parts = partsOf(path)
+    parts.reduce<ObjectFileSystem>((dir, part, i) => {
+      if (!part) return dir
+      let entry = child(dir, part)
+      if (entry === undefined) return put(dir, part, {})
+      if (typeof entry === "string") return invalidMove(`Cannot overwrite file ${parts.slice(0, i + 1).join("/")} with path`)
+      return entry
+    }, tree.root())
+    tree.save()
+  })
+  writeFile = handler((path: string, data: string) => {
+    let name = getItemName(path)
+    if (!name) return
+    let parent = parentOf(tree.root(), partsOf(path))
+    if (typeof child(parent, name) === "object") invalidMove(`"${path}" is a directory and cannot be overwritten with a file`)
+    put(parent, name, data)
+    tree.save()
+  })
+  rm = handler((path: string) => {
+    let name = getItemName(path)
+    if (!name) return
+    erase(parentOf(tree.root(), partsOf(path)), name)
+    tree.save()
+  })
+  rename = handler((previous: string, next: string) => {
+    let data = lookup(tree.root(), partsOf(previous), true)
+    if (data === undefined) return invalidMove(`${previous} does not exist and therefore cannot be renamed`)
+    let oldName = getItemName(previous)
+    let name = getItemName(next)
+    let parent = parentOf(tree.root(), partsOf(next))
+    if (oldName && name && child(parent, oldName) !== undefined) {
+      put(parent, name, data)
+      erase(parent, oldName)
+    }
+  })
+  api: SyncFileSystemAdapter = { async: false, mkdir, writeFile, rename, rm,
+    getType: (path: string) => kindOf(lookup(tree.root(), partsOf(path), false)),
+    readFile: (path: string) => fileData(lookup(tree.root(), partsOf(path), true), path),
+    readdir: (path: string) => names(directory(lookup(tree.root(), partsOf(path), true), path)) }
+  toMap = handler(() => { return tree.asMap(api, getParentDir) })
+  result: SyncFileSystemAdapter = { ...api, toMap }
+  result
+}

@@ -1,0 +1,14 @@
+// The control for rejects.rx: the same failing await, with no setup call below it.
+import { fetchProfile } from "./api.js"
+component Editor(props: { name: string }) {
+  <p class="seed">{props.name}</p>
+}
+component Page() {
+  profile = await fetchProfile(9)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  errored fallback(e) { <p class="seed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

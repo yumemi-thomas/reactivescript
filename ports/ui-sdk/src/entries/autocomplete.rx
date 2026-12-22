@@ -1,0 +1,17 @@
+export { createAutocompleteController } from "../autocomplete"
+export type { AutocompleteApi, AutocompleteArrowState, AutocompleteChangeOptions,
+  AutocompleteClearProps, AutocompleteClearState, AutocompleteContentProps,
+  AutocompleteContentState, AutocompleteController, AutocompleteDismissReason,
+  AutocompleteEmptyState, AutocompleteInputState, AutocompleteItemIconProps,
+  AutocompleteItemIconState, AutocompleteItemProps, AutocompleteItemState,
+  AutocompleteItemTextState, AutocompleteOpenChangeReason, AutocompleteOptions,
+  AutocompletePrimitive, AutocompleteStatusState, AutocompleteSubmitDetails,
+  AutocompleteTriggerState, AutocompleteValueChangeDetails, AutocompleteValueChangeReason,
+  ListAnnouncement, ListData, ListFilter, ListGroup, ListHighlightDetails, ListItem,
+  ListSeparator, MatchSegment, SearchFilter } from "@ui-sdk/core/autocomplete"
+export { Autocomplete, AutocompleteArrow, AutocompleteClear, AutocompleteContent,
+  AutocompleteEmpty, AutocompleteGroup, AutocompleteGroupLabel, AutocompleteInput,
+  AutocompleteItem, AutocompleteItemIcon, AutocompleteItems, AutocompleteItemText,
+  AutocompleteLabel, AutocompleteList, AutocompleteSeparator, AutocompleteStatus,
+  AutocompleteTrigger } from "../autocomplete"
+export type { AutocompleteProps } from "../parts.js"

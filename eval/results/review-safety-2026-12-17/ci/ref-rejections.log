@@ -1,0 +1,167 @@
+npm notice run test:rejections
+npm notice run node --experimental-strip-types --conditions=browser --conditions=development compile/rejection-control.ts
+✓ await another request first: checker refuses; a rejected click is an unhandled rejection
+✓ conditional alias discards the promise: checker refuses; a rejected click is an unhandled rejection
+✓ short-circuit alias skips the promise: checker refuses; a rejected click is an unhandled rejection
+✓ both alternatives await the promise: checker accepts; a rejected click is handled (failed)
+✓ bind another answer first: checker refuses; a rejected click is an unhandled rejection
+✓ handle the promise before the next request: checker accepts; a rejected click is handled (failed)
+✓ alias as the handler: checker refuses; a rejected click is an unhandled rejection
+✓ block body returns it: checker refuses; a rejected click is an unhandled rejection
+✓ conditional result: checker refuses; a rejected click is an unhandled rejection
+✓ alias called as a statement: checker refuses; a rejected click is an unhandled rejection
+✓ bound to a local never used: checker refuses; a rejected click is an unhandled rejection
+✓ local only passed on: checker refuses; a rejected click is an unhandled rejection
+✓ local awaited on one branch: checker refuses; a rejected click is an unhandled rejection
+✓ early return before the await: checker refuses; a rejected click is an unhandled rejection
+✓ shadowed on the branch taken: checker refuses; a rejected click is an unhandled rejection
+✓ a fn's result as the handler: checker refuses; a rejected click is an unhandled rejection
+✓ local awaited on every branch: checker accepts; a rejected click is handled (failed)
+✓ local awaited after a write: checker accepts; a rejected click is handled (failed)
+✓ a fn's result awaited in try: checker says REJECTING_FUNCTION_VALUE; a rejected click is handled (failed)
+✓ alias awaited in try: checker says REJECTING_FUNCTION_VALUE; a rejected click is handled (failed)
+✓ conditional awaited in try: checker accepts; a rejected click is handled (failed)
+✓ `await (save() && 1)` drops save's promise: checker refuses; a rejected click is an unhandled rejection
+✓ `return save() && 1` drops save's promise: checker refuses; a rejected click is an unhandled rejection
+✓ a handler answering `save() && 1`: checker refuses; a rejected click is an unhandled rejection
+✓ `await (true && save())` in try: checker accepts; a rejected click is handled (failed)
+✓ `await (false || save())` in try: checker accepts; a rejected click is handled (failed)
+✓ `return false || save()` handed on: checker accepts; a rejected click is handled (failed)
+✓ a prop as the component's handler: checker refuses; a rejected click is an unhandled rejection
+✓ a prop called in the component's handler closure: checker refuses; a rejected click is an unhandled rejection
+✓ a prop called as a statement: checker refuses; a rejected click is an unhandled rejection
+✓ a prop given on by a wrapper: checker refuses; a rejected click is an unhandled rejection
+✓ a prop called from the component's own action: checker refuses; a rejected click is an unhandled rejection
+✓ a catching action given to the wrapper: checker accepts; a rejected click is handled (savefailed)
+✓ a component that awaits its prop in try: checker accepts; a rejected click is handled (failed)
+✓ a wrapper spreads its props onto Button: checker refuses; a rejected click is an unhandled rejection
+✓ a wrapper's spread is overridden by a catching action: checker accepts; a rejected click is handled (savefailed)
+✓ a wrapper's spread overrides an earlier click: checker refuses; a rejected click is an unhandled rejection
+✓ a wrapper spreads its props onto a component that awaits in try: checker accepts; a rejected click is handled (failed)
+✓ a wrapper gives on q.click, q = props: checker refuses; a rejected click is an unhandled rejection
+✓ a component's handler is q.click, q = props: checker refuses; a rejected click is an unhandled rejection
+✓ an object literal spread onto Button: checker refuses; a rejected click is an unhandled rejection
+✓ props[key], key = "click": checker refuses; a rejected click is an unhandled rejection
+✓ save.bind(null) as the handler: checker refuses; a rejected click is an unhandled rejection
+✓ save.bind(null) given to Button: checker refuses; a rejected click is an unhandled rejection
+✓ a handler returns a local the else branch shadows: checker refuses; a rejected click is an unhandled rejection
+✓ a local awaited through `true && p` in try: checker accepts; a rejected click is handled (failed)
+✓ a local handed on through `false || p`: checker accepts; a rejected click is handled (failed)
+✓ a local awaited through `status == "" || p` (may skip it): checker refuses; a rejected click is an unhandled rejection
+✓ Button spreads its props onto <button>: checker refuses; a rejected click is an unhandled rejection
+✓ an object literal spread onto <button>: checker refuses; a rejected click is an unhandled rejection
+✓ a spread onto <button> overridden by a catching handler: checker accepts; a rejected click is handled (failed)
+✓ a destructuring's rest spread onto <button>: checker refuses; a rejected click is an unhandled rejection
+✓ a destructuring's rest that omits the prop: checker accepts; a rejected click is handled (failedx)
+✓ a destructured prop as the handler: checker refuses; a rejected click is an unhandled rejection
+✓ save.call(null) as a statement: checker refuses; a rejected click is an unhandled rejection
+✓ props[k], a key the checker cannot read: checker refuses; a rejected click is an unhandled rejection
+✓ props.h.click given h={{ click: save }}: checker refuses; a rejected click is an unhandled rejection
+✓ props.h.click given h={{ click: safe, other: save }}: checker accepts; a rejected click is handled (savefailed)
+✓ a wrapper gives on h={props.h}: checker refuses; a rejected click is an unhandled rejection
+✓ a wrapper spreads props whose h Button calls into: checker refuses; a rejected click is an unhandled rejection
+✓ a wrapper builds h from its own click: checker refuses; a rejected click is an unhandled rejection
+✓ h's click overridden by a later spread: checker accepts; a rejected click is handled (savefailed)
+✓ h's click given after a spread that holds a catching one: checker refuses; a rejected click is an unhandled rejection
+✓ props.h[props.k], a key the checker cannot read: checker refuses; a rejected click is an unhandled rejection
+✓ props.h spread onto <button>: checker refuses; a rejected click is an unhandled rejection
+✓ h = props.h, then h.click: checker refuses; a rejected click is an unhandled rejection
+✓ a record built by a fn, spread onto Button: checker refuses; a rejected click is an unhandled rejection
+✓ a record built by a fn, as h: checker refuses; a rejected click is an unhandled rejection
+✓ a record built by a fn, spread onto <button>: checker refuses; a rejected click is an unhandled rejection
+✓ an imported record spread onto Button: checker refuses; a rejected click is an unhandled rejection
+✓ an imported record as h: checker refuses; a rejected click is an unhandled rejection
+✓ an imported fn's record spread onto Button: checker refuses; a rejected click is an unhandled rejection
+✓ an imported record spread onto <button>: checker refuses; a rejected click is an unhandled rejection
+✓ an imported record's catching click: checker accepts; a rejected click is handled (savefailed)
+✓ Wrap spreads props onto <button> but overrides onClick: checker accepts; a rejected click is handled (failed)
+✓ Wrap spreads props onto <button> and overrides onInput only: checker refuses; a rejected click is an unhandled rejection
+✓ a destructuring's rest without onClick spread onto <button>: checker accepts; a rejected click is handled (failed)
+✓ props[a][b].click, keys the checker cannot read: checker refuses; a rejected click is an unhandled rejection
+✓ Outer spreads onto Wrap, which overrides onClick on <button>: checker accepts; a rejected click is handled (failed)
+✓ a closure parameter named save: checker accepts; a click starts no save
+✓ a closure parameter named props: checker accepts; a click starts no save
+✓ a statement-bodied closure's parameter named save: checker accepts; a click starts no save
+✓ written source: a closure calls h.click() after an event writes h: checker refuses; a rejected save is an unhandled rejection
+✓ written source: an action's statement calls h.click() after a functional write: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a component drops props.h.click() given the written h: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a component drops the click of {...h}: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a handler attribute h.click mounted after the write: checker refuses; a rejected save is an unhandled rejection
+✓ written source: an action declared before the write calls h.click(): checker refuses; a rejected save is an unhandled rejection
+✓ written source: a write of save to a path applies it as an updater: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a write of save's alias to a source applies it as an updater: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a source holds a block updater's returned callback: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a block-local alias of a block updater: checker refuses; a rejected save is an unhandled rejection
+✓ written source: an alias of a named updater stores a rejecting callback: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a named updater stores a rejecting callback: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a block updater returns a rejecting callback through a local: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a block updater replaces a record with a catching callback: checker accepts; a rejected save is handled (armfailed)
+✓ written source: a path write's updater stores save in h.click: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a source's updater returns save: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a path write's updater returns a catching action: checker accepts; a rejected save is handled (armfailed)
+✓ written source: an updater of another field stores save there: checker says REJECTING_FUNCTION_VALUE; a rejected save is handled (armcallfailed)
+✓ written source: a path write's updater answers save's promise: checker refuses; a rejected save is an unhandled rejection
+[ASYNC_STORE_SETTER] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/async-store-setter
+[ASYNC_STORE_SETTER] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#async_store_setter — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#async_store_setter
+✓ written source: a source's updater answers save's promise: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a write of a catching action to a path: checker accepts; a rejected save is handled (failed)
+✓ written source: h is written with a catching action: checker accepts; a rejected save is handled (armfailed)
+✓ written source: a local binds h.click() in an action declared before the write: checker refuses; a rejected save is an unhandled rejection
+✓ written source: an array item h.click() in an action declared before the write: checker refuses; a rejected save is an unhandled rejection
+✓ written source: an alias of an updater written to h.click: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a named updater moves other into click: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a named updater moves a catching other into click: checker accepts; a rejected save is handled (armfailed)
+✓ written source: a whole write's updater moves other into click: checker refuses; a rejected save is an unhandled rejection
+✓ written source: a whole write's updater moves a catching other into click: checker accepts; a rejected save is handled (armfailed)
+✓ written source: a write at index 1 leaves h.click: checker says REJECTING_FUNCTION_VALUE; a rejected save is handled (armcallfailed)
+✓ written source: a write at a named key leaves h.click: checker says REJECTING_FUNCTION_VALUE; a rejected save is handled (armcallfailed)
+✓ written source: a write at a named key click stores save there: checker refuses; a rejected save is an unhandled rejection
+✓ written source: the written h.click is awaited in try: checker says REJECTING_FUNCTION_VALUE; a rejected save is handled (armfailed)
+✓ installed, printed by ref, checked by ref: the package's Declined covers place, later and pick(true)
+✓ installed, printed by ref, checked by ref: a local Declined covers none of them
+✓ installed, printed by ref, checked by ref: the installed Button drops its click
+✓ installed, printed by ref, checked by ref: the installed Wrap spreads its click onto Button
+✓ installed, printed by ref, checked by ref: the installed Alias gives q.click on, q = props
+✓ installed, printed by ref, checked by ref: the installed HButton and HWrap call h.click
+✓ installed, printed by ref, checked by ref: the installed OWrap overrides onClick; IWrap only onInput
+✓ installed, printed by ref, checked by ref: the package's record spread onto the installed Button
+✓ installed, printed by ref, checked by ref: the installed hook's instance drops a callback typed by alias, and by its method's alias
+✓ installed, printed by ref, checked by ref: a closure that writes at the installed hook's `handler` alias is a handler's
+✓ installed, printed by ref, checked by ref: the installed hook's instance drops an action under any key of a `handler` index field; a writing closure there is a handler's
+✓ installed, printed by ref, checked by ref: the installed hook's instance calls an action under a key of `Record<string, () => void>` while rendering
+✓ installed, printed by ref, checked by rxc: the package's Declined covers place, later and pick(true)
+✓ installed, printed by ref, checked by rxc: a local Declined covers none of them
+✓ installed, printed by ref, checked by rxc: the installed Button drops its click
+✓ installed, printed by ref, checked by rxc: the installed Wrap spreads its click onto Button
+✓ installed, printed by ref, checked by rxc: the installed Alias gives q.click on, q = props
+✓ installed, printed by ref, checked by rxc: the installed HButton and HWrap call h.click
+✓ installed, printed by ref, checked by rxc: the installed OWrap overrides onClick; IWrap only onInput
+✓ installed, printed by ref, checked by rxc: the package's record spread onto the installed Button
+✓ installed, printed by ref, checked by rxc: the installed hook's instance drops a callback typed by alias, and by its method's alias
+✓ installed, printed by ref, checked by rxc: a closure that writes at the installed hook's `handler` alias is a handler's
+✓ installed, printed by ref, checked by rxc: the installed hook's instance drops an action under any key of a `handler` index field; a writing closure there is a handler's
+✓ installed, printed by ref, checked by rxc: the installed hook's instance calls an action under a key of `Record<string, () => void>` while rendering
+✓ installed, printed by rxc, checked by ref: the package's Declined covers place, later and pick(true)
+✓ installed, printed by rxc, checked by ref: a local Declined covers none of them
+✓ installed, printed by rxc, checked by ref: the installed Button drops its click
+✓ installed, printed by rxc, checked by ref: the installed Wrap spreads its click onto Button
+✓ installed, printed by rxc, checked by ref: the installed Alias gives q.click on, q = props
+✓ installed, printed by rxc, checked by ref: the installed HButton and HWrap call h.click
+✓ installed, printed by rxc, checked by ref: the installed OWrap overrides onClick; IWrap only onInput
+✓ installed, printed by rxc, checked by ref: the package's record spread onto the installed Button
+✓ installed, printed by rxc, checked by ref: the installed hook's instance drops a callback typed by alias, and by its method's alias
+✓ installed, printed by rxc, checked by ref: a closure that writes at the installed hook's `handler` alias is a handler's
+✓ installed, printed by rxc, checked by ref: the installed hook's instance drops an action under any key of a `handler` index field; a writing closure there is a handler's
+✓ installed, printed by rxc, checked by ref: the installed hook's instance calls an action under a key of `Record<string, () => void>` while rendering
+✓ installed, printed by rxc, checked by rxc: the package's Declined covers place, later and pick(true)
+✓ installed, printed by rxc, checked by rxc: a local Declined covers none of them
+✓ installed, printed by rxc, checked by rxc: the installed Button drops its click
+✓ installed, printed by rxc, checked by rxc: the installed Wrap spreads its click onto Button
+✓ installed, printed by rxc, checked by rxc: the installed Alias gives q.click on, q = props
+✓ installed, printed by rxc, checked by rxc: the installed HButton and HWrap call h.click
+✓ installed, printed by rxc, checked by rxc: the installed OWrap overrides onClick; IWrap only onInput
+✓ installed, printed by rxc, checked by rxc: the package's record spread onto the installed Button
+✓ installed, printed by rxc, checked by rxc: the installed hook's instance drops a callback typed by alias, and by its method's alias
+✓ installed, printed by rxc, checked by rxc: a closure that writes at the installed hook's `handler` alias is a handler's
+✓ installed, printed by rxc, checked by rxc: the installed hook's instance drops an action under any key of a `handler` index field; a writing closure there is a handler's
+✓ installed, printed by rxc, checked by rxc: the installed hook's instance calls an action under a key of `Record<string, () => void>` while rendering

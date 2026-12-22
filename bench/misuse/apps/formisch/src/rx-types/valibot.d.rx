@@ -1,0 +1,10 @@
+//@ for valibot ^1.0.0
+// valibot's schema builders (reviewed): each answers a new schema object and writes nothing.
+export pure fn object(...)
+export pure fn array(...)
+export pure fn string(...)
+export pure fn pipe(...)
+export pure fn email(...)
+export pure fn minLength(...)
+export pure fn maxLength(...)
+export pure fn nonEmpty(...)

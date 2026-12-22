@@ -1,0 +1,10 @@
+export source count := 0
+export source other := 0
+export action bump() { count := count + 1 }
+export action quiet() { other := other + 1 }
+fn later(x: any) => () => x()
+export source hs: any := []
+source w: any := []
+export action a() { hs := [...hs, later(quiet)] }
+export action c() { w := [...hs] }
+export action d() { hs := [...w, later(bump)] }

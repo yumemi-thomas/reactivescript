@@ -1,0 +1,131 @@
+import { makeEventListener } from "./event-listener"
+import { createHydratableSingletonRoot, createSingletonRoot } from "./rootless"
+import { createStaticStore } from "./static-store"
+import { createTriggerCache } from "./trigger"
+export type LocationState = import("./contracts/url/index.js").LocationState
+export type WritableLocationFields = import("./contracts/url/index.js").WritableLocationFields
+export type LocationSetterRecord = import("./contracts/url/index.js").LocationSetterRecord
+export type LocationSetter = import("./contracts/url/index.js").LocationSetter
+export type UpdateLocationMethod = import("./contracts/url/index.js").UpdateLocationMethod
+export type LocationFallbackInit = import("./contracts/url/index.js").LocationFallbackInit
+export type SearchParamsRecord = import("./contracts/url/index.js").SearchParamsRecord
+export type SearchParamsSetter = import("./contracts/url/index.js").SearchParamsSetter
+export type ReactiveSearchParamsInit = import("./contracts/url/index.js").ReactiveSearchParamsInit
+export type URLRecord = import("./contracts/url/index.js").URLRecord
+export type WritableURLFields = import("./contracts/url/index.js").WritableURLFields
+export type URLSetter = import("./contracts/url/index.js").URLSetter
+export type URLSetterRecord = import("./contracts/url/index.js").URLSetterRecord
+export type ReactiveSearchParamsInstance = import("./contracts/url/index.js").ReactiveSearchParams
+export type ReactiveSearchParams = ReactiveSearchParamsInstance
+export type ReactiveURLInstance = import("./contracts/url/index.js").ReactiveURL
+export type ReactiveURL = ReactiveURLInstance
+import { isServer, entries, tryOnCleanup } from "./utils"
+import { handler } from "./handler.js"
+import { classes, historyScope, shared, locationFor, paramStore, params, pairs, urlInstance, currentURL, assign,
+  untracked, startCreateSearchParams, startCreateURL } from "./url-platform.js"
+
+type API = typeof import("./contracts/url/index.js")
+type LocationPair = ReturnType<API["createLocationState"]>
+type ParamsPair = ReturnType<API["createLocationSearchParams"]>
+type Param = string | string[] | undefined
+type Change<T, R = T> = R | ((prev: T) => R)
+fn writable(key: unknown): boolean => key !== "origin"
+type Patch = URLSetterRecord | LocationSetterRecord
+fn fields(url: URL | Location): LocationState =>
+  { hash: url.hash, host: url.host, hostname: url.hostname, href: url.href, origin: url.origin,
+    pathname: url.pathname, port: url.port, protocol: url.protocol, search: url.search }
+fn snapshotURL(url: URL): URLRecord => { ...fields(url), username: url.username, password: url.password }
+fn updateValue(value: Change<string> | undefined, previous: string): string =>
+  typeof value === "function" ? value(previous) : value ?? ""
+
+browser = historyScope(makeEventListener, tryOnCleanup, fields)
+export setLocationFallback = browser.setLocationFallback
+export updateLocation = browser.updateLocation
+applyRecord = handler((url: URL, record: Patch) => {
+  for (const pair of entries(record)) {
+    let value = pair[1]
+    if (writable(pair[0]) && value !== null && value !== undefined) assign(url, pair[0], value)
+  }
+})
+
+export fn createLocationState(fallback?: LocationFallbackInit) {
+  initial = browser.initial(fallback)
+  state = createStaticStore<LocationState>(peek(initial))
+  syncHistory = handler(() => { state[1](fields(currentURL())) })
+  listening = browser.listen(syncHistory)
+  write = handler((method: UpdateLocationMethod, key: WritableLocationFields | Change<LocationState, LocationSetterRecord>, value?: Change<string>) => {
+    if (isServer || !writable(key)) return
+    let url = currentURL()
+    if (typeof key === "string") assign(url, key, updateValue(value, state[0][key]))
+    else applyRecord(url, typeof key === "function" ? key(state[0]) : key)
+    updateLocation(url.href, method)
+  })
+  push: LocationSetter = handler((key, value?) => { write("push", key, value) })
+  replace: LocationSetter = handler((key, value?) => { write("replace", key, value) })
+  navigate: LocationSetter = handler((key, value?) => { write("navigate", key, value) })
+  result: LocationPair = [isServer ? initial : state[0], { push, replace, navigate }]
+  result
+}
+export useSharedLocationState = shared<LocationPair>(createHydratableSingletonRoot, createLocationState)
+
+fn appendParam(previous: Param, value: string): string | string[] =>
+  !previous ? value : typeof previous === "string" ? [previous, value] : [...previous, value]
+type ParamRecord = Record<string, string | string[]>
+export fn getSearchParamsRecord(search: string | URLSearchParams): ParamRecord =>
+  pairs(search, appendParam)
+
+applyParam = handler((target: URLSearchParams, name: string, value: Param) => {
+  if (typeof value === "string") target.set(name, value)
+  else if (!value || !value.length) target.delete(name)
+  else {
+    target.set(name, value[0])
+    for (const item of value.slice(1)) { target.append(name, item) }
+  }
+})
+
+export fn createLocationSearchParams(options?: { useSharedState?: boolean }) {
+  pair = locationFor(peek(!!options?.useSharedState), peek(useSharedLocationState), createLocationState)
+  state = paramStore(() => getSearchParamsRecord(pair[0].search))
+  write = handler((method: UpdateLocationMethod, key: string | Change<SearchParamsRecord>, value?: Change<Param>) => {
+    let target = params(typeof key === "string" ? pair[0].search : undefined)
+    if (typeof key === "string") applyParam(target, key, typeof value === "function" ? value(state[key]) : value)
+    else {
+      let record = typeof key === "function" ? key(state) : key
+      for (const item of entries(record)) { applyParam(target, item[0], item[1]) }
+    }
+    pair[1][method]("search", target.toString())
+  })
+  push: SearchParamsSetter = handler((key, value?) => { write("push", key, value) })
+  replace: SearchParamsSetter = handler((key, value?) => { write("replace", key, value) })
+  navigate: SearchParamsSetter = handler((key, value?) => { write("navigate", key, value) })
+  result: ParamsPair = [state, { push, replace, navigate }]
+  result
+}
+export useSharedLocationSearchParams = shared<ParamsPair>(createSingletonRoot, createLocationSearchParams, { useSharedState: true })
+
+export fn createURLRecord(url: string | URL, base?: string | URL) {
+  instance = urlInstance(url, base)
+  store = createStaticStore<URLRecord>(peek(snapshotURL(instance)))
+  write = untracked((key: WritableURLFields | Change<URLRecord, URLSetterRecord>, value?: Change<string>) => {
+    if (typeof key === "string") assign(instance, key, updateValue(value, instance[key]))
+    else applyRecord(instance, typeof key === "function" ? key(store[0]) : key)
+    let next = snapshotURL(instance)
+    store[1](next)
+    return next
+  })
+  result: [URLRecord, URLSetter] = [store[0], write]
+  result
+}
+bindings = classes(createTriggerCache, createURLRecord)
+export ReactiveURL = bindings.ReactiveURL
+export ReactiveSearchParams = bindings.ReactiveSearchParams
+type CreateSearchParamsFn = typeof import("./contracts/url/index.js").createSearchParams
+export fn createSearchParams(...args: Parameters<CreateSearchParamsFn>) {
+  result = startCreateSearchParams<CreateSearchParamsFn>(peek(bindings.createSearchParams), args)
+  result
+}
+type CreateURLFn = typeof import("./contracts/url/index.js").createURL
+export fn createURL(...args: Parameters<CreateURLFn>) {
+  result = startCreateURL<CreateURLFn>(peek(bindings.createURL), args)
+  result
+}

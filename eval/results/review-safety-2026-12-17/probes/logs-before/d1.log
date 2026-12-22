@@ -1,0 +1,25 @@
+export fn startP(): Promise<cleanup () => void> ok 
+export fn maybe(): cleanup (() => void) | undefined PARSE@1 
+    cleanup requires an io function returning () => void (EF-5a) near 'cleanup (() => void)'
+export fn maybe(): (cleanup () => void) | undefined ok 
+export fn rec(): { stop: cleanup () => void }  ok 
+export fn tup(): [string, cleanup () => void]  ok 
+export type Off = () => void⏎export fn x(): cleanup Off PARSE@2 
+    cleanup requires an io function returning () => void (EF-5a) near 'cleanup Off'
+export fn x(): cleanup string                  PARSE@1 
+    cleanup requires an io function returning () => void (EF-5a) near 'cleanup string'
+export pure fn x(): cleanup () => void         PARSE@1 
+    cleanup requires an io function returning () => void (EF-5a) near 'cleanup () => void'
+export fn x(): cleanup (reason: string) => void PARSE@1 
+    cleanup requires an io function returning () => void (EF-5a) near 'cleanup (reason: str'
+export fn x(): cleanup () => Promise<void>     PARSE@1 
+    cleanup requires an io function returning () => void (EF-5a) near 'cleanup () => Promis'
+export fn x(): cleanup () => boolean           PARSE@1 
+    cleanup requires an io function returning () => void (EF-5a) near 'cleanup () => boolea'
+export fn x(f: () => cleanup () => void): void ok 
+export const x: cleanup () => void             ok 
+export type B = { on?: () => cleanup () => void; off(): void }⏎export const b: B ok 
+export interface B { on(): cleanup () => void }⏎export const b: B ok 
+export fn cleanup(): void⏎export type T = { cleanup: () => void; cleanup2: number } ok 
+export type cleanup = string⏎export fn z(): cleanup ok 
+export fn m(): io () => cleanup () => void     ok 

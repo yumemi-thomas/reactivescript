@@ -1,0 +1,1 @@
+export fn transformFiles(files: FileList | null): object[]

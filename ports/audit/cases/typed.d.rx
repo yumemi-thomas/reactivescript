@@ -1,0 +1,1 @@
+export pure fn invoke(callback: tracked () => void): number

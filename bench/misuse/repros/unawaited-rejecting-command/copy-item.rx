@@ -1,0 +1,7 @@
+// (2026-12-15, second review) the rejecting command as an item of a copy: the same function, its promise dropped (refused)
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  <button onClick={() => { [save].slice()[0]("a"); note := "saved" }}>save</button>
+  <p>{note}</p>
+}

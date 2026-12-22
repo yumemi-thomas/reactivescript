@@ -1,0 +1,24 @@
+{
+  "ignoring to invoking: all built against the old leaf": "ok",
+  "ignoring to invoking: same": {
+    "rx": false,
+    "ts": true,
+    "contract": false,
+    "js": false
+  },
+  "ignoring to invoking: leaf rebuilt only": "STALE_PACKAGE",
+  "ignoring to invoking: rx-one rebuilt": "STALE_PACKAGE",
+  "ignoring to invoking: rx-two rebuilt": "EFFECT_WRITES_OWN_SOURCE",
+  "invoking to ignoring: all built against the old leaf": "EFFECT_WRITES_OWN_SOURCE",
+  "invoking to ignoring: same": {
+    "rx": false,
+    "ts": true,
+    "contract": false,
+    "js": false
+  },
+  "invoking to ignoring: leaf rebuilt only": "STALE_PACKAGE",
+  "invoking to ignoring: rx-one rebuilt": "STALE_PACKAGE",
+  "invoking to ignoring: rx-two rebuilt": "ok",
+  "unused: before": "EFFECT_WRITES_OWN_SOURCE",
+  "unused: an export nothing re-exports added": "EFFECT_WRITES_OWN_SOURCE"
+}

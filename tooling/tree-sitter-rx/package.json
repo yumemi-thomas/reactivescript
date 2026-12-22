@@ -9,6 +9,7 @@
     "test": "tree-sitter test",
     "parse": "tree-sitter parse",
     "parse:repo": "git ls-files ':(top)*.rx' > .rx-files && tree-sitter parse -q -s --paths .rx-files",
+    "parse:all": "node scripts/parse-all.mjs",
     "query": "tree-sitter query queries/highlights.scm"
   },
   "devDependencies": {

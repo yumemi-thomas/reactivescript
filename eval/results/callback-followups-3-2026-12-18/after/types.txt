@@ -1,0 +1,105 @@
+ok   local unsafe rx type import                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 58ms ref ["EFFECT_WRITES_OWN_SOURCE"] 289ms
+ok   import unsafe rx type import                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 64ms ref ["EFFECT_WRITES_OWN_SOURCE"] 10ms
+ok   local unsafe rx plain import                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 71ms ref ["EFFECT_WRITES_OWN_SOURCE"] 10ms
+ok   import unsafe rx plain import                                rust ["EFFECT_WRITES_OWN_SOURCE"] 75ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   local unsafe rx type renamed                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 34ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe rx type renamed                                rust ["EFFECT_WRITES_OWN_SOURCE"] 29ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe rx through two barrels                          rust ["EFFECT_WRITES_OWN_SOURCE"] 55ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe rx through two barrels                         rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   local unsafe rx keeper import, in an effect                  rust ["EFFECT_WRITES_OWN_SOURCE","REGION_ESCAPE"] 88ms ref ["EFFECT_WRITES_OWN_SOURCE","REGION_ESCAPE"] 7ms
+ok   import unsafe rx keeper import, in an effect                 rust ["EFFECT_WRITES_OWN_SOURCE","REGION_ESCAPE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE","REGION_ESCAPE"] 4ms
+ok   local unsafe rx keeper through two barrels, in an effect     rust ["EFFECT_WRITES_OWN_SOURCE","REGION_ESCAPE"] 54ms ref ["EFFECT_WRITES_OWN_SOURCE","REGION_ESCAPE"] 4ms
+ok   import unsafe rx keeper through two barrels, in an effect    rust ["EFFECT_WRITES_OWN_SOURCE","REGION_ESCAPE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE","REGION_ESCAPE"] 6ms
+ok   local unsafe rx keeper import, in a handler (O-4b)           rust ["REGION_ESCAPE"] 54ms ref ["REGION_ESCAPE"] 17ms
+ok   import unsafe rx keeper import, in a handler (O-4b)          rust ["REGION_ESCAPE"] 88ms ref ["REGION_ESCAPE"] 9ms
+ok   local unsafe rx keeper through two barrels, in a handler (O-4b) rust ["REGION_ESCAPE"] 12ms ref ["REGION_ESCAPE"] 4ms
+ok   import unsafe rx keeper through two barrels, in a handler (O-4b) rust ["REGION_ESCAPE"] 35ms ref ["REGION_ESCAPE"] 4ms
+ok   local safe rx data import, in a handler (O-4b)               rust [] 38ms ref [] 4ms
+ok   import safe rx data import, in a handler (O-4b)              rust [] 13ms ref [] 6ms
+ok   local safe rx data import                                    rust [] 19ms ref [] 5ms
+ok   import safe rx data import                                   rust [] 48ms ref [] 3ms
+ok   local safe rx data through two barrels                       rust [] 20ms ref [] 44ms
+ok   import safe rx data through two barrels                      rust [] 34ms ref [] 4ms
+ok   local unsafe rx alias of an imported alias                   rust ["EFFECT_WRITES_OWN_SOURCE"] 24ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import unsafe rx alias of an imported alias                  rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local unsafe rx record with a function field                 rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe rx record with a function field                rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe rx interface with a method                      rust ["EFFECT_WRITES_OWN_SOURCE"] 102ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe rx interface with a method                     rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local unsafe rx generic wrapper of a function                rust ["EFFECT_WRITES_OWN_SOURCE"] 124ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe rx generic wrapper of a function               rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe local generic wrapper of an imported function   rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe local generic wrapper of an imported function  rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local safe rx generic wrapper of data                        rust [] 32ms ref [] 4ms
+ok   import safe rx generic wrapper of data                       rust [] 14ms ref [] 3ms
+ok   local safe local generic wrapper of data                     rust [] 45ms ref [] 3ms
+ok   import safe local generic wrapper of data                    rust [] 33ms ref [] 6ms
+ok   local safe rx record of data fields                          rust [] 11ms ref [] 3ms
+ok   import safe rx record of data fields                         rust [] 11ms ref [] 3ms
+ok   local unsafe .d.rx function type                             rust ["EFFECT_WRITES_OWN_SOURCE"] 45ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import unsafe .d.rx function type                            rust ["EFFECT_WRITES_OWN_SOURCE"] 23ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   local unsafe .d.rx alias of a function type                  rust ["EFFECT_WRITES_OWN_SOURCE"] 84ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe .d.rx alias of a function type                 rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local safe .d.rx data type                                   rust [] 10ms ref [] 2ms
+ok   import safe .d.rx data type                                  rust [] 11ms ref [] 13ms
+ok   local unsafe unknown global type                             rust ["EFFECT_WRITES_OWN_SOURCE"] 28ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe unknown global type                            rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe type from a module with no declarations         rust ["EFFECT_WRITES_OWN_SOURCE"] 45ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe type from a module with no declarations        rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe host element type                                 rust [] 36ms ref [] 4ms
+ok   import safe host element type                                rust [] 25ms ref [] 3ms
+ok   local safe host event type                                   rust [] 35ms ref [] 3ms
+ok   import safe host event type                                  rust [] 37ms ref [] 3ms
+ok   local unsafe unconstrained type parameter                    rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import unsafe unconstrained type parameter                   rust ["EFFECT_WRITES_OWN_SOURCE"] 49ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local unsafe type parameter constrained to a function        rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe type parameter constrained to a function       rust ["EFFECT_WRITES_OWN_SOURCE"] 165ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe type parameter constrained to an imported function type rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe type parameter constrained to an imported function type rust ["EFFECT_WRITES_OWN_SOURCE"] 31ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   local unsafe wrapper of a type parameter                     rust ["EFFECT_WRITES_OWN_SOURCE"] 29ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import unsafe wrapper of a type parameter                    rust ["EFFECT_WRITES_OWN_SOURCE"] 22ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe type parameter constrained to data                rust [] 11ms ref [] 4ms
+ok   import safe type parameter constrained to data               rust [] 14ms ref [] 4ms
+ok   local safe type parameter constrained to imported data       rust [] 10ms ref [] 4ms
+ok   import safe type parameter constrained to imported data      rust [] 55ms ref [] 4ms
+ok   local safe type parameter handed to a data-typed fn          rust [] 36ms ref [] 48ms
+ok   import safe type parameter handed to a data-typed fn         rust [] 32ms ref [] 8ms
+ok   local unsafe Record of an imported function                  rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe Record of an imported function                 rust ["EFFECT_WRITES_OWN_SOURCE"] 30ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local unsafe Promise of an imported function                 rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe Promise of an imported function                rust ["EFFECT_WRITES_OWN_SOURCE"] 43ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local unsafe array of an imported function                   rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import unsafe array of an imported function                  rust ["EFFECT_WRITES_OWN_SOURCE"] 39ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe Partial of a record with an imported function   rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe Partial of a record with an imported function  rust ["EFFECT_WRITES_OWN_SOURCE"] 31ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe union with an imported function                 rust ["EFFECT_WRITES_OWN_SOURCE"] 24ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe union with an imported function                rust ["EFFECT_WRITES_OWN_SOURCE"] 37ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local unsafe intersection with an imported interface         rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe intersection with an imported interface        rust ["EFFECT_WRITES_OWN_SOURCE"] 39ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe Record of imported data                           rust [] 25ms ref [] 3ms
+ok   import safe Record of imported data                          rust [] 9ms ref [] 4ms
+ok   local safe intersection with an imported data interface      rust [] 11ms ref [] 4ms
+ok   import safe intersection with an imported data interface     rust [] 38ms ref [] 3ms
+ok   local safe Partial of imported data                          rust [] 55ms ref [] 3ms
+ok   import safe Partial of imported data                         rust [] 14ms ref [] 3ms
+ok   local unsafe type parameter with a default only              rust ["EFFECT_WRITES_OWN_SOURCE"] 20ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import unsafe type parameter with a default only             rust ["EFFECT_WRITES_OWN_SOURCE"] 51ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe type parameter constrained to a union with a function rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe type parameter constrained to a union with a function rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local unsafe type parameter constrained to another unconstrained one rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe type parameter constrained to another unconstrained one rust ["EFFECT_WRITES_OWN_SOURCE"] 28ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local safe type parameter constrained to a keyof             rust [] 16ms ref [] 3ms
+ok   import safe type parameter constrained to a keyof            rust [] 12ms ref [] 3ms
+ok   local unsafe data source written a function updater          rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe data source written a function updater         rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local unsafe data source written a record with a function    rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import unsafe data source written a record with a function   rust ["EFFECT_WRITES_OWN_SOURCE"] 24ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local unsafe data source given a function first              rust ["EFFECT_WRITES_OWN_SOURCE"] 33ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   import unsafe data source given a function first             rust ["EFFECT_WRITES_OWN_SOURCE"] 31ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local unsafe imported-data source written a function         rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe imported-data source written a function        rust ["EFFECT_WRITES_OWN_SOURCE"] 43ms ref ["EFFECT_WRITES_OWN_SOURCE"] 2ms
+ok   local safe data source written data by an updater            rust [] 60ms ref [] 1ms
+ok   import safe data source written data by an updater           rust [] 10ms ref [] 3ms
+ok   local safe data source written through a list callback       rust [] 12ms ref [] 3ms
+ok   import safe data source written through a list callback      rust [] 20ms ref [] 3ms
+0 bad of 104

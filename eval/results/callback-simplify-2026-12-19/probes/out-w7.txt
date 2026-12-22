@@ -1,0 +1,25 @@
+ok   J1 unsafe derived field
+ok   J2 unsafe inline computed field
+ok   J3 unsafe accessor
+ok   J4 unsafe nested record
+ok   J5 unsafe equation over it
+ok   J6 unsafe aliased instance
+ok   J7 unsafe destructured both
+ok   J8 unsafe closure calling it
+ok   J9 unsafe component action calling it
+ok   J10 unsafe nested factory
+ok   J11 unsafe nested factory's derived
+ok   J12 unsafe setter closure
+ok   J13 unsafe spread into a record
+ok   J14 unsafe cleanup
+ok   J15 unsafe through a helper
+ok   S1 safe another source of it
+ok   S2 safe another instance
+ok   S3 safe another instance, closure
+ok   S4 safe another instance, action
+ok   S5 safe stored for later
+ok   S6 safe another factory
+ok   S7 safe the event handler writes
+ok   S8 safe another instance, invoke
+ok   S9 safe another instance's cleanup
+0 bad

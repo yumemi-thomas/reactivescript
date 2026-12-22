@@ -1,0 +1,58 @@
+{
+  "stack": "react",
+  "id": "board-react-opus-3",
+  "check": {
+    "ok": true,
+    "out": "ok",
+    "ms": 5407
+  },
+  "visible": [],
+  "hidden": [],
+  "hidden-overlap": [],
+  "hidden-limit": [],
+  "holds": [],
+  "kept": [],
+  "fuzz": [],
+  "limit": [
+    {
+      "seed": 12,
+      "step": 30,
+      "kind": "card count",
+      "detail": "card \"#5 Bravo · 3/5\", server 3/4 with 0 toggle(s) and 0 item add(s) of it in the air",
+      "trail": [
+        "land fetchCards:doing",
+        "land fetchCards:done",
+        "select #5",
+        "rename Bravo",
+        "add-item ship 1",
+        "right #4",
+        "fail fetchChecklist:5",
+        "fail renameCard:5,Bravo",
+        "right #3",
+        "land moveCard:4,done,1",
+        "land fetchCards:doing",
+        "land fetchCards:done",
+        "land addItem:5,ship 1",
+        "other: #5 into Doing",
+        "fail fetchCards:doing",
+        "land fetchCards:todo",
+        "left #3",
+        "other: #2 into Doing",
+        "rename Alpha",
+        "down #5",
+        "select #5",
+        "right #2",
+        "up #5",
+        "add Delta 2",
+        "land renameCard:5,Alpha",
+        "left #3",
+        "rename Bravo",
+        "land moveCard:3,done,2",
+        "left #5",
+        "land fetchCards:doing"
+      ]
+    }
+  ],
+  "defects": 1,
+  "gradeMs": 342625
+}

@@ -1,0 +1,24 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before [deve] keyed debounced save via timer (switch): [[[2,"DRAFT"]],[],"-"]  
+before [deve] keyed debounced save via timer (close): [[[1,"DRAFT"]],[],"-"]  
+before [deve] unkeyed debounced save via timer (switch): [[[2,"DRAFT"]],[],"-"]  advice DRAFT_IDENTITY
+before [deve] unkeyed debounced save via timer (close): [[[1,"DRAFT"]],[],"-"]  advice DRAFT_IDENTITY
+before [deve] for-row debounced save via timer (switch): [[[2,"DRAFT"]],[],"-"]  advice DRAFT_IDENTITY
+before [deve] for-row debounced save via timer (close): [[[1,"DRAFT"]],[],"-"]  advice DRAFT_IDENTITY
+before [deve] ✗ refused keyed unmount-flush in cleanup (switch) [["PARSE",6,"expected '}' near '(props.note.id, draf'"]]
+before [deve] ✗ refused keyed unmount-flush in cleanup (close) [["PARSE",5,"expected '}' near '(props.note.id, draf'"]]
+before [deve] inline region: async action reads cur after wait (switch): [[[2,"DRAFT"]],[],"-DRAFT"]  
+before [deve] inline region: alias let c = cur (switch): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] App action with param row (switch): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] inline region: async action reads cur after wait (close): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] inline region: alias let c = cur (close): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] App action with param row (close): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] inline region: async action reads cur after wait (edit): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] inline region: alias let c = cur (edit): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] App action with param row (edit): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] inline region: async action reads cur after wait (close,switch): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] inline region: alias let c = cur (close,switch): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] App action with param row (close,switch): [[[1,"DRAFT"]],[],"-DRAFT"]  
+before [deve] alias let p = props (switch): [[[2,"DRAFT"]],[],"-"]  
+before [deve] alias let p = props unkeyed (switch): [[[2,"DRAFT"]],[],"-"]  advice DRAFT_IDENTITY
+before [deve] ✗ refused finally + callback after close [["UNCAUGHT_ACTION_FAILURE",6,"action (inline) can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise"]]

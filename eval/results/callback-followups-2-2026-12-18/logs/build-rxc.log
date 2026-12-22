@@ -1,0 +1,2 @@
+    Finished `release` profile [optimized] target(s) in 0.20s
+cargo build --release --bin rxc  0.05s user 0.09s system 53% cpu 0.257 total

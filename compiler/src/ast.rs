@@ -11,6 +11,8 @@ pub enum Lit {
     Bool(bool),
     Num(f64),
     Str(String),
+    /// 07 §3: `/…/flags`, as written
+    Regex(String),
 }
 
 #[derive(Debug, Clone)]
@@ -21,7 +23,8 @@ pub enum TplPart {
 
 #[derive(Debug, Clone)]
 pub enum Field {
-    Kv { key: String, v: Expr },
+    /// `computed`: `[K]: e` (02 E-13), keyed by the value of an imported name; `key` is its text, `[K]`
+    Kv { key: String, v: Expr, computed: Option<Box<Expr>> },
     Spread(Expr),
 }
 
@@ -60,7 +63,7 @@ impl Expr {
         let ExprKind::Rec(fields) = &self.k else { return None };
         let mut out = indexmap::IndexMap::new();
         for field in fields {
-            let Field::Kv { key, v } = field else { return None };
+            let Field::Kv { key, v, .. } = field else { return None };
             if key == "__proto__" || out.insert(key.as_str(), v).is_some() { return None; }
         }
         Some(out)
@@ -95,8 +98,8 @@ pub enum ExprKind {
     Arr(Vec<Expr>),
     Rec(Vec<Field>),
     /// `stmts`: a statement-bodied arrow (imperative scope, 07 §5)
-    /// ptypes: a parameter's TypeScript type (07 §3), types only
-    Fn { params: Vec<String>, body: Box<Expr>, stmts: Option<Vec<Stmt>>, ptypes: Vec<Option<String>> },
+    /// ptypes, ret: a parameter's and the answer's TypeScript type (07 §3), types only
+    Fn { params: Vec<String>, rest: bool, optional_from: Option<usize>, body: Box<Expr>, stmts: Option<Vec<Stmt>>, ptypes: Vec<Option<String>>, ret: Option<String> },
     /// ST-3
     Draft { seed: Box<Expr>, body: Vec<Stmt> },
     /// RG-7b
@@ -137,6 +140,8 @@ impl Target {
 #[derive(Debug, Clone)]
 pub struct Stmt {
     pub k: StmtKind,
+    /// 07 §5a: `x = e` of a `let x`: the statement evaluates `e` (`k` is `Expr`), and the local then holds it (locals.rs)
+    pub to: Option<Box<str>>,
     pub span: Span,
     /// The line the statement starts on: what a diagnostic about one statement of a long body is placed on.
     pub line: u32,
@@ -182,6 +187,22 @@ impl StmtKind {
     }
 }
 
+/// RG-2d: `x = for y in xs { … }` — the row fn's call on `elem`, once per element of `xs`.
+#[derive(Debug, Clone)]
+pub struct PerRow {
+    pub elem: String,
+    pub xs: Expr,
+}
+/// OV-1: an overload signature of a `fn`, for TypeScript only: its source text, the ranges (within it) of its `ref` words,
+/// which the projection leaves out, and each parameter's (`ref`, rest), which match the implementation's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Overload {
+    pub line: usize,
+    pub header: String,
+    pub refs: Vec<(usize, usize)>,
+    pub params: Vec<(bool, bool)>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Param {
     pub rest: bool,
@@ -209,12 +230,14 @@ impl Side {
 pub struct ImportName {
     pub name: String,
     pub alias: String,
+    pub name_span: Span,
+    pub alias_span: Span,
 }
 
 #[derive(Debug, Clone)]
 pub enum Decl {
     Source { name: String, init: Expr, line: usize, span: Span, question: bool, ty: Option<String>, exported: bool, key: Option<String> },
-    Eq { name: String, e: Expr, line: usize, span: Span, deferred: bool, key: Option<String>, ty: Option<String>, exported: bool },
+    Eq { name: String, e: Expr, line: usize, span: Span, deferred: bool, key: Option<String>, ty: Option<String>, exported: bool, per_row: Option<Box<PerRow>> },
     Import {
         type_only: bool,
         reexport: bool,
@@ -229,6 +252,8 @@ pub enum Decl {
         resolved: Option<String>,
         /// a JS import's declaration file (MO-8)
         declared: Option<String>,
+        /// The installation a shared declaration describes, for contexts and errors.
+        declared_key: Option<String>,
         declared_errors: Option<Vec<String>>,
         /// SV-5a: the declared error classes' sent fields, by class (only those that list some)
         declared_error_fields: Option<Vec<(String, Vec<String>)>>,
@@ -237,10 +262,10 @@ pub enum Decl {
     },
     Error { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, msg: Option<Expr>, line: usize, span: Span, exported: bool },
     TypeDecl { name: String, line: usize, span: Span, text: String, exported: bool },
-    Effect { inputs: Vec<Expr>, body: Vec<Stmt>, line: usize, span: Span },
-    Fn { name: String, tparams: Option<String>, params: Vec<Param>, decls: Vec<Decl>, tail: Expr, line: usize, span: Span, ret: Option<String>, exported: bool },
+    Effect { changes: bool, inputs: Vec<Expr>, body: Vec<Stmt>, line: usize, span: Span },
+    Fn { name: String, tparams: Option<String>, params: Vec<Param>, overloads: Vec<Overload>, decls: Vec<Decl>, tail: Expr, line: usize, span: Span, ret: Option<String>, exported: bool, row: bool },
     Component { name: String, tparams: Option<String>, props: String, decls: Vec<Decl>, view: Vec<Markup>, line: usize, span: Span, props_type: Option<String>, no_props: bool, exported: bool, is_default: bool },
-    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, optional_from: Option<usize>, body: Vec<Stmt>, line: usize, span: Span, exported: bool },
+    Action { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, optional_from: Option<usize>, rejects: Option<Vec<String>>, body: Vec<Stmt>, line: usize, span: Span, exported: bool },
     Server { name: String, params: Vec<String>, ptypes: Vec<Option<String>>, ret: Option<String>, body: Vec<Stmt>, line: usize, span: Span, exported: bool },
     Provide { name: String, e: Expr, line: usize, span: Span },
     Context { name: String, ty: Option<String>, source: bool, dflt: Option<Expr>, line: usize, span: Span, exported: bool },
@@ -349,6 +374,37 @@ pub struct Attr {
     pub span: Span,
 }
 
+/// RG-1c: what the condition of a view's `if` narrows: a bare name, or one tested against a written `null` or `undefined`.
+pub struct Narrows<'a> {
+    pub name: &'a str,
+    /// the test the name passes in that branch (`!= null`), `None` for a truthy one
+    pub nothing: Option<(&'static str, &'a Lit)>,
+    /// whether that branch is the first one (`x == null` narrows its `else`)
+    pub then: bool,
+}
+pub fn narrows(c: &Expr) -> Option<Narrows<'_>> {
+    match &c.k {
+        ExprKind::Id(name) => Some(Narrows { name, nothing: None, then: true }),
+        ExprKind::Bin { op, l, r } => {
+            let (test, then) = match op.as_str() { "!=" => ("!=", true), "!==" => ("!==", true), "==" => ("!=", false), "===" => ("!==", false), _ => return None };
+            match (&l.k, &r.k) {
+                (ExprKind::Id(name), ExprKind::Lit(v)) | (ExprKind::Lit(v), ExprKind::Id(name)) if matches!(v, Lit::Null | Lit::Undefined) => Some(Narrows { name, nothing: Some((test, v)), then }),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// RG-2e: the row variable of `<C key={e} />`, the one-row list its `key` stands for: no name a program can write.
+pub const KEY_ROW: &str = "key\u{b7}";
+/// The key and the component of `<C key={e} />`, or None for a `for` the program wrote.
+pub fn component_key<'a>(name: &str, xs: &'a Expr, body: &'a [Markup]) -> Option<(&'a Expr, &'a str)> {
+    if name != KEY_ROW { return None; }
+    let ExprKind::Arr(items) = &xs.k else { return None };
+    let MarkupKind::El { tag, .. } = &body.first()?.kind else { return None };
+    Some((items.first()?, tag))
+}
 #[derive(Debug, Clone)]
 pub enum MarkupKind {
     El { tag: String, attrs: Vec<Attr>, children: Vec<Markup> },
@@ -420,6 +476,7 @@ pub fn lit_json(l: &Lit) -> Option<Value> {
         Lit::Bool(b) => Some(Value::Bool(*b)),
         Lit::Num(n) => Some(num_json(*n)),
         Lit::Str(x) => Some(Value::String(x.clone())),
+        Lit::Regex(x) => Some(json!({ "regex": x })),
     }
 }
 pub fn num_json(n: f64) -> Value {
@@ -486,14 +543,23 @@ impl Expr {
                         fields
                             .iter()
                             .map(|f| match f {
-                                Field::Kv { key, v } => obj(vec![("key", s(key)), ("v", Some(v.to_json()))]),
+                                Field::Kv { key, v, computed } => obj(vec![("key", s(key)), ("v", Some(v.to_json())), ("computed", computed.as_ref().map(|c| c.to_json()))]),
                                 Field::Spread(e) => obj(vec![("spread", Some(e.to_json()))]),
                             })
                             .collect(),
                     )),
                 ),
             ]),
-            ExprKind::Fn { params, body, stmts, ptypes } => obj(vec![("k", k), ("params", Some(strs(params))), ("body", b(body)), ("stmts", stmts.as_ref().map(|ss| stmts_json(ss))), ("ptypes", ptypes.iter().any(|t| t.is_some()).then(|| ostrs(ptypes)))]),
+            ExprKind::Fn { params, body, stmts, ptypes, rest, optional_from, ret } => obj(vec![
+                ("ret", os(ret)),
+                ("k", k),
+                ("rest", flag(*rest)),
+                ("optionalFrom", optional_from.and_then(num)),
+                ("params", Some(strs(params))),
+                ("body", b(body)),
+                ("stmts", stmts.as_ref().map(|ss| stmts_json(ss))),
+                ("ptypes", ptypes.iter().any(|t| t.is_some()).then(|| ostrs(ptypes))),
+            ]),
             ExprKind::Draft { seed, body } => obj(vec![("k", k), ("seed", b(seed)), ("body", Some(stmts_json(body)))]),
             ExprKind::Use(n) => obj(vec![("k", k), ("name", s(n))]),
             ExprKind::Catch { e, name, classes, alt } => obj(vec![("k", k), ("e", b(e)), ("name", os(name)), ("classes", classes.as_ref().map(|c| strs(c))), ("alt", b(alt))]),
@@ -518,6 +584,7 @@ impl Stmt {
         let mut v = self.to_json0();
         if let Value::Object(m) = &mut v {
             m.insert("line".to_string(), Value::from(self.line));
+            if let Some(to) = &self.to { m.insert("to".to_string(), Value::from(&**to)); }
         }
         v
     }
@@ -563,7 +630,7 @@ impl Decl {
                 ("key", os(key)),
                 ("exported", flag(*exported)),
             ]),
-            Decl::Eq { name, e, line, deferred, key, ty, exported, .. } => obj(vec![
+            Decl::Eq { name, e, line, deferred, key, ty, exported, per_row, .. } => obj(vec![
                 ("k", s("eq")),
                 ("name", s(name)),
                 ("e", Some(e.to_json())),
@@ -572,8 +639,9 @@ impl Decl {
                 ("key", os(key)),
                 ("type", os(ty)),
                 ("exported", flag(*exported)),
+                ("perRow", per_row.as_ref().map(|r| obj(vec![("elem", s(&r.elem)), ("xs", Some(r.xs.to_json()))]))),
             ]),
-            Decl::Import { type_only, reexport, names, from, pure, side, line, fails, resolved, declared, declared_errors, declared_error_fields, declared_pure, declared_side, .. } => obj(vec![
+            Decl::Import { type_only, reexport, names, from, pure, side, line, fails, resolved, declared, declared_key, declared_errors, declared_error_fields, declared_pure, declared_side, .. } => obj(vec![
                 ("k", s("import")),
                 ("typeOnly", flag(*type_only)),
                 ("reexport", flag(*reexport)),
@@ -585,6 +653,7 @@ impl Decl {
                 ("side", side.map(|x| Value::String(x.as_str().into()))),
                 ("resolved", os(resolved)),
                 ("declared", os(declared)),
+                ("declaredKey", os(declared_key)),
                 ("declaredErrors", declared_errors.as_ref().map(|f| strs(f))),
                 (
                     "declaredErrorFields",
@@ -618,8 +687,9 @@ impl Decl {
                 ("exported", flag(*exported)),
             ]),
             Decl::TypeDecl { name, line, text, exported, .. } => obj(vec![("k", s("typedecl")), ("name", s(name)), ("line", num(*line)), ("text", s(text)), ("exported", flag(*exported))]),
-            Decl::Effect { inputs, body, line, .. } => obj(vec![("k", s("effect")), ("inputs", Some(Value::Array(inputs.iter().map(|e| e.to_json()).collect()))), ("body", Some(stmts_json(body))), ("line", num(*line))]),
-            Decl::Fn { name, tparams, params, decls, tail, line, ret, exported, .. } => obj(vec![
+            Decl::Effect { changes, inputs, body, line, .. } => obj(vec![("k", s("effect")), ("changes", flag(*changes)), ("inputs", Some(Value::Array(inputs.iter().map(|e| e.to_json()).collect()))), ("body", Some(stmts_json(body))), ("line", num(*line))]),
+            Decl::Fn { name, tparams, params, overloads, decls, tail, line, ret, exported, row, .. } => obj(vec![
+                ("overloads", (!overloads.is_empty()).then(|| serde_json::json!(overloads.iter().map(|o| (o.line, &o.header, &o.refs)).collect::<Vec<_>>()))),
                 ("k", s("fn")),
                 ("name", s(name)),
                 ("tparams", os(tparams)),
@@ -629,6 +699,7 @@ impl Decl {
                 ("line", num(*line)),
                 ("ret", os(ret)),
                 ("exported", flag(*exported)),
+                ("row", flag(*row)),
             ]),
             Decl::Component { name, tparams, props, decls, view, line, props_type, no_props, exported, is_default, .. } => obj(vec![
                 ("k", s("component")),
@@ -643,12 +714,13 @@ impl Decl {
                 ("exported", flag(*exported)),
                 ("isDefault", flag(*is_default)),
             ]),
-            Decl::Action { name, params, ptypes, optional_from, body, line, exported, .. } => obj(vec![
+            Decl::Action { name, params, ptypes, optional_from, rejects, body, line, exported, .. } => obj(vec![
                 ("k", s("action")),
                 ("name", s(name)),
                 ("params", Some(strs(params))),
                 ("ptypes", Some(ostrs(ptypes))),
                 ("optionalFrom", optional_from.and_then(num)),
+                ("rejects", rejects.as_ref().map(|r| strs(r))),
                 ("body", Some(stmts_json(body))),
                 ("line", num(*line)),
                 ("exported", flag(*exported)),
@@ -714,5 +786,29 @@ impl Markup {
 impl Program {
     pub fn to_json(&self) -> Value {
         obj(vec![("decls", Some(decls_json(&self.decls))), ("view", Some(markups_json(&self.view))), ("legacyView", self.legacy_view.map(Value::Bool))])
+    }
+}
+
+/// R-io-5b (2026-12-21): the callee of `await Promise.all(…)` over asks written in it (`asks_together`), one name to all that
+/// reads it: a pure function that waits for the promises it is given and answers their answers.
+pub(crate) const PROMISE_ALL: &str = "Promise.all";
+/// The asks of `Promise.all(…)`: a list literal of calls, or `xs.map(x => ask(x))`, one ask for each item (that call).
+pub(crate) enum Asks<'e> {
+    Each(&'e [Expr]),
+    Map(&'e Expr, &'e Expr),
+}
+pub(crate) fn asks_together(list: &Expr) -> Option<Asks<'_>> {
+    let ask = |e: &Expr| matches!(e.k, ExprKind::Call { .. });
+    match &list.k {
+        ExprKind::Arr(items) => (!items.is_empty() && items.iter().all(ask)).then_some(Asks::Each(items)),
+        ExprKind::Call { f, args, .. } => match (&f.k, args.as_slice()) {
+            (ExprKind::Member { p, .. }, [each]) if p == "map" => match &each.k {
+                ExprKind::Id(_) => Some(Asks::Map(list, each)),
+                ExprKind::Fn { body, stmts: None, rest: false, .. } if ask(body) => Some(Asks::Map(list, each)),
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
     }
 }

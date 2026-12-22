@@ -1,0 +1,26 @@
+ok   S4 {name:string}
+ok   S5 {length:number}
+ok   T4 generic default
+ok   T4b generic default, imported
+ok   T4c generic default any
+ok   X1 conditional naming a function alias in the true branch
+ok   X2 conditional, imported alias
+ok   X3 conditional inline in the parameter type
+ok   X4 conditional with any in the true branch
+ok   X5 control: conditional with the function alias in the false branch
+ok   H1 fn type parameter shadows an imported data type
+ok   H2 fn type parameter shadows a local data alias
+ok   H3 fn type parameter shadows a host word
+ok   H4 fn type parameter shadows a data word (Date)
+ok   H5 two fns: T constrained to data in one, free in the other
+ok   H6 component-local type shadows a module data type
+ok   K0 control safe holder()
+ok   K1 control unsafe holder<any>()
+ok   K2 unsafe holderS(anyOf()): T inferred any, TypeScript silent
+BAD  K3 unsafe holderS(JSON.parse)  | want R | src: rust R+UNBOUND ref R+UNBOUND | pkg: rust R+UNBOUND ref R+UNBOUND
+ok   K4 unsafe holder<Evil>() Evil = { keep: boolean; items: any }
+ok   K5 unsafe holder<Evil>() Evil has a generic default any
+ok   K6 unsafe holder<Evil>() imported, generic default any
+ok   K7 safe holderS(data literal)
+BAD  K8 unsafe holderS({ keep: false, items: { find: keep } }) (TS: error at pick)  | want R | src: rust ok ref ok | pkg: rust ok ref ok
+2 bad

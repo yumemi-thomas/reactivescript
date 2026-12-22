@@ -1,0 +1,55 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module event-platform.js": "6461035735300a5e",
+    "probe": "none",
+    "fixture": "8c2598b01ee7a1bc",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "536fe8b30c6f6d0c": {
+      "line": 4,
+      "status": "ok",
+      "what": "immediate: delivery outside tracking, cancellation and disposal including owner cleanup"
+    },
+    "5882e6527dbdc321": {
+      "line": 1,
+      "status": "unverified",
+      "what": "list: the export not checked by running; list: pure not checked by running: give it in a probe, or mark the row `trusted`; list: callback input (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "d1ba2ee2eb5fe1a5": {
+      "line": 2,
+      "status": "unverified",
+      "what": "entries: the export not checked by running; entries: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "34314b7202af24ee": {
+      "line": 3,
+      "status": "unverified",
+      "what": "host: the export not checked by running; host: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "cbf18be1039c5972": {
+      "line": 5,
+      "status": "unverified",
+      "what": "grouped: the export not checked by running"
+    },
+    "3eb7b666f24e4bc1": {
+      "line": 7,
+      "status": "unverified",
+      "what": "subscribe: the export not checked by running; subscribe: callback compute (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "cb442a97772cad9b": {
+      "line": 8,
+      "status": "unverified",
+      "what": "directive: the export not checked by running; directive: callback props (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "ff4b614500540b98": {
+      "line": 9,
+      "status": "unverified",
+      "what": "stack: the export not checked by running; stack: callback resolve (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

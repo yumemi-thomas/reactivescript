@@ -1,0 +1,56 @@
+import { unavailable } from "./not-ready.js"
+import { access, INTERNAL_OPTIONS, isServer, createServerSafeSignal, tryOnCleanup } from "./utils"
+import { handler } from "./handler.js"
+import { audio, observe, playMedia, seekTo, setAudioSrc, setProperty } from "./playback-platform.js"
+
+export type AudioSource = import("./contracts/audio/index.js").AudioSource
+export type AudioEventHandlers = import("./contracts/audio/index.js").AudioEventHandlers
+export type AudioControls = import("./contracts/audio/index.js").AudioControls
+export type AudioReturn = import("./contracts/audio/index.js").AudioReturn
+
+export fn makeAudio(src: AudioSource | HTMLAudioElement, handlers?: AudioEventHandlers) {
+  pair = audio(src, handlers)
+  pair
+}
+
+export fn makeAudioPlayer(src: AudioSource | HTMLAudioElement, handlers?: AudioEventHandlers) {
+  pair = makeAudio(src, handlers)
+  player = pair[0]
+  play = handler(() => { return playMedia(player) })
+  pause = handler(() => { if (!isServer) player.pause() })
+  seek = handler((time: number) => { if (!isServer) seekTo(player, time) })
+  setVolume = handler((v: number) => { setProperty(player, "volume", v) })
+  controls: AudioControls = { player, play, pause, seek, setVolume }
+  result: [AudioControls, VoidFunction] = [controls, pair[1]]
+  result
+}
+
+export fn createAudio(src: AudioSource | (() => AudioSource)) {
+  pair = makeAudioPlayer(peek(isServer ? undefined : access(src)))
+  controls = pair[0]
+  player = controls.player
+  cleanup = tryOnCleanup(peek(pair[1]))
+  playing = createServerSafeSignal(peek(!isServer && !player.paused), INTERNAL_OPTIONS)
+  volume = createServerSafeSignal(peek(isServer ? 1 : player.volume), INTERNAL_OPTIONS)
+  time = createServerSafeSignal(0, INTERNAL_OPTIONS)
+  length = createServerSafeSignal<number | undefined>(undefined, INTERNAL_OPTIONS)
+  setPlaying = handler((v: boolean) => { return v ? controls.play() : controls.pause() })
+  started = handler(() => { playing[1](true) })
+  stopped = handler(() => { playing[1](false) })
+  tick = handler(() => { time[1](player.currentTime) })
+  changed = handler(() => { volume[1](player.volume) })
+  reset = handler(() => { length[1](undefined) })
+  loaded = handler(() => { length[1](player.duration) })
+  events = observe(peek(player), peek({ playing: started, pause: stopped, ended: stopped, timeupdate: tick,
+    volumechange: changed, loadstart: reset, loadeddata: loaded }))
+  duration = () => length[0]() ?? unavailable(isServer ? "Audio duration not available on the server" : "Audio duration not yet available")
+  effect (isServer ? undefined : access(src)) {
+    if (typeof src === "function") {
+      setAudioSrc(peek(player), $0)
+      controls.seek(0)
+    }
+  }
+  result: AudioReturn = { player, playing: playing[0], setPlaying, volume: volume[0], setVolume: controls.setVolume,
+    currentTime: time[0], duration, seek: controls.seek }
+  result
+}

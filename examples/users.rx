@@ -19,12 +19,12 @@ action rename(id: number, name: string) {
   guess users := us => us.map(u => u.id === id ? { ...u, name } : u)   // AC-3: shown now, verdict-inert
   guess editing := null                                                 // the editor closes now; the plain write below lands at the commit
   editing := null
-  saveError := ""
+  onFlush(() => { saveError := "" })                                    // EF-8: the old message goes now
   try {
     let saved = await saveUser(id, name)                                     // AC-1: the change stays open
     users := us => us.map(u => u.id === id ? saved : u)                      // the truth: equal confirms silently
   } catch (e) {
-    saveError := `could not save ${name}: ${e.message}`                      // R-f-6; the guess reverts at the body's end
+    onFlush(() => { saveError := `could not save ${name}: ${e.message}` })   // R-f-6; the guess reverts at the body's end
   }
 }
 action nextPage() { page := page + 1 }

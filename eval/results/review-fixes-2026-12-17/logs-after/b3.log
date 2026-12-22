@@ -1,0 +1,16 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after ok   return after try/await                                ok 
+after ok   throw after await                                     UNCAUGHT_ACTION_FAILURE@4 
+after ok   nested return                                         UNCAUGHT_ACTION_FAILURE@4 
+after ok   try body returns, finally plain                       UNCAUGHT_ACTION_FAILURE@4 
+after ok   catch returns                                         ok 
+after late fallthrough after await                               PROP_AFTER_AWAIT@10,UNCAUGHT_ACTION_FAILURE@4 
+after late catch falls through                                   PROP_AFTER_AWAIT@11 
+after late else returns, then awaited                            PROP_AFTER_AWAIT@10,UNCAUGHT_ACTION_FAILURE@4 
+after late finally reads                                         PROP_AFTER_AWAIT@10,UNCAUGHT_ACTION_FAILURE@4 
+after ok   event: return after await                             UNCAUGHT_ACTION_FAILURE@4 
+after ok   event: async branch returns                           ok 
+after ok   event action: return after await                      ok 
+after late event action: fallthrough                             EXPIRED_EVENT_FIELD@6,UNCAUGHT_ACTION_FAILURE@4 
+after [deve] return after try/await: typed then saved: ["ask","open 1"]  
+after [prod] return after try/await: typed then saved: ["ask","open 1"]  

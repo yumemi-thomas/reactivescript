@@ -1,0 +1,14 @@
+context menu: { open: boolean; disabled: boolean }
+component Popup() { <p>{(use menu).open ? "yes" : "no"}</p> }
+component Menu(props: { disabled: boolean }) {
+  source open := false
+  provide menu = { open: open, disabled: props.disabled }
+  <button onClick={() => { open := !open }}>toggle</button>
+  <Popup />
+}
+export default component App() {
+  source step := 1
+  action next() { step := 2; try { await fetch("save") } catch {} }
+  <button onClick={() => { next() }}>go</button>
+  <Menu disabled={step == 2} />
+}

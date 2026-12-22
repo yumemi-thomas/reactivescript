@@ -1,0 +1,24 @@
+import { Image, ImageImg, ImageFallback } from "@rx-ports/kobalte"
+import type { ImageLoadingStatus } from "@rx-ports/kobalte"
+
+export component Images() {
+  source statuses: ImageLoadingStatus[] := []
+  source src: string | undefined := undefined
+  source delay := 60000
+  source mounted := true
+  <Image id="profile" onLoadingStatusChange={status => { statuses := xs => [...xs, status] }}>
+    <ImageFallback as="i">Guest</ImageFallback>
+    {if mounted {
+      <ImageImg src={src} alt="A blue dot" crossOrigin="anonymous" referrerPolicy="no-referrer" width={16} height={16} />
+    }}
+  </Image>
+  <Image id="deferred-fallback" as="figure" fallbackDelay={delay}>
+    <ImageFallback as="b">Waiting</ImageFallback>
+  </Image>
+  <button id="delay" onClick={() => { delay := 10 }}>Shorten delay</button>
+  <button id="start" onClick={() => { src := "https://images.test/pending" }}>Start</button>
+  <button id="finish" onClick={() => { src := "https://images.test/dot" }}>Finish</button>
+  <button id="broken" onClick={() => { src := "https://images.test/broken" }}>Broken</button>
+  <button id="cancel" onClick={() => { mounted := false }}>Cancel</button>
+  <span id="image-events">{statuses.join(",")}</span>
+}

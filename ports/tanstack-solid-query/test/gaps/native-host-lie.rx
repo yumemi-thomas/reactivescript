@@ -1,0 +1,11 @@
+// G4, malicious: a handler forwarded to a host position the host calls in a computation (tracked) is refused.
+import { layer } from "./api.js"
+fn useLie(ref options: { f: handler (...args: any[]) => any }) {
+  l = layer({ f: options.f })
+  { v: l.v }
+}
+export default component App() {
+  source saved := 0
+  m = useLie({ f: () => { saved := saved + 1 } })
+  <p>{saved}{m.v}</p>
+}

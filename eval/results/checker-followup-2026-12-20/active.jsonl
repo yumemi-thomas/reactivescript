@@ -1,0 +1,11 @@
+{"name": "m1-no-depth-guard", "cases": 13, "rust": ["CP-9b deeper repeated taint 255"], "reference": ["CP-9b deeper repeated taint 255"]}
+{"name": "m2-never-clear-failed", "cases": 13, "rust": ["MO-11l stale negative across sinks"], "reference": ["MO-11l stale negative across sinks"]}
+{"name": "m3-share-across-factory", "cases": 13, "rust": ["O-3 factory remaps each helper"], "reference": ["O-3 factory remaps each helper"]}
+{"name": "m4-publish-despite-cuts", "cases": 13, "rust": ["O-3 store recursive cut"], "reference": ["O-3 store recursive cut"]}
+{"name": "m5-field-memo-shared", "cases": 13, "rust": ["MO-11k field and record modes"], "reference": ["MO-11k field and record modes"]}
+{"name": "m6-views-cache-despite-cuts", "cases": 13, "rust": ["MO-11k cyclic field must retain h"], "reference": ["MO-11k cyclic field must retain h"]}
+{"name": "m7-no-fuel-replay", "cases": 13, "rust": ["C-3 star forwarding fuel 12", "C-3 star forwarding fuel 17"], "reference": ["C-3 star forwarding fuel 12", "C-3 star forwarding fuel 17"]}
+{"name": "m8-forward-save-despite-cuts", "cases": 13, "rust": ["C-3 cyclic stars preserve repeated keys"], "reference": ["C-3 cyclic stars preserve repeated keys"]}
+{"name": "m11-done-ignores-mode", "cases": 13, "rust": ["O-3 store result mode"], "reference": ["O-3 store result mode"]}
+{"name": "m14-recursion-no-cut", "cases": 13, "rust": ["O-3 store recursive cut"], "reference": ["O-3 store recursive cut"]}
+{"name": "m16-forward-hit-ignores-path", "cases": 13, "rust": ["C-3 cyclic stars preserve repeated keys"], "reference": ["C-3 cyclic stars preserve repeated keys"]}

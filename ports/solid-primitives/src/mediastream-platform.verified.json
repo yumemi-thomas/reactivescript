@@ -1,0 +1,32 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module mediastream-platform.js": "765ac628ec41f2d7",
+    "probe": "412f1f5198bd5616",
+    "runner": "b9bb23e2be61cb3c",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "514f4420a29c7a84": {
+      "line": 1,
+      "status": "ok",
+      "what": "acquire: exported, a function; acquire: exercise passed (4 successful calls)"
+    },
+    "e838b3ad9e3b3e4d": {
+      "line": 2,
+      "status": "ok",
+      "what": "muteTracks: exported, a function; muteTracks: exercise passed (2 successful calls)"
+    },
+    "656d627eb6d60399": {
+      "line": 3,
+      "status": "ok",
+      "what": "requestPermission: exported, a function; requestPermission: exercise passed (1 successful calls)"
+    },
+    "44eb3c12e30fbced": {
+      "line": 4,
+      "status": "ok",
+      "what": "meter: exported, a function; meter: exercise passed (1 successful calls)"
+    }
+  }
+}

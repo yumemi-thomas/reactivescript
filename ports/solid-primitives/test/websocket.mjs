@@ -1,0 +1,10 @@
+import makeModule from "@rx-ports/solid-primitives/websocket";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const { wsMessageIterable, createWSData, createWSState, createWSMessage } = api;
+export const makeWS = (...args) => api.makeWS(...args)();
+export const createWS = (...args) => api.createWS(...args)();
+export const makeReconnectingWS = (...args) => api.makeReconnectingWS(...args)();
+export const createReconnectingWS = (...args) => api.createReconnectingWS(...args)();
+export const makeHeartbeatWS = (...args) => api.makeHeartbeatWS(...args)();
+export const createWSStore = (...args) => api.createWSStore(...args)();

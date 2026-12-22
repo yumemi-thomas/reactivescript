@@ -18,16 +18,78 @@ and where they may not go.
   `.rx`: a function is `io` iff its body writes a source, calls an `io`
   function, or calls a value whose type carries `io`. Taint only rises:
   nothing in `.rx` can declare a tainted body clean.
-- **R-io-2 (Declaration is the row).** `fn` is pure by definition — a `fn`
-  whose body is `io` is a compile error (`IO_IN_FN`, bin S). `action` is
-  `io` by definition (AC-1). An apply block, an action body and an arrow
-  written in imperative scope are `io` scopes; an equation, a `fn` body,
-  a draft block and an arrow written in reactive scope are not.
+- **R-io-2 (Declaration and row).** (Revised 2026-12-21.) A `fn` that calls
+  io, or answers what an io call answers, is io itself: the taint R-io-1
+  infers, kept by its signature. So a `fn` may pick between two writers
+  (`fn send(op) => op.join ? joinShift(op.id) : leaveShift(op.id)`) and be
+  given to whoever writes, and it is refused where it is *called* in reactive
+  scope (R-io-3). A `fn` still writes no source: that is an `action`'s (AC-1).
+  What a `fn` that declares state computes as it is set up is an equation of
+  its caller's region, computed again whenever its inputs change, so an io
+  call there is refused in the `fn` (`IO_IN_FN`, bin S). `action` is `io` by
+  definition (AC-1). An apply block, an action body and an arrow written in
+  imperative scope are `io` scopes; an equation and a draft block are not.
+  (Before, any `fn` that called io was `IO_IN_FN`: every author who chose
+  between two writes met it, and the call it names was the safe one.)
 - **R-io-3 (Call site).** An `io` value may be called only in an `io` scope
   (SC-2). Calling an action in reactive scope is
   `ACTION_CALLED_IN_OWNED_SCOPE`. Other io calls there are
-  `IO_IN_REACTIVE`. Inside a pure fn the error is `IO_IN_FN`.
+  `IO_IN_REACTIVE`, whether the call is written there or in a `fn` or a
+  closure called there. In a `fn`'s own setup the error is `IO_IN_FN` (R-io-2).
   Passing a callable as a value does not call it.
+- **R-io-3b (Functions kept in a source) — 2026-12-21.** Where reactive
+  code calls what a source holds (`<p>{cb(1)}</p>`, an equation, an
+  effect's input, a `fn` or a list callback called there), each function
+  that can reach the source is called there. The first value and each
+  written value the module sees are read as the called function. A
+  function given from elsewhere (a parameter of an action that stores it,
+  a prop, another module's callback) is asked for where it is given: the
+  error is at the argument, `IO_IN_REACTIVE` or
+  `ACTION_CALLED_IN_OWNED_SCOPE`, and names the source that calls it. The
+  path counts (`box.run` called says nothing of `box.calm`), and so do
+  wrappers (`x => f(x)`), names, records, lists, factories, actions that
+  hand it on, components, `.rx` modules and packages (09 MO-3, version
+  14). A source that only handlers call may hold any function. W-6
+  applies as before: `cb := f` runs `f` on the old value, and
+  `cb := () => f` stores it. A source declared as data is no exception
+  (02 C-3, *What a type hides*).
+  A function that hands its own parameters on is read at each call
+  (2026-12-21, review): in `each(tick, put)`, where `each(f, set)` calls
+  `set(f)` and `put` stores what it is given, `tick` is stored. A JS
+  function's answer may call each function it was given that its declared
+  types let it answer with or call: `after<T>(f: () => T): () => T` may,
+  `ids(f: () => void): number[]` may not. That is refused only where a
+  command is given and the answer is called while computing, so a pure
+  callback given to a pure JS function passes.
+  *What a JS answer holds* (2026-12-21, call obligations). A JS function's
+  answer holds what the function was given, as far as the declared types say:
+  - an answer typed `T` is the value given as `T`, with its fields, and what a
+    callback answers counts as given (`lazy(() => tick)`);
+  - `any`, `unknown`, `object` and `Function` hold anything given, and may
+    call it. So may a part of an answer typed so, and a JS `const` typed
+    `any`, for what its parts are given;
+  - `T[K]`, `Partial<T>` and the like hold `T`'s parts, and an answer of a
+    record type that a parameter has too may be the record given, with the
+    fields its type does not name;
+  - an answer that is a function may call each function given that its types
+    let it reach.
+
+  It is one rule, applied at the call, also in another module or a package.
+  A type that cannot hold what was given (`number[]` for a `() => void`) says
+  so and nothing is refused.
+  What this does not see is listed in 14 §9.9.
+  Tests: `compiler/test/given-functions.mjs`, `packages.mjs`,
+  `kept-functions.mjs`.
+- **R-io-3c (Functions given through a prop or a context) — 2026-12-21.**
+  A list method called on a prop or a context declared as data is the
+  built-in only while each giver says so (11, CP-9b), also after the value
+  went on to a helper, an equation, a record, a loop's item or another
+  component: `out = each(props.rows)` is refused at `<Child rows={bad} />`
+  when `bad` holds a `map` that calls io. A component that calls a function
+  prop, or what a context holds, while computing gives it its arguments:
+  in `<p>{props.render(() => tick())}</p>` the function is io only where
+  the giver calls it (`render={f => f()}`), and the error is there. Tests:
+  `compiler/test/data-places.mjs`.
 - **R-io-3a (Action references).** A reference to an action remains an
   action through immutable aliases, selected record fields and array items,
   conditional choices, function results and imports (MO-3a). The same
@@ -53,7 +115,7 @@ and where they may not go.
   requirement to the enclosing callable. Each application substitutes the
   actual arguments, including selected fields and results of other calls.
   An unresolved requirement passes to the next caller. A concrete action or
-  io call must satisfy R-io-3. A direct io call in a `fn` still fails R-io-2.
+  io call must satisfy R-io-3, where the `fn` that makes it is called (R-io-2).
   Constructing a returned closure leaves its requirements on that closure.
   Immediate collection methods (including map, filter, reduce and toSorted)
   apply the callback to the possible elements. Their callbacks consume and
@@ -62,7 +124,55 @@ and where they may not go.
   use gives `ASYNC_CALLBACK` even if the entire collection call is awaited.
   Awaiting a forwarded promise uses its declared rejection classes (R-f-8).
   A typed catch in the helper removes only the named failures.
-  See S-callback-1 through S-callback-5.
+  A JS row's callback whose declared result admits a promise
+  (`() => Promise<T>`, or a union with a promise member, `() => T |
+  Promise<T>`) is consumed by the host, so a closure answering a promise is
+  accepted there; one typed `() => any`, `() => unknown` or with no promise
+  member is synchronous, and such a closure is `ASYNC_CALLBACK`. A function
+  type's result runs to the end of its union member, as in TypeScript
+  (2026-12-13; it was split at the first `|`).
+  See S-callback-1 through S-callback-6.
+- **R-io-5a (No adapters) — 2026-12-16.** `f.call(…)`, `f.apply(…)` and
+  `f.bind(…)`, where `f` is a function (an `fn`, an action, a closure, a
+  declared JS function, a list's method) that writes, rejects, changes or
+  answers something a rule asks about, are `FUNCTION_ADAPTER` (bin S). They
+  run a function on another receiver, or with arguments gathered elsewhere,
+  and what it does is not followed through them. Call it (`f(x)`,
+  `f(...args)`), write a closure where one is handed on (`x => f(a, x)`),
+  and call a list's method on the list. A field of that name is the field:
+  `port.bind(close)` on a JS instance, `{ call: … }` on a record. A
+  record's field holding a function that does none of those may be adapted.
+  See S-module-57, S-module-75, S-check-3.
+- **R-io-5b (Several answers, one wait) — 2026-12-21.** `await
+  Promise.all([a, b])` and `await Promise.all(xs.map(x => ask(x)))` ask every
+  question at once and answer when each has answered, in the order written.
+  The promises are written there, as the argument, and the `await` stands on
+  the call: a list of promises kept in a name, handed on or left without the
+  `await` is refused as a promise is anywhere (`ASYNC_CALLBACK`, SC-2,
+  R-io-3). In an equation it is one flight (R-1): the first answers show
+  together and a new list of questions holds the old answers until the last of
+  the new ones lands (H-1). It fails with any class one of them can fail with
+  (R-f-8), at the first refusal, and is caught as one `await` is (R-f-4,
+  R-f-6). An action that declares `rejects(…)` may not stand in it: it is
+  `REJECTION_DROPPED` (R-f-6a) — catch in the item. `Promise` is no other
+  value: `allSettled`, `race`, `new Promise` are a declared JS helper's
+  (S-await-all-1). Such a helper may be given the questions: where a JS
+  function's declaration types a parameter as a list of promises
+  (`asks: Promise<T>[]`), `await settled(xs.map(x => ask(x)))` waits for them
+  as `Promise.all` does. The `map` is written there, before any spread, and
+  the `await` stands on the call; a parameter typed otherwise (`unknown`, a
+  list of anything else) and an `.rx` helper wait for nothing. What a question
+  can fail with counts against the call unless the question catches it. A
+  question may be typed with `rejects(…)` in either form: the `await` hands
+  its failure to the `catch`, the action's row or the `errored` region that
+  handles the call's (corrected 2026-12-21: it was `REJECTION_DROPPED`,
+  though everything was caught). The same list left without its `await`
+  is still refused. What the checker does not see to wait is refused as
+  before, with the reason: a list whose items are not all calls (choose
+  what the call is given, or write each list in its own branch), and a
+  callback that is more than one call. One
+  flight asks them all, so the browser does not ask again after server
+  rendering (S-await-all-1, S-await-all-2).
 
 ## R-pending — absence
 
@@ -145,8 +255,22 @@ and where they may not go.
     and takes no failure, so an `errored` region whose content reads `x`
     only under `pending?` never shows its fallback, and a
     `disabled={pending? x}` leaves the element enabled; either way the
-    click throws. (Found by the desk9 reference's fuzz seed 11, eval/results/desk9-reference-2026-11-13:
+    click throws. A conditional read counts only when the expression
+    evaluates it. The right operand of `&&`, `||` or `??` and either arm
+    of `?:` may be skipped. Literal props can establish which arm runs
+    for a particular application (S-guard-conditional). (Found by the desk9 reference's fuzz seed 11, eval/results/desk9-reference-2026-11-13:
     `add-label` sat in a region of its own reading only `pending? shown`.)
+  - *Seeded sources (2026-12-21).* `source draft := peek(note.text)` takes its
+    value once, as its region is made, and holds it: it is never absent later.
+    It can fail only then, and with it goes whatever in the same region always
+    reads the source, or reads what was peeked. So a handler or an action may
+    read `draft` freely when a reader that always runs, in the region that
+    declares it, shows `draft` or what its seed peeks (or a source seeded
+    there from the same thing); the same holds of a prop such a reader shows.
+    Reads that may be skipped, or that sit under `pending?`, a `catch`, a
+    `loading` or an `errored`, do not count. With no such reader the seed fails unseen and the
+    click that reads it throws: `UNGUARDED_SNAPSHOT`, or
+    `UNCAUGHT_ACTION_FAILURE` in an action.
 
   Neither is `UNGUARDED_SNAPSHOT` (static). The check adds nothing at run
   time and Solid has no equivalent: `untrack` of a pending node throws there
@@ -170,7 +294,8 @@ and where they may not go.
   `errored` region of its own, with `disabled={pending? shown}`. A bare
   `disabled={pending? shown}` on the button outside any region also passes
   the check, but holds the detail on the labels' first load (the eval's tests
-  then fail). Checked by `rxc` (`UNGUARDED_SNAPSHOT`), not yet by `ref/`.
+  then fail). Checked by `rxc` and `ref/` (`UNGUARDED_SNAPSHOT`; the reference
+  gained the check on 2026-12-12, scenario S-guard-snapshot).
 
 ## R-lane — display-ahead
 
@@ -180,7 +305,9 @@ and where they may not go.
   question (F-9); on a first load, both probes do what a read of `x` does —
   there is no verdict until there is an answer. A failure is an answer
   (H-12): a first load that fails ends the first load, and `pending? x` is
-  then `false` (found by S-ai2-search).
+  then `false` (found by S-ai2-search). A direct `pending?` probe of a
+  declared action gets `PENDING_ACTION` advice. Calling an action leaves its
+  function value unchanged. To observe progress, probe a source it `affects` (AC-5).
 - **R-10 (Lane row).** A probe is itself a dependency on `x` (a lane one):
   the probing reader re-evaluates when `x` changes. The result of a probe of `x` carries row `lane(x)`. The
   row flows through equations like `pending`: `y = latest x * 2` has
@@ -300,12 +427,146 @@ tracked. Inspired by solid-yield's typed failure color; the checks are
   does not await it, so nothing after the body could (ruled 2026-10-23).
   `catch (e: A | B)` discharges `A` and `B` — at run time other classes are
   rethrown; `catch (e)` or a bare `catch` discharges every class; `finally`
-  discharges nothing; a nested `action` is its own. Awaiting an action fails
+  discharges nothing; a nested `action` is its own. Awaiting an action that declares no `rejects(…)` (below) fails
   with nothing: it cannot fail. An action reading `props.x` is checked at
   each application against that argument, with no boundary to help.
   DV-2 (a body ended by an exception commits its held writes, reverts its
   guesses) now applies to panics only (S-action-1). Plain handlers and
   apply blocks are not checked: a throw there is ordinary JS (H-12).
+  *Rejecting actions.* An action may declare `rejects(A | B)` after its
+  parameters (`rejects(Error)`: every class). A failure of those classes
+  leaves the body (DV-2 as for a panic) and rejects the promise its call
+  answers. Awaiting it fails with those classes, so the awaiting action
+  catches them or declares them in turn. The row is printed in the
+  signature (`export action f(a) rejects(A | B)`) and imported with it. A
+  call whose promise nobody awaits — a statement, an expression closure on
+  an element handler, or the action itself handed to an element handler —
+  is `REJECTION_DROPPED` (bin S): the failure would reach no one. The
+  rejection is the action value's, not its name's (the value carries
+  `rejects`, printed in a signature's `value(…)`): an alias, a record
+  field, an imported alias, either branch of a conditional, the right side
+  of `&&`, either side of `||`/`??`, an arrow's result and a
+  statement-bodied handler's `return`s answer the same promise. A promise
+  is truthy, so `p && x` answers `x` and drops `p` where it stands
+  (`await (save() && 1)`, `return save() && 1`); `await (ok && save())`,
+  `await (x || save())` and `return false || save()` fail with `save`'s
+  classes. It is handled only awaited, returned
+  from an action (whose `rejects(…)` must then cover it: a `return` is past
+  the body's `try`), or bound to a local that every path after its `let`
+  surely awaits, returns or binds again (a branch that skips the `await`, an
+  early `return` or `throw`, a `let` of the same name or a use that only
+  passes it on — `log(p)`, `status := p` — drops it); any
+  other position — an argument, a written value, an array item — drops it.
+  A call that answers a rejecting action (`onClick={pick(ok)}`, `pick(ok)()`)
+  answers it too: a named `fn`'s result, else the call's printed `value(…)`
+  (an import, a barrel, an installed package). `await p` and `return p` of
+  such a local fail with the action's declared classes. The action must
+  handle the promise before suspending on any other answer. In
+  `let p = save(); await other(); await p`, the save can reject before
+  `other()` finishes, even if that call succeeds. A conditional alias must
+  forward the promise on both branches. A short-circuit expression
+  `p || fallback` or `p ?? fallback` keeps it because a promise is truthy
+  and non-null; a literal left side that surely evaluates the right one
+  (`true && p`, `false || p`, `null ?? p`) answers it, and any other left
+  side may skip it. A handler's `return` sees the locals of the blocks
+  around it, before it, not a sibling branch's. Synchronous exceptions in intervening host code are
+  outside this check.
+  A source can supply any callback stored initially or by a later write,
+  regardless of declaration order. For a path write, only matching paths
+  contribute. A key known by its literal or immutable binding selects
+  that field. An unknown key can select any field. A functional write
+  stores the updater's answer (W-1a). Each block return is resolved with
+  the bindings visible at that return. A rejecting action used directly
+  as an updater drops its own promise at the write. An exported source
+  includes the possible rejecting callbacks at their written paths in its
+  printed value summary (MO-3, S-action-6).
+  A component that calls a prop where what the call answers is dropped —
+  its element handler (`onClick={props.click}`), a closure a handler runs,
+  a statement, a local never awaited, or a component it gives the prop to
+  that drops it in turn — is applied with no rejecting action there:
+  `<Button click={save} />` is `REJECTION_DROPPED` at the application. The
+  props are inferred (through wrappers, to a fixed point) — reached
+  through a spread of the props onto a component or an element (a field
+  given after the spread overrides it), another name for them, a key bound
+  to a literal (an unreadable key is every prop, `*`; a spread on an
+  element is every handler, `on*`), or `.bind`/`.call`/`.apply` — or a
+  field of a prop (`props.h.click`, a path `h.click`; an unreadable key
+  in it is any field, `h.*`), the record given there followed through
+  literals (the last field of a name wins, a spread's sure fields
+  override earlier ones), aliases, a local `fn`'s result, a wrapper's
+  `h={props.h}` or `h={{ click: props.click }}`, and an imported record
+  or function result by its value summary. A pattern step after a spread
+  excepts the fields given after it (`on*!onClick`). A closure's
+  parameters shadow the names they bind. The drops are
+  printed in
+  the component's signature as `drops(["click"])` (09 MO-3), so the check
+  holds through modules, barrels and installed packages. A JS component
+  prop or a JS function parameter typed as a callback returning exactly
+  `void` also counts as
+  dropping its result. A promise-returning callback contract leaves
+  responsibility for handling the promise with the host. Error identities
+  in a printed `value(…)` (an alias's or a result's `rejects`) are written
+  relative to the signature like those in its rows, so an installed copy's
+  classes stay the package's own.
+  A JS
+  caller of the compiled action receives a promise that rejects
+  (S-action-5; found porting TanStack Query's `mutate`, ports/G7).
+  *JS functions that reject (2026-12-14).* A JS function whose declaration
+  says `rejects(…)` (`export fn save(...): Promise<void> rejects(Refused)`)
+  answers a promise that rejects, as a rejecting action does, and its call
+  is held to the same positions: called as a statement, bound to a local
+  that is never awaited, given where its answer is dropped, through an
+  alias or a callback, it is `REJECTION_DROPPED`, in an action and in a
+  handler alike. Before, only an RX action's `rejects` was read, and an
+  action's `try`/`catch` around an un-awaited `save(…)` showed "saved"
+  while the refusal became an unhandled rejection (the package misuse
+  benchmark's r13, t20; S-module-73). A declaration that says no
+  `rejects(…)` makes no such claim, and is not checked.
+  **Revised 2026-12-15 after review.** That a callee rejects is part of
+  its value signature (09 MO-3a), so it is the same through every shape
+  that keeps the function itself: an item, a copy's item, a field, a
+  spread's field, `find`, an identity `map`, a helper that answers its
+  parameter, a called closure (`[save].slice()[0]("a")`,
+  `fns.map(x => x)[0]("a")`, `({ ...{ s: save } }).s("a")`). A function
+  that calls it and returns something else (`x => () => 1`), a field
+  written over it, and a call whose promise is awaited, returned or
+  caught are not the dropped promise. Before, only names, aliases and a
+  few literal paths were followed for a JS row (S-module-73,
+  `ref/equiv.ts`).
+- **R-f-6a (Where a function that can reject may stand) — 2026-12-16.** A
+  function whose promise rejects (an action or a JS function that declares
+  `rejects(…)`, a closure that answers one's call) is called, or handed
+  straight to what is known to take its promise. R-f-6 says what becomes
+  of the promise of a call; this rule keeps the function where its calls
+  can be seen.
+  - *Handed to a call*, it needs a parameter that takes what it answers: an
+    `.rx` function's whose every use awaits or answers its call (inferred,
+    and printed `accepts(["0"])`, or `accepts(["0.run"])` for a field of a
+    record given there, 09 MO-3), or a JS parameter declared as a
+    function that answers a promise (`queryFn: () => Promise<T>`), in an
+    argument or at a field of a record literal given there. A parameter
+    typed `() => void`, `any`, `unknown`, `Function` or a bare type
+    parameter says nothing of it, and an untyped `.rx` parameter that
+    drops, keeps or only logs what it calls does not handle it:
+    `REJECTION_DROPPED` at the argument.
+  - *As a value*, it may be named by a field of a record (`{ save }`, `h =
+    { click: save }`), judged again where the record goes. Anywhere else (an
+    item of a list, another name for it, a source, what a function answers
+    to no known caller, a field JavaScript calls by itself: `toString`,
+    `valueOf`, `toJSON`, `then`) is `REJECTING_FUNCTION_VALUE` (bin S).
+  - *An attribute* is its component's contract (`drops`, G7). A component's
+    prop is judged as a parameter is, by every use of it: called in a
+    handler, called on an item of a list it holds (`for a in props.actions`,
+    `forEach`, `find`), handed to a helper, put in a context, given to JS
+    where nothing says what becomes of it, or read by a conversion. What it
+    does not handle is in `drops`, with the path to it
+    (`drops(["actions.*.run"])`), for its applications in any module.
+  - *One mistake, one report.* Where a call that drops the promise is found
+    from the function that is kept, that call is `REJECTION_DROPPED`, and
+    the place that keeps it is not reported too.
+  The way through is a function that handles the failure, handed on in its
+  place: `action go() { try { await save() } catch (e) { … } }`.
+  See S-action-5, S-action-6; 14 §9.2.
 - **R-f-7 (Snapshots of failures throw).** In imperative scope, a snapshot
   read (SC-2) of a value that is an error throws its error — the imperative
   form of the same failure, which the action's `catch` handles. (Before
@@ -369,6 +630,9 @@ tracked. Inspired by solid-yield's typed failure color; the checks are
 | `UNTRACKED_ASYNC_HANDLER` (structural half) | S | a handler that awaits with no write before and no `action` |
 | `UNHANDLED_FAILURE` (new)        | S   | R-f-5 |
 | `UNCAUGHT_ACTION_FAILURE` (new)  | S   | R-f-6 |
+| `REJECTION_DROPPED` (new)        | S   | R-f-6: a rejecting action's or JS function's promise that nothing awaits; R-f-6a: one handed to a call not known to handle it |
+| `REJECTING_FUNCTION_VALUE` (new) | S   | R-f-6a: a function that can reject kept as a value where its calls cannot be seen |
+| `FUNCTION_ADAPTER` (new)         | S   | R-io-5a: `.call`, `.apply` or `.bind` of a function |
 | `NOT_AN_ERROR_CLASS` (new)       | S   | R-f-1 |
 
 ## Scenarios (executable once 05 gives pending readers a screen semantics)

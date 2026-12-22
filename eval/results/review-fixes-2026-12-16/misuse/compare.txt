@@ -1,0 +1,7 @@
+  advice formisch reviewed f17 [] -> ["WRITE_BEFORE_AWAIT"]
+  advice formisch generated f17 [] -> ["WRITE_BEFORE_AWAIT"]
+  advice formisch permissive f17 [] -> ["WRITE_BEFORE_AWAIT"]
+  advice kobalte reviewed k22 [] -> ["WRITE_BEFORE_AWAIT"]
+  advice kobalte generated k22 [] -> ["WRITE_BEFORE_AWAIT"]
+  advice kobalte permissive k22 [] -> ["WRITE_BEFORE_AWAIT"]
+870 rows; 0 differ in diagnostics or outcome; 6 in advice

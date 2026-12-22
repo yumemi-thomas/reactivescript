@@ -1,0 +1,12 @@
+✗ refused A toggle stop := start() [["RELEASE_AS_UPDATER",4,"`stop := …` is given a function, and a write applies a function to the value there now: start(…) would be undone at once, and stop would keep what that answers,"]]
+[deve] B burst of 900 separate message tasks: ["900 0",901]  
+[deve] B burst of 1500 separate message tasks: ["1500 0",1501]  
+✗ refused B3 microtask loop, 1500 cached items, progress [["UNBOUND",5,"Array is not declared here (a component sees its declaration site, not its caller — RG-7a)"]]
+[deve] C action from effect keeps host-owned resource: {"mount":[1,1,0],"rerunWhileFirstStillWaiting":[2,2,0]}  
+[deve] C2 same with plain start(): {"mount":[1,1,0],"rerunWhileFirstStillWaiting":[2,2,0]}  
+✗ refused D preventDefault after await [["EXPIRED_EVENT_FIELD",4,"after an `await`, e.preventDefault() does nothing: by then the browser has sent the event on and done its own part, a form submitted, a link followed. Call it b"]]
+[deve] E iframe event: "typed"  
+[deve] E2 same page event: "typed"  
+[deve] F apply error and cleanup error: "see problems" PROBLEMS ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › effect","AggregateError: 2 errors as an effect's run ended: the real cause; cleanup failed","AggregateError: 2 errors as an effect's run ended: the real cause; cleanup failed","[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/S"] 
+✗ refused G read live prop after optimistic removal [["PROP_AFTER_AWAIT",6,"after an `await`, this reads props.todo.id: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one. T"],["PROP_AFTER_AWAIT",6,"after an `await`, this reads props.todo.text: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one."]]
+✗ refused G2 conditional narrowed prop after close [["PROP_AFTER_AWAIT",6,"after an `await`, this reads props.note.id: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one. T"],["PROP_AFTER_AWAIT",6,"after an `await`, this reads props.note.text: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one."]]

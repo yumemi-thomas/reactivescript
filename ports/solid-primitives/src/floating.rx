@@ -1,0 +1,216 @@
+import { handler } from "./handler.js"
+import { INTERNAL_OPTIONS, access, isServer, createServerSafeSignal } from "./utils"
+import { connect, startMakeAutoUpdate, pixel } from "./floating-platform.js"
+
+export type SolveExtras = import("./contracts/floating/index.js").SolveExtras
+export type AutoUpdateOptions = import("./contracts/floating/index.js").AutoUpdateOptions
+export type CreateFloatingOptions = import("./contracts/floating/index.js").CreateFloatingOptions
+export type FloatingReturn = import("./contracts/floating/index.js").FloatingReturn
+export type FloatingStyles = import("./contracts/floating/index.js").FloatingStyles
+export type Side = import("./contracts/floating/index.js").Side
+export type Alignment = import("./contracts/floating/index.js").Alignment
+export type Placement = import("./contracts/floating/index.js").Placement
+export type Strategy = import("./contracts/floating/index.js").Strategy
+export type Point = import("./contracts/floating/index.js").Point
+export type Size = import("./contracts/floating/index.js").Size
+export type Rect = import("./contracts/floating/index.js").Rect
+export type Sides = import("./contracts/floating/index.js").Sides
+export type Padding = import("./contracts/floating/index.js").Padding
+export type VirtualElement = import("./contracts/floating/index.js").VirtualElement
+export type ReferenceElement = import("./contracts/floating/index.js").ReferenceElement
+export type OffsetOptions = import("./contracts/floating/index.js").OffsetOptions
+export type FlipOptions = import("./contracts/floating/index.js").FlipOptions
+export type ShiftOptions = import("./contracts/floating/index.js").ShiftOptions
+export type SizeApplyArgs = import("./contracts/floating/index.js").SizeApplyArgs
+export type SizeOptions = import("./contracts/floating/index.js").SizeOptions
+export type ArrowOptions = import("./contracts/floating/index.js").ArrowOptions
+export type Boundary = import("./contracts/floating/index.js").Boundary
+export type RootBoundary = import("./contracts/floating/index.js").RootBoundary
+export type PositionOptions = import("./contracts/floating/index.js").PositionOptions
+export type ComputePositionOptions = import("./contracts/floating/index.js").ComputePositionOptions
+export type ArrowData = import("./contracts/floating/index.js").ArrowData
+export type MiddlewareData = import("./contracts/floating/index.js").MiddlewareData
+export type ComputePositionResult = import("./contracts/floating/index.js").ComputePositionResult
+
+fn getSide(placement: Placement): Side =>
+  placement.startsWith("top") ? "top" : placement.startsWith("bottom") ? "bottom" : placement.startsWith("left") ? "left" : "right"
+fn getAlignment(placement: string): string | undefined => placement.split("-")[1]
+export fn getOppositePlacement(placement: Placement): Placement =>
+  placement === "left" ? "right" : placement === "right" ? "left" :
+  placement === "top" ? "bottom" : placement === "bottom" ? "top" :
+  placement === "left-start" ? "right-start" : placement === "right-start" ? "left-start" :
+  placement === "top-start" ? "bottom-start" : placement === "bottom-start" ? "top-start" :
+  placement === "left-end" ? "right-end" : placement === "right-end" ? "left-end" :
+  placement === "top-end" ? "bottom-end" : "top-end"
+fn isVerticalPlacement(side: string): boolean => side === "top" || side === "bottom"
+fn clamp(min: number, value: number, max: number): number => value < min ? min : value > max ? (max < min ? min : max) : value
+type Layout = { anchor: Rect; box: Size; clip: Rect; options: PositionOptions; extras: SolveExtras; scale: Point; origin: Point }
+type Candidate = { placement: Placement; coords: Point; overflow: number }
+type Offset = { mainAxis: number; crossAxis: number }
+type Arrow = Size & { padding?: number }
+type ArrowPosition = { center: number; data: ArrowData }
+type Limit = ShiftOptions["limit"]
+
+fn min(a: number, b: number): number => a < b ? a : b
+fn max(a: number, b: number): number => a > b ? a : b
+fn intersection(a: Rect, b: Rect, x: number, y: number): Rect =>
+  { x, y, width: max(0, min(a.x + a.width, b.x + b.width) - x), height: max(0, min(a.y + a.height, b.y + b.height) - y) }
+fn intersect(a: Rect, b: Rect): Rect => intersection(a, b, max(a.x, b.x), max(a.y, b.y))
+fn padding(p?: Padding): Sides =>
+  typeof p === "number" ? { top: p, right: p, bottom: p, left: p } : { top: 0, right: 0, bottom: 0, left: 0, ...p }
+fn offset(o?: OffsetOptions): Offset =>
+  typeof o === "number" ? { mainAxis: o, crossAxis: 0 } : { mainAxis: o?.mainAxis ?? 0, crossAxis: o?.crossAxis ?? 0 }
+fn overflow(c: Point, box: Size, clip: Rect, pad: Sides): Sides =>
+  { top: clip.y - c.y + pad.top, bottom: c.y + box.height - (clip.y + clip.height) + pad.bottom,
+    left: clip.x - c.x + pad.left, right: c.x + box.width - (clip.x + clip.width) + pad.right }
+
+// The cross axis is horizontal for top/bottom placements. Only that axis mirrors under RTL.
+fn cross(start: number, length: number, size: number, align: string | undefined, flip: number, gap: number): number =>
+  start + length / 2 - size / 2 + (align === "start" ? -1 : align === "end" ? 1 : 0) * (length / 2 - size / 2) * flip +
+  (align === "end" ? -gap : gap) * flip
+fn coords(a: Rect, b: Size, side: Side, align: string | undefined, rtl: boolean, gap: Offset): Point =>
+  isVerticalPlacement(side) ?
+    { x: cross(a.x, a.width, b.width, align, rtl ? -1 : 1, gap.crossAxis),
+      y: side === "top" ? a.y - b.height - gap.mainAxis : a.y + a.height + gap.mainAxis } :
+    { x: side === "left" ? a.x - b.width - gap.mainAxis : a.x + a.width + gap.mainAxis,
+      y: cross(a.y, a.height, b.height, align, 1, gap.crossAxis) }
+fn score(l: Layout, placement: Placement, point: Point, pad: Sides): Candidate =>
+  { placement, coords: point, overflow: overflow(point, l.box, l.clip, pad)[getSide(placement)] }
+fn candidate(l: Layout, p: Placement, pad: Sides): Candidate =>
+  score(l, p, coords(l.anchor, l.box, getSide(p), getAlignment(p), l.options.rtl ?? false, offset(l.options.offset)), pad)
+fn better(best: Candidate, next: Candidate): Candidate => next.overflow < best.overflow ? next : best
+fn choose(l: Layout, first: Placement, flip: FlipOptions | undefined, pad: Sides): Candidate =>
+  (flip ? flip.fallbackPlacements ?? [getOppositePlacement(first)] : []).reduce(
+    (best: Candidate, p) => best.overflow <= 0 ? best : better(best, candidate(l, p, pad)), candidate(l, first, pad))
+fn place(l: Layout, first: Placement, flip: FlipOptions | undefined): Candidate =>
+  choose(l, first, flip, padding(flip?.padding))
+
+// A limited shift must keep the floating box attached to its reference.
+fn bounded(value: number, original: number, start: number, length: number, size: number, inset: number): number =>
+  clamp(min(start - size + inset, original), value, max(start + length - inset, original))
+fn shiftAxis(original: number, low: number, high: number, start: number, length: number, size: number, limit: Limit): number =>
+  limit ? bounded(clamp(low, original, high - size), original, start, length, size, limit === true ? 0 : limit.offset ?? 0) :
+  clamp(low, original, high - size)
+fn shifted(a: Rect, box: Size, clip: Rect, p: Point, pad: Sides, x: boolean, y: boolean, limit: Limit): Point =>
+  { x: x ? shiftAxis(p.x, clip.x + pad.left, clip.x + clip.width - pad.right, a.x, a.width, box.width, limit) : p.x,
+    y: y ? shiftAxis(p.y, clip.y + pad.top, clip.y + clip.height - pad.bottom, a.y, a.height, box.height, limit) : p.y }
+fn shift(l: Layout, p: Point, vertical: boolean, opts: ShiftOptions | undefined): Point =>
+  opts ? shifted(l.anchor, l.box, l.clip, p, padding(opts.padding),
+    vertical ? opts.crossAxis ?? true : opts.mainAxis ?? false,
+    vertical ? opts.mainAxis ?? false : opts.crossAxis ?? true, opts.limit) : p
+
+fn arrowResult(vertical: boolean, length: number, desired: number, value: number, scale: number): ArrowPosition =>
+  { center: value + length / 2, data: vertical ? { x: value / scale, centerOffset: (desired - value) / scale } :
+    { y: value / scale, centerOffset: (desired - value) / scale } }
+fn fitArrow(vertical: boolean, length: number, desired: number, space: number, pad: number, scale: number): ArrowPosition =>
+  arrowResult(vertical, length, desired, clamp(pad, desired, space - pad), scale)
+fn arrowAt(vertical: boolean, length: number, center: number, space: number, pad: number, scale: number): ArrowPosition =>
+  fitArrow(vertical, length, center - length / 2, space, max(0, min(pad, space / 2)), scale)
+fn arrowFor(l: Layout, arrow: Arrow | undefined, vertical: boolean, center: number): ArrowPosition | undefined =>
+  !arrow ? undefined : vertical ?
+  arrowAt(true, arrow.width, center, l.box.width - arrow.width, arrow.padding ?? 0, l.scale.x) :
+  arrowAt(false, arrow.height, center, l.box.height - arrow.height, arrow.padding ?? 0, l.scale.y)
+fn originText(vertical: boolean, main: number, other: number, scale: Point): string =>
+  `${(vertical ? other : main) / scale.x}px ${(vertical ? main : other) / scale.y}px`
+fn available(size: number, near: number, far: number, facing: number): number =>
+  max(0, min(size - facing, size - near - far))
+fn result(l: Layout, best: Candidate, p: Point, side: Side, align: string | undefined, vertical: boolean,
+  over: Sides, center: number, arrow: ArrowPosition | undefined): ComputePositionResult =>
+  { x: (p.x - l.origin.x) / l.scale.x, y: (p.y - l.origin.y) / l.scale.y, placement: best.placement,
+    strategy: l.options.strategy ?? "absolute",
+    middlewareData: {
+      ...(arrow ? { arrow: arrow.data } : {}),
+      flipped: best.placement !== (l.options.placement ?? "bottom"),
+      shifted: p.x !== best.coords.x || p.y !== best.coords.y,
+      shift: { x: (p.x - best.coords.x) / l.scale.x, y: (p.y - best.coords.y) / l.scale.y },
+      availableWidth: available(l.box.width, over.left, over.right,
+        vertical ? (align === (l.options.rtl ? "start" : "end") ? over.left : over.right) : over[side]) / l.scale.x,
+      availableHeight: available(l.box.height, over.top, over.bottom,
+        vertical ? over[side] : (align === "end" ? over.top : over.bottom)) / l.scale.y,
+      transformOrigin: originText(vertical, side === "top" ? l.box.height : side === "left" ? l.box.width : 0,
+        arrow?.center ?? clamp(0, center, vertical ? l.box.width : l.box.height), l.scale)
+    } }
+fn measureResult(l: Layout, best: Candidate, p: Point, vertical: boolean, center: number): ComputePositionResult =>
+  result(l, best, p, getSide(best.placement), getAlignment(best.placement), vertical,
+    overflow(p, l.box, l.clip, padding(l.options.size?.padding)), center, arrowFor(l, l.extras.arrow, vertical, center))
+fn finish(l: Layout, best: Candidate, p: Point, vertical: boolean): ComputePositionResult =>
+  measureResult(l, best, p, vertical, vertical ? l.anchor.x + l.anchor.width / 2 - p.x : l.anchor.y + l.anchor.height / 2 - p.y)
+fn adjust(l: Layout, best: Candidate, opts: ShiftOptions | undefined): ComputePositionResult =>
+  finish(l, best, shift(l, best.coords, isVerticalPlacement(getSide(best.placement)), opts), isVerticalPlacement(getSide(best.placement)))
+fn solve(l: Layout): ComputePositionResult =>
+  adjust(l, place(l, l.options.placement ?? "bottom", l.options.flip === true ? {} : l.options.flip || undefined),
+    l.options.shift === true ? {} : l.options.shift || undefined)
+export fn computePositionFromRects(reference: Rect, floating: Size, clipping: Rect, options?: PositionOptions, extras?: SolveExtras): ComputePositionResult =>
+  solve({ anchor: reference, box: floating, clip: clipping, options: options ?? {}, extras: extras ?? {},
+    origin: extras?.origin ?? { x: 0, y: 0 }, scale: extras?.scale ?? { x: 1, y: 1 } })
+
+type SizeData = Pick<MiddlewareData, "availableWidth" | "availableHeight" | "transformOrigin">
+type CssVars = Record<"--available-width" | "--available-height" | "--transform-origin", string>
+export fn getSizeCssVars(data: SizeData): CssVars =>
+  { "--available-width": `${data.availableWidth}px`, "--available-height": `${data.availableHeight}px`, "--transform-origin": data.transformOrigin }
+
+bindings = connect(peek({ intersect, computePositionFromRects, getSizeCssVars }))
+export applySizeCssVars = bindings.applySizeCssVars
+export computePosition = bindings.computePosition
+export getClippingRect = bindings.getClippingRect
+
+export fn makeAutoUpdate(reference: import("./contracts/floating/index.js").ReferenceElement, floating: HTMLElement, update: handler () => void, options?: import("./contracts/floating/index.js").AutoUpdateOptions) {
+  result = startMakeAutoUpdate(reference, floating, update, options)
+  result
+}
+
+export autoUpdate = makeAutoUpdate
+
+type Result = ComputePositionResult | undefined
+fn sameData(a: MiddlewareData, b: MiddlewareData): boolean =>
+  a.flipped === b.flipped && a.shifted === b.shifted &&
+  a.availableWidth === b.availableWidth && a.availableHeight === b.availableHeight &&
+  a.transformOrigin === b.transformOrigin && a.arrow?.x === b.arrow?.x &&
+  a.arrow?.y === b.arrow?.y && a.arrow?.centerOffset === b.arrow?.centerOffset
+fn sameResult(a: Result, b: Result): boolean =>
+  !a || !b ? a === b : a.x === b.x && a.y === b.y && a.placement === b.placement &&
+    a.strategy === b.strategy && sameData(a.middlewareData, b.middlewareData)
+fn styleFor(value: Result, position: Strategy, transform: boolean): FloatingStyles =>
+  !value ? { position, top: "0", left: "0" } :
+  transform ? { position, top: "0", left: "0", transform: `translate(${pixel(value.x)}px, ${pixel(value.y)}px)` } :
+  { position, top: `${pixel(value.y)}px`, left: `${pixel(value.x)}px` }
+
+export fn createFloating(options: CreateFloatingOptions) {
+  reference = access(options.reference)
+  floating = access(options.floating)
+  transform = access(options.transform) ?? true
+  arrow = access(options.arrow)
+  config: ComputePositionOptions = {
+    placement: access(options.placement), strategy: access(options.strategy), rtl: access(options.rtl),
+    offset: access(options.offset), flip: access(options.flip), shift: access(options.shift),
+    size: access(options.size), boundary: access(options.boundary), rootBoundary: access(options.rootBoundary),
+    arrow: arrow && { element: access(arrow.element), padding: arrow.padding }
+  }
+  position = createServerSafeSignal<Result>(undefined, peek({ ...INTERNAL_OPTIONS, equals: sameResult }))
+  update = handler(() => {
+    let anchor = reference
+    let element = floating
+    if (isServer || !anchor || !element) return
+    position[1](computePosition(anchor, element, config))
+  })
+  effect (reference, floating, config, transform) { update() }
+  effect (reference, floating, access(options.autoUpdate)) {
+    if (!$0 || !$1) return
+    if (options.whileElementsMounted) {
+      let dispose = options.whileElementsMounted($0, $1, update)
+      return () => { if (dispose) dispose() }
+    }
+    if ($2) {
+      let stop = bindings.makeAutoUpdate($0, $1, update, $2 === true ? {} : $2)
+      return () => { stop() }
+    }
+  }
+  result = position[0]()
+  strategy: Strategy = config.strategy ?? "absolute"
+  placement: Placement = result?.placement ?? config.placement ?? "bottom"
+  styles = styleFor(result, strategy, transform)
+  api: FloatingReturn = { x: () => result?.x ?? 0, y: () => result?.y ?? 0,
+    placement: () => placement, strategy: () => strategy, middlewareData: () => result?.middlewareData,
+    isPositioned: () => result !== undefined, styles: () => styles, update }
+  api
+}

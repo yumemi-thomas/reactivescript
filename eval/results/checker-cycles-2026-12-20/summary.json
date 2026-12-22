@@ -1,0 +1,63 @@
+{
+  "scalePairs": 26,
+  "baselineStops": 6,
+  "edgePairs": 29,
+  "checks": {
+    "equivalence": 5725,
+    "limits": 1640,
+    "orders": 2592,
+    "rings": 248,
+    "editor": 3960,
+    "focused": 372,
+    "controls": 1786,
+    "targeted": 600,
+    "installed": 12,
+    "cycleClients": 16
+  },
+  "readAudit": {
+    "total": 134,
+    "beforeTracking": 2526,
+    "tracking": 5320,
+    "withWildcard": 101
+  },
+  "cost": {
+    "entries": 520,
+    "accepted": 460,
+    "packages": 13,
+    "artifacts": 2907,
+    "instructions": {
+      "before": 78919458234,
+      "after": 79086988479
+    },
+    "changePct": 0.212,
+    "meanPeakMiB": {
+      "before": 22.427,
+      "after": 22.489
+    },
+    "repeat": {
+      "entries": 88,
+      "pairs": 11,
+      "instructionsPct": [
+        -0.358,
+        0.564
+      ],
+      "rssPct": [
+        -1.228,
+        4.03
+      ]
+    },
+    "samePath": {
+      "entries": 6,
+      "pairs": 41,
+      "instructionsPct": [
+        -0.337,
+        0.427
+      ],
+      "rssPct": [
+        0.633,
+        2.311
+      ]
+    }
+  },
+  "verification": "78 commands in 471.87s"
+}

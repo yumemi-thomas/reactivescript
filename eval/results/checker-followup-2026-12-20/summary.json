@@ -1,0 +1,70 @@
+{
+  "stopped": [
+    [
+      "base",
+      "indirect11"
+    ],
+    [
+      "base",
+      "indirect12"
+    ],
+    [
+      "base",
+      "fan22"
+    ],
+    [
+      "base",
+      "fan24"
+    ],
+    [
+      "base",
+      "typed2-21"
+    ],
+    [
+      "refBase",
+      "indirect7"
+    ],
+    [
+      "refBase",
+      "indirect9"
+    ],
+    [
+      "base",
+      "typed3-85"
+    ]
+  ],
+  "paired": {
+    "limits": 1640,
+    "orders": 2592,
+    "equivalence": 5725,
+    "rings": 248
+  },
+  "meanPeakMiB": {
+    "before": 22.54870793269231,
+    "after": 22.483563701923078
+  },
+  "repeated": 97,
+  "repeatDeltaPercent": {
+    "instructions": [
+      -4.702105241050858,
+      -0.07341227595046851,
+      2.4656818666191294
+    ],
+    "peakBytes": [
+      -4.30622009569378,
+      -0.6993006993006978,
+      2.7844073190135266
+    ]
+  },
+  "removed": [
+    "m9-forward-save-at-zero",
+    "m13-eq-no-cut",
+    "m15-owned-selection-no-cut"
+  ],
+  "active": 11,
+  "unchangedDifferences": [
+    324,
+    404,
+    566
+  ]
+}

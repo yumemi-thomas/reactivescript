@@ -1,0 +1,13 @@
+// RX accepts this; in the browser the errored boundary shows Solid's PENDING_ASYNC_UNTRACKED_READ: the seed peeks a
+// value the same component awaited.
+import { fetchProfile } from "./api.js"
+component Page() {
+  profile = await fetchProfile(1)
+  source seed := peek(profile.name)
+  <p class="seed">{seed}</p>
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

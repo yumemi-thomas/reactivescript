@@ -1,0 +1,83 @@
+# side=after rxc=5254a352a043 web.js=7846de8d87f5
+
+## apply calls run during the call
+   row: export pure fn apply(run: () => void) instantiates value({"owned":true,"runs":[[{"args":[[0,0,[]]]},[],"sync"]],"fields":[["z",{"shares":[false]}],["fire",{"effect":"action","owned":true}]]}) borrows([["run","()"]])
+   an action that writes                  source ACTION_CALLED_IN_OWNED_SCOPE       installed ACTION_CALLED_IN_OWNED_SCOPE       re-exported ACTION_CALLED_IN_OWNED_SCOPE
+   a closure that writes                  source REACTIVE_WRITE_IN_OWNED_SCOPE,ACTION_CALLED_IN_OWNED_SCOPE installed REACTIVE_WRITE_IN_OWNED_SCOPE,ACTION_CALLED_IN_OWNED_SCOPE re-exported REACTIVE_WRITE_IN_OWNED_SCOPE,ACTION_CALLED_IN_OWNED_SCOPE
+   an action that starts a release        source ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED installed ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED re-exported ACTION_CALLED_IN_OWNED_SCOPE,DISPOSER_DROPPED
+   an action that awaits a failing call   source ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE installed ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE re-exported ACTION_CALLED_IN_OWNED_SCOPE,UNCAUGHT_ACTION_FAILURE
+   a closure that reads                   source REACTIVE_WRITE_IN_OWNED_SCOPE,ACTION_CALLED_IN_OWNED_SCOPE installed REACTIVE_WRITE_IN_OWNED_SCOPE,ACTION_CALLED_IN_OWNED_SCOPE re-exported REACTIVE_WRITE_IN_OWNED_SCOPE,ACTION_CALLED_IN_OWNED_SCOPE
+
+## apply calls run in an effect
+   row: export pure fn apply(run: () => void) instantiates value({"owned":true,"fields":[["z",{"shares":[false]}],["fire",{"effect":"action","owned":true}]]})
+   an action that writes                  source ok                                 installed ok                                 re-exported ok
+   a closure that writes                  source REACTIVE_WRITE_IN_OWNED_SCOPE      installed REACTIVE_WRITE_IN_OWNED_SCOPE      re-exported REACTIVE_WRITE_IN_OWNED_SCOPE
+   an action that starts a release        source DISPOSER_DROPPED                   installed DISPOSER_DROPPED                   re-exported DISPOSER_DROPPED
+   an action that awaits a failing call   source UNCAUGHT_ACTION_FAILURE            installed UNCAUGHT_ACTION_FAILURE            re-exported UNCAUGHT_ACTION_FAILURE
+   a closure that reads                   source REACTIVE_WRITE_IN_OWNED_SCOPE      installed REACTIVE_WRITE_IN_OWNED_SCOPE      re-exported REACTIVE_WRITE_IN_OWNED_SCOPE
+
+## apply calls run deferred in an effect
+   row: export pure fn apply(run: () => void) instantiates value({"owned":true,"fields":[["z",{"shares":[false]}],["fire",{"effect":"action","owned":true}]]})
+   an action that writes                  source ok                                 installed ok                                 re-exported ok
+   a closure that writes                  source REACTIVE_WRITE_IN_OWNED_SCOPE      installed REACTIVE_WRITE_IN_OWNED_SCOPE      re-exported REACTIVE_WRITE_IN_OWNED_SCOPE
+   an action that starts a release        source DISPOSER_DROPPED                   installed DISPOSER_DROPPED                   re-exported DISPOSER_DROPPED
+   an action that awaits a failing call   source UNCAUGHT_ACTION_FAILURE            installed UNCAUGHT_ACTION_FAILURE            re-exported UNCAUGHT_ACTION_FAILURE
+   a closure that reads                   source REACTIVE_WRITE_IN_OWNED_SCOPE      installed REACTIVE_WRITE_IN_OWNED_SCOPE      re-exported REACTIVE_WRITE_IN_OWNED_SCOPE
+
+## apply calls run from a returned handler
+   row: export pure fn apply(run: () => void) instantiates value({"owned":true,"fields":[["z",{"shares":[false]}],["fire",{"effect":"action","owned":true}]]})
+   an action that writes                  source ok                                 installed ok                                 re-exported ok
+   a closure that writes                  source REACTIVE_WRITE_IN_OWNED_SCOPE      installed REACTIVE_WRITE_IN_OWNED_SCOPE      re-exported REACTIVE_WRITE_IN_OWNED_SCOPE
+   an action that starts a release        source DISPOSER_DROPPED                   installed DISPOSER_DROPPED                   re-exported DISPOSER_DROPPED
+   an action that awaits a failing call   source UNCAUGHT_ACTION_FAILURE            installed UNCAUGHT_ACTION_FAILURE            re-exported UNCAUGHT_ACTION_FAILURE
+   a closure that reads                   source REACTIVE_WRITE_IN_OWNED_SCOPE      installed REACTIVE_WRITE_IN_OWNED_SCOPE      re-exported REACTIVE_WRITE_IN_OWNED_SCOPE
+
+## apply calls run never
+   row: export pure fn apply(run: () => void) instantiates value({"owned":true,"fields":[["z",{"shares":[false]}],["fire",{"effect":"action","owned":true}]]})
+   an action that writes                  source ok                                 installed ok                                 re-exported ok
+   a closure that writes                  source REACTIVE_WRITE_IN_OWNED_SCOPE      installed REACTIVE_WRITE_IN_OWNED_SCOPE      re-exported REACTIVE_WRITE_IN_OWNED_SCOPE
+   an action that starts a release        source DISPOSER_DROPPED                   installed DISPOSER_DROPPED                   re-exported DISPOSER_DROPPED
+   an action that awaits a failing call   source UNCAUGHT_ACTION_FAILURE            installed UNCAUGHT_ACTION_FAILURE            re-exported UNCAUGHT_ACTION_FAILURE
+   a closure that reads                   source REACTIVE_WRITE_IN_OWNED_SCOPE      installed REACTIVE_WRITE_IN_OWNED_SCOPE      re-exported REACTIVE_WRITE_IN_OWNED_SCOPE
+
+## bar built against one way, leaf rebuilt with another: the app through bar
+                               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; installed stale gave STALE_PACKAGE(apply)
+   during the call          -> in an effect             row changed  app: ok
+                               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; installed stale gave STALE_PACKAGE(apply)
+   during the call          -> deferred in an effect    row changed  app: ok
+                               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; installed stale gave STALE_PACKAGE(apply)
+   during the call          -> from a returned handler  row changed  app: ok
+                               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; installed stale gave STALE_PACKAGE(apply)
+   during the call          -> never                    row changed  app: ok
+                               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; installed stale gave STALE_PACKAGE(apply)
+   in an effect             -> during the call          row changed  app: ACTION_CALLED_IN_OWNED_SCOPE
+                               rebuilt: bar's build same; installed stale gave ok
+   in an effect             -> deferred in an effect    row same     app: ok
+                               rebuilt: bar's build same; installed stale gave ok
+   in an effect             -> from a returned handler  row same     app: ok
+                               rebuilt: bar's build same; installed stale gave ok
+   in an effect             -> never                    row same     app: ok
+                               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; installed stale gave STALE_PACKAGE(apply)
+   deferred in an effect    -> during the call          row changed  app: ACTION_CALLED_IN_OWNED_SCOPE
+                               rebuilt: bar's build same; installed stale gave ok
+   deferred in an effect    -> in an effect             row same     app: ok
+                               rebuilt: bar's build same; installed stale gave ok
+   deferred in an effect    -> from a returned handler  row same     app: ok
+                               rebuilt: bar's build same; installed stale gave ok
+   deferred in an effect    -> never                    row same     app: ok
+                               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; installed stale gave STALE_PACKAGE(apply)
+   from a returned handler  -> during the call          row changed  app: ACTION_CALLED_IN_OWNED_SCOPE
+                               rebuilt: bar's build same; installed stale gave ok
+   from a returned handler  -> in an effect             row same     app: ok
+                               rebuilt: bar's build same; installed stale gave ok
+   from a returned handler  -> deferred in an effect    row same     app: ok
+                               rebuilt: bar's build same; installed stale gave ok
+   from a returned handler  -> never                    row same     app: ok
+                               rebuilt: bar's build differs: .rx-build.json browser/index.js index.d.rx index.rx.json server/index.js; installed stale gave STALE_PACKAGE(apply)
+   never                    -> during the call          row changed  app: ACTION_CALLED_IN_OWNED_SCOPE
+                               rebuilt: bar's build same; installed stale gave ok
+   never                    -> in an effect             row same     app: ok
+                               rebuilt: bar's build same; installed stale gave ok
+   never                    -> deferred in an effect    row same     app: ok
+                               rebuilt: bar's build same; installed stale gave ok
+   never                    -> from a returned handler  row same     app: ok

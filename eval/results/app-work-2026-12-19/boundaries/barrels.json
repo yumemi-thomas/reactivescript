@@ -1,0 +1,2601 @@
+{
+  "binaries": [
+    "5ff93199b577e66d16ee4e6804785857b63e3aaebab876a93fbb01abe032945a",
+    "92bb672572066582fe05157eb24773bf9e18c268b63fe6818ab907eb9189b15e"
+  ],
+  "repeats": 5,
+  "samples": [
+    {
+      "count": 8,
+      "mode": "direct",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 5.010542,
+            "cpu_ms": 4.01025,
+            "instructions": 32852022,
+            "parsed": 2,
+            "checked": 2,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.231416,
+            "cpu_ms": 0.2209583333333338,
+            "instructions": 1669295,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 4.5945,
+            "cpu_ms": 3.605833333333333,
+            "instructions": 29508990,
+            "parsed": 2,
+            "checked": 2,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.23525,
+            "cpu_ms": 0.2180833333333334,
+            "instructions": 1684651,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 5.122666,
+              "cpu_ms": 4.044375,
+              "instructions": 32783083,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.010542,
+              "cpu_ms": 4.01025,
+              "instructions": 32852022,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.094042,
+              "cpu_ms": 4.12975,
+              "instructions": 32820589,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.798125,
+              "cpu_ms": 3.994083333333333,
+              "instructions": 32870463,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.775833,
+              "cpu_ms": 3.8866666666666667,
+              "instructions": 32931821,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.231416,
+              "cpu_ms": 0.21816666666666684,
+              "instructions": 1661773,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.234875,
+              "cpu_ms": 0.2209583333333338,
+              "instructions": 1671120,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.24375,
+              "cpu_ms": 0.2308333333333339,
+              "instructions": 1654342,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.229125,
+              "cpu_ms": 0.2158749999999996,
+              "instructions": 1669295,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.2265,
+              "cpu_ms": 0.2291249999999998,
+              "instructions": 1710010,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 4.681916,
+              "cpu_ms": 3.709458333333333,
+              "instructions": 29531561,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.5945,
+              "cpu_ms": 3.605833333333333,
+              "instructions": 29529264,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.456417,
+              "cpu_ms": 3.5464166666666666,
+              "instructions": 29508990,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.540542,
+              "cpu_ms": 3.5713749999999997,
+              "instructions": 29467958,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.629083,
+              "cpu_ms": 3.612625,
+              "instructions": 29455162,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.238375,
+              "cpu_ms": 0.2400000000000002,
+              "instructions": 1802019,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.233792,
+              "cpu_ms": 0.2176250000000004,
+              "instructions": 1684651,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.238125,
+              "cpu_ms": 0.2180833333333334,
+              "instructions": 1651915,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.23525,
+              "cpu_ms": 0.2363333333333335,
+              "instructions": 1769395,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.2245,
+              "cpu_ms": 0.21216666666666661,
+              "instructions": 1642603,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 8,
+      "mode": "barrel",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 5.115333,
+            "cpu_ms": 4.1687916666666665,
+            "instructions": 33846407,
+            "parsed": 3,
+            "checked": 3,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.300083,
+            "cpu_ms": 0.2947500000000005,
+            "instructions": 2388810,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 4.828416,
+            "cpu_ms": 3.7895833333333333,
+            "instructions": 30384708,
+            "parsed": 3,
+            "checked": 3,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.2985,
+            "cpu_ms": 0.3003750000000003,
+            "instructions": 2474782,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 4.977917,
+              "cpu_ms": 4.026208333333333,
+              "instructions": 33886936,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.433791,
+              "cpu_ms": 4.4664166666666665,
+              "instructions": 33868075,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.0285,
+              "cpu_ms": 4.133208333333333,
+              "instructions": 33821127,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.311417,
+              "cpu_ms": 4.2363333333333335,
+              "instructions": 33657748,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.115333,
+              "cpu_ms": 4.1687916666666665,
+              "instructions": 33846407,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.307083,
+              "cpu_ms": 0.29574999999999996,
+              "instructions": 2378825,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.295583,
+              "cpu_ms": 0.29587499999999967,
+              "instructions": 2438518,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.300083,
+              "cpu_ms": 0.2879583333333331,
+              "instructions": 2388810,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.308458,
+              "cpu_ms": 0.2947500000000005,
+              "instructions": 2380031,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.290375,
+              "cpu_ms": 0.2912499999999998,
+              "instructions": 2442349,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 5.440667,
+              "cpu_ms": 4.117875,
+              "instructions": 30384708,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.828416,
+              "cpu_ms": 3.7895833333333333,
+              "instructions": 30159990,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.288709,
+              "cpu_ms": 4.07475,
+              "instructions": 30451470,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.655292,
+              "cpu_ms": 3.677083333333333,
+              "instructions": 30409825,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.820959,
+              "cpu_ms": 3.7325,
+              "instructions": 30351233,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.314583,
+              "cpu_ms": 0.31150000000000055,
+              "instructions": 2538007,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.288459,
+              "cpu_ms": 0.28954166666666703,
+              "instructions": 2458956,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.2985,
+              "cpu_ms": 0.29929166666666696,
+              "instructions": 2474782,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.296958,
+              "cpu_ms": 0.3003750000000003,
+              "instructions": 2499501,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.301,
+              "cpu_ms": 0.3017500000000002,
+              "instructions": 2460701,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 8,
+      "mode": "installed",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 5.371708,
+            "cpu_ms": 4.314041666666666,
+            "instructions": 35742104,
+            "parsed": 1,
+            "checked": 1,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.6365,
+            "cpu_ms": 0.6378750000000002,
+            "instructions": 5962702,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 4.701083,
+            "cpu_ms": 3.799958333333333,
+            "instructions": 30670927,
+            "parsed": 1,
+            "checked": 1,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.512542,
+            "cpu_ms": 0.5004999999999997,
+            "instructions": 4164269,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 5.011625,
+              "cpu_ms": 4.113708333333333,
+              "instructions": 35561888,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.371708,
+              "cpu_ms": 4.314041666666666,
+              "instructions": 35706662,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.954875,
+              "cpu_ms": 4.1845,
+              "instructions": 35742104,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.864708,
+              "cpu_ms": 4.787916666666667,
+              "instructions": 35901719,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.395084,
+              "cpu_ms": 4.35225,
+              "instructions": 35749904,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.632625,
+              "cpu_ms": 0.6189583333333335,
+              "instructions": 5891651,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.639125,
+              "cpu_ms": 0.6401666666666666,
+              "instructions": 5947554,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.6365,
+              "cpu_ms": 0.6378750000000002,
+              "instructions": 6019920,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.65525,
+              "cpu_ms": 0.6540833333333333,
+              "instructions": 5968402,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.632083,
+              "cpu_ms": 0.6323749999999997,
+              "instructions": 5962702,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 4.74075,
+              "cpu_ms": 3.799958333333333,
+              "instructions": 30666549,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.407416,
+              "cpu_ms": 3.5835,
+              "instructions": 30619536,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.701083,
+              "cpu_ms": 3.8145,
+              "instructions": 30687484,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.480291,
+              "cpu_ms": 3.625833333333333,
+              "instructions": 30670927,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.084166,
+              "cpu_ms": 3.961208333333333,
+              "instructions": 30696693,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.496209,
+              "cpu_ms": 0.4844166666666667,
+              "instructions": 4115294,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.512917,
+              "cpu_ms": 0.5004999999999997,
+              "instructions": 4164269,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.505416,
+              "cpu_ms": 0.5063750000000002,
+              "instructions": 4219148,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.520125,
+              "cpu_ms": 0.5044583333333335,
+              "instructions": 4160448,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.512542,
+              "cpu_ms": 0.496375,
+              "instructions": 4174523,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 32,
+      "mode": "direct",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 5.505541,
+            "cpu_ms": 4.587083333333333,
+            "instructions": 40397636,
+            "parsed": 2,
+            "checked": 2,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.349042,
+            "cpu_ms": 0.3466666666666667,
+            "instructions": 3469308,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 5.170833,
+            "cpu_ms": 4.118541666666666,
+            "instructions": 36118824,
+            "parsed": 2,
+            "checked": 2,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.353875,
+            "cpu_ms": 0.3547916666666673,
+            "instructions": 3505926,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 5.93225,
+              "cpu_ms": 4.794041666666667,
+              "instructions": 40418592,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.615209,
+              "cpu_ms": 4.572333333333333,
+              "instructions": 40397636,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.366625,
+              "cpu_ms": 4.4535,
+              "instructions": 40418152,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.417167,
+              "cpu_ms": 4.587083333333333,
+              "instructions": 40323174,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.505541,
+              "cpu_ms": 4.623583333333333,
+              "instructions": 40297924,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.354333,
+              "cpu_ms": 0.35520833333333357,
+              "instructions": 3469308,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.349042,
+              "cpu_ms": 0.35079166666666683,
+              "instructions": 3506717,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.345375,
+              "cpu_ms": 0.3466666666666667,
+              "instructions": 3473623,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.325958,
+              "cpu_ms": 0.3247083333333327,
+              "instructions": 3454930,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.349709,
+              "cpu_ms": 0.3387500000000001,
+              "instructions": 3400575,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 5.347417,
+              "cpu_ms": 4.315041666666667,
+              "instructions": 36178835,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.170833,
+              "cpu_ms": 4.118541666666666,
+              "instructions": 36057672,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.888,
+              "cpu_ms": 4.053333333333333,
+              "instructions": 36072320,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.901292,
+              "cpu_ms": 3.9839583333333333,
+              "instructions": 36123702,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.209333,
+              "cpu_ms": 4.188124999999999,
+              "instructions": 36118824,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.35525,
+              "cpu_ms": 0.3587083333333334,
+              "instructions": 3538113,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.353875,
+              "cpu_ms": 0.3547916666666673,
+              "instructions": 3522254,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.369083,
+              "cpu_ms": 0.36929166666666635,
+              "instructions": 3451467,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.351792,
+              "cpu_ms": 0.3532916666666672,
+              "instructions": 3505926,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.346334,
+              "cpu_ms": 0.3478333333333339,
+              "instructions": 3484816,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 32,
+      "mode": "barrel",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 5.978958,
+            "cpu_ms": 4.8309999999999995,
+            "instructions": 42518268,
+            "parsed": 3,
+            "checked": 3,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.526417,
+            "cpu_ms": 0.522875,
+            "instructions": 5154558,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 5.521292,
+            "cpu_ms": 4.423333333333333,
+            "instructions": 38359331,
+            "parsed": 3,
+            "checked": 3,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.514458,
+            "cpu_ms": 0.510958333333333,
+            "instructions": 5114947,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 5.58875,
+              "cpu_ms": 4.608,
+              "instructions": 42518268,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.78275,
+              "cpu_ms": 4.781166666666667,
+              "instructions": 42451023,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 6.761417,
+              "cpu_ms": 5.6362499999999995,
+              "instructions": 42905583,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 6.188042,
+              "cpu_ms": 5.037625,
+              "instructions": 42428136,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.978958,
+              "cpu_ms": 4.8309999999999995,
+              "instructions": 42592863,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.489958,
+              "cpu_ms": 0.4910833333333331,
+              "instructions": 5196392,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.641375,
+              "cpu_ms": 0.6112499999999992,
+              "instructions": 5154558,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.556667,
+              "cpu_ms": 0.5416249999999998,
+              "instructions": 5132779,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.526417,
+              "cpu_ms": 0.5129166666666665,
+              "instructions": 5126413,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.521583,
+              "cpu_ms": 0.522875,
+              "instructions": 5223552,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 5.23875,
+              "cpu_ms": 4.30575,
+              "instructions": 38339536,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.224375,
+              "cpu_ms": 4.2450833333333335,
+              "instructions": 38227997,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 6.457125,
+              "cpu_ms": 5.157291666666667,
+              "instructions": 38910738,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.986792,
+              "cpu_ms": 4.847958333333334,
+              "instructions": 38359331,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.521292,
+              "cpu_ms": 4.423333333333333,
+              "instructions": 38401058,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.503042,
+              "cpu_ms": 0.49283333333333346,
+              "instructions": 5107978,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.509833,
+              "cpu_ms": 0.510958333333333,
+              "instructions": 5223341,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.60225,
+              "cpu_ms": 0.6037083333333335,
+              "instructions": 5361136,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.538917,
+              "cpu_ms": 0.526416666666667,
+              "instructions": 5114947,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.514458,
+              "cpu_ms": 0.5040833333333339,
+              "instructions": 5106741,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 32,
+      "mode": "installed",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 7.794584,
+            "cpu_ms": 6.906625,
+            "instructions": 70455182,
+            "parsed": 1,
+            "checked": 1,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 3.112292,
+            "cpu_ms": 3.101124999999999,
+            "instructions": 38999225,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 5.027125,
+            "cpu_ms": 4.159791666666666,
+            "instructions": 36424935,
+            "parsed": 1,
+            "checked": 1,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.829084,
+            "cpu_ms": 0.8162916666666664,
+            "instructions": 8420812,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 7.794584,
+              "cpu_ms": 6.778458333333333,
+              "instructions": 70555269,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.848458,
+              "cpu_ms": 6.937125,
+              "instructions": 70690674,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.986125,
+              "cpu_ms": 7.1198749999999995,
+              "instructions": 70231325,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.668834,
+              "cpu_ms": 6.808333333333333,
+              "instructions": 70049845,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.709125,
+              "cpu_ms": 6.906625,
+              "instructions": 70455182,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 3.080042,
+              "cpu_ms": 3.0817083333333333,
+              "instructions": 39124755,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 3.112292,
+              "cpu_ms": 3.101124999999999,
+              "instructions": 38999225,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 3.190916,
+              "cpu_ms": 3.176333333333333,
+              "instructions": 38820841,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 3.071958,
+              "cpu_ms": 3.0594166666666673,
+              "instructions": 38784609,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 3.178083,
+              "cpu_ms": 3.1667499999999995,
+              "instructions": 39025822,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 5.15275,
+              "cpu_ms": 4.169083333333333,
+              "instructions": 36481854,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.940541,
+              "cpu_ms": 4.079916666666667,
+              "instructions": 36424935,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.092459,
+              "cpu_ms": 4.159791666666666,
+              "instructions": 36406008,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.929875,
+              "cpu_ms": 4.075333333333333,
+              "instructions": 36457399,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 5.027125,
+              "cpu_ms": 4.211125,
+              "instructions": 36423100,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.833625,
+              "cpu_ms": 0.8224166666666664,
+              "instructions": 8420197,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.840042,
+              "cpu_ms": 0.839083333333333,
+              "instructions": 8494423,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.829084,
+              "cpu_ms": 0.8162916666666664,
+              "instructions": 8418682,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.824292,
+              "cpu_ms": 0.8125833333333334,
+              "instructions": 8420812,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.805167,
+              "cpu_ms": 0.7906250000000004,
+              "instructions": 8434043,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "mode": "direct",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 8.185542,
+            "cpu_ms": 7.130833333333333,
+            "instructions": 71180874,
+            "parsed": 2,
+            "checked": 2,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.903333,
+            "cpu_ms": 0.9032083333333336,
+            "instructions": 10890841,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 7.63175,
+            "cpu_ms": 6.571,
+            "instructions": 63666021,
+            "parsed": 2,
+            "checked": 2,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 0.8995,
+            "cpu_ms": 0.8978333333333337,
+            "instructions": 10829853,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 8.364583,
+              "cpu_ms": 7.333125,
+              "instructions": 71180874,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.347875,
+              "cpu_ms": 7.210458333333333,
+              "instructions": 71148446,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.122375,
+              "cpu_ms": 7.12,
+              "instructions": 71701473,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.185542,
+              "cpu_ms": 7.130833333333333,
+              "instructions": 71001307,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.873625,
+              "cpu_ms": 7.0295,
+              "instructions": 71201413,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.903333,
+              "cpu_ms": 0.9032083333333336,
+              "instructions": 10921829,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.926709,
+              "cpu_ms": 0.9237499999999992,
+              "instructions": 10863260,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.912917,
+              "cpu_ms": 0.8975416666666671,
+              "instructions": 10792731,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.902083,
+              "cpu_ms": 0.9039166666666674,
+              "instructions": 10936842,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.884166,
+              "cpu_ms": 0.8845833333333335,
+              "instructions": 10890841,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 8.008167,
+              "cpu_ms": 6.817666666666667,
+              "instructions": 63666021,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.71025,
+              "cpu_ms": 6.571,
+              "instructions": 63636819,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.63175,
+              "cpu_ms": 6.5855,
+              "instructions": 64265569,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.454583,
+              "cpu_ms": 6.343125,
+              "instructions": 63523946,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.377,
+              "cpu_ms": 6.510291666666666,
+              "instructions": 64127196,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 0.955333,
+              "cpu_ms": 0.9408333333333339,
+              "instructions": 10701582,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.901542,
+              "cpu_ms": 0.901791666666667,
+              "instructions": 10829853,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.88725,
+              "cpu_ms": 0.8887499999999999,
+              "instructions": 10823200,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.8995,
+              "cpu_ms": 0.8978333333333337,
+              "instructions": 10852952,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 0.881917,
+              "cpu_ms": 0.8845416666666663,
+              "instructions": 10884152,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "mode": "barrel",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 8.829709,
+            "cpu_ms": 7.817208333333333,
+            "instructions": 78604562,
+            "parsed": 3,
+            "checked": 3,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 1.399333,
+            "cpu_ms": 1.3856666666666673,
+            "instructions": 17220134,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 8.027667,
+            "cpu_ms": 7.1265833333333335,
+            "instructions": 71209547,
+            "parsed": 3,
+            "checked": 3,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 1.365458,
+            "cpu_ms": 1.3658333333333328,
+            "instructions": 17132945,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 8.986292,
+              "cpu_ms": 7.956166666666666,
+              "instructions": 79398155,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.781625,
+              "cpu_ms": 7.833958333333333,
+              "instructions": 78465432,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.692,
+              "cpu_ms": 7.817208333333333,
+              "instructions": 79314574,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.829709,
+              "cpu_ms": 7.800166666666667,
+              "instructions": 78604562,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.889209,
+              "cpu_ms": 7.795125,
+              "instructions": 78422082,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 1.418125,
+              "cpu_ms": 1.4212916666666668,
+              "instructions": 17309116,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.399333,
+              "cpu_ms": 1.3856666666666673,
+              "instructions": 17099128,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.38975,
+              "cpu_ms": 1.3714166666666667,
+              "instructions": 17102494,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.384167,
+              "cpu_ms": 1.3836250000000012,
+              "instructions": 17220134,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.418292,
+              "cpu_ms": 1.4160000000000004,
+              "instructions": 17253759,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 8.11775,
+              "cpu_ms": 7.132708333333333,
+              "instructions": 71231057,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.018917,
+              "cpu_ms": 7.034416666666666,
+              "instructions": 71058648,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.114625,
+              "cpu_ms": 7.1265833333333335,
+              "instructions": 71636432,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.973834,
+              "cpu_ms": 6.9394583333333335,
+              "instructions": 71209547,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 8.027667,
+              "cpu_ms": 7.164541666666667,
+              "instructions": 71160059,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 1.346375,
+              "cpu_ms": 1.3465833333333332,
+              "instructions": 17103591,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.360291,
+              "cpu_ms": 1.3605833333333344,
+              "instructions": 17132945,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.37125,
+              "cpu_ms": 1.3745000000000003,
+              "instructions": 17161598,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.365458,
+              "cpu_ms": 1.3658333333333328,
+              "instructions": 17094567,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.371375,
+              "cpu_ms": 1.3711250000000001,
+              "instructions": 17134037,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "mode": "installed",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 44.335583,
+            "cpu_ms": 43.32220833333333,
+            "instructions": 559906974,
+            "parsed": 1,
+            "checked": 1,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 38.040667,
+            "cpu_ms": 38.040875,
+            "instructions": 519595322,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 7.178083,
+            "cpu_ms": 6.161333333333333,
+            "instructions": 59369811,
+            "parsed": 1,
+            "checked": 1,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 2.110167,
+            "cpu_ms": 2.1079583333333325,
+            "instructions": 25725298,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 44.335583,
+              "cpu_ms": 43.335166666666666,
+              "instructions": 559851713,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 44.392166,
+              "cpu_ms": 43.375416666666666,
+              "instructions": 562782656,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 43.929667,
+              "cpu_ms": 42.987625,
+              "instructions": 560092308,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 43.653042,
+              "cpu_ms": 42.46875,
+              "instructions": 557854630,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 44.453917,
+              "cpu_ms": 43.32220833333333,
+              "instructions": 559906974,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 38.53225,
+              "cpu_ms": 38.50445833333333,
+              "instructions": 519450369,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 38.040667,
+              "cpu_ms": 38.040875,
+              "instructions": 520712684,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 37.552417,
+              "cpu_ms": 37.553416666666664,
+              "instructions": 519595322,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 38.012167,
+              "cpu_ms": 37.96341666666666,
+              "instructions": 519493762,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 38.734708,
+              "cpu_ms": 38.738166666666665,
+              "instructions": 520775739,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 7.356333,
+              "cpu_ms": 6.317333333333333,
+              "instructions": 59413239,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 6.885417,
+              "cpu_ms": 5.9479999999999995,
+              "instructions": 59289657,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.178083,
+              "cpu_ms": 6.161333333333333,
+              "instructions": 59323525,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.055042,
+              "cpu_ms": 5.943041666666667,
+              "instructions": 59369811,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 7.574625,
+              "cpu_ms": 6.442041666666666,
+              "instructions": 60051881,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 2.091416,
+              "cpu_ms": 2.092458333333333,
+              "instructions": 25713561,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.098125,
+              "cpu_ms": 2.0981666666666667,
+              "instructions": 25748226,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.156916,
+              "cpu_ms": 2.1403333333333334,
+              "instructions": 25670314,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.110167,
+              "cpu_ms": 2.1079583333333325,
+              "instructions": 25725298,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.135083,
+              "cpu_ms": 2.135041666666667,
+              "instructions": 25747888,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 256,
+      "mode": "direct",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 11.612666,
+            "cpu_ms": 10.474708333333332,
+            "instructions": 112630800,
+            "parsed": 2,
+            "checked": 2,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 1.701875,
+            "cpu_ms": 1.6897916666666664,
+            "instructions": 21793853,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 10.613041,
+            "cpu_ms": 9.522791666666667,
+            "instructions": 100786854,
+            "parsed": 2,
+            "checked": 2,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 1.687541,
+            "cpu_ms": 1.6814166666666654,
+            "instructions": 21670485,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 11.64175,
+              "cpu_ms": 10.576041666666667,
+              "instructions": 112691779,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 11.612666,
+              "cpu_ms": 10.474708333333332,
+              "instructions": 112349505,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 11.597542,
+              "cpu_ms": 10.422125,
+              "instructions": 112630800,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 11.665667,
+              "cpu_ms": 10.646374999999999,
+              "instructions": 112652748,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 11.441625,
+              "cpu_ms": 10.421125,
+              "instructions": 112512209,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 1.706958,
+              "cpu_ms": 1.7115416666666654,
+              "instructions": 21793853,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.701875,
+              "cpu_ms": 1.7054166666666664,
+              "instructions": 21855745,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.681958,
+              "cpu_ms": 1.6868333333333325,
+              "instructions": 21933200,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.710084,
+              "cpu_ms": 1.6897916666666664,
+              "instructions": 21590073,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.666167,
+              "cpu_ms": 1.6680833333333336,
+              "instructions": 21762628,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 10.613041,
+              "cpu_ms": 9.522791666666667,
+              "instructions": 100845949,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 10.546458,
+              "cpu_ms": 9.35275,
+              "instructions": 100786854,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 10.730959,
+              "cpu_ms": 9.6015,
+              "instructions": 100483089,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 10.384959,
+              "cpu_ms": 9.339291666666666,
+              "instructions": 100456040,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 10.790959,
+              "cpu_ms": 9.628583333333333,
+              "instructions": 100948359,
+              "parsed": 2,
+              "checked": 2,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 1.691208,
+              "cpu_ms": 1.6911666666666676,
+              "instructions": 21670485,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.677,
+              "cpu_ms": 1.6807499999999997,
+              "instructions": 21691538,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.688709,
+              "cpu_ms": 1.6697083333333325,
+              "instructions": 21423270,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.687541,
+              "cpu_ms": 1.6902500000000007,
+              "instructions": 21649379,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 1.678625,
+              "cpu_ms": 1.6814166666666654,
+              "instructions": 21725590,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 256,
+      "mode": "barrel",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 12.94925,
+            "cpu_ms": 11.933333333333334,
+            "instructions": 129730927,
+            "parsed": 3,
+            "checked": 3,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 2.812625,
+            "cpu_ms": 2.8042083333333334,
+            "instructions": 36248086,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 12.189542,
+            "cpu_ms": 10.959,
+            "instructions": 117886890,
+            "parsed": 3,
+            "checked": 3,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 2.776292,
+            "cpu_ms": 2.756499999999999,
+            "instructions": 35579165,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 12.794208,
+              "cpu_ms": 11.705375,
+              "instructions": 130018012,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 12.94925,
+              "cpu_ms": 11.933333333333334,
+              "instructions": 129941274,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 13.095084,
+              "cpu_ms": 11.96225,
+              "instructions": 129479583,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 12.9425,
+              "cpu_ms": 11.975041666666666,
+              "instructions": 129524779,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 12.996708,
+              "cpu_ms": 11.92975,
+              "instructions": 129730927,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 2.808084,
+              "cpu_ms": 2.814541666666665,
+              "instructions": 36301567,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.812625,
+              "cpu_ms": 2.7869166666666665,
+              "instructions": 36041954,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.822125,
+              "cpu_ms": 2.8042083333333334,
+              "instructions": 36016538,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.819542,
+              "cpu_ms": 2.822708333333333,
+              "instructions": 36289065,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.782291,
+              "cpu_ms": 2.786624999999999,
+              "instructions": 36248086,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 12.301667,
+              "cpu_ms": 11.197375,
+              "instructions": 117886890,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 12.11275,
+              "cpu_ms": 10.951791666666667,
+              "instructions": 117784018,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 12.189542,
+              "cpu_ms": 10.959,
+              "instructions": 117585774,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 11.904709,
+              "cpu_ms": 10.854625,
+              "instructions": 117960297,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 12.481209,
+              "cpu_ms": 11.196916666666667,
+              "instructions": 117941832,
+              "parsed": 3,
+              "checked": 3,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 2.748417,
+              "cpu_ms": 2.7493750000000006,
+              "instructions": 35708696,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.762833,
+              "cpu_ms": 2.738875,
+              "instructions": 35579165,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.776292,
+              "cpu_ms": 2.756499999999999,
+              "instructions": 35562950,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.843084,
+              "cpu_ms": 2.8127916666666657,
+              "instructions": 35545262,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 2.949417,
+              "cpu_ms": 2.9535416666666663,
+              "instructions": 36296382,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 256,
+      "mode": "installed",
+      "median": [
+        {
+          "open": {
+            "wall_ms": 154.205166,
+            "cpu_ms": 152.86304166666667,
+            "instructions": 2085464397,
+            "parsed": 1,
+            "checked": 1,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 147.552958,
+            "cpu_ms": 147.56558333333334,
+            "instructions": 2047353311,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        },
+        {
+          "open": {
+            "wall_ms": 10.344875,
+            "cpu_ms": 9.006916666666667,
+            "instructions": 90276001,
+            "parsed": 1,
+            "checked": 1,
+            "diagnostics": 0
+          },
+          "repeat": {
+            "wall_ms": 3.848167,
+            "cpu_ms": 3.8512916666666666,
+            "instructions": 49189992,
+            "parsed": 0,
+            "checked": 0,
+            "diagnostics": 0
+          }
+        }
+      ],
+      "raw": [
+        {
+          "open": [
+            {
+              "wall_ms": 154.205166,
+              "cpu_ms": 152.86304166666667,
+              "instructions": 2085464397,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 152.359708,
+              "cpu_ms": 151.24491666666665,
+              "instructions": 2096786962,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 157.162542,
+              "cpu_ms": 155.928375,
+              "instructions": 2099135613,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 153.004416,
+              "cpu_ms": 151.88770833333334,
+              "instructions": 2076896276,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 155.296125,
+              "cpu_ms": 154.074875,
+              "instructions": 2079545248,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 147.008,
+              "cpu_ms": 146.96916666666667,
+              "instructions": 2042716605,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 147.552958,
+              "cpu_ms": 147.56558333333334,
+              "instructions": 2047559016,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 149.179917,
+              "cpu_ms": 149.18699999999998,
+              "instructions": 2047353311,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 148.283917,
+              "cpu_ms": 148.28841666666668,
+              "instructions": 2034306326,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 147.088083,
+              "cpu_ms": 147.09574999999998,
+              "instructions": 2047703116,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        },
+        {
+          "open": [
+            {
+              "wall_ms": 10.480875,
+              "cpu_ms": 9.162166666666666,
+              "instructions": 90254266,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 9.763542,
+              "cpu_ms": 8.570583333333333,
+              "instructions": 90355529,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 10.469834,
+              "cpu_ms": 9.094833333333334,
+              "instructions": 90276001,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 9.639459,
+              "cpu_ms": 8.490791666666667,
+              "instructions": 90177340,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 10.344875,
+              "cpu_ms": 9.006916666666667,
+              "instructions": 90529671,
+              "parsed": 1,
+              "checked": 1,
+              "diagnostics": 0
+            }
+          ],
+          "repeat": [
+            {
+              "wall_ms": 3.871417,
+              "cpu_ms": 3.8747083333333325,
+              "instructions": 49295882,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 4.02925,
+              "cpu_ms": 4.007416666666666,
+              "instructions": 49017343,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 3.848167,
+              "cpu_ms": 3.8512916666666666,
+              "instructions": 49189992,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 3.797625,
+              "cpu_ms": 3.7973750000000006,
+              "instructions": 49184567,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            },
+            {
+              "wall_ms": 3.845875,
+              "cpu_ms": 3.8455416666666675,
+              "instructions": 49191530,
+              "parsed": 0,
+              "checked": 0,
+              "diagnostics": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

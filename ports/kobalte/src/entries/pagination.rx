@@ -1,0 +1,18 @@
+export {
+  Pagination as Root,
+  PaginationItem as Item,
+  PaginationItems as Items,
+  PaginationEllipsis as Ellipsis,
+  PaginationPrevious as Previous,
+  PaginationNext as Next,
+  Pagination,
+  pagination
+} from "../pagination"
+export type {
+  PaginationState,
+  PaginationProps as PaginationRootProps,
+  PaginationProps,
+  PaginationItemProps
+} from "../pagination"
+export type { BoxProps as PaginationEllipsisProps } from "../elements"
+export type { ButtonProps as PaginationPreviousProps, ButtonProps as PaginationNextProps } from "../button"

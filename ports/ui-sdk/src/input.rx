@@ -1,0 +1,62 @@
+// Adapted from packages/solid/src/input.tsx, textarea.tsx and text-control.tsx.
+import type { Native, Renderable } from "./part.rx"
+import { input, inputGroup, textarea, makeInputController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import { isSet, keepControlled, textProps } from "./text-host.js"
+import type { InputProps, InputGroupProps, InputClearProps, TextareaProps } from "./parts.js"
+import { nearestField, ControlText } from "./field.rx"
+import { usePrimitive, usePart, Block, ButtonElement } from "./part.rx"
+
+context group: Owner
+
+export fn createInputController() {
+  controller = makeInputController()
+  controller
+}
+
+export component Input(props: Renderable<InputProps>) {
+  { value, defaultValue, onValueChange, controller, debug, ...rest } = props
+  field = use nearestField
+  keep = keepControlled(value, onValueChange)
+  owner = usePrimitive(input, { value, defaultValue, onValueChange: keep.change, controller, debug })
+  effect (owner, keep) { return $1.attach($0) }
+  user = textProps(peek rest, field?.name, value, defaultValue)
+  named = {
+    disabled: isSet(props.disabled) || !!field?.disabled,
+    readOnly: isSet(props.readonly), required: isSet(props.required)
+  }
+  item = usePart(owner, "root", named, user)
+  <ControlText field={field} slot={item} />
+}
+
+export component Textarea(props: Renderable<TextareaProps>) {
+  { value, defaultValue, onValueChange, controller, debug, autoResize, onSubmit, submitShortcut, ...rest } = props
+  field = use nearestField
+  keep = keepControlled(value, onValueChange)
+  owner = usePrimitive(textarea, {
+    value, defaultValue, onValueChange: keep.change, controller, debug, autoResize, onSubmit, submitShortcut
+  })
+  effect (owner, keep) { return $1.attach($0) }
+  user = textProps(peek rest, field?.name, value, defaultValue)
+  named = {
+    disabled: isSet(props.disabled) || !!field?.disabled,
+    readOnly: isSet(props.readonly), required: isSet(props.required)
+  }
+  item = usePart(owner, "root", named, user)
+  <ControlText field={field} slot={item} area />
+}
+
+export component InputGroup(props: Native<InputGroupProps>) {
+  { debug, ...rest } = props
+  owner = usePrimitive(inputGroup, { debug })
+  item = usePart(owner, "group", {}, rest)
+  provide group = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component InputClear(props: Native<InputClearProps>) {
+  item = usePart(use group, "clear", {}, props)
+  {if item.present {
+    <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+  }}
+}

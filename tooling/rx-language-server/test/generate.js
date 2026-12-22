@@ -21,14 +21,15 @@ const kitTypes = [
   "import type { JSX } from \"@solidjs/web\";",
   "export declare function Badge(props: { label: string }): JSX.Element;",
   "export declare function useCount(): () => number;",
+  "export declare function makeState<S>(initial: S): [S, (update: (state: S) => S | void) => void];",
   "export declare function formatDate(d: number): string;",
   "export declare function weird(x: { [K in \"a\" | \"b\"]: number }): void;",
   "",
 ].join("\n");
-pkg("kit-ui", "1.2.0", { "index.js": "export const Badge = p => p.label; export const useCount = () => () => 1; export const formatDate = d => String(d); export const weird = () => {};\n", "index.d.ts": kitTypes });
+pkg("kit-ui", "1.2.0", { "index.js": "export const Badge = p => p.label; export const useCount = () => () => 1; export const makeState = s => [s, update => update(s)]; export const formatDate = d => String(d); export const weird = () => {};\n", "index.d.ts": kitTypes });
 pkg("untyped", "0.1.0", { "index.js": "export const go = () => 1;\n" });
 fs.writeFileSync(path.join(ws, "main.rx"), [
-  "import { Badge, useCount } from \"kit-ui\"",
+  "import { Badge, useCount, makeState } from \"kit-ui\"",
   "import { go } from \"untyped\"",
   "import \"./styles.css\"",
   "export default component App() {",
@@ -50,26 +51,108 @@ fs.writeFileSync(path.join(ws, "feature/index.rx"), 'export { Badge } from "./ui
 fs.writeFileSync(path.join(ws, "feature/ui.rx"), 'import { Button } from "kit-ui"');
 const viaFolder = packageImports(path.join(ws, "main.rx"), 'import { Badge } from "./feature"');
 check("follow extensionless imports and re-exports to their package", viaFolder.get("kit-ui") === path.join(ws, "feature/ui.rx"), viaFolder);
+// (2026-12-15) an entry an editor names through a linked folder: its unsaved text is the program, not the disk's older one
+{
+  const linked = path.join(ws, "../generate-link");
+  fs.rmSync(linked, { force: true });
+  fs.symlinkSync(ws, linked, "dir");
+  try {
+    const edited = packageImports(path.join(linked, "main.rx"), 'import { go } from "untyped"');
+    check("an unsaved entry named through a link imports what the editor holds, not the disk", edited.has("untyped") && !edited.has("kit-ui"), [...edited]);
+    const unsaved = packageImports(path.join(linked, "draft.rx"), 'import { Badge } from "kit-ui"');
+    check("a new unsaved file named through a link is read from the editor", unsaved.has("kit-ui"), [...unsaved]);
+  } finally { fs.rmSync(linked, { force: true }); }
+}
 const rxc = path.join(repo, "compiler/target/release/rxc");
 const checkRx = () => { const r = spawnSync(rxc, ["check", path.join(ws, "main.rx")], { encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
 const gen = path.join(ws, "node_modules/.rx-types/kit-ui.d.rx");
 const status = (rs, spec) => rs.find(r => r.spec === spec)?.status;
 
+process.env.RX_GENERATE = "0";
 const before = checkRx();
 check("without a declaration, the component is unknown, and the message names rx-types and rx-declare", before.status !== 0 && /UNKNOWN_COMPONENT.*rx-types\/kit-ui\.d\.rx.*npx rx-declare kit-ui/.test(before.out), before);
 
-process.env.RX_GENERATE = "0";
 const off = ensureDeclarations(path.join(ws, "main.rx"));
 delete process.env.RX_GENERATE;
 check("RX_GENERATE=0 drafts nothing", off.length === 0 && !fs.existsSync(gen), off);
 
+pkg("native-kit", "1.0.0", { "index.d.ts": "export function get(): number;", "index.js": "export const get = () => 1;" });
+fs.writeFileSync(path.join(ws, "node_modules/native-kit/package.json"), JSON.stringify({
+  name: "native-kit", version: "1.0.0", exports: {
+    ".": { reactivescript: "./absent.d.rx", types: "./index.d.ts", default: "./index.js" },
+    "./private": { reactivescript: null, types: "./index.d.ts", default: "./index.js" },
+  },
+}));
+const blocked = ensureDeclarations(path.join(ws, "main.rx"), {
+  text: 'import { get } from "native-kit"\nimport { get as other } from "native-kit/private"',
+});
+check("missing and blocked native targets cannot acquire JS drafts",
+  blocked.length === 2 && blocked.every(r => r.status === "failed" && /ReactiveScript export/.test(r.reason)) &&
+  !fs.existsSync(path.join(ws, "node_modules/.rx-types/native-kit.d.rx")) &&
+  !fs.existsSync(path.join(ws, "node_modules/.rx-types/native-kit/private.d.rx")), blocked);
+
 const first = ensureDeclarations(path.join(ws, "main.rx"));
 const text = fs.existsSync(gen) ? fs.readFileSync(gen, "utf8") : "";
+// MO-8l scope: the draft holds what the program imports, and says so; a new import is never read from a draft that lacks it
+{
+  const t0 = fs.existsSync(gen) ? fs.readFileSync(gen, "utf8") : "";
+  check("a draft holds the rows for the names the program imports, and its covers line names them",
+    /^\/\/@ covers Badge makeState useCount$/m.test(t0) && !/^export fn formatDate/m.test(t0) && /^export fn makeState/m.test(t0), t0);
+  const more = fs.readFileSync(path.join(ws, "main.rx"), "utf8").replace("makeState }", "makeState, formatDate }");
+  const grown = ensureDeclarations(path.join(ws, "main.rx"), { text: more });
+  const t1 = fs.readFileSync(gen, "utf8");
+  check("a new import the draft does not cover redrafts it at once, with the new row (no stale, incomplete draft is read)",
+    status(grown, "kit-ui") === "written" && /^export fn formatDate\(d: number\): string/m.test(t1) && /^\/\/@ covers Badge formatDate makeState useCount$/m.test(t1), { grown, t1 });
+  const back = ensureDeclarations(path.join(ws, "main.rx"));
+  check("...and a program importing fewer names keeps it: names another program needs are not drafted away", status(back, "kit-ui") === "current", back);
+  const absent = ensureDeclarations(path.join(ws, "main.rx"), { text: more.replace("formatDate }", "formatDate, nowhere }") });
+  const again2 = ensureDeclarations(path.join(ws, "main.rx"), { text: more.replace("formatDate }", "formatDate, nowhere }") });
+  check("a name the package does not export is covered once (the compiler reports it), not redrafted on every run",
+    status(absent, "kit-ui") === "written" && status(again2, "kit-ui") === "current" && /^\/\/ NOT IN kit-ui: nowhere/m.test(fs.readFileSync(gen, "utf8")), { absent, again2 });
+  const odd = ensureDeclarations(path.join(ws, "main.rx"), { text: 'import { Badge, useCount, makeState } from "kit-ui"\nimport {\n  Badge as B, 3oops } from "kit-ui"\n' });
+  const t2 = fs.readFileSync(gen, "utf8");
+  check("an import clause the scanner cannot read drafts the whole module (`//@ covers *`), never a guess at its names",
+    status(odd, "kit-ui") === "written" && /^\/\/@ covers \*$/m.test(t2) && /^export fn weird/m.test(t2), { odd, t2 });
+  check("...which then covers any later import", status(ensureDeclarations(path.join(ws, "main.rx"), { text: more }), "kit-ui") === "current", null);
+  fs.rmSync(gen);
+  ensureDeclarations(path.join(ws, "main.rx"));
+}
 check("a typed package is drafted into node_modules/.rx-types", status(first, "kit-ui") === "written" && /^\/\/@ generated kit-ui@1\.2\.0 \(MO-8l, draft \d+, types [0-9a-f]+\)/.test(text) && /export component Badge\(props: \{ label: string \}\)/.test(text), { first, text });
-const scratch = path.join(ws, "node_modules/.rx-types/scratch.d.rx");
-const kept = require("../src/generate.js").parsing("export pure fn ok(n: number): number\nexport pure fn broken(x: { y: number ): number\nexport component Fine(props: { a: string })\n", scratch);
+// A bad row in a generated declaration cannot discard a sibling draft or
+// force the host to write generated text somewhere just to validate it.
+const checks = require("../src/rxc.js").draftChecks([
+  "export pure fn earlier(): string", "export fn bad(x: { n: number ): number", "export pure fn later(): number",
+]);
+check("in-memory declaration checks keep their order across a malformed draft",
+  checks.length === 3 && /earlier/.test(checks[0].code) && checks[1].error && /later/.test(checks[2].code), checks);
+const kept = require("../src/generate.js").parsing("export pure fn ok(n: number): number\nexport pure fn broken(x: { y: number ): number\nexport component Fine(props: { a: string })\n");
 check("a row the notation cannot say is left out, the rest kept", /^export pure fn ok/m.test(kept) && /^\/\/ left out, the \.d\.rx notation cannot say it: export pure fn broken/m.test(kept) && /^export component Fine/m.test(kept), kept);
-fs.rmSync(scratch, { force: true });
+// A competing build can publish more names after the graph was read.
+// Force it to win once and check that the losing request is prepared anew.
+{
+  const spec = "shared-draft";
+  pkg(spec, "1.0.0", { "index.js": "", "index.d.ts": "export function left(): number; export function right(): string;" });
+  const draft = path.join(ws, "node_modules/.rx-types/shared-draft.d.rx");
+  const request = name => ensureDeclarations(path.join(ws, "main.rx"), { text: `import { ${name} } from "${spec}"` });
+  request("left");
+  const sibling = fs.readFileSync(draft);
+  fs.unlinkSync(draft);
+  const open = fs.openSync;
+  let writes = 0;
+  let retried;
+  try {
+    fs.openSync = (file, flags, ...rest) => {
+      if (file === draft + ".tmp" && flags === "wx" && ++writes === 1) fs.writeFileSync(draft, sibling);
+      return open(file, flags, ...rest);
+    };
+    retried = request("right");
+  } finally { fs.openSync = open; }
+  const result = fs.readFileSync(draft, "utf8");
+  check("a lost publish retries with the other request's names and reports one result",
+    writes === 2 && retried.length === 1 && status(retried, spec) === "written" &&
+    /^\/\/@ covers left right$/m.test(result) && /^export fn left/m.test(result) && /^export fn right/m.test(result),
+    { writes, retried, result });
+}
 check("a package with no types is not drafted", status(first, "untyped") === "failed" && !fs.existsSync(path.join(ws, "node_modules/.rx-types/untyped.d.rx")), first);
 check("an import for effect (a stylesheet) is not a package", !first.some(r => r.spec.endsWith(".css")), first);
 const after = checkRx();
@@ -78,10 +161,18 @@ check("the crate reads the generated declaration (MO-8k): the program checks", a
 const again = ensureDeclarations(path.join(ws, "main.rx"));
 check("kept while the installed version stands", status(again, "kit-ui") === "current", again);
 
+// Keep the types stamp unchanged. A format-3 draft can erase the updater's replacement.
+const updater = "<T>(state: T) => T | void";
+fs.writeFileSync(gen, text.replace(/draft \d+, types/, "draft 3, types").replace(updater, "(state: unknown) => void"));
+const repaired = ensureDeclarations(path.join(ws, "main.rx"));
+check("redraft a cached void updater when the host uses its replacement", status(repaired, "kit-ui") === "written"
+  && fs.readFileSync(gen, "utf8").includes(updater), repaired);
+
 // the package's types change at the same version (a linked workspace package): redrafted, with the new export
 const typesFile = path.join(ws, "node_modules/kit-ui/index.d.ts"), typesBefore = fs.readFileSync(typesFile, "utf8");
 fs.writeFileSync(typesFile, typesBefore + "export declare function later(): number;\n");
-const sameVersion = ensureDeclarations(path.join(ws, "main.rx"));
+const withLater = fs.readFileSync(path.join(ws, "main.rx"), "utf8").replace("makeState }", "makeState, later }");
+const sameVersion = ensureDeclarations(path.join(ws, "main.rx"), { text: withLater });
 check("redone when the package's types change at the same version", status(sameVersion, "kit-ui") === "written" && /^export fn later\(\): number/m.test(fs.readFileSync(gen, "utf8")), { sameVersion, draft: fs.readFileSync(gen, "utf8") });
 fs.writeFileSync(typesFile, typesBefore);
 ensureDeclarations(path.join(ws, "main.rx"));
@@ -94,7 +185,7 @@ fs.writeFileSync(partFile, "export declare function part(): number;\n");
 fs.writeFileSync(typesFile, typesBefore + "export * from \"./parts/more\";\n");
 ensureDeclarations(path.join(ws, "main.rx"));
 fs.writeFileSync(partFile, "export declare function part(): number;\nexport declare function partLater(): number;\n");
-const reexported = ensureDeclarations(path.join(ws, "main.rx"));
+const reexported = ensureDeclarations(path.join(ws, "main.rx"), { text: withLater.replace("later }", "later, partLater }") });
 check("redone when a file the package's types re-export changes", status(reexported, "kit-ui") === "written" && /^export fn partLater\(\): number/m.test(fs.readFileSync(gen, "utf8")), { reexported, draft: fs.readFileSync(gen, "utf8") });
 check("and kept while they stand", status(ensureDeclarations(path.join(ws, "main.rx")), "kit-ui") === "current", null);
 fs.writeFileSync(typesFile, typesBefore); fs.rmSync(path.join(ws, "node_modules/kit-ui/parts"), { recursive: true });
@@ -149,6 +240,36 @@ check("a project declaration (rx-types/) comes first: nothing is drafted", statu
 // the Vite plugin (compiler/vite.mjs) drafts before it compiles, and the compiled module imports the package as written
 fs.rmSync(path.join(ws, "rx-types"), { recursive: true });
 fs.rmSync(path.join(ws, "node_modules/.rx-types"), { recursive: true, force: true });
+// Changing resolution for one package in a group must not reuse a
+// neighbour's program or include unrelated manifests in its stamp.
+{
+  const main = path.join(ws, "main.rx");
+  pkg("carrier", "1.0.0", { "index.d.ts": 'export { read } from "provider";' });
+  pkg("provider", "1.0.0", { "index.d.ts": "export function read(): number;", "next.d.ts": "export function read(): string;" });
+  pkg("independent", "1.0.0", { "index.d.ts": "export function read(): boolean;" });
+  const clauses = ['import { read } from "carrier"', 'import { read as other } from "independent"'];
+  const inputs = new Set();
+  const draft = () => ensureDeclarations(main, { text: clauses.join("\n"), inputs });
+  const both = draft();
+  const text = name => fs.readFileSync(path.join(ws, "node_modules/.rx-types", name + ".d.rx"), "utf8");
+  check("two programs in a batch can give the same export different types",
+    /read\(\): number/.test(text("carrier")) && /read\(\): boolean/.test(text("independent")), both);
+  const dir = path.join(ws, "node_modules/provider");
+  const manifest = path.join(dir, "package.json");
+  const observed = inputs.has(manifest) && inputs.has(path.join(dir, "index.d.ts"));
+  clauses.reverse();
+  const reordered = draft();
+  const old = fs.readFileSync(manifest, "utf8");
+  fs.writeFileSync(manifest, old.replace("index.d.ts", "next.d.ts"));
+  inputs.clear();
+  const changed = draft();
+  const result = text("carrier");
+  check("import order leaves independent type graphs current", both.length === 2 && both.every(r => r.status === "written") &&
+    reordered.length === 2 && reordered.every(r => r.status === "current"), { both, reordered });
+  check("a same-version manifest switch updates only the import that reaches it and its watched files",
+    observed && inputs.has(path.join(dir, "next.d.ts")) && status(changed, "independent") === "current" &&
+    status(changed, "carrier") === "written" && /read\(\): string/.test(result), { changed, result, inputs: [...inputs] });
+}
 // MO-8l: one specifier, two installed copies in a workspace — each sibling's own — gets a draft for each, as each
 // importer resolves it; deduplicating by the import's text drafted one copy and left the other sibling undeclared
 {
@@ -178,6 +299,60 @@ fs.rmSync(path.join(ws, "node_modules/.rx-types"), { recursive: true, force: tru
   try { code = plugin.compile("", { id: path.join(ws, "main.rx"), moduleId: path.join(ws, "main.rx"), solid: { generate: "dom", hydratable: true }, addWatchFile() {} }).code; } catch (e) { error = String(e); }
   console.info = log;
   check("the Vite plugin drafts the declaration, then compiles against it", !error && fs.existsSync(gen) && said.some(m => /drafted a declaration for kit-ui/.test(m)) && /from "kit-ui"/.test(code), { error, said, code: code.slice(0, 400) });
+  // A dev server must refresh even without an edit to the importing .rx file.
+  fs.writeFileSync(typesFile, typesBefore.replace("function Badge", "function Renamed"));
+  let omitted;
+  try { plugin.compile("", { id: path.join(ws, "main.rx"), moduleId: path.join(ws, "main.rx"), solid: { generate: "dom", hydratable: true }, addWatchFile() {} }); }
+  catch (e) { omitted = String(e); }
+  check("a warm Vite build notices an export removed from the types", /NOT_EXPORTED/.test(omitted ?? ""), omitted ?? "built");
+  fs.writeFileSync(typesFile, typesBefore);
+  // Same version, same two forwarding entries, different leaf. An
+  // accessor now needs an owner. Keep each consumer's cache independent.
+  for (const via of ["editor", "vite"]) {
+    const sdk = "forward-sdk-" + via, vendor = "forward-vendor-" + via;
+    const modules = path.join(ws, "node_modules"), app = path.join(ws, via + ".rx");
+    const source = `import { lookup } from "${sdk}"
+export default component App() { <button onClick={() => { lookup(1) }}>Go</button> }`;
+    const value = "export declare function query(x: number): number;\n";
+    const ref = "export declare function query(x: () => number): () => number;\n";
+    const forward = `export { find as lookup } from "${vendor}"\n`;
+    pkg(sdk, "1.0.0", { "index.js": forward, "index.d.ts": forward });
+    const files = { "index.js": 'export { query as find } from "./leaf.js"', "leaf.js": "export const query = x => x",
+      "index.d.ts": 'export { query as find } from "./leaf"', "leaf.d.ts": value };
+    pkg(vendor, "1.0.0", files);
+    fs.writeFileSync(app, source);
+    const leaf = path.join(modules, vendor, "leaf.d.ts");
+    const { analysis } = require("../src/index.js");
+    const read = () => {
+      if (via === "editor") return analysis(app, source).diagnostics.map(d => d.code).join(",") || "ok";
+      try { plugin.compile("", { id: app, moduleId: app, solid: { generate: "dom", hydratable: true }, addWatchFile() {} }); return "ok"; }
+      catch (e) { return /INSTANTIATION_NOT_BOUND/.test(e.message) ? "INSTANTIATION_NOT_BOUND" : e.message; }
+    };
+    const states = [read(), read()];
+    fs.writeFileSync(leaf, ref); states.push(read());
+    fs.writeFileSync(leaf, value); states.push(read());
+    const nested = path.join(modules, sdk, "node_modules", vendor);
+    fs.mkdirSync(nested, { recursive: true });
+    fs.cpSync(path.join(modules, vendor), nested, { recursive: true });
+    fs.writeFileSync(path.join(nested, "leaf.d.ts"), ref); states.push(read());
+    fs.rmSync(nested, { recursive: true }); states.push(read());
+    check(via + " follows SDK type changes through two renamed exports and a new local installation",
+      states.join("/") === "ok/ok/INSTANTIATION_NOT_BOUND/ok/INSTANTIATION_NOT_BOUND/ok", states);
+
+    if (via === "editor") {
+      // An overlay is verified against the same types as the generated row.
+      const { writeRecord, auditRows } = require("../src/strict.js");
+      const overlay = path.join(ws, "rx-types", sdk + ".d.rx");
+      fs.mkdirSync(path.dirname(overlay), { recursive: true });
+      fs.writeFileSync(overlay, "export pure fn lookup(...)\n");
+      writeRecord(overlay, [{ line: 1, status: "ok", what: "fixture" }]);
+      const before = auditRows(overlay, [app])[0];
+      fs.writeFileSync(leaf, ref);
+      const after = auditRows(overlay, [app])[0];
+      check("a change inside the re-exported package invalidates recorded overlay evidence",
+        before.status === "verified" && after.status === "stale" && /types changed/.test(after.reason), { before, after });
+    }
+  }
   const quiet = rx({ generate: false });
   fs.rmSync(path.join(ws, "node_modules/.rx-types"), { recursive: true, force: true });
   let refused; try { quiet.compile("", { id: path.join(ws, "main.rx"), moduleId: path.join(ws, "main.rx") + "?x=1", solid: { generate: "dom", hydratable: true }, addWatchFile() {} }); } catch (e) { refused = String(e); }

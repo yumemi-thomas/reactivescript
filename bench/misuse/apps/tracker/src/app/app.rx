@@ -1,0 +1,39 @@
+// The tracker app: the features' pages routed under Query's provider and the router's.
+import { RouterProvider } from "@rx-ports/tanstack-solid-router"
+import { createRouter, createRootRoute, createRoute } from "@rx-ports/tanstack-solid-router/api"
+import { QueryClient, QueryClientProvider } from "@rx-ports/tanstack-solid-query"
+import { Shell, Home, Missing, Login, Board, IssuePage } from "@tracker/features"
+import { pageHistory } from "./history.js"
+import { makeClient } from "./client.js"
+
+component Counter(props: { name: string }) {
+  source n := 0
+  <button data-check={props.name} onClick={() => { n := n + 1 }}>{props.name} {n}</button>
+}
+
+rootRoute = createRootRoute({ component: Shell, notFoundComponent: Missing })
+homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home })
+loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: Login })
+boardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/projects/$project",
+  validateSearch: (s: Record<string, unknown>) => ({
+    q: typeof s.q === "string" && s.q != "" ? s.q : undefined,
+    status: s.status === "open" || s.status === "doing" || s.status === "done" ? s.status : undefined,
+    page: typeof s.page === "number" && s.page > 1 ? s.page : undefined,
+  }),
+  // a board per project and an issue page per id: their state (cursor, drafts, forms, messages) never carries over
+  remountDeps: (m: any) => m.params,
+  component: Board,
+})
+issueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/issues/$id", remountDeps: (m: any) => m.params, component: IssuePage })
+history = pageHistory()
+router = createRouter({ routeTree: rootRoute.addChildren([homeRoute, loginRoute, boardRoute, issueRoute]), history: history })
+
+export default component App() {
+  client = makeClient(peek(QueryClient))
+  <QueryClientProvider client={client}>
+    <Counter name="app" />
+    <RouterProvider router={router} />
+  </QueryClientProvider>
+}

@@ -1,0 +1,5 @@
+[deve] host throw in apply: "<button id=\"k\">k</button><button id=\"x\">x</button><!--$--><p id=\"err\">half made</p><!--/-->"  
+[deve] host throw in apply, errored prints literal: "<button id=\"k\">k</button><button id=\"x\">x</button><!--$--><p id=\"err\">E: <!--$-->half made<!--/--></p><!--/-->"  
+[deve] badmount in setup: "<button id=\"k\">k</button><button id=\"x\">x</button><!--$--><p id=\"err\">no device</p><!--/-->"  
+[deve] plain import throws in effect after start: "<button id=\"k\">k</button><button id=\"x\">x</button><!--$--><p id=\"err\">half made</p><!--/-->"  
+[deve] no keep: "<button id=\"k\">k</button><button id=\"x\">x</button><!--$--><p id=\"err\">EF-5a: cleanup call must return a release function</p><!--/-->"  

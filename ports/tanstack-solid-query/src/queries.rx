@@ -1,0 +1,12 @@
+// useQueries (upstream useQueries.ts, TanStack/query@8bd6698, MIT): each row
+// is this package's useQuery.
+import type { QueriesOptions, QueriesResults, GetOptions } from "./types.js"
+import { queryRows } from "./queries-host.js"
+import { clientOf } from "./context.js"
+import { useQuery } from "./query.rx"
+
+export fn useQueries<T extends Array<any>, TCombinedResult = QueriesResults<T>>(ref queriesOptions: { queries: readonly [...QueriesOptions<T>] | readonly [...{ [K in keyof T]: GetOptions<T[K]> }]; combine?: (result: QueriesResults<T>) => TCombinedResult }, ref queryClient?: import("./client.js").QueryClient): TCombinedResult {
+  client = clientOf(queryClient)
+  combined = queryRows(queriesOptions, client, useQuery)
+  combined
+}

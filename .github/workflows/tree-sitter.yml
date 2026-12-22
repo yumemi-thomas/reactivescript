@@ -1,15 +1,22 @@
 # The tree-sitter grammar (tooling/tree-sitter-rx): src/ is generated but committed, since Zed compiles src/parser.c
 # as it is, so check it is what grammar.js generates; then the corpus, and every tracked .rx file with no ERROR or
-# MISSING node.
+# MISSING node. The second job compares the grammar with the compiler's own parser (`rxc parse`) over every .rx and
+# .d.rx file on disk, tracked or not: each one rxc reads must parse with no ERROR (scripts/parse-all.mjs).
 name: tree-sitter
 
 on:
   push:
     branches: [main]
-    paths: ["tooling/tree-sitter-rx/**", "**/*.rx", ".github/workflows/tree-sitter.yml"]
+    paths: ["tooling/tree-sitter-rx/**", "**/*.rx", "compiler/src/parse.rs", "compiler/src/declare.rs", "compiler/src/scan.rs", "compiler/src/signature.rs", ".github/workflows/tree-sitter.yml"]
   pull_request:
-    paths: ["tooling/tree-sitter-rx/**", "**/*.rx", ".github/workflows/tree-sitter.yml"]
+    paths: ["tooling/tree-sitter-rx/**", "**/*.rx", "compiler/src/parse.rs", "compiler/src/declare.rs", "compiler/src/scan.rs", "compiler/src/signature.rs", ".github/workflows/tree-sitter.yml"]
   workflow_dispatch:
+
+# A newer run of this workflow on the same PR supersedes the previous SHA.
+# Pushes and manual runs each keep their own group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   grammar:
@@ -36,3 +43,26 @@ jobs:
         run: pnpm run parse:repo
       - name: Queries
         run: pnpm run query -- ../../examples/*.rx > /dev/null
+
+  against-rxc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: compiler
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: rxc
+        working-directory: compiler
+        run: cargo build --release --bin rxc
+      - name: Every .rx and .d.rx file, against rxc's parser
+        working-directory: tooling/tree-sitter-rx
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run parse:all

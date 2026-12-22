@@ -1,0 +1,88 @@
+13:17  up 1 day,  5:47, 4 users, load averages: 3.48 18.25 29.14
+ok   nested closures 61 (the limit)                   load  3.5  crate    399 ms EFFECT_WRITES_OWN_SOURCE  ref    432 ms EFFECT_WRITES_OWN_SOURCE
+BAD  nested closures 62 (one past)                    load  3.5  crate    400 ms EFFECT_WRITES_OWN_SOURCE  ref    459 ms EFFECT_WRITES_OWN_SOURCE
+BAD  nested closures 200                              load  3.5  crate  17714 ms EFFECT_WRITES_OWN_SOURCE  ref  30012 ms killed after 30000 ms
+BAD  nested closures 1000                             load 11.2  crate   2668 ms crashed (SIGABRT)  ref      3 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26150167) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+BAD  nested closures 3000                             load 11.2  crate      5 ms crashed (SIGABRT)  ref      3 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26151071) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   nested closures, nothing written 61 (the limit)  load 11.2  crate    731 ms accepted  ref    862 ms accepted
+BAD  nested closures, nothing written 62 (one past)   load 12.0  crate    631 ms accepted  ref    858 ms accepted
+BAD  nested closures, nothing written 1000            load 12.0  crate   2646 ms crashed (SIGABRT)  ref      3 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26152379) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+BAD  returned closures 83 (the limit)                 load 12.0  crate   5243 ms accepted  ref  21907 ms accepted
+BAD  returned closures 84 (one past)                  load 10.4  crate   4651 ms accepted  ref  23221 ms accepted
+BAD  returned closures 100                            load  7.9  crate   8683 ms accepted  ref  30007 ms killed after 30000 ms
+BAD  returned closures 1000                           load  6.0  crate      6 ms crashed (SIGABRT)  ref      3 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26159191) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   returned closures, never called 83 (the limit)   load  6.0  crate   4185 ms accepted  ref  18566 ms accepted
+BAD  returned closures, never called 84 (one past)    load  5.1  crate   4299 ms accepted  ref  19723 ms accepted
+BAD  returned closures, never called 100              load  4.4  crate   7933 ms accepted  ref  30006 ms killed after 30000 ms
+BAD  returned closures, never called 1000             load  3.9  crate      6 ms crashed (SIGABRT)  ref      3 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26161061) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   nested arrays 125 (the limit)                    load  3.9  crate      6 ms accepted  ref     20 ms accepted
+BAD  nested arrays 126 (one past)                     load  3.9  crate      6 ms accepted  ref     19 ms accepted
+BAD  nested arrays 1000                               load  3.9  crate    106 ms accepted  ref      2 ms threw: RangeError Maximum call stack size exceeded
+BAD  nested arrays 5000                               load  3.9  crate      4 ms crashed (SIGABRT)  ref      2 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26161130) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   nested parentheses 125 (the limit)               load  3.9  crate      4 ms accepted  ref     18 ms accepted
+BAD  nested parentheses 126 (one past)                load  3.9  crate      4 ms accepted  ref     18 ms accepted
+BAD  nested parentheses 1000                          load  3.9  crate      5 ms accepted  ref      2 ms threw: RangeError Maximum call stack size exceeded
+BAD  nested parentheses 5000                          load  3.9  crate      4 ms crashed (SIGABRT)  ref      2 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26161176) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   a sum 251 (the limit)                            load  3.9  crate      5 ms accepted  ref     21 ms accepted
+BAD  a sum 252 (one past)                             load  3.9  crate      5 ms accepted  ref     21 ms accepted
+BAD  a sum 1000                                       load  3.9  crate      8 ms accepted  ref     32 ms accepted
+BAD  a sum 5000                                       load  3.9  crate      8 ms crashed (SIGABRT)  ref     20 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26161246) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   nested choices 250 (the limit)                   load  3.9  crate      7 ms accepted  ref     26 ms accepted
+BAD  nested choices 251 (one past)                    load  3.9  crate      7 ms accepted  ref     25 ms accepted
+BAD  nested choices 500                               load  3.9  crate     10 ms accepted  ref     31 ms accepted
+BAD  nested choices 2000                              load  3.9  crate     28 ms accepted  ref     33 ms threw: RangeError Maximum call stack size exceeded
+ok   nested ifs 124 (the limit)                       load  3.9  crate      5 ms EFFECT_WRITES_OWN_SOURCE  ref     23 ms EFFECT_WRITES_OWN_SOURCE
+BAD  nested ifs 125 (one past)                        load  3.9  crate      6 ms EFFECT_WRITES_OWN_SOURCE  ref     23 ms EFFECT_WRITES_OWN_SOURCE
+BAD  nested ifs 300                                   load  3.9  crate      9 ms EFFECT_WRITES_OWN_SOURCE  ref     31 ms EFFECT_WRITES_OWN_SOURCE
+BAD  nested ifs 1000                                  load  3.9  crate     31 ms EFFECT_WRITES_OWN_SOURCE  ref    100 ms EFFECT_WRITES_OWN_SOURCE
+ok   else-if chain 248 (the limit)                    load  3.9  crate     14 ms EFFECT_WRITES_OWN_SOURCE  ref     46 ms EFFECT_WRITES_OWN_SOURCE
+BAD  else-if chain 249 (one past)                     load  3.9  crate     14 ms EFFECT_WRITES_OWN_SOURCE  ref     45 ms EFFECT_WRITES_OWN_SOURCE
+BAD  else-if chain 1000                               load  3.9  crate     97 ms EFFECT_WRITES_OWN_SOURCE  ref    330 ms EFFECT_WRITES_OWN_SOURCE
+ok   nested statement closures 41 (the limit)         load  3.9  crate     13 ms EFFECT_WRITES_OWN_SOURCE  ref     42 ms EFFECT_WRITES_OWN_SOURCE
+BAD  nested statement closures 42 (one past)          load  3.9  crate     14 ms EFFECT_WRITES_OWN_SOURCE  ref     43 ms EFFECT_WRITES_OWN_SOURCE
+BAD  nested statement closures 300                    load  3.9  crate   1069 ms EFFECT_WRITES_OWN_SOURCE  ref      3 ms threw: RangeError Maximum call stack size exceeded
+BAD  nested statement closures 1000                   load  3.9  crate      4 ms crashed (SIGABRT)  ref      3 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26161410) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   nested records 125 (the limit)                   load  3.9  crate      6 ms accepted  ref     20 ms accepted
+BAD  nested records 126 (one past)                    load  3.9  crate      6 ms accepted  ref     20 ms accepted
+BAD  nested records 1000                              load  3.9  crate    133 ms accepted  ref      3 ms threw: RangeError Maximum call stack size exceeded
+ok   member chain 250 (the limit)                     load  3.9  crate     32 ms accepted  ref     36 ms accepted
+BAD  member chain 251 (one past)                      load  3.9  crate     32 ms accepted  ref     36 ms accepted
+BAD  member chain 1000                                load  3.9  crate    480 ms accepted  ref    208 ms accepted
+ok   call chain 250 (the limit)                       load  3.8  crate    211 ms EFFECT_WRITES_OWN_SOURCE  ref   3084 ms EFFECT_WRITES_OWN_SOURCE
+BAD  call chain 251 (one past)                        load  3.8  crate    213 ms EFFECT_WRITES_OWN_SOURCE  ref   3103 ms EFFECT_WRITES_OWN_SOURCE
+BAD  call chain 1000                                  load  3.9  crate      5 ms crashed (SIGABRT)  ref     24 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26162083) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   prefix chain 250 (the limit)                     load  3.9  crate      5 ms accepted  ref     19 ms accepted
+BAD  prefix chain 251 (one past)                      load  3.9  crate      4 ms accepted  ref     20 ms accepted
+BAD  prefix chain 1000                                load  3.9  crate      5 ms accepted  ref     26 ms accepted
+ok   nested markup 255 (the limit)                    load  3.9  crate      6 ms accepted  ref      8 ms accepted
+BAD  nested markup 256 (one past)                     load  3.9  crate      6 ms accepted  ref      8 ms accepted
+BAD  nested markup 1000                               load  3.9  crate      4 ms crashed (SIGABRT)  ref      7 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26162343) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   nested patterns 251 (the limit)                  load  3.9  crate     37 ms accepted  ref     37 ms accepted
+BAD  nested patterns 252 (one past)                   load  3.9  crate     37 ms accepted  ref     37 ms accepted
+BAD  nested patterns 1000                             load  3.9  crate    568 ms accepted  ref    200 ms accepted
+ok   sums in parentheses 83 (the limit)               load  3.9  crate      5 ms accepted  ref     22 ms accepted
+BAD  sums in parentheses 84 (one past)                load  3.9  crate      5 ms accepted  ref     19 ms accepted
+BAD  sums in parentheses 1000                         load  3.9  crate     14 ms accepted  ref      3 ms threw: RangeError Maximum call stack size exceeded
+ok   typed arrows 250 (the limit)                     load  3.9  crate    764 ms accepted  ref    656 ms accepted
+BAD  typed arrows 251 (one past)                      load  3.7  crate    763 ms accepted  ref    664 ms accepted
+BAD  typed arrows 1000                                load  3.7  crate     81 ms crashed (SIGABRT)  ref     19 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26162956) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   fn chain 16                                      load  3.7  crate     53 ms EFFECT_WRITES_OWN_SOURCE  ref     62 ms EFFECT_WRITES_OWN_SOURCE
+ok   fn chain 32                                      load  3.7  crate    493 ms EFFECT_WRITES_OWN_SOURCE  ref    275 ms EFFECT_WRITES_OWN_SOURCE
+ok   fn chain 64                                      load  3.7  crate   4973 ms EFFECT_WRITES_OWN_SOURCE  ref   2198 ms EFFECT_WRITES_OWN_SOURCE
+ok   fn chain 128                                     load  3.5  crate  27197 ms EFFECT_WRITES_OWN_SOURCE  ref  11625 ms EFFECT_WRITES_OWN_SOURCE
+BAD  fn chain 129                                     load  4.0  crate  27417 ms EFFECT_WRITES_OWN_SOURCE  ref  11683 ms EFFECT_WRITES_OWN_SOURCE
+BAD  fn chain 400                                     load  3.9  crate      7 ms crashed (SIGABRT)  ref     29 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26167043) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+BAD  fn chain 1000                                    load  3.9  crate     14 ms crashed (SIGABRT)  ref     50 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26167084) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+BAD  fn chain 3000                                    load  3.9  crate     50 ms crashed (SIGABRT)  ref    139 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26167122) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+BAD  fn chain 10000                                   load  3.9  crate    350 ms crashed (SIGABRT)  ref    855 ms threw: RangeError Maximum call stack size exceeded  [ 'main' (26167167) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   fn chain 128, ignored                            load  3.9  crate   6422 ms accepted  ref   2467 ms accepted
+ok   closure chain 30                                 load  3.7  crate    461 ms EFFECT_WRITES_OWN_SOURCE  ref    311 ms EFFECT_WRITES_OWN_SOURCE
+ok   closure chain 84                                 load  3.7  crate   9118 ms EFFECT_WRITES_OWN_SOURCE  ref   5028 ms EFFECT_WRITES_OWN_SOURCE
+BAD  closure chain 85                                 load  3.9  crate   9337 ms EFFECT_WRITES_OWN_SOURCE  ref   5299 ms EFFECT_WRITES_OWN_SOURCE
+BAD  closure chain 200                                load  3.8  crate  30001 ms killed after 30000 ms  ref  30006 ms killed after 30000 ms
+BAD  closure chain 1000                               load  3.4  crate  16406 ms crashed (SIGABRT)  ref  30005 ms killed after 30000 ms  [ 'main' (26170140) has overflowed its stack fatal runtime error: stack overflow, aborting ]
+ok   records 64 deep                                  load  3.3  crate    122 ms accepted  ref    409 ms accepted
+ok   records 127 deep                                 load  3.3  crate    420 ms accepted  ref   1503 ms accepted
+BAD  records 128 deep                                 load  3.3  crate    406 ms accepted  ref   1529 ms accepted
+ok   copies 14 deep                                   load  3.4  crate      7 ms accepted  ref     21 ms accepted
+13:25  up 1 day,  5:56, 4 users, load averages: 3.38 6.87 18.35

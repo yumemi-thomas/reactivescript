@@ -1,0 +1,17 @@
+import type { Accessor } from "solid-js";
+import type { FaviconAnimationOptions, FaviconAnimationController, FaviconController, FaviconRel, FaviconSchemeController, FaviconColorScheme } from "./contracts/favicon/index.js";
+export type Frames = readonly string[];
+export type Media = { dark(): boolean; listen(update: (dark: boolean) => void): VoidFunction };
+export type Draw = ((size: number) => object) | undefined;
+export { FaviconLink as Link } from "./contracts/favicon/index.js";
+export function bind(rel: FaviconRel, href: string, enabled: boolean): FaviconController;
+export function resolved(href: string): string;
+export function watch<T>(read: () => T, update: (value: T) => void): void;
+export type Step = (frame: number, length: number, loop: boolean) => number | undefined;
+export function animate(rel: FaviconRel, read: () => Frames, options: FaviconAnimationOptions, step: Step): { frame: Accessor<number>; playing: Accessor<boolean>; play(): void; pause(): void };
+export function animation(rel: FaviconRel, frames: Frames, options: FaviconAnimationOptions, step: Step): FaviconAnimationController;
+export function schemeReader(): Media;
+export function listenScheme(media: Media, update: (dark: boolean) => void): void;
+export function schemeController(media: Media, link: FaviconController, scheme: () => FaviconColorScheme, update: (dark: boolean) => void): FaviconSchemeController;
+export function draw(link: FaviconController, href: string, shape: Draw): FaviconController;
+export function paint(href: string, shape: Draw, apply: (data: string) => void): VoidFunction;

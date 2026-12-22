@@ -1,0 +1,8 @@
+  ✓ /: served for its URL and hydrated
+  ✓ /people/1: served for its URL and hydrated
+  ✓ /people/2: served for its URL and hydrated
+  ✓ /people/9: the NotFound is sent with its message and declared field only, not its cause or stack (SV-5a)
+  ✓ /people/9: the route's NotFound crosses as itself, to its typed boundary (SV-5a)
+  ✓ a link navigates on the hydrated page, in the same document
+
+6 passed, 0 failed

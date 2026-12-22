@@ -1,0 +1,8 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after [deve] held switch then held close: what a click reads: ["go:go01oneread log=","r:go01oneread log=1","gate:go01oneread log=1","r:go01oneread log=1,1","n:go11oneread log=1,1","r:go11oneread log=1,1,1","gate:go1 log=1,1,1","n:go2 log=1,1,1"]  advice WRITE_BEFORE_AWAIT
+after [deve] held close, region clicked: ["go:go01oneread log=","r:go01oneread log=1","n:go11oneread log=1","r:go11oneread log=1,1","gate:go1 log=1,1"]  advice WRITE_BEFORE_AWAIT
+after [deve] held close then reopened with other: ["go:go01oneread log=","r:go01oneread log=1","gate:go03threeread log=1","r:go03threeread log=1,3"]  advice WRITE_BEFORE_AWAIT
+after [deve] guess null: ["go:go01oneread log=","r:go01oneread log=1","gate:go01oneread log=1","r:go01oneread log=1,1"]  
+after [deve] ✗ refused async condition [["PARSE",7,"expected '{' near '<i>wait</i> {if doc '"]]
+after [deve] hydrated region: adopt, toggle, read: ["r:go01oneread0 log=1","n:go11onereadn11 log=1","go:go11onereadn11 log=1","n:go21onereadn22 log=1","go:go21onereadn22 log=1","r:go21onereadn22 log=1,1"]  
+after [deve] iframe event currentTarget late: ["typed"]  

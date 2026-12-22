@@ -1,0 +1,4 @@
+✓ passing hosts pass; leaky listener, interval, global, synchronous and tracked handlers, late delivery are mismatches; an unreached position is not verified
+✓ without Chromium: not run, exit 2, no record
+✓ browser evidence follows the pinned version resolved by every consumer
+✓ the record: verified and mismatched rows as run; stale once the module changes

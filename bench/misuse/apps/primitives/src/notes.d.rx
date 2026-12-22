@@ -1,0 +1,6 @@
+// The app's own JS (notes.js), reviewed: the read is a question, the save is io and says what it rejects with.
+export type Note
+export error Conflict
+export pure fn fetchNotes(...): Promise<unknown>
+export fn saveNote(...): Promise<unknown> rejects(Conflict)
+export const bus

@@ -1,0 +1,266 @@
+{
+  "name": "@rx-ports/kobalte",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT AND Apache-2.0",
+  "files": [
+    "dist",
+    "LICENSE.md",
+    "LICENSE-APACHE-2.0",
+    "NOTICE"
+  ],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    },
+    "./accordion": {
+      "reactivescript": "./dist/entries/accordion.d.rx",
+      "types": "./dist/entries/accordion.d.ts",
+      "browser": "./dist/browser/entries/accordion.js",
+      "node": "./dist/server/entries/accordion.js",
+      "default": "./dist/browser/entries/accordion.js"
+    },
+    "./alert": {
+      "reactivescript": "./dist/entries/alert.d.rx",
+      "types": "./dist/entries/alert.d.ts",
+      "browser": "./dist/browser/entries/alert.js",
+      "node": "./dist/server/entries/alert.js",
+      "default": "./dist/browser/entries/alert.js"
+    },
+    "./badge": {
+      "reactivescript": "./dist/entries/badge.d.rx",
+      "types": "./dist/entries/badge.d.ts",
+      "browser": "./dist/browser/entries/badge.js",
+      "node": "./dist/server/entries/badge.js",
+      "default": "./dist/browser/entries/badge.js"
+    },
+    "./breadcrumbs": {
+      "reactivescript": "./dist/entries/breadcrumbs.d.rx",
+      "types": "./dist/entries/breadcrumbs.d.ts",
+      "browser": "./dist/browser/entries/breadcrumbs.js",
+      "node": "./dist/server/entries/breadcrumbs.js",
+      "default": "./dist/browser/entries/breadcrumbs.js"
+    },
+    "./button": {
+      "reactivescript": "./dist/entries/button.d.rx",
+      "types": "./dist/entries/button.d.ts",
+      "browser": "./dist/browser/entries/button.js",
+      "node": "./dist/server/entries/button.js",
+      "default": "./dist/browser/entries/button.js"
+    },
+    "./card": {
+      "reactivescript": "./dist/entries/card.d.rx",
+      "types": "./dist/entries/card.d.ts",
+      "browser": "./dist/browser/entries/card.js",
+      "node": "./dist/server/entries/card.js",
+      "default": "./dist/browser/entries/card.js"
+    },
+    "./checkbox": {
+      "reactivescript": "./dist/entries/checkbox.d.rx",
+      "types": "./dist/entries/checkbox.d.ts",
+      "browser": "./dist/browser/entries/checkbox.js",
+      "node": "./dist/server/entries/checkbox.js",
+      "default": "./dist/browser/entries/checkbox.js"
+    },
+    "./collapsible": {
+      "reactivescript": "./dist/entries/collapsible.d.rx",
+      "types": "./dist/entries/collapsible.d.ts",
+      "browser": "./dist/browser/entries/collapsible.js",
+      "node": "./dist/server/entries/collapsible.js",
+      "default": "./dist/browser/entries/collapsible.js"
+    },
+    "./divider": {
+      "reactivescript": "./dist/entries/divider.d.rx",
+      "types": "./dist/entries/divider.d.ts",
+      "browser": "./dist/browser/entries/divider.js",
+      "node": "./dist/server/entries/divider.js",
+      "default": "./dist/browser/entries/divider.js"
+    },
+    "./form-control": {
+      "reactivescript": "./dist/entries/form-control.d.rx",
+      "types": "./dist/entries/form-control.d.ts",
+      "browser": "./dist/browser/entries/form-control.js",
+      "node": "./dist/server/entries/form-control.js",
+      "default": "./dist/browser/entries/form-control.js"
+    },
+    "./i18n": {
+      "reactivescript": "./dist/entries/i18n.d.rx",
+      "types": "./dist/entries/i18n.d.ts",
+      "browser": "./dist/browser/entries/i18n.js",
+      "node": "./dist/server/entries/i18n.js",
+      "default": "./dist/browser/entries/i18n.js"
+    },
+    "./image": {
+      "reactivescript": "./dist/entries/image.d.rx",
+      "types": "./dist/entries/image.d.ts",
+      "browser": "./dist/browser/entries/image.js",
+      "node": "./dist/server/entries/image.js",
+      "default": "./dist/browser/entries/image.js"
+    },
+    "./link": {
+      "reactivescript": "./dist/entries/link.d.rx",
+      "types": "./dist/entries/link.d.ts",
+      "browser": "./dist/browser/entries/link.js",
+      "node": "./dist/server/entries/link.js",
+      "default": "./dist/browser/entries/link.js"
+    },
+    "./listbox": {
+      "reactivescript": "./dist/entries/listbox.d.rx",
+      "types": "./dist/entries/listbox.d.ts",
+      "browser": "./dist/browser/entries/listbox.js",
+      "node": "./dist/server/entries/listbox.js",
+      "default": "./dist/browser/entries/listbox.js"
+    },
+    "./live-announcer": {
+      "reactivescript": "./dist/entries/live-announcer.d.rx",
+      "types": "./dist/entries/live-announcer.d.ts",
+      "browser": "./dist/browser/entries/live-announcer.js",
+      "node": "./dist/server/entries/live-announcer.js",
+      "default": "./dist/browser/entries/live-announcer.js"
+    },
+    "./meter": {
+      "reactivescript": "./dist/entries/meter.d.rx",
+      "types": "./dist/entries/meter.d.ts",
+      "browser": "./dist/browser/entries/meter.js",
+      "node": "./dist/server/entries/meter.js",
+      "default": "./dist/browser/entries/meter.js"
+    },
+    "./number-field": {
+      "reactivescript": "./dist/entries/number-field.d.rx",
+      "types": "./dist/entries/number-field.d.ts",
+      "browser": "./dist/browser/entries/number-field.js",
+      "node": "./dist/server/entries/number-field.js",
+      "default": "./dist/browser/entries/number-field.js"
+    },
+    "./pagination": {
+      "reactivescript": "./dist/entries/pagination.d.rx",
+      "types": "./dist/entries/pagination.d.ts",
+      "browser": "./dist/browser/entries/pagination.js",
+      "node": "./dist/server/entries/pagination.js",
+      "default": "./dist/browser/entries/pagination.js"
+    },
+    "./polymorphic": {
+      "reactivescript": "./dist/entries/polymorphic.d.rx",
+      "types": "./dist/entries/polymorphic.d.ts",
+      "browser": "./dist/browser/entries/polymorphic.js",
+      "node": "./dist/server/entries/polymorphic.js",
+      "default": "./dist/browser/entries/polymorphic.js"
+    },
+    "./primitives": {
+      "reactivescript": "./dist/entries/primitives.d.rx",
+      "types": "./dist/entries/primitives.d.ts",
+      "browser": "./dist/browser/entries/primitives.js",
+      "node": "./dist/server/entries/primitives.js",
+      "default": "./dist/browser/entries/primitives.js"
+    },
+    "./progress": {
+      "reactivescript": "./dist/entries/progress.d.rx",
+      "types": "./dist/entries/progress.d.ts",
+      "browser": "./dist/browser/entries/progress.js",
+      "node": "./dist/server/entries/progress.js",
+      "default": "./dist/browser/entries/progress.js"
+    },
+    "./radio-group": {
+      "reactivescript": "./dist/entries/radio-group.d.rx",
+      "types": "./dist/entries/radio-group.d.ts",
+      "browser": "./dist/browser/entries/radio-group.js",
+      "node": "./dist/server/entries/radio-group.js",
+      "default": "./dist/browser/entries/radio-group.js"
+    },
+    "./segmented-control": {
+      "reactivescript": "./dist/entries/segmented-control.d.rx",
+      "types": "./dist/entries/segmented-control.d.ts",
+      "browser": "./dist/browser/entries/segmented-control.js",
+      "node": "./dist/server/entries/segmented-control.js",
+      "default": "./dist/browser/entries/segmented-control.js"
+    },
+    "./separator": {
+      "reactivescript": "./dist/entries/separator.d.rx",
+      "types": "./dist/entries/separator.d.ts",
+      "browser": "./dist/browser/entries/separator.js",
+      "node": "./dist/server/entries/separator.js",
+      "default": "./dist/browser/entries/separator.js"
+    },
+    "./skeleton": {
+      "reactivescript": "./dist/entries/skeleton.d.rx",
+      "types": "./dist/entries/skeleton.d.ts",
+      "browser": "./dist/browser/entries/skeleton.js",
+      "node": "./dist/server/entries/skeleton.js",
+      "default": "./dist/browser/entries/skeleton.js"
+    },
+    "./spin-button": {
+      "reactivescript": "./dist/entries/spin-button.d.rx",
+      "types": "./dist/entries/spin-button.d.ts",
+      "browser": "./dist/browser/entries/spin-button.js",
+      "node": "./dist/server/entries/spin-button.js",
+      "default": "./dist/browser/entries/spin-button.js"
+    },
+    "./statistic": {
+      "reactivescript": "./dist/entries/statistic.d.rx",
+      "types": "./dist/entries/statistic.d.ts",
+      "browser": "./dist/browser/entries/statistic.js",
+      "node": "./dist/server/entries/statistic.js",
+      "default": "./dist/browser/entries/statistic.js"
+    },
+    "./steps": {
+      "reactivescript": "./dist/entries/steps.d.rx",
+      "types": "./dist/entries/steps.d.ts",
+      "browser": "./dist/browser/entries/steps.js",
+      "node": "./dist/server/entries/steps.js",
+      "default": "./dist/browser/entries/steps.js"
+    },
+    "./switch": {
+      "reactivescript": "./dist/entries/switch.d.rx",
+      "types": "./dist/entries/switch.d.ts",
+      "browser": "./dist/browser/entries/switch.js",
+      "node": "./dist/server/entries/switch.js",
+      "default": "./dist/browser/entries/switch.js"
+    },
+    "./tabs": {
+      "reactivescript": "./dist/entries/tabs.d.rx",
+      "types": "./dist/entries/tabs.d.ts",
+      "browser": "./dist/browser/entries/tabs.js",
+      "node": "./dist/server/entries/tabs.js",
+      "default": "./dist/browser/entries/tabs.js"
+    },
+    "./text-field": {
+      "reactivescript": "./dist/entries/text-field.d.rx",
+      "types": "./dist/entries/text-field.d.ts",
+      "browser": "./dist/browser/entries/text-field.js",
+      "node": "./dist/server/entries/text-field.js",
+      "default": "./dist/browser/entries/text-field.js"
+    },
+    "./toggle-button": {
+      "reactivescript": "./dist/entries/toggle-button.d.rx",
+      "types": "./dist/entries/toggle-button.d.ts",
+      "browser": "./dist/browser/entries/toggle-button.js",
+      "node": "./dist/server/entries/toggle-button.js",
+      "default": "./dist/browser/entries/toggle-button.js"
+    },
+    "./toggle-group": {
+      "reactivescript": "./dist/entries/toggle-group.d.rx",
+      "types": "./dist/entries/toggle-group.d.ts",
+      "browser": "./dist/browser/entries/toggle-group.js",
+      "node": "./dist/server/entries/toggle-group.js",
+      "default": "./dist/browser/entries/toggle-group.js"
+    }
+  },
+  "dependencies": {
+    "@internationalized/number": "3.6.9"
+  },
+  "peerDependencies": {
+    "@rx-ports/solid-primitives": "0.1.0",
+    "solid-js": "^2.0.3",
+    "@solidjs/web": "^2.0.3"
+  },
+  "scripts": {
+    "build": "node ../../compiler/build-lib.mjs",
+    "test": "node test.mjs",
+    "test:upstream": "node upstream.mjs"
+  }
+}

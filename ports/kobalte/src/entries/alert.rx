@@ -1,0 +1,2 @@
+export { Alert as Root, Alert } from "../elements"
+export type { BoxProps as AlertRootProps, BoxProps as AlertProps } from "../elements"

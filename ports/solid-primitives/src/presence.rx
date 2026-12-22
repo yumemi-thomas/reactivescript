@@ -1,0 +1,99 @@
+// @solid-primitives/presence. Adapted from use-presence by Jan Amann
+// (MIT, https://github.com/amannn/react-hooks/tree/main/packages/use-presence).
+import { completion, frame, infinite, milliseconds, settle, stage } from "./presence-platform.js"
+
+type Delay = number | (() => number)
+export type SharedTransitionConfig = { transitionDuration: Delay }
+export type SeparateTransitionConfig = { enterDuration: Delay; exitDuration: Delay }
+export type Options = (SharedTransitionConfig | SeparateTransitionConfig) & {
+  transitionDuration?: Delay
+  enterDuration?: Delay
+  exitDuration?: Delay
+  initialEnter?: boolean
+  animations?: boolean
+  element?: () => Element | null | undefined
+}
+type Attributes = { "data-starting-style": "" | undefined; "data-ending-style": "" | undefined }
+export type PresenceResult<T> = {
+  isMounted: () => boolean
+  mountedItem: () => T | undefined
+  isVisible: () => boolean
+  isAnimating: () => boolean
+  isEntering: () => boolean
+  isExiting: () => boolean
+  ref: (element: Element | null) => void
+  attrs: () => Attributes
+  done: (event?: Event) => void
+  bindDone: () => (event?: Event) => void
+}
+
+fn present(item: unknown): boolean => item !== false && item !== null && item !== undefined
+fn reconcile(previous: unknown, next: unknown, mounted: boolean): string =>
+  previous === next ? (present(next) ? "enter" : "exit") :
+    mounted ? "exit" : present(next) ? "swap" : "hold"
+
+fn enterDuration(options: Options): number => milliseconds(options.enterDuration ?? options.transitionDuration)
+fn exitDuration(options: Options): number => milliseconds(options.exitDuration ?? options.transitionDuration)
+fn deadline(duration: number): number => duration > 1000 ? duration * 10 : 10000
+fn blocking(a: Animation): boolean =>
+  a.effect?.getComputedTiming().endTime !== infinite && a.playState !== "paused" && a.playbackRate !== 0
+fn host(options: Options, element: Element | null | undefined): Element | undefined =>
+  options.animations ? ((options.element && options.element()) || element || undefined) : undefined
+fn immediate(duration: number | undefined): boolean => duration !== undefined && duration <= 0
+
+type Phase = { id: number; delay: number | undefined }
+fn nextPhase(id: number, requested: boolean, options: Options): Phase =>
+  { id, delay: requested || id === 0 || options.animations ? undefined : peek(exitDuration(options)) }
+fn attrs(starting: boolean, ending: boolean): Attributes => {
+  "data-starting-style": starting ? "" : undefined,
+  "data-ending-style": ending ? "" : undefined
+}
+
+export fn createPresence<T>(item: () => T | undefined, options: Options) {
+  state = stage(item, !!options.initialEnter, present, reconcile)
+  requested = state.requested
+  phase: Phase = nextPhase((pre phase -> { id: -1, delay: undefined }).id + 1, requested, options)
+  mounted = requested || (!immediate(phase.delay) && state.exited !== phase.id)
+  visible = requested && state.visible === phase.id
+  entered = requested && state.entered === phase.id
+  exiting = mounted && !requested
+  entering = requested && !entered
+  attributes = attrs(requested && !visible, exiting)
+
+  effect (requested ? undefined : phase) {
+    if (!$0 || $0.id === 0) return
+    let id = $0.id
+    if (immediate($0.delay)) {
+      state.finish(id, () => mounted)
+      return
+    }
+    let duration = $0.delay ?? exitDuration(options)
+    return settle(host(options, peek(state.element)), duration, deadline(duration), blocking, () => state.finish(id, () => mounted))
+  }
+  effect (requested && !visible) {
+    if (!$0) return
+    let id = peek(phase.id)
+    return frame(() => state.show(id))
+  }
+  effect (visible && !entered) {
+    if (!$0) return
+    let id = peek(phase.id)
+    let duration = enterDuration(options)
+    return settle(host(options, peek(state.element)), duration, deadline(duration), blocking, () => state.enter(id))
+  }
+  effect (item()) { state.sync($0, peek(mounted)) }
+
+  handlers = completion(() => phase.id, (event: Event | undefined) => {
+    if (event?.currentTarget && event.target !== event.currentTarget) return
+    if (requested) {
+      if (entered) return
+      state.show(phase.id)
+      state.enter(phase.id)
+    } else if (mounted) state.finish(phase.id, () => mounted)
+  })
+
+  { isMounted: () => mounted && state.item !== undefined, mountedItem: () => state.item,
+    isVisible: () => visible, isAnimating: () => entering || exiting,
+    isEntering: () => entering, isExiting: () => exiting,
+    attrs: () => attributes, ref: state.ref, done: handlers.done, bindDone: handlers.bindDone }
+}

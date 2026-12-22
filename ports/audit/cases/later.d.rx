@@ -1,0 +1,1 @@
+export pure fn invoke(callback: handler () => void): number instantiates

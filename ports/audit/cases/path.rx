@@ -1,0 +1,2 @@
+export fn update<T, const P extends [PropertyKey, ...PropertyKey[]], V>(obj: T, ...args: [...P, V]): T => obj
+export fn example() => update({ a: { b: 1 } }, "a", "b", 2)

@@ -2,8 +2,13 @@
 //! which the equation reaches it (E-11: an arm not selected is not demanded, so its flight is not asked). The compiler
 //! hoists each into its own async node, asked only while its guards hold; the equation reads it where the `await` was.
 
-use crate::ast::{Expr, ExprKind, Markup, MarkupKind};
-use crate::check::{children, Node};
+use crate::ast::{asks_together, Asks, Expr, ExprKind, Markup, MarkupKind, PROMISE_ALL};
+use crate::visit::{children, Node};
+use std::collections::HashSet;
+
+/// 07 §3: the calls that answer later (the checker's: a `fn` whose own body awaits, an import whose value is pending).
+/// Each is lifted as an `await` of it would be: its own flight wherever it is not the equation's result.
+pub type Later = HashSet<*const Expr>;
 
 #[derive(Clone, Copy)]
 pub struct Guard<'a> {
@@ -12,7 +17,7 @@ pub struct Guard<'a> {
     pub nullish: bool,
 }
 pub struct Hoisted<'a> {
-    /// an `ExprKind::Await`
+    /// an `ExprKind::Await`, or an `ExprKind::Call` that answers later
     pub node: &'a Expr,
     pub guards: Vec<Guard<'a>>,
 }
@@ -25,45 +30,74 @@ fn with<'a>(g: &[Guard<'a>], x: Guard<'a>) -> Vec<Guard<'a>> {
 
 /// `tail = false`: every await of `root` — a reader of a view, an effect's input or a provision, whose expression is not an
 /// equation's own memo, so even its result-position `await` is a flight of its own (07 §3).
-pub fn non_tail_awaits(root: &Expr, tail: bool) -> Vec<Hoisted<'_>> {
+pub fn non_tail_awaits<'a>(root: &'a Expr, tail: bool, later: &Later) -> Vec<Hoisted<'a>> {
     let mut out = vec![];
-    walk(Node::E(root), tail, &[], &mut out);
+    walk(Node::E(root), tail, &[], later, &mut out);
     out
 }
 
-fn walk<'a>(n: Node<'a>, tail: bool, g: &[Guard<'a>], out: &mut Vec<Hoisted<'a>>) {
-    let g0 = |e| Guard { e, neg: false, nullish: false };
+/// The operands of a choice or an operator, each with whether `x` answers it as it is (a branch's own answer), and the
+/// conditions under which it runs.
+fn guarded<'a>(x: &'a Expr, g: &[Guard<'a>]) -> Vec<(&'a Expr, bool, Vec<Guard<'a>>)> {
+    let when = |e: &'a Expr, neg, nullish| with(g, Guard { e, neg, nullish });
+    match &x.k {
+        ExprKind::If { c, t, f } => vec![(c, false, g.to_vec()), (t, true, when(c, false, false)), (f, true, when(c, true, false))],
+        ExprKind::Bin { op, l, r } => {
+            let right = match op.as_str() { "&&" => when(l, false, false), "||" => when(l, true, false), "??" => when(l, false, true), _ => g.to_vec() };
+            vec![(l, false, g.to_vec()), (r, false, right)]
+        }
+        _ => vec![],
+    }
+}
+
+fn walk<'a>(n: Node<'a>, tail: bool, g: &[Guard<'a>], later: &Later, out: &mut Vec<Hoisted<'a>>) {
     if let Node::E(x) = n {
+        // innermost first: an operand's own flight is made before the one that reads it (`{load(load(id))}`)
+        if matches!(x.k, ExprKind::Call { .. }) && later.contains(&(x as *const Expr)) {
+            for c in children(n, false) {
+                walk(c, false, g, later, out);
+            }
+            if !tail {
+                out.push(Hoisted { node: x, guards: g.to_vec() });
+            }
+            return;
+        }
         match &x.k {
             ExprKind::Await { e, init, .. } => {
+                // R-io-5b: the asks given to `Promise.all`, or mapped for a JS function that waits for them, are this flight's,
+                // not one each and not a value of their own: what they are asked with may wait
+                let all = matches!(&e.k, ExprKind::Call { f, .. } if matches!(&f.k, ExprKind::Id(n) if n == PROMISE_ALL));
+                let asked = |a: &'a Expr| -> Vec<&'a Expr> { match asks_together(a) {
+                    Some(Asks::Each(each)) if all => each.iter().collect(),
+                    Some(Asks::Map(list, _)) => vec![list],
+                    _ => vec![],
+                } };
+                match &e.k {
+                    ExprKind::Call { f, args, .. } if args.iter().any(|a| !asked(a).is_empty()) => {
+                        walk(Node::E(f), false, g, later, out);
+                        for a in args {
+                            let each = asked(a);
+                            if each.is_empty() { walk(Node::E(a), false, g, later, out); }
+                            each.into_iter().flat_map(|x| children(Node::E(x), false)).for_each(|c| walk(c, false, g, later, out));
+                        }
+                    }
+                    _ => walk(Node::E(e), false, g, later, out),
+                }
+                if let Some(i) = init {
+                    walk(Node::E(i), false, g, later, out);
+                }
                 if !tail {
                     out.push(Hoisted { node: x, guards: g.to_vec() });
                 }
-                walk(Node::E(e), false, g, out);
-                if let Some(i) = init {
-                    walk(Node::E(i), false, g, out);
-                }
                 return;
             }
-            ExprKind::If { c, t, f } => {
-                walk(Node::E(c), false, g, out);
-                walk(Node::E(t), tail, &with(g, g0(c)), out);
-                walk(Node::E(f), tail, &with(g, Guard { e: c, neg: true, nullish: false }), out);
-                return;
-            }
-            ExprKind::Bin { op, l, r } => {
-                walk(Node::E(l), false, g, out);
-                match op.as_str() {
-                    "&&" => walk(Node::E(r), false, &with(g, g0(l)), out),
-                    "||" => walk(Node::E(r), false, &with(g, Guard { e: l, neg: true, nullish: false }), out),
-                    "??" => walk(Node::E(r), false, &with(g, Guard { e: l, neg: false, nullish: true }), out),
-                    _ => walk(Node::E(r), false, g, out),
-                }
+            ExprKind::If { .. } | ExprKind::Bin { .. } => {
+                guarded(x, g).into_iter().for_each(|(e, answer, g)| walk(Node::E(e), tail && answer, &g, later, out));
                 return;
             }
             ExprKind::Catch { e, alt, .. } => {
-                walk(Node::E(e), tail, g, out);
-                walk(Node::E(alt), false, g, out);
+                walk(Node::E(e), tail, g, later, out);
+                walk(Node::E(alt), false, g, later, out);
                 return;
             }
             // a closure's body runs later; a draft's statements are its own
@@ -72,7 +106,7 @@ fn walk<'a>(n: Node<'a>, tail: bool, g: &[Guard<'a>], out: &mut Vec<Hoisted<'a>>
         }
     }
     for c in children(n, false) {
-        walk(c, false, g, out);
+        walk(c, false, g, later, out);
     }
 }
 
@@ -111,39 +145,26 @@ pub fn is_handler(name: &str) -> bool {
 /// R-f-4 inside an equation: each `x catch alt` that is not the equation's result and holds no `await` — hoisted into one
 /// boundary of its own, made once beside the equation, instead of a new boundary on every run of the equation's memo.
 /// Its guards are the conditions under which the equation reaches it. Closures and drafts keep theirs.
-pub fn inner_catches(root: &Expr) -> Vec<Hoisted<'_>> {
+pub fn inner_catches<'a>(root: &'a Expr, later: &Later) -> Vec<Hoisted<'a>> {
     let mut out = vec![];
-    walk_catch(Node::E(root), true, &[], &mut out);
+    walk_catch(Node::E(root), true, &[], later, &mut out);
     out
 }
 
-fn walk_catch<'a>(n: Node<'a>, root: bool, g: &[Guard<'a>], out: &mut Vec<Hoisted<'a>>) {
-    let g0 = |e| Guard { e, neg: false, nullish: false };
+fn walk_catch<'a>(n: Node<'a>, root: bool, g: &[Guard<'a>], later: &Later, out: &mut Vec<Hoisted<'a>>) {
     if let Node::E(x) = n {
         match &x.k {
             ExprKind::Catch { e, alt, .. } => {
                 if root {
-                    walk_catch(Node::E(e), false, g, out);
-                    walk_catch(Node::E(alt), false, g, out);
-                } else if !has_await(x) {
+                    walk_catch(Node::E(e), false, g, later, out);
+                    walk_catch(Node::E(alt), false, g, later, out);
+                } else if !has_await(x, later) {
                     out.push(Hoisted { node: x, guards: g.to_vec() });
                 }
                 return;
             }
-            ExprKind::If { c, t, f } => {
-                walk_catch(Node::E(c), false, g, out);
-                walk_catch(Node::E(t), false, &with(g, g0(c)), out);
-                walk_catch(Node::E(f), false, &with(g, Guard { e: c, neg: true, nullish: false }), out);
-                return;
-            }
-            ExprKind::Bin { op, l, r } => {
-                walk_catch(Node::E(l), false, g, out);
-                match op.as_str() {
-                    "&&" => walk_catch(Node::E(r), false, &with(g, g0(l)), out),
-                    "||" => walk_catch(Node::E(r), false, &with(g, Guard { e: l, neg: true, nullish: false }), out),
-                    "??" => walk_catch(Node::E(r), false, &with(g, Guard { e: l, neg: false, nullish: true }), out),
-                    _ => walk_catch(Node::E(r), false, g, out),
-                }
+            ExprKind::If { .. } | ExprKind::Bin { .. } => {
+                guarded(x, g).into_iter().for_each(|(e, _, g)| walk_catch(Node::E(e), false, &g, later, out));
                 return;
             }
             ExprKind::Fn { .. } | ExprKind::Draft { .. } | ExprKind::Await { .. } | ExprKind::Pre { .. } => return,
@@ -151,23 +172,24 @@ fn walk_catch<'a>(n: Node<'a>, root: bool, g: &[Guard<'a>], out: &mut Vec<Hoiste
         }
     }
     for c in children(n, false) {
-        walk_catch(c, false, g, out);
+        walk_catch(c, false, g, later, out);
     }
 }
 
-fn has_await(x: &Expr) -> bool {
+fn has_await(x: &Expr, later: &Later) -> bool {
     let mut hit = false;
-    fn go(n: Node<'_>, hit: &mut bool) {
+    fn go(n: Node<'_>, later: &Later, hit: &mut bool) {
         if *hit { return; }
         if let Node::E(x) = n {
+            if later.contains(&(x as *const Expr)) { *hit = true; return; }
             match &x.k {
                 ExprKind::Await { .. } | ExprKind::Pre { .. } => { *hit = true; return; }
                 ExprKind::Fn { .. } => return,
                 _ => {}
             }
         }
-        for c in children(n, false) { go(c, hit); }
+        for c in children(n, false) { go(c, later, hit); }
     }
-    go(Node::E(x), &mut hit);
+    go(Node::E(x), later, &mut hit);
     hit
 }

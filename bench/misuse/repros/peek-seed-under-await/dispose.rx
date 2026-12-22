@@ -1,0 +1,23 @@
+// (2026-12-14, after review) The component goes before the await it waits on answers: the setup call waiting on it is
+// never made, and nothing is left behind.
+import { fetchSlow, makeBox } from "./api.js"
+component Editor(props: { name: string }) {
+  a = props.name
+  box = makeBox(peek(a))
+  <p class="seed">{box.value}</p>
+}
+component Page() {
+  profile = await fetchSlow(1)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  source open := true
+  <div>
+    <button class="off" onClick={() => { open := false }}>off</button>
+    {if open {
+      errored fallback(e) { <p class="failed">{e.message}</p> } {
+        loading fallback { <p class="wait">loading…</p> } { <Page /> }
+      }
+    } else { <p class="seed">gone</p> }}
+  </div>
+}

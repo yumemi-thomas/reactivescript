@@ -17,7 +17,7 @@ canAdd = draft.trim() !== ""
 action add() {
   if (!canAdd) return
   todos := ts => [...ts, { id: nextId, title: draft.trim(), done: false }]
-  nextId := nextId + 1
+  nextId := n => n + 1
   draft := ""
 }
 action remove(id: number) { todos := ts => ts.filter(t => t.id !== id) }

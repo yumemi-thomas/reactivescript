@@ -1,0 +1,26 @@
+{
+ "files": [
+  "__rx_prelude.d.ts",
+  "browser/host/asks.js",
+  "browser/index.js",
+  "browser/index.js.map",
+  "host/asks.d.ts",
+  "index.d.rx",
+  "index.d.ts",
+  "server/host/asks.js",
+  "server/index.js",
+  "server/index.js.map"
+ ],
+ "hashes": {
+  "__rx_prelude.d.ts": "1559d7c2096175f127632dbfd42e05fe16cf4a0cc3c5902aa15dbc6b9e100cdd",
+  "browser/host/asks.js": "d13f78016a298a10fccc22e47750191b66c29ae22892f99953928fc66bc5759b",
+  "browser/index.js": "4a014b69d3a60dbd7cebbad8f1bbc8d65b9ce854033c7616ec5a375ce8084ac9",
+  "browser/index.js.map": "49e999f4c32eb929dae727a9ccd477b1a0696b77a114a1fc258cbd82481874d0",
+  "host/asks.d.ts": "6da5550cff6a82b77d99493afbc8a23b1b98159a88b11d4f8e98152e0ff1d8a5",
+  "index.d.rx": "9a2b15fbe9901354e8db46992b9d080523112fc75cf82455eac96393bada7b7d",
+  "index.d.ts": "043e1e80d4535d2ccdee7ac14247237b78f1271a987be620438391762f24b9f8",
+  "server/host/asks.js": "d13f78016a298a10fccc22e47750191b66c29ae22892f99953928fc66bc5759b",
+  "server/index.js": "4a014b69d3a60dbd7cebbad8f1bbc8d65b9ce854033c7616ec5a375ce8084ac9",
+  "server/index.js.map": "49e999f4c32eb929dae727a9ccd477b1a0696b77a114a1fc258cbd82481874d0"
+ }
+}

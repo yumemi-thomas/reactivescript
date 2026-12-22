@@ -1,0 +1,81 @@
+@rx-ports/solid-primitives built 110 modules (1143 files)
+@rx-ports/ui-sdk built 127 modules (797 files)
+dom callback rejection enforced
+ssr callback rejection enforced
+rx-tsc rejects indirect actions and requires strict evidence
+solid-primitives {
+  helpers: 115,
+  declarations: 110,
+  unverified: 'off',
+  diagnostics: 0,
+  mismatchRows: 0,
+  affectedFiles: 0
+}
+ui-sdk {
+  helpers: 11,
+  declarations: 11,
+  unverified: 'off',
+  diagnostics: 0,
+  mismatchRows: 0,
+  affectedFiles: 0
+}
+solid-primitives {
+  helpers: 115,
+  declarations: 110,
+  unverified: 559,
+  diagnostics: 0,
+  mismatchRows: 0,
+  affectedFiles: 0
+}
+node:internal/modules/esm/module_job:702
+    return this.module.evaluateSync();
+                       ^
+
+AssertionError [ERR_ASSERTION]: a11y-platform.js verified exports changed
++ actual - expected
+
++ []
+- [
+-   'subscribe'
+- ]
+
+    at file:///Users/thomas/dev/reactivescript/ports/audit/rows.mjs:96:16
+    at #evaluateSync (node:internal/modules/esm/module_job:702:24)
+    at ModuleJobSync.runSync (node:internal/modules/esm/module_job:717:43)
+    at node:internal/modules/esm/loader:383:11
+    at TracingChannel.traceSync (node:diagnostics_channel:557:14)
+    at ModuleLoader.importForEntryPoint (node:internal/modules/esm/loader:372:21)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:184:34)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: [],
+  expected: [ 'subscribe' ],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.15.0
+node:internal/errors:999
+  const err = new Error(message);
+              ^
+
+Error: Command failed: /Users/thomas/.vite-plus/js_runtime/node/26.15.0/bin/node ports/audit/rows.mjs
+    at genericNodeError (node:internal/errors:999:15)
+    at wrappedFn (node:internal/errors:544:14)
+    at checkExecSyncError (node:child_process:999:11)
+    at execFileSync (node:child_process:1035:15)
+    at run (file:///Users/thomas/dev/reactivescript/ports/audit/test.mjs:8:35)
+    at file:///Users/thomas/dev/reactivescript/ports/audit/test.mjs:14:1
+    at ModuleJobSync.run (node:internal/modules/esm/module_job:679:46)
+    at node:internal/modules/run_main:199:19
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {
+  status: 1,
+  signal: null,
+  output: [ null, null, null ],
+  pid: 56189,
+  stdout: null,
+  stderr: null
+}
+
+Node.js v26.15.0

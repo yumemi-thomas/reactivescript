@@ -1,0 +1,757 @@
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/ref-src/check.ts ref/src/check.ts
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/ref-src/check.ts	2026-12-18 14:52:26
++++ ref/src/check.ts	2026-12-18 17:36:10
+@@ -270,7 +270,7 @@
+   outlet?: boolean;                    // MO-11p: a JS component that renders, where it is written, what nests under its component
+   carriedExpr?: { e: Expr; env: Env };   // MO-11o: every equation's expression, looked through for what it carries
+   val?: { e: Expr; env: Env };          // MO-10k: the expression a name is bound to — an equation's, a local's
+-  writes?: { e: Expr; env: Env; path?: (string | null)[] }[];     // G7: a source's writes (`h := { click: save }`, `h := o => …`, `h.click := …`; `path`: the field written, null a key the checker cannot read): what it may hold after its first value
++  writes?: { e: Expr; env: Env; path?: (string | null)[]; init?: true }[];     // G7: a source's writes (`h := { click: save }`, `h := o => …`, `h.click := …`; `path`: the field written, null a key the checker cannot read): what it may hold after its first value
+   srcs?: { e: Expr; env: Env }[];       // MO-10k: what else a name's value may come from — a closure's parameter: the call's other arguments and its receiver; a loop's variable: what it loops over; an effect's `$n`: its input
+   paramOf?: Sym;                        // MO-10k: a parameter of an `.rx` fn or an action of this module: that name, whose calls' arguments it may be
+   ofFn?: Expr;                          // MO-10k: a closure literal's parameter: that closure (the name it is bound to, if any, is fnOwner's)
+@@ -317,7 +317,20 @@
+ class Inference extends Set<Sym> {
+   cache = new Map<Expr, { depth: number; value: V.Value }>();
+   cycles = 0;   // summaries cut by a recursive reference (the crate's `Inference::cycles`)
++  // C-3 (2026-12-18, follow-ups 2): reading what a source holds (\`heldValue\`): a parameter of \`params\`, the callable a part is
++  // written in, is a place (\`args\`), whatever its kind; one of another callable is what it may be given (\`heldParam\`). A fn's
++  // summary read on the way is read as anywhere else. The crate's \`Inference::held\`, \`::params\`.
++  held = false;
++  params?: Sym;
++  answers = new Map<Sym, V.Value>();   // what an action answers, read once (the crate's \`Inference::functions\`, which holds it there)
++  // (2026-12-18, follow-ups 2) what each source holds by what was busy when it was read, and whether a recursive reference
++  // cut it, shared by every inference one inference opens to read a source's parts (the crate's \`Inference::held_memo\`)
++  heldMemo = new Map<string, { value: V.Value; cut: boolean }>();
+ }
++/** A number for each symbol, for keys (\`Inference::heldMemo\`). */
++const symNumbers = new WeakMap<Sym, number>();
++let nextSymNumber = 0;
++const symNumber = (s: Sym): number => { let n = symNumbers.get(s); if (n === undefined) symNumbers.set(s, n = nextSymNumber++); return n; };
+ type PropUse = { steps: string[]; target?: never } | { target: [Consumer, string]; steps?: never };
+ type Ctx = { apply?: boolean; later?: boolean; scope: "reactive" | "imperative"; inFn?: boolean; inAction?: boolean; server?: boolean };   // server: inside a server function's body (12); apply: in an effect's apply block, at any depth; later: in a closure of it that may run after the effect's run
+ 
+@@ -407,6 +420,30 @@
+     }
+   }
+ }
++/** For each statement of a block, whether the name it binds (a \`let\`'s) is free in the statements after it, as
++ *  \`freeNamesStmts\` of the rest reads it: one backward pass, each statement's names read once with nothing bound around
++ *  it. (2026-12-18, CP-9 cost) each \`let\` read the rest of its block anew: n²/2 statements. The crate's \`bound_used_after\`. */
++function boundUsedAfter(ss: Stmt[]): boolean[] {
++  const live = new Set<string>(), out = ss.map(() => false);
++  for (let i = ss.length - 1; i >= 0; i--) {
++    const s = ss[i];
++    if (s.k === "let") { out[i] = live.has(s.name); live.delete(s.name); }
++    freeNamesStmts([s], new Set(), live);
++  }
++  return out;
++}
++/** For each \`let\` of a block, whether the statements after it read its name, a chain of dead copies not counting (\`let b
++ *  = a\` with \`b\` never read does not read \`a\`): one backward pass; the state past \`i\` is what a pass from the block's end
++ *  reaches there. The crate's \`copies_used\`. */
++function copiesUsed(ss: Stmt[]): boolean[] {
++  const used = new Set<string>(), out = ss.map(() => false);
++  for (let i = ss.length - 1; i >= 0; i--) {
++    const next = ss[i];
++    if (next.k === "let") { out[i] = used.has(next.name); if (next.e.k === "id" && !used.has(next.name)) continue; used.delete(next.name); }
++    freeNamesStmts([next], new Set(), used);
++  }
++  return out;
++}
+ /** MO-10k: the builtins that answer a primitive, whatever they are given */
+ const SCALAR_BUILTINS = new Set(["len", "str", "sum", "every", "indexOf"]);
+ /** MO-10k (ruled 2026-11-22): the names an expression's value may come from, **by mention**. One syntactic rule, no values
+@@ -961,11 +998,11 @@
+   private rowsBusy = new Set<string>();
+   /** (2026-12-18) what inferences share while nothing they read can change: each top-level value by its expression and
+    *  scope, and each named function's summary that no recursive reference cut. The crate's \`Frozen\`. */
+-  private frozen: { values: Map<Expr, Map<Env, V.Value>>; summaries: Map<Sym, V.Value> } | null = null;
++  private frozen: { values: Map<Expr, Map<Env, V.Value>>; summaries: Map<Sym, V.Value>; held: Map<Sym, V.Value> } | null = null;
+   /** The jobs that check a callee (the crate's \`Later::Callee\`): a run of them shares its inferences. */
+   private calleeJobs = new WeakSet<() => void>();
+   private laterCallee(job: () => void) { this.calleeJobs.add(job); this.later.push(job); }
+-  private freezing(on: boolean) { this.frozen = on ? { values: new Map(), summaries: new Map() } : null; }
++  private freezing(on: boolean) { this.frozen = on ? { values: new Map(), summaries: new Map(), held: new Map() } : null; }
+   /** A closure's free names and its \`x.currentTarget\` reads, walked once (the crate's \`closure_text\`). */
+   private closureTexts = new Map<Expr, { names: Set<string>; reads: [Expr, string][] }>();
+   /** CP-9b: how many inferences, and readings of a name's rows or failures, are open one inside another; the first
+@@ -1062,6 +1099,7 @@
+   }
+   /** What \`run\` checks once the walk has bound every name, pass by pass; a pass that reaches the depth limit ends it. */
+   private afterWalk(p: Program, root: Env) {
++    this.collectHeld(p, root);
+     // RG-6d: reading a getter observes only its own rows. Keep prop
+     // dependencies and other rows on the call until they can be discharged.
+     for (const f of this.valueFns) {
+@@ -1553,7 +1591,7 @@
+       env.vars.get(d.name)!.retFlows = { names, env };
+     }
+     for (const d of decls) if (d.k === "source" && !d.question) env.vars.get(d.name)!.failsT = this.failsThunk(d.init, env);
+-    for (const d of decls) if (d.k === "source" && !d.question) { const t = env.vars.get(d.name)!; (t.writes ??= []).push({ e: d.init, env }); }   // G7: what it holds before any write — a field an updater moves (`g := c => ({ ...c, click: c.other })`)   // R-f-2: a source holds what its initializer gave it — an error, if that failed (found by S-ai2-settings)
++    for (const d of decls) if (d.k === "source" && !d.question) { const t = env.vars.get(d.name)!; (t.writes ??= []).push({ e: d.init, env, init: true }); }   // G7: what it holds before any write — a field an updater moves (`g := c => ({ ...c, click: c.other })`)   // R-f-2: a source holds what its initializer gave it — an error, if that failed (found by S-ai2-settings)
+     for (const d of decls) if ((d.k === "eq" || (d.k === "source" && d.question))) {
+       const e = d.k === "eq" ? d.e : d.init; const sym = env.vars.get(d.name)!; const at = d.k === "eq" && d.perRow ? this.rowEnvs.get(d)! : env;
+       const also: [Expr, Env] | undefined = d.k === "eq" && d.perRow ? [d.perRow.xs, env] : undefined;   // RG-2d: the list waits and fails as its rows do, and as the list it maps
+@@ -2109,6 +2147,10 @@
+               if (next) { value = V.join(value, next); changed = true; }
+             }
+           }
++          // C-3, O-4b (2026-12-18, follow-ups 2): and what it may hold, as far as calling it goes (\`heldValue\`): a value given
++          // from elsewhere that its writes name (\`f := () => h\`, \`h\` an exported action's parameter) is opaque there
++          const held = this.heldValue(s, new Inference([s]));
++          if (!V.empty(held)) value = V.join(value, V.publicValue(held));
+           exports.set(d.name, { kind: "source", value, question: !!s.question, rows: this.exportedRows(s), fails: arr(s.failsT?.().cls) });
+           this.freezing(true);
+           break;
+@@ -2127,7 +2169,7 @@
+           if (s.instantiating && !s.value?.disposer) delete value.disposer;
+           exports.set(d.name, { kind: "fn", tparams: s.fnDecl?.tparams, needs: s.needs, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: [...arr(s.rows?.()), ...(this.seededResult(s) ? ["seeded"] : [])], fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.shared(value), ...(this.exportedKeeps(s).length ? { keeps: this.exportedKeeps(s) } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(this.exportedMutates(s).length ? { mutates: this.exportedMutates(s) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "fn" }>) }); break;
+         }
+-        case "action": { const keeps = this.exportedKeeps(s), value = d.k === "action" ? this.releasedBy(d.body, 0) : {}; exports.set(d.name, { kind: "action", ...(!V.empty(value) && { value }), ...(s.sigWrites?.length && { writes: s.sigWrites }), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}) }); break; }
++        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...(!V.empty(value) && { value }), ...(s.sigWrites?.length && { writes: s.sigWrites }), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}) }); break; }
+         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
+         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
+         case "comp": {
+@@ -3157,6 +3199,9 @@
+     const summary = imported(comp);
+     if (summary) return summary;
+     const out: string[][] = [];
++    // CP-9b (2026-12-18, cost): a reading cut at the limit claims nothing (its importers are refused at the import): no
++    // forward chain is followed (each exported fn of a chain forwarding to the next followed the rest of it, n²/2 steps)
++    if (this.tooDeep) return out;
+     for (const field of this.operations.get(comp)?.keys() ?? []) {
+       const queue: [Consumer, string][] = [[comp, field]];
+       const seen = new Map<Consumer, Set<string>>();
+@@ -4152,6 +4197,273 @@
+     this.inferDepth++;
+     return true;
+   }
++  // ---------------------------------------------------------------- what a source holds (the crate's check/held.rs)
++  // C-3, O-4b (2026-12-18, follow-ups 2): what a source may hold, as far as calling it goes — its first value and every value
++  // written to it, each at the path written, a function written being an updater (W-6) — and what an effect's \`$n\` holds
++  // (its input's). A source was read as holding nothing a call could run: \`f := { k: bump }\` then \`$1.k()\` in an effect that
++  // reads what \`bump\` writes was accepted, and so was \`$1(() => n)\` with a keeper there.
++  private heldReady = false;
++  private dataSources = new Set<Sym>();   // a source of this module declared as data (\`dataType\`): it holds no function
++  /** a named callable of this module: the arguments of each call written here, and whether anything else may call it */
++  private heldCalls = new Map<Sym, { sites: { args: Expr[]; env: Env }[]; elsewhere: boolean }>();
++  /** a closure bound to a name (\`let set = h => …\`, an equation): that name */
++  private closureNames = new Map<Expr, Sym>();
++  private heldCallable(s: Sym): boolean {
++    return s.fromModule === undefined && s.imported === undefined && (s.kind === "action" || s.kind === "fn" || (s.kind === "eq" || s.kind === "value") && s.val?.e.k === "fn");
++  }
++  /** Once the walk has bound every name: each named callable's calls, and the closures bound to names. */
++  /** Whether a declared type is data, so that a value of it holds no function: each name in it is a key (\`id:\`), a word of
++   *  plain data (\`DATA_WORDS\`) or a type this module declares that is data, and nothing in it is or may be a function
++   *  (\`=>\`, a method \`k()\`, \`Function\`, \`{}\`, \`any\`, \`unknown\`, \`object\`). None written is not data. A name this
++   *  module does not declare (a type parameter, a type from elsewhere) is not data when \`strict\` (what skips reading a value)
++   *  and is data otherwise, as names were before (what a parameter given from elsewhere may be). The crate's \`data_type\`. */
++  private dataType(t: string | undefined, strict: boolean, depth = 0): boolean {
++    const u = t?.trim();
++    if (!u) return false;
++    if (depth > 8) return !strict;
++    let text = "", quote: string | undefined;
++    for (const c of u) {   // a literal says nothing (\`"a" | "b"\`)
++      if (quote) { if (c === quote) quote = undefined; }
++      else if (c === '"' || c === "'" || c === "`") { quote = c; text += "0"; }
++      else text += c;
++    }
++    if (text.includes("=>") || text.includes("(") || text.includes("Function") || text.split(/\s+/).join("").includes("{}")) return false;
++    const word = (c: string) => /[A-Za-z0-9_$]/.test(c), space = (c: string | undefined) => c !== undefined && /[\t\n\v\f\r ]/.test(c);
++    for (let i = 0; i < text.length;) {
++      if (/[0-9]/.test(text[i])) { while (i < text.length && (word(text[i]) || text[i] === ".")) i++; }
++      else if (word(text[i])) {
++        const start = i;
++        while (i < text.length && word(text[i])) i++;
++        const w = text.slice(start, i);
++        let j = i;
++        while (space(text[j])) j++;
++        if (text[j] === "?") { j++; while (space(text[j])) j++; }
++        if (text[j] === ":") continue;
++        if (DATA_WORDS.has(w)) continue;
++        if (w === "any" || w === "unknown" || w === "object" || w === "Object") return false;
++        const a = this.typeAliases.get(w);
++        if (a === undefined ? strict : !this.dataType(a, strict, depth + 1)) return false;
++      } else i++;
++    }
++    return true;
++  }
++  private collectHeld(p: Program, root: Env) {
++    const named = new Map<Sym, [number, number]>();
++    const entry = (s: Sym) => { let c = this.heldCalls.get(s); if (!c) this.heldCalls.set(s, c = { sites: [], elsewhere: false }); return c; };
++    for (const [e, { env }] of this.nodes) {
++      if (e.k === "id") {
++        const s = env.lookup(e.name);
++        if (s && this.heldCallable(s)) { const c = named.get(s) ?? [0, 0]; c[0]++; named.set(s, c); }
++      } else if (e.k === "call" && e.f.k === "id") {
++        const s = this.ownEnv(e.f, env).lookup(e.f.name);
++        if (s && this.heldCallable(s)) { const c = named.get(s) ?? [0, 0]; c[1]++; named.set(s, c); entry(s).sites.push({ args: e.args, env }); }
++      }
++    }
++    for (const [s, [all, called]] of named) entry(s).elsewhere ||= all > called;
++    for (const d of p.decls) {
++      if (!("exported" in d && d.exported) || !("name" in d) || typeof d.name !== "string") continue;
++      const s = root.vars.get(d.name);
++      if (s) entry(s).elsewhere = true;
++    }
++    for (const [f, s] of this.fnOwner) if (this.heldCallable(s) && s.val?.e === f) this.closureNames.set(f, s);
++    // a source declared as data holds no function: what it holds is not read (todos.rx read its four sources 3,191 times
++    // through each other's writes and their callers, 0.28 s where it was 0.01 s)
++    for (const d of p.decls) {
++      if (d.k !== "source" || !d.type) continue;
++      const s = root.vars.get(d.name);
++      if (s && this.dataType(d.type, true)) this.dataSources.add(s);
++    }
++    this.heldReady = true;
++  }
++  /** \`$n\`: its input, when the name is one */
++  private effectInput(s: Sym): { e: Expr; env: Env } | undefined {
++    return s.kind === "value" && s.srcs?.length === 1 && /^\$\d+$/.test(s.name) && !s.iterOf ? s.srcs[0] : undefined;
++  }
++  /** A source of this module: what it may hold, part by part (its first value, each value written, at the path written). */
++  private heldParts(s: Sym): { e: Expr; env: Env; path: string[]; init: boolean }[] | undefined {
++    if (s.kind !== "source" || s.fromModule !== undefined || s.imported !== undefined) return undefined;
++    const out: { e: Expr; env: Env; path: string[]; init: boolean }[] = [];
++    if (s.question && s.expr && s.env) out.push({ e: s.expr, env: s.env, path: [], init: true });
++    for (const w of s.writes ?? []) out.push({ e: w.e, env: w.env, path: (w.path ?? []).map(k => k ?? "*"), init: !!w.init && !w.path?.length });
++    return out;
++  }
++  /** What the source \`s\` may hold, as far as calling it goes (\`V.callablePart\`): its first value, and each value written, at
++   *  the path written. A function written whole is an updater (W-6): what it answers, given the value before, is stored — the
++   *  value before being all the source may hold, to a fixpoint (a value the updaters keep growing past 8 rounds is opaque).
++   *  Anything else written is stored as it is, and, should it be a function the runtime applies, what it answers too. */
++  private heldValue(s: Sym, busy: Inference): V.Value {
++    if (!this.heldReady || this.dataSources.has(s)) return {};
++    const parts = this.heldParts(s);
++    if (!parts) return {};
++    // while nothing inference reads can change, one that no recursive reference cut is what any other gives (the crate's
++    // \`Frozen::held\`); within one inference, the same source read with the same names busy gives the same, cut where it was
++    const shared = this.frozen?.held.get(s);
++    if (shared) return shared;
++    const key = symNumber(s) + "|" + [...busy].map(symNumber).sort((a, b) => a - b).join(",");
++    const memo = busy.heldMemo.get(key);
++    if (memo) { if (memo.cut) busy.cycles++; return memo.value; }
++    const cycles = busy.cycles;
++    const value = this.heldUncached(parts, busy);
++    const cut = busy.cycles !== cycles;
++    if (!cut) this.frozen?.held.set(s, value);
++    busy.heldMemo.set(key, { value, cut });
++    return value;
++  }
++  private heldUncached(parts: { e: Expr; env: Env; path: string[]; init: boolean }[], busy: Inference): V.Value {
++    let plain: V.Value = {};
++    const applied: [V.Value, string[]][] = [];
++    for (const part of parts) {
++      const v = this.partValue(part, busy);
++      if (part.init) { plain = joinWritten(plain, part.path, v); continue; }
++      const only = this.updaterSyntax(part.e, part.env);
++      if (!only) plain = joinWritten(plain, part.path, v);
++      if (only || v.result) applied.push([v, part.path]);
++    }
++    let held = V.callablePart(plain), settled = !applied.length;
++    for (let round = 0; round < 8 && !settled; round++) {
++      const before = held;
++      for (const [f, path] of applied) {
++        const prev = V.selectPath(held, path);
++        held = joinWritten(held, path, V.callablePart(V.invoke(f, [prev], "return").answer));
++      }
++      held = V.callablePart(V.bounded(held));
++      settled = sameValue(held, before);
++    }
++    if (!settled) held = { ...held, opaque: true };
++    return V.callablePart(held);
++  }
++  /** One part's value: its expression's, as a function of the parameters of the callable it is written in (when it names
++   *  those of one only: several are each numbered from their own first), given what each call of it in this module passes
++   *  there; a parameter of one that may be called from elsewhere (exported, or handed on as a value), declared as possibly a
++   *  function, is opaque. Any other parameter is what it may be given (\`heldParam\`). */
++  private partValue(part: { e: Expr; env: Env }, busy: Inference): V.Value {
++    const owners = new Set<Sym>();
++    this.paramOwners(part.e, part.env, new Set(), owners);
++    const owner = owners.size === 1 ? [...owners][0] : undefined;
++    const own = new Inference(busy);
++    own.held = true; own.params = owner; own.heldMemo = busy.heldMemo;
++    const raw = this.value(part.e, part.env, own, []);
++    busy.cycles += own.cycles;
++    if (!owner) return opaqueArgs(raw, 0);
++    const types = this.paramTypes(owner);
++    const { sites, elsewhere } = this.heldCalls.get(owner) ?? { sites: [], elsewhere: false };
++    const actual: V.Value[] = types.map(() => ({}));
++    const given = new Inference(busy);
++    given.held = true; given.heldMemo = busy.heldMemo;
++    for (const { args, env } of sites) {
++      for (const [i, a] of args.entries()) {
++        if (a.k === "spread") { for (let j = i; j < actual.length; j++) actual[j] = { ...actual[j], opaque: true }; break; }
++        // a parameter declared as data gives no function, whatever is passed there (\`dataType\`, as below): its arguments
++        // are not read (todos.rx's \`add(f.id, f.title)\` read every source through \`live\`)
++        if (i < actual.length && !this.dataType(types[i], true)) actual[i] = V.join(actual[i], this.value(a, env, given, []));
++      }
++    }
++    busy.cycles += given.cycles;
++    if (elsewhere) types.forEach((t, i) => { if (!this.dataType(t, false)) actual[i] = { ...actual[i], opaque: true }; });
++    return opaqueArgs(V.invoke({ result: raw }, actual, "return").answer, 0);
++  }
++  /** What a parameter may be given, read as part of what a source holds: one of a closure bound to no name, what the call it
++   *  is given to passes beside it, and what that holds (MO-10k, by mention); one of another named callable (not the one the
++   *  part is written in), anything, as far as calling it goes, unless its declared type is data. */
++  private heldParam(p: Sym, busy: Inference): V.Value {
++    if (p.ofFn && !this.closureNames.has(p.ofFn)) {
++      let flat: V.Value = {};
++      for (const x of p.srcs ?? []) {
++        const v = this.value(x.e, x.env, busy, []);
++        flat = V.join(flat, V.callablePart(V.held(v)));
++        flat = V.join(flat, V.callablePart(v));
++      }
++      return everywhere(flat);
++    }
++    const owner = p.paramOf ?? (p.ofFn ? this.closureNames.get(p.ofFn) : undefined);
++    const i = owner && this.paramIndex(owner, p);
++    const ty = owner && i !== undefined ? this.paramTypes(owner)[i] : undefined;
++    return this.dataType(ty, false) ? {} : { opaque: true };
++  }
++  /** The named callables (actions, fns, closures bound to a name) whose parameters \`e\` names, through the names of \`let\`s and
++   *  equations it reads. */
++  private paramOwners(e: Expr, env: Env, seen: Set<Sym>, out: Set<Sym>) {
++    const names = new Set<string>(); freeNames(e, new Set(), names);
++    for (const n of names) {
++      const s = env.lookup(n.startsWith("pre:") ? n.slice(4) : n);
++      if (!s || seen.has(s)) continue;
++      seen.add(s);
++      const o = s.paramOf ?? (s.ofFn ? this.closureNames.get(s.ofFn) : undefined);
++      if (o) { out.add(o); continue; }
++      if (s.kind === "eq" || s.kind === "value") {
++        const x = s.val ?? (s.expr && s.env ? { e: s.expr, env: s.env } : undefined);
++        if (x) this.paramOwners(x.e, x.env, seen, out);
++      }
++    }
++  }
++  /** The declared type of each parameter of a named callable (undefined: not declared). */
++  private paramTypes(s: Sym): (string | undefined)[] {
++    if (s.actDecl) { const d = s.actDecl; return d.params.map((_, i) => d.ptypes?.[i] ?? undefined); }
++    if (s.params) return s.params.map(p => p.type);
++    const f = s.val?.e;
++    return f?.k === "fn" ? f.params.map((_, i) => f.ptypes?.[i]) : [];
++  }
++  /** C-3, O-4b (2026-12-18, follow-ups 2): what an action of this module answers, as far as calling that goes: what each
++   *  \`return\` gives (not one in a closure), as a function of its parameters, as a fn's summary is (\`args\` at depth 0). The
++   *  crate's \`action_answer\`. */
++  private actionAnswer(a: Sym, busy: Inference): V.Value | undefined {
++    if (!this.heldReady || a.fromModule !== undefined || a.imported !== undefined || !a.actDecl) return undefined;
++    const known = busy.answers.get(a); if (known) return known;
++    if (busy.has(a)) { busy.cycles++; return undefined; }
++    const returned: Expr[] = [];
++    const go = (ss: Stmt[]): void => { for (const s of ss) {
++      if (s.k === "return" && s.e) returned.push(s.e);
++      else if (s.k === "sif") { go(s.t); go(s.f); }
++      else if (s.k === "for") go(s.body);
++      else if (s.k === "try") { go(s.body); go(s.handler ?? []); go(s.fin ?? []); }
++      else if (s.k === "action") go(s.body);
++    } };
++    go(a.actDecl.body);
++    if (!returned.length) return undefined;
++    const own = new Inference(busy);
++    own.add(a); own.held = true; own.params = a; own.heldMemo = busy.heldMemo;
++    let out: V.Value = {};
++    for (const e of returned) {
++      const at = this.nodes.get(e); if (!at) continue;
++      out = V.join(out, V.callablePart(this.value(e, at.env, own, [])));
++    }
++    out = opaqueArgs({ result: out }, 0).result ?? {};
++    busy.cycles += own.cycles;
++    if (own.cycles === 0) busy.answers.set(a, out);
++    return out;
++  }
++  /** The index of \`p\` among the parameters of the named callable \`o\` (an action's, a fn's, a named closure's). */
++  private paramIndex(o: Sym, p: Sym): number | undefined {
++    const at = (i: number) => i < 0 ? undefined : i;
++    if (o.actDecl) return p.paramOf === o ? at(o.actDecl.params.indexOf(p.name)) : undefined;
++    if (o.params) return p.paramOf === o ? at(o.params.findIndex(q => q.name === p.name)) : undefined;
++    const f = o.val?.e;
++    return f?.k === "fn" && p.ofFn === f ? at(f.params.indexOf(p.name)) : undefined;
++  }
++  /** C-3: whether a read source may change after its first value: one of this module written here, or an import (its module
++   *  may write it). */
++  private mayChange(s: Sym): boolean {
++    const parts = this.heldParts(s);
++    return parts ? parts.some(p => !p.init) : s.kind === "source";
++  }
++  /** Whether a write is of a function the runtime applies (W-6), as \`writtenResults\` reads it: a closure written there, a name
++   *  of one, or a named fn. */
++  private updaterSyntax(e: Expr, env: Env): boolean {
++    let f = e, scope = env;
++    const seen = new Set<Sym>();
++    for (;;) {
++      if (f.k === "fn") return true;
++      if (f.k !== "id") return false;
++      const s = scope.lookup(f.name);
++      if (!s || seen.has(s)) return false;
++      seen.add(s);
++      if (s.kind === "fn" && s.fnTail) return true;
++      if (s.kind !== "eq" && s.kind !== "value") return false;
++      const alias = s.expr && s.env ? { e: s.expr, env: s.env } : s.val;
++      if (!alias) return false;
++      f = alias.e; scope = alias.env;
++    }
++  }
+   private inferValue(e: Expr, env: Env, busy: Inference, arrows: Expr[]): V.Value {
+     const go = (v: Expr) => this.value(v, env, busy, arrows);
+     switch (e.k) {
+@@ -4159,7 +4471,12 @@
+         const s = env.lookup(e.name);
+         if (!s) return {};
+         if (busy.has(s)) { busy.cycles++; return {}; }
+-        if (s.kind === "action") return { effect: "action", ...(s.value && { result: s.value }), ...(s.sigWrites?.length && { writes: s.sigWrites }), local: [this.localKey(s)], ...(s.awaits && { awaits: true as const }), ...(!!s.rejects?.size && { rejects: [...s.rejects] }), ...(this.exportedRelays(s).length && { relays: this.exportedRelays(s) }), ...(s.sigInvokes?.length && { invokes: s.sigInvokes }), ...this.keptValue(s, s.region.depth, s.sigKeeps ?? []), ...(s.region.depth > 0 && { owned: true }) };
++        if (s.kind === "action") {
++          // C-3, O-4b (2026-12-18, follow-ups 2): what calling it answers, as far as calling that goes
++          const answer = this.actionAnswer(s, busy);
++          const result = answer && !V.empty(answer) ? V.join(s.value ?? {}, answer) : s.value;
++          return { effect: "action", ...(result && { result }), ...(s.sigWrites?.length && { writes: s.sigWrites }), local: [this.localKey(s)], ...(s.awaits && { awaits: true as const }), ...(!!s.rejects?.size && { rejects: [...s.rejects] }), ...(this.exportedRelays(s).length && { relays: this.exportedRelays(s) }), ...(s.sigInvokes?.length && { invokes: s.sigInvokes }), ...this.keptValue(s, s.region.depth, s.sigKeeps ?? []), ...(s.region.depth > 0 && { owned: true }) };
++        }
+         if (s.kind === "props") { const o = this.nameOrigin(s, e, env); return { inputs: [[s.region, [""]]], ...(o && { origins: [o] }) }; }
+         if (s.ofFn?.k === "fn") {
+           const d = arrows.indexOf(s.ofFn);
+@@ -4169,15 +4486,28 @@
+             return { args: [[d, arg, []]] };
+           }
+         }
++        if (busy.held && (s.paramOf || s.ofFn)) {
++          const i = busy.params && this.paramIndex(busy.params, s);
++          if (i !== undefined) return { args: [[arrows.length, i, []]] };
++          busy.add(s);
++          const out = this.heldParam(s, busy);
++          busy.delete(s);
++          return out;
++        }
+         if (s.paramOf) {
+           const i = s.paramOf.params?.findIndex(p => p.name === e.name) ?? -1;
+           if (i >= 0) return { args: [[arrows.length, s.paramOf.params![i].rest ? { rest: i } : i, []]] };
+         }
+         busy.add(s);
++        // C-3, O-4b (2026-12-18): what a source of this module may hold, and an effect's \`$n\` (its input), as far as calling it goes
++        const input = s.kind === "source" && s.fromModule === undefined && s.imported === undefined ? undefined : this.effectInput(s);
++        const held = s.kind === "source" && s.fromModule === undefined && s.imported === undefined ? this.heldValue(s, busy)
++          : input ? V.callablePart(this.value(input.e, input.env, busy, arrows)) : undefined;
+         // what an imported `.rx` name gives, as its signature says: the place is its module's, unnamed (the crate's `origin_text`)
+         const given = (!s.fnTail && (s.kind === "fn" || s.kind === "context")) || s.fromModule !== undefined;
+         let v: V.Value = s.value ? V.localized(s.value, m => m ? (given ? `a JS module's value that ${s.name} gives, which every reader of it shares,` : `the JS module's value ${s.name}, which every reader of it shares,`)
+           : this.nameOrigin(s, e, env)?.[0] ?? (given ? `reactive state that ${s.name} gives` : "")) : {};
++        if (held) v = V.join(v, held);
+         if (s.iterOf) v = V.select(this.value(s.iterOf.e, s.iterOf.env, busy, arrows), "*");
+         if (s.val && (s.kind === "eq" || s.kind === "value")) v = this.value(s.val.e, s.val.env, busy, arrows);
+         if (!s.callIo && (s.kind === "fn" || s.kind === "import" || s.kind === "server")) {
+@@ -4185,7 +4515,11 @@
+           if (s.fnTail && s.fnEnv) {
+             let summary = this.frozen?.summaries.get(s);
+             if (!summary) {
++              // a fn's own parameters are its summary's places, whatever part is being read
++              const held = [busy.held, busy.params] as const;
++              busy.held = false; busy.params = undefined;
+               summary = this.summary(s.fnTail, s.fnEnv, busy, [], s.fnDecl);
++              [busy.held, busy.params] = held;
+               if (busy.cycles === 0) this.frozen?.summaries.set(s, summary);   // the crate's \`Frozen::summaries\`
+             }
+             result = V.join(v, summary);
+@@ -4814,26 +5148,30 @@
+         for (const id of part.local ?? []) { const called = byId.get(id); if (called) calls.push(called); }
+       };
+       this.partsAt(x, at, path, (y, yenv, rest) => {
+-        if (!rest.length) { launchOne(y, yenv, keys, calls, work); note(V.held(this.value(y, yenv))); return; }
++        if (!rest.length) { launchOne(y, yenv, keys, calls, work); const h = V.held(this.value(y, yenv)); if (h.opaque) keys.add(ANY_WRITE); note(h); return; }
+         const v = V.selectPath(this.value(y, yenv), rest);
+-        note(v); note(V.held(v));
+-        V.ran(v, note);
++        for (const part of [v, V.held(v)]) { if (part.opaque) keys.add(ANY_WRITE); note(part); }
++        V.ran(v, t => { if (t.opaque) keys.add(ANY_WRITE); note(t); });
+         // a function a call answers, with a part of it called: the arguments it calls, whole
+-        for (const [a, aenv] of this.returnedArgs(y, yenv)) work.push([a, aenv, []]);
++        for (const [a, aenv, path] of this.returnedArgs(y, yenv)) work.push([a, aenv, path]);
+       });
+     };
+     // A closure of one expression has no run of its own: what that expression calls runs.
+     const launchOne = (x: Expr, at: Env, keys: Set<string>, calls: Run[], work: Work): void => {
+       const v = this.value(x, at);
++      // C-3 (2026-12-18, follow-ups 2): a function the checker cannot follow (what a source holds that is given from
++      // elsewhere, or a value past a bound) may write any source
++      if (v.opaque) keys.add(ANY_WRITE);
+       for (const key of v.writes ?? []) keys.add(key);
+       for (const id of v.local ?? []) { const called = byId.get(id); if (called) calls.push(called); }
+       // C-3 (2026-12-18): what calling it runs, as its value says: a returned function (\`defer(bump)\`, the closure that calls
+       // \`bump\`), wherever it is held (\`({ k: defer(bump) }).k()\`), and the arguments of the calls it answers
+       V.ran(v, t => {
++        if (t.opaque) keys.add(ANY_WRITE);
+         for (const key of t.writes ?? []) keys.add(key);
+         for (const id of t.local ?? []) { const called = byId.get(id); if (called) calls.push(called); }
+       });
+-      for (const [a, aenv] of this.returnedArgs(x, at)) work.push([a, aenv, []]);
++      for (const [a, aenv, path] of this.returnedArgs(x, at)) work.push([a, aenv, path]);
+       if (x.k === "fn" && !x.stmts) work.push([x.body, at, false]);
+     };
+     // The bodies of the expression closures called: each call there is followed in turn. Each closure is entered once.
+@@ -4897,13 +5235,14 @@
+           for (const w of r.facts.writes) { const target = src(r.env, w.name); if (target) wrote.add(target); }
+           stack.push(...edges.get(r)!);
+         }
+-        const ids = [...read].filter(t => wrote.has(t) || t.exportKey && keys.has(t.exportKey)).sort((a, b) => a.name < b.name ? -1 : 1);
++        const any = keys.has(ANY_WRITE);
++        const ids = [...read].filter(t => wrote.has(t) || t.exportKey && keys.has(t.exportKey) || any && this.mayChange(t)).sort((a, b) => a.name < b.name ? -1 : 1);
+         for (const t of ids) {
+           this.line = this.nodes.get(e)?.line ?? this.line;
+           this.errAt(e, "EFFECT_WRITES_OWN_SOURCE", "C-3", `the effect's cleanup writes ${t.name}, which its compute half reads: the cleanup runs each time ${t.name} changes, so the write undoes the change, or makes another — write ${t.name} from the event that changes it; to reset it when the region ends, use an effect that does not read it, \`effect () { return () => { … } }\``);
+         }
+       }
+-      const stack = [this.runs[i]], seen = new Set<typeof this.runs[number]>();
++      const stack = [this.runs[i]], seen = new Set<typeof this.runs[number]>(), unknown = new Set<Sym>();
+       while (stack.length) {
+         const r = stack.pop()!;
+         if (seen.has(r)) continue;
+@@ -4921,9 +5260,16 @@
+             }
+           }
+         }
+-        for (const target of read) if (target.exportKey && effects.get(r)!.has(target.exportKey)) {
++        // by name, then line: one order in both checkers (the crate's set has none)
++        const ordered = [...read].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.line - b.line);
++        for (const target of ordered) if (target.exportKey && effects.get(r)!.has(target.exportKey)) {
+           this.line = target.line;
+           this.err("EFFECT_WRITES_OWN_SOURCE", "C-3", "the apply block calls an action which writes " + target.name + " read by its compute half");
++        } else if (effects.get(r)!.has(ANY_WRITE) && !unknown.has(target) && this.mayChange(target)) {
++          unknown.add(target);   // reported once per source, not once per run that reaches the call
++          this.line = target.line;
++          const n = target.name;
++          this.err("EFFECT_WRITES_OWN_SOURCE", "C-3", `the apply block calls a function the checker cannot follow (one given from elsewhere, or past an analysis bound), which may write ${n} read by its compute half — call it from the event that changes ${n}, or give it a function written in this module`);
+         }
+         stack.push(...edges.get(r)!);
+       }
+@@ -5330,19 +5676,15 @@
+   private releaseDrops: { e: Expr; env: Env; taken: boolean; line: number; how: "answer" | { local?: string } | { to: string } }[] = [];
+   /** Closures that run where they are written: given to what calls them during the call, or a local only called. */
+   private runsNow = new Set<Expr>();
+-  private releaseStmt(s: Stmt, rest: Stmt[], env: Env, ctx: Ctx): void {
++  /** \`usedLater\`: for a \`let\`, whether the rest of its block reads its name, dead copies not counting (\`copiesUsed\`). */
++  private releaseStmt(s: Stmt, rest: Stmt[], env: Env, ctx: Ctx, usedLater: boolean): void {
+     const taken = !!ctx.apply && !ctx.later, drop = (e: Expr, how: { local?: string } | { to: string }) => { this.releaseDrops.push({ e, env, taken, line: this.line, how }); };
+     if (s.k === "expr") drop(s.e, {});
+     else if (s.k === "write" || s.k === "optimistic") drop(s.e, { to: s.target.path.reduce<string>((t, p) => typeof p === "string" ? `${t}.${p}` : `${t}[${show(p)}]`, s.target.name) });
+     else if (s.k === "let") {
+       if (ctx.apply && s.e.k === "fn" && rest.every(x => onlyCalled(x, s.name))) this.runsNow.add(s.e);
+-      const used = new Set<string>();
+-      // A chain of dead copies is still a dropped handle.
+-      for (const next of [...rest].reverse()) {
+-        if (next.k === "let") { if (next.e.k === "id" && !used.has(next.name)) continue; used.delete(next.name); }
+-        freeNamesStmts([next], new Set(), used);
+-      }
+-      if (!used.has(s.name) && s.e.k !== "id") drop(s.e, { local: s.name });
++      // A chain of dead copies is still a dropped handle (\`copiesUsed\`).
++      if (!usedLater && s.e.k !== "id") drop(s.e, { local: s.name });
+     }
+   }
+   /** The parts of `e` that may be its answer and leave something nothing undoes. An action answers what its body returns. */
+@@ -5657,6 +5999,9 @@
+     const guessed = new Set<string>();
+     let asked: { first: string; bound: Set<string> } | undefined;        // 99, advice (ASYNC_WATERFALL): the last question this run awaited, and the locals bound since
+     const line0 = this.line;                                             // a statement's diagnostics are placed on its own line; what follows the block, where it was
++    // whether each `let`'s name is read after it, plainly (flowWhy) and with dead copies not counting (releaseStmt): each
++    // read once for the block (the crate's `bound_used_after`, `copies_used`)
++    let usedAfter: boolean[] | undefined, copies: boolean[] | undefined;
+     for (const [at, s] of ss.entries()) {
+       if (s.line !== undefined) this.line = s.line;
+       if (s.k === "let" || s.k === "expr") {
+@@ -5685,13 +6030,13 @@
+         }
+         guessed.add(name);
+       }
+-      this.releaseStmt(s, ss.slice(at + 1), env, ctx);
++      this.releaseStmt(s, ss.slice(at + 1), env, ctx, s.k === "let" && (copies ??= copiesUsed(ss))[at]);
+       // G7: a local holding a rejecting promise must handle it on every path before another suspension or exit.
+       if (s.k === "let" || s.k === "expr" || (s.k === "return" && s.e)) {
+         const flowWhy = (name: string) => {
+-          const used = new Set<string>(); freeNamesStmts(ss.slice(at + 1), new Set(), used);
++          if (!(usedAfter ??= boundUsedAfter(ss))[at]) return "is never used after it is bound";
+           const [fall, drop] = promiseFlow(ss.slice(at + 1), name);
+-          return !used.has(name) ? "is never used after it is bound" : fall || drop ? "is not handled on every path before another await or exit" : undefined;
++          return fall || drop ? "is not handled on every path before another await or exit" : undefined;
+         };
+         // judged in resolveDrops, once every write is known (a later `h.click := c => save`)
+         if (s.k === "let") { const why = flowWhy(s.name); if (why) this.letDrops.push({ e: s.e, env, line: this.line, name: s.name, why }); }
+@@ -6218,6 +6563,7 @@
+           if (s && (s.kind === "eq" || s.kind === "value") && s.paramIx === undefined) { const next = s.val ?? (s.expr && s.env ? { e: s.expr, env: s.env } : undefined); if (next) work.push([next.e, next.env, rest]); }
+         } else if (y.k === "member") work.push([y.o, yenv, [y.p, ...rest]]);
+         else if (y.k === "index") work.push([y.o, yenv, [litKey(y.i) ?? "*", ...rest]]);
++        else if (y.k === "await") work.push([y.e, yenv, rest]);   // (2026-12-18, follow-ups 2) what an awaited call answers (\`let c = await pick(o); c()\`)
+         else if (y.k === "call") {
+           // a function that answers a parameter's part: what it is given there, at that part's path
+           const c = this.callChain(y, yenv);
+@@ -6267,23 +6613,28 @@
+    *  them to. An argument given at a position such an argument calls is called too (\`defer2(invoke, bump)()\`). A returned
+    *  function was not followed: \`defer(bump)()\` in an effect that reads what \`bump\` writes was accepted. The crate's
+    *  \`returned_args\`. */
+-  private returnedArgs(f: Expr, at: Env): [Expr, Env][] {
++  private returnedArgs(f: Expr, at: Env): [Expr, Env, string[]][] {
+     const c = this.callChain(f, at); if (!c) return [];
+     let v: V.Value | undefined = this.value(c.g, c.env);
+     for (let i = 0; i < c.chain.length; i++) { v = v.result; if (!v) return []; }
+-    const k = c.chain.length, out: [Expr, Env][] = [], seen = new Set<Expr>();
++    const k = c.chain.length, out: [Expr, Env, string[]][] = [], seen = new Map<Expr, Set<string>>();
+     const pending: [V.Value, V.Value[]][] = (v.result?.runs ?? []).filter(([, , m]) => m !== "opaque").map(([t, a]) => [t, a]);
+     while (pending.length) {
+       const [t, actual] = pending.pop()!;
+-      for (const [d, arg] of t.args ?? []) {
++      for (const [d, arg, p] of t.args ?? []) {
+         if (d === 0 || d > k) continue;
+         const [args, aenv] = c.chain[k - d];
+         const picked = typeof arg === "number" ? (args[arg] ? [args[arg]] : []) : "rest" in arg ? args.slice(arg.rest) : [];
++        // (2026-12-18, follow-ups 2) at the path the answer calls (\`return o.k\`): only that part of the argument
++        const bounded = V.atPath(V.atBounded(0, p));
+         for (let a of picked) {
+-          if (a.k === "spread") a = a.e;
+-          if (seen.has(a)) continue;
+-          seen.add(a);
+-          out.push([a, aenv]);
++          let path = bounded;
++          if (a.k === "spread") { a = a.e; path = []; }
++          const key = JSON.stringify(path);
++          let m = seen.get(a); if (!m) seen.set(a, m = new Set());
++          if (m.has(key)) continue;
++          m.add(key);
++          out.push([a, aenv, path]);
+           for (const j of this.invokedPositions(a, aenv)) if (actual[V.atIx(j)]) pending.push([V.selectPath(actual[V.atIx(j)], V.atPath(j)), []]);
+         }
+       }
+@@ -6326,7 +6677,7 @@
+           // what is called: the arguments at the positions the callee calls, and (2026-12-18) those that the function the
+           // callee is the answer of calls (\`defer(f)()\`); each such argument that is itself an answer, in turn
+           const called: [Expr, Env, string[]][] = [];
+-          for (const [a, aenv] of this.returnedArgs(n.f, env)) this.parts(a, aenv, (x, xenv) => { called.push([x, xenv, []]); });
++          for (const [a, aenv, path] of this.returnedArgs(n.f, env)) this.partsAt(a, aenv, path, (x, xenv, rest) => { called.push([x, xenv, rest]); });
+           for (const j of this.invokedPositions(n.f, env)) {
+             const a0 = n.args[V.atIx(j)]; if (!a0) continue;
+             this.partsAt(a0.k === "spread" ? a0.e : a0, env, V.atPath(j), (x, xenv, rest) => { called.push([x, xenv, rest]); });
+@@ -6339,12 +6690,12 @@
+             mine(x, xenv, rest);
+             if (rest.length) {
+               // a part of it is called: what a call answers, at the rest of the path, is not narrowed further
+-              for (const [a, aenv] of this.returnedArgs(x, xenv)) this.parts(a, aenv, (y, yenv) => { called.push([y, yenv, []]); });
++              for (const [a, aenv, path] of this.returnedArgs(x, xenv)) this.partsAt(a, aenv, path, (y, yenv, rest) => { called.push([y, yenv, rest]); });
+               continue;
+             }
+             const c = this.closureOf(x, xenv);
+             if (c) { if (!entered.has(c.e)) { entered.add(c.e); work.push([c.e.stmts ?? [c.e.body], c.env]); } continue; }
+-            for (const [a, aenv] of this.returnedArgs(x, xenv)) this.parts(a, aenv, (y, yenv) => { called.push([y, yenv, []]); });
++            for (const [a, aenv, path] of this.returnedArgs(x, xenv)) this.partsAt(a, aenv, path, (y, yenv, rest) => { called.push([y, yenv, rest]); });
+           }
+           const m = methodCallee(n.f);
+           if (m && DRAFT_CALLBACKS.has(m.p) && n.args.length && this.invokesOf(n.args[0], env).length) this.parts(m.o, env, (x, xenv) => mine(x, xenv, []));
+@@ -8966,6 +9317,41 @@
+   }
+   if (!rejects?.length && !fields.length) return;
+   return { ...(rejects?.length && { effect: "action" as const, rejects, ...(answer.awaits && { awaits: true as const }) }), ...(fields.length && { fields }) };
++}
++/** The write key of a function the checker cannot follow (C-3): it may write any source. The crate's \`held::ANY_WRITE\`. */
++const ANY_WRITE = "*";
++/** Words of a declared type that name plain data (\`dataType\`; the crate's \`DATA_WORDS\`). */
++const DATA_WORDS = new Set(["string", "number", "boolean", "null", "undefined", "true", "false", "bigint", "symbol", "never", "void",
++  "readonly", "Array", "ReadonlyArray", "Record", "Date", "Map", "Set", "ReadonlyMap", "ReadonlySet"]);
++/** What a parameter may hold, by mention: \`flat\`, whole and at every path, to the depth a call's path is read (an item of a
++ *  list given, a field of it). The crate's \`held::everywhere\`. */
++function everywhere(flat: V.Value): V.Value {
++  if (V.empty(flat)) return flat;
++  const { fields: _fields, ...top } = flat;
++  let out: V.Value = top;
++  for (let i = 0; i < V.DEEPEST; i++) out = { ...top, fields: [["*", out]] };
++  return out;
++}
++/** A value whose parameter places are not given here (a callable's that is not the part's, past the substitution): each is
++ *  opaque where it stands (a field, an answer), and nothing else is. \`depth\`: how many closures in the value stands (a place
++ *  \`depth\` or more levels out is the part's; one nearer is a closure's own, given when it is called). */
++function opaqueArgs(v: V.Value, depth: number): V.Value {
++  const out: V.Value = { ...v };
++  if (v.args) {
++    const kept = v.args.filter(a => a[0] < depth);
++    if (kept.length < v.args.length) out.opaque = true;
++    if (kept.length) out.args = kept; else delete out.args;
++  }
++  if (v.runs) out.runs = v.runs.map(([t, a, m]) => [opaqueArgs(t, depth), a.map(x => opaqueArgs(x, depth)), m]);
++  if (v.answers) out.answers = v.answers.map(([t, a, p, w]) => [opaqueArgs(t, depth), a.map(x => opaqueArgs(x, depth)), p, w]);
++  if (v.fields) out.fields = v.fields.map(([k, f]) => [k, opaqueArgs(f, depth)]);
++  if (v.result) out.result = opaqueArgs(v.result, depth + 1);
++  return out;
++}
++/** Structural equality of two values, whatever the order of their keys (the crate's \`PartialEq\`). */
++function sameValue(a: unknown, b: unknown): boolean {
++  const canon = (x: unknown): unknown => Array.isArray(x) ? x.map(canon) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map(k => [k, canon((x as Record<string, unknown>)[k])])) : x;
++  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+ }
+ function joinWritten(v: V.Value, path: string[], w: V.Value): V.Value {
+   if (!path.length) return V.join(v, w);
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/ref-src/parse.ts ref/src/parse.ts
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/ref-src/parse.ts	2026-12-18 14:52:26
++++ ref/src/parse.ts	2026-12-18 15:00:17
+@@ -52,7 +52,17 @@
+   depth = 0;                           // (2026-12-18) how many brackets, operators, blocks and markup levels the parse is inside
+   src: string;
+   constructor(src: string) { this.src = src; }
+-  get line() { return this.src.slice(0, this.i).split("\n").length; }
++  // (2026-12-18, CP-9 cost) the line last answered, and where: the next is counted from there, not from the file's start
++  // (n declarations were n²/2 characters counted). The crate's \`line_at\`.
++  private lineAt: [number, number] = [0, 1];
++  get line() {
++    const i = Math.min(this.i, this.src.length), [at, line] = this.lineAt;
++    let n = line;
++    if (i >= at) { for (let j = at; j < i; j++) if (this.src.charCodeAt(j) === 10) n++; }
++    else { for (let j = i; j < at; j++) if (this.src.charCodeAt(j) === 10) n--; }
++    this.lineAt = [i, n];
++    return n;
++  }
+   eof() { return this.i >= this.src.length; }
+   peek(n = 0) { return this.src[this.i + n] ?? ""; }
+   ws(newlines = true) {
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/ref-src/signature.ts ref/src/signature.ts
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/ref-src/signature.ts	2026-12-18 14:52:26
++++ ref/src/signature.ts	2026-12-18 15:43:37
+@@ -139,8 +139,10 @@
+  *  \`invokes\` on a closure in a value row (\`export apply = (f) => f()\`, a record's field, a fn's result): a version 5
+  *  signature is silent on it, and would read as calling nothing; 7 (2026-12-18) the field path a parameter is called at
+  *  (\`invokes([[0,["k"]]])\`, a relay's \`[r,p,a,["send"]]\`); a version 6 signature, which calls the whole parameter there, is
+- *  rebuilt (STALE_PACKAGE) like any other version. */
+-export const VERSION = "7";
++ *  rebuilt (STALE_PACKAGE) like any other version; 8 (2026-12-18, follow-ups 2) what an action answers, as far as calling it
++ *  goes (\`value({"result":…})\`, \`return o.k\`), and what an exported source may hold there (its writes' callables, opaque where
++ *  given from elsewhere): a version 7 signature is silent on both. */
++export const VERSION = "8";
+ 
+ export function printSignature(sig: ModSig): string {
+   const out = [`// ${sig.file.split("/").pop()} — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=${VERSION}`];
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/ref-src/value.ts ref/src/value.ts
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/ref-src/value.ts	2026-12-18 14:52:26
++++ ref/src/value.ts	2026-12-18 15:16:03
+@@ -407,6 +407,29 @@
+   if (v.result) out.result = shift(v.result, by, bound + 1);
+   return out;
+ }
++/** C-3, O-4b (2026-12-18, follow-ups 2): what a value holds as far as calling it goes — what it writes, keeps, relays and
++ *  calls, its parameter places, the actions and closures it names, and the same of its fields, answer and calls — and none
++ *  of its other facts (a source read is not a pending read where it is called). The crate's `Value::callable_part`. */
++export function callablePart(v: Value): Value {
++  const out: Value = {};
++  if (v.opaque) out.opaque = true;
++  if (v.writes) out.writes = [...v.writes];
++  if (v.local) out.local = [...v.local];
++  if (v.relays) out.relays = v.relays;
++  if (v.invokes) out.invokes = v.invokes;
++  if (v.keeps) out.keeps = [...v.keeps];
++  if (v.escapes) out.escapes = [...v.escapes];
++  if (v.args) out.args = v.args;
++  if (v.adapters) out.adapters = v.adapters.map(([f, a, k]) => [callablePart(f), a.map(callablePart), k]);
++  if (v.runs) out.runs = v.runs.map(([f, a, m]) => [callablePart(f), a.map(callablePart), m]);
++  if (v.answers) out.answers = v.answers.map(([f, a, p, w]) => [callablePart(f), a.map(callablePart), p, w]);
++  if (v.cycles) out.cycles = v.cycles;
++  const fields = (v.fields ?? []).map(([k, f]): [string, Value] => [k, callablePart(f)]).filter(([, f]) => !empty(f));
++  if (fields.length) out.fields = fields;
++  if (v.result) { const r = callablePart(v.result); if (!empty(r)) out.result = r; }
++  if (!out.fields && !out.result && !out.adapters?.length && !out.runs?.length && !out.answers?.length) delete out.cycles;
++  return out;
++}
+ export function publicValue(v: Value): Value {
+   const { inputs, fields, result, runs, answers, local: _local, origins: _origins, restOrigins: _rest, shares, copies, ...base } = v;
+   let out: Value = base;

@@ -1,0 +1,9 @@
+import { createForm, useField, useFieldArray, Form, Field, insert, reset, getInput } from "@rx-ports/formisch"
+import { object, string, array } from "valibot"
+// One field per path made inside a map callback: no owner per item.
+export default component App() {
+  form = createForm({ schema: object({ email: string(), tags: array(string()) }), initialInput: { email: "", tags: [] } })
+  paths = [["email"]]
+  fields = paths.map(p => useField(form, { path: p }))
+  <p>{fields.length}</p>
+}

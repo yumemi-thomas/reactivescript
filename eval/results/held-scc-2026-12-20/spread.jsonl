@@ -1,0 +1,12 @@
+{"split":false,"reverse":false,"read":"count","before":[["EFFECT_WRITES_OWN_SOURCE",3,"the apply block calls bump, which writes count read by its compute half"]],"after":[["EFFECT_WRITES_OWN_SOURCE",3,"the apply block calls bump, which writes count read by its compute half"]]}
+{"split":false,"reverse":false,"read":"other","before":[["EFFECT_WRITES_OWN_SOURCE",4,"the apply block calls quiet, which writes other read by its compute half"]],"after":[["EFFECT_WRITES_OWN_SOURCE",4,"the apply block calls quiet, which writes other read by its compute half"]]}
+{"split":false,"reverse":false,"read":"unrelated","before":[],"after":[]}
+{"split":false,"reverse":true,"read":"count","before":[["EFFECT_WRITES_OWN_SOURCE",3,"the apply block calls bump, which writes count read by its compute half"]],"after":[["EFFECT_WRITES_OWN_SOURCE",3,"the apply block calls bump, which writes count read by its compute half"]]}
+{"split":false,"reverse":true,"read":"other","before":[["EFFECT_WRITES_OWN_SOURCE",4,"the apply block calls quiet, which writes other read by its compute half"]],"after":[["EFFECT_WRITES_OWN_SOURCE",4,"the apply block calls quiet, which writes other read by its compute half"]]}
+{"split":false,"reverse":true,"read":"unrelated","before":[],"after":[]}
+{"split":true,"reverse":false,"read":"count","before":[["EFFECT_WRITES_OWN_SOURCE",3,"the apply block calls bump, which writes count read by its compute half"]],"after":[["EFFECT_WRITES_OWN_SOURCE",3,"the apply block calls bump, which writes count read by its compute half"]]}
+{"split":true,"reverse":false,"read":"other","before":[["EFFECT_WRITES_OWN_SOURCE",4,"the apply block calls quiet, which writes other read by its compute half"]],"after":[["EFFECT_WRITES_OWN_SOURCE",4,"the apply block calls quiet, which writes other read by its compute half"]]}
+{"split":true,"reverse":false,"read":"unrelated","before":[],"after":[]}
+{"split":true,"reverse":true,"read":"count","before":[["EFFECT_WRITES_OWN_SOURCE",3,"the apply block calls bump, which writes count read by its compute half"]],"after":[["EFFECT_WRITES_OWN_SOURCE",3,"the apply block calls bump, which writes count read by its compute half"]]}
+{"split":true,"reverse":true,"read":"other","before":[["EFFECT_WRITES_OWN_SOURCE",4,"the apply block calls quiet, which writes other read by its compute half"]],"after":[["EFFECT_WRITES_OWN_SOURCE",4,"the apply block calls quiet, which writes other read by its compute half"]]}
+{"split":true,"reverse":true,"read":"unrelated","before":[],"after":[]}

@@ -1,0 +1,44 @@
+import type { MaybeAccessor } from "./utils"
+import { access } from "./utils"
+import { server } from "./scheduled-platform.js"
+import { callbacks, ceil, counter, floor, frame, globalLoop, scheduled, throttle } from "./raf-platform.js"
+
+type Loop = [running: () => boolean, start: VoidFunction, stop: VoidFunction]
+type Global = [added: () => boolean, add: VoidFunction, remove: VoidFunction, ...Loop]
+type Callback = (...args: any[]) => void
+export type GlobalRAFCallbackFactory = (callback: FrameRequestCallback, startWhenAdded?: MaybeAccessor<boolean>) => Global
+export type MsCounter = (() => number) & { reset: VoidFunction; running: () => boolean; start: VoidFunction; stop: VoidFunction }
+
+export fn createRAF(callback: FrameRequestCallback) {
+  commands = frame(callback)
+  commands
+}
+export fn createCallbacksSet<T extends Callback>(...initial: T[]) {
+  pair = callbacks(initial)
+  pair
+}
+export fn useGlobalRAF() {
+  subscribe = globalLoop()
+  subscribe
+}
+export fn createScheduledLoop<ID extends {}, T extends Callback>(schedule: (callback: T) => ID, cancel: (id: ID) => void) {
+  create = scheduled(schedule, cancel)
+  create
+}
+
+type Timing = { last: number; missed: number }
+fn advance(elapsed: number, interval: number): number => elapsed > interval ? elapsed - interval : 0
+fn tick(state: Timing, stamp: number, interval: number): Timing =>
+  ceil(stamp - state.last + state.missed) >= interval ?
+    { last: stamp, missed: advance(stamp - state.last, interval) } : state
+fn fps(input: MaybeAccessor<number>) => (state: Timing, stamp: number) => tick(state, stamp, floor(1000 / access(input)))
+export fn targetFPS(callback: FrameRequestCallback, frequency: MaybeAccessor<number>) {
+  throttled = throttle(callback, fps(frequency))
+  // No frames on the server: the callback itself, as upstream.
+  limited = server ? callback : throttled
+  limited
+}
+export fn createMs(frequency: MaybeAccessor<number>, limit?: MaybeAccessor<number>) {
+  ms = counter(fps(frequency), elapsed => elapsed === access(limit))
+  ms
+}

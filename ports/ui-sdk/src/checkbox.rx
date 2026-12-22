@@ -1,0 +1,69 @@
+// Adapted from packages/solid/src/checkbox.tsx.
+import type { Native } from "./part.rx"
+import { checkbox, checkboxGroup, makeCheckboxController, makeCheckboxGroupController } from "./core.js"
+import { Owner, Group, apiOf, childrenView } from "./host.js"
+import type { CheckboxProps, CheckboxIndicatorProps, CheckboxGroupProps } from "./parts.js"
+import { nearestField, ControlButton, ControlGroup } from "./field.rx"
+import { usePrimitive, usePart, Inline, TextInput } from "./part.rx"
+
+context control: Owner
+context group: Group | null = null
+context groupField: Owner | null = null
+
+export fn createCheckboxController() {
+  controller = makeCheckboxController()
+  controller
+}
+
+export fn createCheckboxGroupController<T extends string = string>() {
+  controller = makeCheckboxGroupController<T>()
+  controller
+}
+
+export component Checkbox(props: Native<CheckboxProps>) {
+  { checked, defaultChecked, onCheckedChange, disabled, readOnly, required, name, value, form, parent, controller, debug, ...rest } = props
+  collection = use group
+  // A group joins its field once. An individual checkbox may have another field.
+  nearest = use nearestField
+  field = collection != null && nearest?.owner == (use groupField) ? null : nearest
+  groupOwner = collection?.owner
+  groupApi = groupOwner == undefined ? undefined : () => apiOf(groupOwner)
+  options = {
+    checked, defaultChecked, onCheckedChange, disabled: disabled || field?.disabled,
+    readOnly, required, name: name ?? (collection == null ? field?.name : undefined),
+    value, form, parent, group: groupApi, groupValue: collection?.value?.slice(), controller, debug
+  }
+  owner = usePrimitive(checkbox, options)
+  input = usePart(owner, "input", {}, {})
+  item = usePart(owner, "root", {}, rest)
+  provide control = owner
+  <ControlButton field={field} slot={item} children={childrenView(props.children, item.state)} />
+  <TextInput slot={input} />
+}
+
+export component CheckboxIndicator(props: Native<CheckboxIndicatorProps>) {
+  { keepMounted, ...rest } = props
+  item = usePart(use control, "indicator", { keepMounted }, rest)
+  {if item.present {
+    <Inline slot={item} children={childrenView(props.children, item.state)} />
+  }}
+}
+
+export component CheckboxGroup<T extends string = string>(props: Native<CheckboxGroupProps<T>>) {
+  { value, defaultValue, onValueChange, allValues, readOnly, disabled, required, name, form, controller, debug, ...rest } = props
+  field = use nearestField
+  options = {
+    value, defaultValue, onValueChange, allValues, disabled: disabled || field?.disabled,
+    readOnly, required, name: name ?? field?.name, form, controller, debug
+  }
+  owner = usePrimitive(checkboxGroup, options)
+  item = usePart(owner, "group", {}, rest)
+  input = usePart(owner, "group-input", {}, {})
+  provide group = { owner, value }
+  provide groupField = field?.owner ?? null
+  <ControlGroup field={field} slot={item} children={childrenView(props.children, item.state)} />
+  {if input.present {
+    <TextInput slot={input} />
+  }}
+}
+

@@ -1,0 +1,2500 @@
+{
+ "app": "primitives",
+ "mode": "reviewed",
+ "title": "Solid Primitives (upstream @solid-primitives/*)",
+ "boundaries": {
+  "@solid-primitives/event-listener": "js-package",
+  "@solid-primitives/resize-observer": "js-package",
+  "@solid-primitives/timer": "js-package",
+  "@solid-primitives/keyboard": "js-package",
+  "@solid-primitives/scheduled": "js-package",
+  "@solid-primitives/media": "js-package",
+  "@solid-primitives/intersection-observer": "js-package",
+  "@solid-primitives/active-element": "js-package",
+  "./notes.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/reactivescript/eval/results/edits-advice-snapshots-key-2026-12-16/misuse/rxc-ec5f7a9115bf",
+ "generated": null,
+ "control": {
+  "rx": [],
+  "advice": [
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 27,
+    "msg": "error := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { error := … })` (EF-8); to show it now and take it back when the work ends, `guess error := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [],
+   "status": 0
+  },
+  "strict": {
+   "status": 1,
+   "errors": 0,
+   "rx": [
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/event-listener.d.rx",
+     "line": 4,
+     "msg": "createEventListener: nothing verified it: run `rx-verify --record event-listener.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/event-listener.d.rx",
+     "line": 5,
+     "msg": "makeEventListener: nothing verified it: run `rx-verify --record event-listener.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/resize-observer.d.rx",
+     "line": 4,
+     "msg": "makeResizeObserver: nothing verified it: run `rx-verify --record resize-observer.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/timer.d.rx",
+     "line": 4,
+     "msg": "makeTimer: nothing verified it: run `rx-verify --record timer.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/timer.d.rx",
+     "line": 5,
+     "msg": "createIntervalCounter: nothing verified it: run `rx-verify --record timer.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/keyboard.d.rx",
+     "line": 4,
+     "msg": "createShortcut: nothing verified it: run `rx-verify --record keyboard.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/scheduled.d.rx",
+     "line": 4,
+     "msg": "debounce: nothing verified it: run `rx-verify --record scheduled.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/scheduled.d.rx",
+     "line": 5,
+     "msg": "throttle: nothing verified it: run `rx-verify --record scheduled.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/media.d.rx",
+     "line": 4,
+     "msg": "createMediaQuery: nothing verified it: run `rx-verify --record media.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/intersection-observer.d.rx",
+     "line": 4,
+     "msg": "makeIntersectionObserver: nothing verified it: run `rx-verify --record intersection-observer.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "rx-types/@solid-primitives/active-element.d.rx",
+     "line": 4,
+     "msg": "createActiveElement: nothing verified it: run `rx-verify --record active-element.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "notes.d.rx",
+     "line": 3,
+     "msg": "Conflict: nothing verified it: run `rx-verify --record notes.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "notes.d.rx",
+     "line": 4,
+     "msg": "fetchNotes: nothing verified it: run `rx-verify --record notes.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "notes.d.rx",
+     "line": 5,
+     "msg": "saveNote: nothing verified it: run `rx-verify --record notes.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "notes.d.rx",
+     "line": 6,
+     "msg": "bus: nothing verified it: run `rx-verify --record notes.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "host.d.rx",
+     "line": 2,
+     "msg": "win: nothing verified it: run `rx-verify --record host.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "host.d.rx",
+     "line": 3,
+     "msg": "later: nothing verified it: run `rx-verify --record host.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    },
+    {
+     "code": "UNVERIFIED_ROW",
+     "file": "host.d.rx",
+     "line": 4,
+     "msg": "px: nothing verified it: run `rx-verify --record host.d.rx` (with a probe beside it); or mark the row `trusted` (TY-7)"
+    }
+   ]
+  },
+  "runtime": {
+   "compiled": true,
+   "checks": [
+    {
+     "name": "mount: the first page of notes",
+     "ok": true
+    },
+    {
+     "name": "intersection: nothing more is loaded before the list's end is in view",
+     "ok": true
+    },
+    {
+     "name": "media: a wide viewport lays out wide",
+     "ok": true
+    },
+    {
+     "name": "timer: the session clock runs",
+     "ok": true
+    },
+    {
+     "name": "intersection: scrolling the list's end into view loads more",
+     "ok": true
+    },
+    {
+     "name": "debounce: typing a search asks once, after the typing stops",
+     "ok": true
+    },
+    {
+     "name": "editor: opening a note shows its body",
+     "ok": true
+    },
+    {
+     "name": "resize: the editor is measured",
+     "ok": true
+    },
+    {
+     "name": "media: a narrow viewport lays out compact",
+     "ok": true
+    },
+    {
+     "name": "resize: a resized editor is measured again",
+     "ok": true
+    },
+    {
+     "name": "active element: focus in the editor shows editing",
+     "ok": true
+    },
+    {
+     "name": "active element: focus elsewhere shows idle",
+     "ok": true
+    },
+    {
+     "name": "editor: an edit is unsaved",
+     "ok": true
+    },
+    {
+     "name": "shortcut: Ctrl+S saves the edit",
+     "ok": true
+    },
+    {
+     "name": "timer: the saved flash shows, then clears",
+     "ok": true
+    },
+    {
+     "name": "save: a refused save says why",
+     "ok": true
+    },
+    {
+     "name": "shortcut: Escape closes the editor",
+     "ok": true
+    },
+    {
+     "name": "listener: opening and closing editors leaves no bus listener behind",
+     "ok": true
+    },
+    {
+     "name": "listener: a reload on the bus reaches the open editor once",
+     "ok": true
+    },
+    {
+     "name": "identity: another note's editor starts from that note",
+     "ok": true
+    },
+    {
+     "name": "event listener: going offline shows the banner",
+     "ok": true
+    },
+    {
+     "name": "event listener: back online hides it",
+     "ok": true
+    }
+   ],
+   "problems": [],
+   "error": null,
+   "stopped": null
+  }
+ },
+ "controls": [
+  {
+   "id": "pc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "pc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 19
+    },
+    {
+     "file": "main.rx",
+     "first": 48,
+     "last": 48
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "pc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 19
+    },
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "pc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "pc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 19
+    },
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "pc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 85
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "pc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 27
+    },
+    {
+     "file": "main.rx",
+     "first": 58,
+     "last": 58
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "pc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 28,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "pc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 98,
+     "last": 98
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "pc10",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 27
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "p01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 53
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "makeEventListener(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeEventListener(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "makeEventListener(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeEventListener(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "DISPOSER_DROPPED"
+   }
+  },
+  {
+   "id": "p02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 50,
+      "msg": "makeEventListener(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 50,
+      "msg": "makeEventListener(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "p03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 55,
+     "last": 55
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 55,
+      "msg": "makeEventListener(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeEventListener(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 55,
+      "msg": "makeEventListener(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeEventListener(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "DISPOSER_DROPPED"
+   }
+  },
+  {
+   "id": "p04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 75,
+     "last": 75
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "event listener: going offline shows the banner",
+      "got": "widerunning"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 94,
+     "last": 94
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "createEventListener(…) declares state: bind it, `x = createEventListener(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "createEventListener(…) declares state: bind it, `x = createEventListener(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "p06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 44
+    },
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 39,
+      "msg": "makeResizeObserver(…) declares state: bind it, `x = makeResizeObserver(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 39,
+      "msg": "makeResizeObserver(…) declares state: bind it, `x = makeResizeObserver(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "p07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 39
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 38,
+      "msg": "sizes.observe(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 38,
+      "msg": "Argument of type 'HTMLTextAreaElement | undefined' is not assignable to parameter of type 'Element'. Type 'undefined' is not assignable to type 'Element'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 38,
+      "msg": "sizes.observe(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "p08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "Property 'inlineSize' does not exist on type 'readonly ResizeObserverSize[]'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "resize: the editor is measured",
+      "got": "unmeasured null"
+     },
+     {
+      "name": "resize: a resized editor is measured again",
+      "got": "unmeasured null → unmeasured null"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 39,
+      "msg": "Argument of type 'HTMLTextAreaElement | undefined' is not assignable to parameter of type 'Element'. Type 'undefined' is not assignable to type 'Element'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "Argument of type 'HTMLTextAreaElement | undefined' is not assignable to parameter of type 'Element'. Type 'undefined' is not assignable to type 'Element'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 30,
+     "last": 32
+    },
+    {
+     "file": "main.rx",
+     "first": 45,
+     "last": 45
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "makeTimer(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeTimer(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "makeTimer(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeTimer(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "DISPOSER_DROPPED"
+   }
+  },
+  {
+   "id": "p11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 45
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 44,
+      "msg": "makeTimer(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 44,
+      "msg": "makeTimer(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "p12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "makeTimer(…) answers the function that undoes it (its declaration: `() => void`), and `stop` is never used after it is bound: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeTimer(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "makeTimer(…) answers the function that undoes it (its declaration: `() => void`), and `stop` is never used after it is bound: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeTimer(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "DISPOSER_DROPPED"
+   }
+  },
+  {
+   "id": "p13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 87,
+     "last": 87
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 87,
+      "msg": "createIntervalCounter(…) declares state: bind it, `x = createIntervalCounter(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2365",
+      "file": "main.rx",
+      "line": 87,
+      "msg": "Operator '>' cannot be applied to types 'Accessor<number>' and 'number'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 87,
+      "msg": "createIntervalCounter(…) declares state: bind it, `x = createIntervalCounter(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "p14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 72,
+     "last": 72
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "Argument of type '() => string' is not assignable to parameter of type 'TimeoutSource'. Type '() => string' is not assignable to type 'Accessor<number | false>'. Type 'string' is not assignable to type 'number | false'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p15",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 72,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "source ticks := … reads counter outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "source ticks := … reads counter outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "p16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 50
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_IN_EFFECT",
+      "rule": "EF-1b",
+      "file": "main.rx",
+      "line": 45,
+      "msg": "the apply block reads flash, which is not one of the effect's inputs: the block runs once, when the effect is declared (it has no inputs), and sees flash as it is then — it is not run again when flash changes. Name it as an input (`effect (flash) { … }`, read as `$0`) to run when it changes; where a reading taken once is meant, say so: `peek(flash)`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_IN_EFFECT",
+      "file": "main.rx",
+      "line": 45,
+      "msg": "the apply block reads flash, which is not one of the effect's inputs: the block runs once, when the effect is declared (it has no inputs), and sees flash as it is then — it is not run again when flash changes. Name it as an input (`effect (flash) { … }`, read as `$0`) to run when it changes; where a reading taken once is meant, say so: `peek(flash)` (EF-1b)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_IN_EFFECT"
+   }
+  },
+  {
+   "id": "p17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    },
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "p18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "save(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "Argument of type 'Promise<void>' is not assignable to parameter of type '(event: KeyboardEvent | null) => void'. Type 'Promise<void>' provides no match for the signature '(event: KeyboardEvent | null): void'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "save(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "shortcut: Ctrl+S saves the edit",
+      "got": "[]"
+     },
+     {
+      "name": "timer: the saved flash shows, then clears",
+      "got": "unsaved"
+     }
+    ],
+    "missing": [
+     "save: a refused save says why",
+     "shortcut: Escape closes the editor",
+     "listener: opening and closing editors leaves no bus listener behind",
+     "listener: a reload on the bus reaches the open editor once",
+     "identity: another note's editor starts from that note",
+     "event listener: going offline shows the banner",
+     "event listener: back online hides it"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "p20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "Argument of type 'string' is not assignable to parameter of type 'KbdKey[]'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [
+     {
+      "name": "mount: the first page of notes",
+      "got": ""
+     },
+     {
+      "name": "intersection: nothing more is loaded before the list's end is in view",
+      "got": "0"
+     }
+    ],
+    "missing": [
+     "media: a wide viewport lays out wide",
+     "timer: the session clock runs",
+     "intersection: scrolling the list's end into view loads more",
+     "debounce: typing a search asks once, after the typing stops",
+     "editor: opening a note shows its body",
+     "resize: the editor is measured",
+     "media: a narrow viewport lays out compact",
+     "resize: a resized editor is measured again",
+     "active element: focus in the editor shows editing",
+     "active element: focus elsewhere shows idle",
+     "editor: an edit is unsaved",
+     "shortcut: Ctrl+S saves the edit",
+     "timer: the saved flash shows, then clears",
+     "save: a refused save says why",
+     "shortcut: Escape closes the editor",
+     "listener: opening and closing editors leaves no bus listener behind",
+     "listener: a reload on the bus reaches the open editor once",
+     "identity: another note's editor starts from that note",
+     "event listener: going offline shows the banner",
+     "event listener: back online hides it"
+    ],
+    "errors": [
+     {
+      "type": "error",
+      "text": "mount threw: keys.map is not a function"
+     }
+    ],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "p21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REJECTION_DROPPED",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "saveNote(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REJECTION_DROPPED",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "saveNote(…) answers a promise that rejects (`rejects(…)`), and this statement drops it: nothing handles the failure — `await` it in an action, in `try { … } catch (e) { … }` or one that declares `rejects(…)` too (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "REJECTION_DROPPED"
+   }
+  },
+  {
+   "id": "p22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 73
+    },
+    {
+     "file": "main.rx",
+     "first": 89,
+     "last": 89
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 89,
+      "msg": "debounce(…) declares state: bind it, `x = debounce(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 89,
+      "msg": "debounce(…) declares state: bind it, `x = debounce(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "p23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "Argument of type 'string' is not assignable to parameter of type 'number'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 74
+    },
+    {
+     "file": "main.rx",
+     "first": 90,
+     "last": 90
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "debounce: typing a search asks once, after the typing stops",
+      "got": "[{\"query\":\"\",\"limit\":5},{\"query\":\"\",\"limit\":10},{\"limit\":10},{\"limit\":15}] before 2"
+     }
+    ],
+    "missing": [
+     "editor: opening a note shows its body",
+     "resize: the editor is measured",
+     "media: a narrow viewport lays out compact",
+     "resize: a resized editor is measured again",
+     "active element: focus in the editor shows editing",
+     "active element: focus elsewhere shows idle",
+     "editor: an edit is unsaved",
+     "shortcut: Ctrl+S saves the edit",
+     "timer: the saved flash shows, then clears",
+     "save: a refused save says why",
+     "shortcut: Escape closes the editor",
+     "listener: opening and closing editors leaves no bus listener behind",
+     "listener: a reload on the bus reaches the open editor once",
+     "identity: another note's editor starts from that note",
+     "event listener: going offline shows the banner",
+     "event listener: back online hides it"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "locator.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "p25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 9,
+     "last": 9
+    },
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 71,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "rule": "E-5a",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "`peek query600` is kept where it is read, but query600 changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek query600`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "`peek query600` is kept where it is read, but query600 changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek query600` (E-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_KEPT"
+   }
+  },
+  {
+   "id": "p27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 71,
+     "last": 71
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "media: a narrow viewport lays out compact",
+      "got": "wide"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 71,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "source compact := … reads narrow outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "source compact := … reads narrow outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "p29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 83
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 79
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "more.add(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "Argument of type 'HTMLElement | undefined' is not assignable to parameter of type 'Element'. Type 'undefined' is not assignable to type 'Element'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "more.add(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "p31",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 77
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "intersection: nothing more is loaded before the list's end is in view",
+      "got": "10"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p32",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 95,
+     "last": 95
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 95,
+      "msg": "makeIntersectionObserver(…) declares state: bind it, `x = makeIntersectionObserver(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 95,
+      "msg": "makeIntersectionObserver(…) declares state: bind it, `x = makeIntersectionObserver(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "p33",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 27
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "rule": "E-5a",
+      "file": "main.rx",
+      "line": 26,
+      "msg": "`peek activeNow` is kept where it is read, but activeNow changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek activeNow`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "file": "main.rx",
+      "line": 26,
+      "msg": "`peek activeNow` is kept where it is read, but activeNow changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek activeNow` (E-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_KEPT"
+   }
+  },
+  {
+   "id": "p34",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 57,
+     "last": 57
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 57,
+      "msg": "createActiveElement(…) declares state: bind it, `x = createActiveElement(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 57,
+      "msg": "This comparison appears to be unintentional because the types 'Accessor<Element | null>' and 'HTMLTextAreaElement | undefined' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 57,
+      "msg": "createActiveElement(…) declares state: bind it, `x = createActiveElement(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "p35",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 57,
+     "last": 57
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 57,
+      "msg": "This comparison appears to be unintentional because the types 'Element | null' and 'Note' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "active element: focus in the editor shows editing",
+      "got": "idle"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p36",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 98,
+     "last": 98
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p37",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 28,
+     "last": 30
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 26,
+      "msg": "action save can fail with Conflict and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 26,
+      "msg": "action save can fail with Conflict and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "p38",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 84,
+     "last": 84
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "timer: the saved flash shows, then clears",
+      "got": "unsaved"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "p39",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 74,
+     "last": 75
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "makeEventListener(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2769",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "No overload matches this call. Overload 1 of 2, '(target: TargetWithEventMap, type: never, handler: (event: never) => void, options?: EventListenerOptions | undefined): VoidFunction', gave the following error. Argument of type 'Window | undefined' is not assignable to parameter of type 'TargetWithEventMap'. Type 'undefined' is not assignable to type 'TargetWithEventMap'. Overload 2 of 2, '(target: EventTarget, type: \"keydown\", handler: (event: Event) => void, options?: EventListenerOptions | undefined): VoidFunction', gave the following error. Argument of type 'Window | undefined' is not assignable to parameter of type 'EventTarget'. Type 'undefined' is not assignable to type 'EventTarget'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "makeEventListener(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  },
+  {
+   "id": "p40",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 84,
+     "last": 86
+    },
+    {
+     "file": "main.rx",
+     "first": 14,
+     "last": 14
+    },
+    {
+     "file": "host.js",
+     "first": 4,
+     "last": 5
+    },
+    {
+     "file": "host.d.ts",
+     "first": 3,
+     "last": 4
+    },
+    {
+     "file": "host.d.rx",
+     "first": 4,
+     "last": 5
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 85,
+      "msg": "makeTimer(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 85,
+      "msg": "makeTimer(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "IO_IN_REACTIVE"
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 289999,
+ "at": "2026-12-16T05:43:35.108Z"
+}

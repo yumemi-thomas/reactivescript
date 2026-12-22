@@ -1,0 +1,22 @@
+export {
+  Card as Root,
+  CardPart as Header,
+  CardPart as HeaderAction,
+  CardTitle as Title,
+  CardDescription as Description,
+  CardPart as Content,
+  CardPart as Footer,
+  Card,
+  card
+} from "../card"
+export type { LabelledGroup } from "../card"
+export type {
+  BoxProps as CardRootProps,
+  BoxProps as CardProps,
+  BoxProps as CardHeaderProps,
+  BoxProps as CardHeaderActionProps,
+  BoxProps as CardTitleProps,
+  BoxProps as CardDescriptionProps,
+  BoxProps as CardContentProps,
+  BoxProps as CardFooterProps
+} from "../elements"

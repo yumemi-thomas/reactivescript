@@ -1,0 +1,43 @@
+// Kobalte I18nProvider and locale helpers. Portions based on React Spectrum.
+// Apache-2.0, Copyright 2020 Adobe. See NOTICE.
+import { browserLanguage, watchLanguage, format, script } from "./intl.js"
+
+export type Direction = "rtl" | "ltr"
+export type Locale = { locale: () => string; direction: () => Direction }
+export type I18nProviderProps = { locale?: string; children?: View }
+export context i18n: Locale | undefined = undefined
+
+fn rightToLeft(locale: string, code: string | undefined) => code !== undefined ?
+  ["Avst", "Arab", "Armi", "Syrc", "Samr", "Mand", "Thaa", "Mend", "Nkoo", "Adlm", "Rohg", "Hebr"].includes(code) :
+  ["ae", "ar", "arc", "bcc", "bqi", "ckb", "dv", "fa", "glk", "he", "ku", "mzn", "nqo", "pnb", "ps", "sd", "ug", "ur", "yi"].includes(locale.split("-")[0])
+
+export fn isRTL(locale: string) => rightToLeft(locale, script(locale))
+export fn getReadingDirection(locale: string): Direction => isRTL(locale) ? "rtl" : "ltr"
+
+export fn createDefaultLocale() {
+  source language := "en-US"
+  effect () {
+    language := browserLanguage()
+    return watchLanguage(lang => { language := lang })
+  }
+  { locale: () => language, direction: () => getReadingDirection(language) }
+}
+
+export component I18nProvider(props: I18nProviderProps) {
+  defaults = createDefaultLocale()
+  locale = props.locale ?? defaults.locale()
+  provide i18n = { locale: () => locale, direction: () => getReadingDirection(locale) }
+  {props.children}
+}
+
+export fn useLocale() {
+  active = use i18n
+  defaults = createDefaultLocale()
+  { locale: () => active?.locale() ?? defaults.locale(), direction: () => active?.direction() ?? defaults.direction() }
+}
+
+export fn createNumberFormatter(options: Intl.NumberFormatOptions | (() => Intl.NumberFormatOptions)) {
+  current = useLocale()
+  formatter = format(current.locale(), options)
+  () => formatter
+}

@@ -1,0 +1,31 @@
+ok   copies 14 deep: accepted, largest signature 0.2 KB, crate 48 ms, ref 274 ms
+FAIL records 64 deep: accepted, largest signature 8.3 KB, crate 1150 ms, ref 5833 ms
+  crate 1150 ms > 200 ms
+ok   two modules: a dropped command: REJECTION_DROPPED, largest signature 0.3 KB, crate 28 ms, ref 36 ms
+ok   two modules: a shared list changed: MUTATION_IN_PLACE, largest signature 0.3 KB, crate 68 ms, ref 7 ms
+ok   two modules: a copy: accepted, largest signature 0.3 KB, crate 62 ms, ref 4 ms
+ok   read in place, keys as printed: REJECTION_DROPPED, largest signature 0.3 KB, crate 10 ms, ref 7 ms
+ok   read in place, keys reordered: REJECTION_DROPPED, largest signature 0.3 KB, crate 31 ms, ref 4 ms
+ok   read in place, keys reordered: the list: MUTATION_IN_PLACE, largest signature 0.3 KB, crate 13 ms, ref 33 ms
+FAIL callback: closures 40 deep: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 1710 ms, ref 2071 ms
+  ref: accepted, expected EFFECT_WRITES_OWN_SOURCE
+  crate: accepted, expected EFFECT_WRITES_OWN_SOURCE
+  crate 1710 ms > 1500 ms
+FAIL callback: an fn's closures 40 deep: EFFECT_WRITES_OWN_SOURCE, largest signature 0.6 KB, crate 1435 ms, ref 2571 ms
+  ref: accepted, expected EFFECT_WRITES_OWN_SOURCE
+  crate: accepted, expected EFFECT_WRITES_OWN_SOURCE
+FAIL callback: a chain of 130 actions: EFFECT_WRITES_OWN_SOURCE, largest signature 3.9 KB, crate 724 ms, ref 3642 ms
+  ref: accepted, expected EFFECT_WRITES_OWN_SOURCE
+  crate: accepted, expected EFFECT_WRITES_OWN_SOURCE
+FAIL callback: fields 48 deep: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 28 ms, ref 11 ms
+  ref: accepted, expected EFFECT_WRITES_OWN_SOURCE
+  crate: accepted, expected EFFECT_WRITES_OWN_SOURCE
+FAIL callback: 64 member aliases: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 263 ms, ref 453 ms
+  ref: accepted, expected EFFECT_WRITES_OWN_SOURCE
+  crate: accepted, expected EFFECT_WRITES_OWN_SOURCE
+FAIL callback: 64 closure aliases: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 103 ms, ref 88 ms
+  ref: accepted, expected EFFECT_WRITES_OWN_SOURCE
+  crate: accepted, expected EFFECT_WRITES_OWN_SOURCE
+ok   callback: one of 400 fields: EFFECT_WRITES_OWN_SOURCE, largest signature 0.5 KB, crate 150 ms, ref 21 ms
+ok   callback: fields 48 deep, never called: accepted, largest signature 0.5 KB, crate 11 ms, ref 8 ms
+9/16 bounds cases

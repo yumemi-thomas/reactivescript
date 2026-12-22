@@ -1,0 +1,95 @@
+{
+  "stack": "upstream",
+  "id": "fresh-a",
+  "check": {
+    "ok": true,
+    "out": "src/main.rx: ok\n",
+    "ms": 16
+  },
+  "visible": [],
+  "hidden": [
+    {
+      "name": "the new-card input starts empty when the board opens again",
+      "error": "locator.inputValue: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "add-card with an empty input adds nothing",
+      "error": "locator.click: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "rename with an empty title-input asks nothing",
+      "error": "locator.click: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "add-item with an empty input adds nothing",
+      "error": "locator.click: Timeout 30000ms exceeded."
+    }
+  ],
+  "hidden-overlap": [],
+  "hidden-limit": [],
+  "holds": [
+    "the new-card input starts empty when the board opens again"
+  ],
+  "kept": [
+    "add-card with an empty input adds nothing",
+    "rename with an empty title-input asks nothing",
+    "add-item with an empty input adds nothing"
+  ],
+  "fuzz": [
+    {
+      "seed": 10,
+      "step": 44,
+      "kind": "settled: todo",
+      "detail": "shows [2], server [4,2,10] (order not checked)",
+      "trail": [
+        "tab archive",
+        "tab board",
+        "add Alpha 1",
+        "(move failed: locator.fill: Timeout 2000ms exceeded.)",
+        "land fetchCards:todo",
+        "select #1",
+        "land fetchCards:done",
+        "land fetchChecklist:1",
+        "land fetchCards:doing",
+        "add Alpha 2",
+        "land fetchArchived:",
+        "fail addCard:todo,Alpha 2",
+        "land fetchCards:todo",
+        "select #1",
+        "toggle 0",
+        "rename Delta",
+        "land toggleItem:1,11,true",
+        "land fetchCards:done",
+        "land fetchCards:doing",
+        "select #4",
+        "rename Delta",
+        "right #1",
+        "select #3",
+        "land renameCard:1,Delta",
+        "left #4",
+        "down #3",
+        "select #2",
+        "land fetchChecklist:2",
+        "select #3",
+        "land fetchCards:done",
+        "add Alpha 3",
+        "land fetchChecklist:1",
+        "land addCard:todo,Alpha 3",
+        "land fetchCards:doing",
+        "land fetchChecklist:3",
+        "land fetchChecklist:4",
+        "land moveCard:4,todo,1",
+        "fail fetchCards:doing",
+        "land moveCard:3,doing,1",
+        "land fetchCards:doing",
+        "land moveCard:1,doing,2",
+        "land fetchCards:doing",
+        "land fetchCards:todo",
+        "land fetchCards:done"
+      ]
+    }
+  ],
+  "limit": [],
+  "defects": 4,
+  "gradeMs": 696593
+}

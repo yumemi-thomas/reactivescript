@@ -1,0 +1,13 @@
+import type { ReconnectingWebSocket, WSMessage } from "./websocket.js";
+type Protocol = string | string[] | undefined;
+type Note = "open" | "message" | "send" | "close";
+export const infinite: number;
+export function attach(socket: WebSocket): void;
+export function buffered(url: string, protocols: Protocol, queue: WSMessage[], ready: (state: number) => boolean): WebSocket;
+export function connect(url: string, protocols: Protocol, config: { delay: number; retries: number; ready: Function }): ReconnectingWebSocket;
+export function heartbeat(ws: ReconnectingWebSocket, message: WSMessage, plan: (note: Note) => { after: number; next: string } | undefined): ReconnectingWebSocket;
+export function observe(ws: WebSocket, states: object): () => 0 | 1 | 2 | 3;
+export function incoming<T>(ws: WebSocket): () => T | undefined;
+export function messages<T>(ws: WebSocket): AsyncIterable<T>;
+export function data<T, U>(stream: AsyncIterable<T>, transform: (msg: T) => U): () => U;
+export function patch<S extends object, T>(ws: WebSocket, initial: S, apply: (draft: S, value: T) => void): [import("solid-js").Store<S>, import("solid-js").StoreSetter<S>];

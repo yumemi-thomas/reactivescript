@@ -1,0 +1,132 @@
+   Compiling reactivescript v0.3.1 (/Users/thomas/dev/reactivescript/compiler)
+    Finished `release` profile [optimized] target(s) in 39.49s
+     Running unittests src/lib.rs (target/release/deps/reactivescript-3b12b2e7d3a0a0d2)
+
+running 65 tests
+test check::tests::a_declared_type_is_read_a_step_at_a_time ... ok
+test check::tests::index_signature_is_every_other_key ... ok
+test check::tests::identical_calls_on_one_line_are_two_diagnostics ... ok
+test check::tests::errored_region_covers_only_a_value_read ... ok
+test check::tests::argument_count_and_missing_props ... ok
+test check::tests::catching_only_the_first_rejection_does_not_pass ... ok
+test check::tests::first_load_unheld_in_client_only_builds ... ok
+test check::tests::guess_while_loading ... ok
+test check::tests::outside_read_holds_a_loading_on ... ok
+test check::tests::unsupported_contracts_cannot_erase_a_callback_or_io ... ok
+test declare::retained_parameters::a_relay_names_its_receiver_and_the_parameters_it_hands_it ... ok
+test declare::retained_parameters::retention_is_separate_from_the_return_type ... ok
+test kept::tests::late_reads_follow_the_first_wait ... ok
+test declare::draft_marks_fail_closed::a_draft_no_reader_takes_is_refused ... ok
+test modules::tests::a_relative_js_import_is_declared_by_its_whole_name_then_its_stem ... ok
+test modules::tests::a_wire_id_holds_no_machine_path_and_no_checkout_name ... ok
+test modules::tests::a_wire_id_is_the_declarations_own_place ... ok
+test modules::tests::a_wire_id_does_not_depend_on_the_entry_and_two_classes_never_share_one ... ok
+test modules::tests::extensionless_imports_prefer_files_and_type_alias_cycles_need_a_declaration ... ok
+test modules::tests::a_feature_signature_moves_with_its_origins ... ok
+test check::tests::adjacent_types_do_not_hide_callback_contracts ... ok
+test packages::tests::declarations_are_part_of_a_used_row ... ok
+test packages::tests::relative_declaration_files_are_followed ... ok
+test parse::recovering::a_brace_in_a_string_type_argument_keeps_the_call ... ok
+test kept::tests::only_values_read_later_are_kept ... ok
+test parse::recovering::a_broken_declaration_is_left_out_and_the_rest_parse ... ok
+test parse::recovering::a_write_to_a_prefix_operator_explains_the_conflict ... ok
+test parse::recovering::callback_aliases_project_without_contract_words ... ok
+test parse::recovering::context_function_types_stop_before_the_default ... ok
+test packages::tests::a_js_declaration_is_compared_row_by_row ... ok
+test parse::recovering::arrow_rest_is_last_and_keeps_its_type ... ok
+test packages::tests::an_installed_js_declaration_keeps_its_dependents_valid_only_while_it_says_the_same ... ok
+test parse::recovering::diagnostics_at_unicode_line_endings ... ok
+test parse::recovering::function_types_in_props_and_type_aliases ... ok
+test parse::recovering::optional_arrow_arguments_precede_the_rest ... ok
+test parse::recovering::half_typed_member_and_expression_still_parse ... ok
+test parse::recovering::record_members_split_at_line_breaks ... ok
+test parse::recovering::string_and_template_control_escapes ... ok
+test parse::recovering::recovery_exits_a_stalled_handler_block ... ok
+test parse::recovering::type_delimiters_ignore_quoted_punctuation ... ok
+test parse::recovering::type_arguments_are_parsed_completely ... ok
+test parse::recovering::typeof_binds_to_member_before_comparison ... ok
+test signature::tests::a_borrow_needs_a_field_and_a_command_must_end_the_path ... ok
+test project::tests::imported_hooks_keep_their_local_names ... ok
+test project::tests::an_entry_default_is_the_apps_main_and_its_component_keeps_its_mappings ... ok
+test signature::tests::a_generic_comment_cannot_add_or_hide_mutations ... ok
+test signature::tests::a_prop_has_one_contract_and_an_actions_catch_is_its_own ... ok
+test signature::tests::borrow_operations_round_trip_with_other_semantics ... ok
+test signature::tests::fn_clauses_are_read_once_even_when_empty_or_interleaved ... ok
+test spans::tests::spans_hold_and_a_broken_one_is_caught ... ok
+test value::tests::copy_provenance_stays_one_entry_per_origin ... ok
+test signature::tests::a_package_signature_relocates_keys_and_leaves_what_a_literal_says ... ok
+test reads::tests::a_name_bound_inside_hides_the_one_outside ... ok
+test visit::tests::a_let_binds_after_itself ... ok
+test value::tests::copy_steps_and_shares_survive_substitution ... ok
+test visit::tests::declarations_and_markup_hold_their_parts_in_order_and_bind_where_they_do ... ok
+test visit::tests::statements_hold_their_parts_in_order_and_bind_where_they_do ... ok
+test visit::tests::expressions_hold_their_parts_in_order_and_bind_where_they_do ... ok
+test check::tests::each_confined_value_has_a_closed_set_of_operations ... ok
+test check::tests::a_primitive_made_of_a_renders_value_leaves ... ok
+test visit::tests::every_node_is_visited_once ... ok
+test check::tests::a_read_through_what_may_be_an_instance_changes ... ok
+test check::tests::a_result_with_held_fields_is_never_a_value ... ok
+test check::tests::a_draft_is_named_only_in_its_callback ... ok
+test check::tests::a_renders_value_leaves_through_no_way_out ... ok
+
+test result: ok. 65 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.44s
+
+     Running unittests src/main.rs (target/release/deps/rxc-e9e8fe7e19b913bd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (target/release/deps/cli-3d32440daddad2c1)
+
+running 15 tests
+test a_folder_named_as_a_module_is_no_module ... ok
+test void_callbacks_follow_the_checker_positions ... ok
+test computed_keys_are_emitted_as_computed_properties ... ok
+test a_closure_for_a_declared_void_callback_discards_its_value ... ok
+test a_setup_call_whose_argument_peeks_is_made_by_its_first_reader ... ok
+test factories_read_ref_arguments_and_path_fields_live ... ok
+test indexed_and_handler_answers_are_kept ... ok
+test a_setup_call_given_an_alias_or_another_instance_waits_too ... ok
+test parse_says_what_each_file_reads_as_and_where_one_stops ... ok
+test checking_a_file_that_is_not_there_fails ... ok
+test every_declared_error_class_is_registered_named_or_not ... ok
+test a_write_held_before_the_await_is_advice_and_passes ... ok
+test a_name_after_an_emoji_has_the_same_position_in_check_and_app ... ok
+test wildcard_void_beside_named_reader ... ok
+test possible_void_positions_keep_the_answer ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/diagnostics_page.rs (target/release/deps/diagnostics_page-74dd1385e4d8c208)
+
+running 1 test
+test every_code_has_a_section_and_its_examples_hold ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/installed_types.rs (target/release/deps/installed_types-66176bbd32033b93)
+
+running 1 test
+test installed_declaration_types ... ignored, requires npm install in ref/
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/layers.rs (target/release/deps/layers-c4e91c430fb93c0a)
+
+running 6 tests
+test checker_boundary_faults_are_detected ... ok
+test the_scans_see_what_they_look_for ... ok
+test the_parts_below_the_rules_do_not_know_the_checker ... ok
+test the_checkers_parts_keep_their_state ... ok
+test a_module_uses_only_those_above_it ... ok
+test no_rule_reads_the_tree_as_json ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+   Doc-tests reactivescript
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

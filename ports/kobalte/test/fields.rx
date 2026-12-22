@@ -1,0 +1,101 @@
+import { TextField, TextFieldLabel, TextFieldInput, TextFieldDescription, TextFieldErrorMessage, TextFieldTextArea } from "@rx-ports/kobalte"
+import { Checkbox, CheckboxLabel, CheckboxDescription, CheckboxErrorMessage, CheckboxIndicator, checkbox } from "@rx-ports/kobalte"
+import { Control as CheckboxControl, Input as CheckboxInput } from "@rx-ports/kobalte/checkbox"
+import { Switch, SwitchControl, SwitchLabel, SwitchInput, SwitchDescription, SwitchErrorMessage, SwitchThumb } from "@rx-ports/kobalte"
+import { useFormControl } from "@rx-ports/solid-primitives/a11y"
+
+// Read the Kobalte context and its native peer from a consumer component.
+component AgreementSummary() {
+  form = useFormControl()
+  state = use checkbox
+  <output id="agreement-summary">{form.name()} {form.fieldId() ?? "none"} {state.checked ? "yes" : "no"}</output>
+}
+
+export component Fields() {
+  source partial := true
+  source submitted := 0
+  source inputName := "none"
+  source fixedText := "abc"
+  source proposed := ""
+  source accepted := false
+  source invalid := true
+  source described := true
+  source inputVisible := true
+  source mixed := true
+  source version := "v1"
+  source formEvents: string[] := []
+  <Switch id="switch-view">
+    {view (state) {
+      <SwitchInput />
+      <SwitchControl>{state.checked() ? "Open" : "Closed"}</SwitchControl>
+    }}
+  </Switch>
+  <Checkbox id="checkbox-view" indeterminate={partial} onChange={() => { partial := false }}>
+    {view (state) {
+      <CheckboxInput />
+      <CheckboxControl>{state.indeterminate() ? "Mixed" : state.checked() ? "Checked" : "Clear"}</CheckboxControl>
+    }}
+  </Checkbox>
+  <form id="write" onSubmit={(e: SubmitEvent) => { e.preventDefault(); submitted := submitted + 1 }}>
+    <TextField id="seed" defaultValue="head" name="heading" required validationState="invalid">
+      <TextFieldLabel>Heading</TextFieldLabel>
+      <TextFieldInput ref={(el: HTMLInputElement) => { inputName := el.tagName }} />
+      <TextFieldDescription>Short heading</TextFieldDescription>
+      <TextFieldErrorMessage>Too short</TextFieldErrorMessage>
+    </TextField>
+    <TextField id="fixed-text" value={fixedText} onChange={next => { proposed := next }}>
+      <TextFieldInput />
+    </TextField>
+    <TextField id="note" name="note">
+      <TextFieldLabel>Note</TextFieldLabel>
+      <TextFieldTextArea autoResize submitOnEnter rows={1} />
+    </TextField>
+    <button id="reset-write" type="reset">Reset writing</button>
+  </form>
+  <button id="accept-edit" onClick={() => { fixedText := proposed }}>Accept edit</button>
+  <span id="submitted">{submitted}</span>
+  <span id="ref">{inputName}</span>
+  <span id="proposed">{proposed}</span>
+  <form id="preferences">
+    <Checkbox id="accept" name="terms" value={version} required checked={accepted} indeterminate={mixed}
+        validationState={invalid ? "invalid" : "valid"}
+        onChange={next => { accepted := next; formEvents := xs => [...xs, next ? "yes" : "no"] }}>
+      <CheckboxLabel>Accept</CheckboxLabel>
+      {if inputVisible {
+        <CheckboxInput aria-label="Terms" aria-labelledby="more" aria-describedby="details-text"
+          onChange={() => { formEvents := xs => [...xs, "change"] }} />
+      }}
+      <CheckboxControl>Accept here<CheckboxIndicator>Mark</CheckboxIndicator></CheckboxControl>
+      {if described { <CheckboxDescription>Required field</CheckboxDescription> }}
+      <CheckboxErrorMessage>Must accept</CheckboxErrorMessage>
+      <AgreementSummary />
+    </Checkbox>
+    <Switch id="updates" name="email" defaultChecked onChange={next => { formEvents := xs => [...xs, next ? "on" : "off"] }}>
+      <SwitchInput id="email-field" />
+      <SwitchLabel id="email-label">Updates</SwitchLabel>
+      <SwitchControl>Mail<SwitchThumb>Thumb</SwitchThumb></SwitchControl>
+      <SwitchDescription id="email-info">Daily digest</SwitchDescription>
+      <SwitchErrorMessage forceMount>Only if invalid</SwitchErrorMessage>
+    </Switch>
+    <Switch id="locked-field" name="locked" checked readOnly>
+      <SwitchInput />
+      <SwitchLabel>Locked</SwitchLabel>
+    </Switch>
+    <Checkbox id="inactive" defaultChecked disabled>
+      <CheckboxInput />
+      <CheckboxLabel>Unavailable field</CheckboxLabel>
+    </Checkbox>
+    <Checkbox id="strict" checked={false}>
+      <CheckboxInput />
+      <CheckboxLabel>Fixed</CheckboxLabel>
+    </Checkbox>
+    <button type="reset" id="reset">Reset</button>
+    <span id="more">Terms</span><span id="details-text">More info</span>
+  </form>
+  <button id="validate" onClick={() => { invalid := !invalid }}>Validate</button>
+  <button id="describe" onClick={() => { described := !described }}>Describe</button>
+  <button id="mount-field" onClick={() => { inputVisible := !inputVisible }}>Toggle input</button>
+  <button id="mixed" onClick={() => { mixed := !mixed }}>Mixed</button>
+  <button id="version" onClick={() => { version := "v2" }}>Version</button>
+  <span id="forms">{formEvents.join(",")}</span>
+}

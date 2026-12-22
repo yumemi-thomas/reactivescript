@@ -1,0 +1,5 @@
+//@ for @tanstack/query-core 5.107.1
+// Identity functions: each answers its argument.
+export pure fn queryOptions(options: any): any
+export pure fn infiniteQueryOptions(options: any): any
+export pure fn mutationOptions(options: any): any

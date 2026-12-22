@@ -1,0 +1,41 @@
+// @solid-primitives/vibrate. Repeat whole cycles to keep the phase aligned
+// across the approximately one-second chunks sent to the device.
+import type { MaybeAccessor } from "./utils"
+import { access, clamp } from "./utils"
+import { round } from "./builder-platform.js"
+import { range } from "./pagination-platform.js"
+import { supported, manual, observe } from "./vibrate-platform.js"
+
+export type VibratePattern = number | number[]
+export type VibrateOptions = { interval?: number }
+export type PulseOptions = { dutyCycle?: number }
+type Cycle = [number, number]
+type Schedule = { pattern: VibratePattern; interval?: number }
+
+export isVibrationSupported = supported
+fn atLeastOne(value: number): number => value < 1 ? 1 : value
+fn cycle(period: number, duty: number): Cycle =>
+  [atLeastOne(round(period * duty)), atLeastOne(round(period * (1 - duty)))]
+export fn frequencyToPattern(hz: number, dutyCycle?: number): Cycle =>
+  cycle(1000 / (hz < 0.001 ? 0.001 : hz), clamp(dutyCycle ?? 0.5, 0, 1))
+fn repeat(pair: Cycle, count: number): Schedule =>
+  { pattern: range(count).map(() => pair).flat(), interval: count * (pair[0] + pair[1]) }
+fn chunk(pair: Cycle): Schedule => repeat(pair, atLeastOne(round(1000 / (pair[0] + pair[1]))))
+fn pulse(hz: number, duty?: number): Schedule => chunk(frequencyToPattern(clamp(hz, 0.1, 100), duty))
+
+export fn makeVibrate(pattern: VibratePattern, options?: VibrateOptions) {
+  controls = manual({ pattern, interval: options?.interval })
+  controls
+}
+export fn makePulse(hz: number, options?: PulseOptions) {
+  controls = manual(pulse(hz, options?.dutyCycle))
+  controls
+}
+export fn createVibrate(pattern: MaybeAccessor<VibratePattern>, options?: VibrateOptions) {
+  device = observe(() => access(pattern), value => ({ pattern: value, interval: options?.interval }), () => access(pattern))
+  { vibrating: device.active, start: device.start, stop: device.stop, supported: device.supported }
+}
+export fn createPulse(hz: MaybeAccessor<number>, options?: PulseOptions) {
+  device = observe(() => access(hz), value => pulse(value, options?.dutyCycle))
+  { pulsing: device.active, start: device.start, stop: device.stop, supported: device.supported }
+}

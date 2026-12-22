@@ -1,0 +1,170 @@
+// Adapted from packages/solid/src/field.tsx, field-context.ts and label.tsx.
+import type { Native, Renderable } from "./part.rx"
+import { field, fieldSet, fieldGroup, label } from "./core.js"
+import { Owner, elementProps, optionsOf, partOf, listen, childrenView, uniqueId } from "./host.js"
+import { FieldScope, FieldView, Slot, nativeName, outside, errorProps, fieldOutsideErrorShown, controlBindings, fieldUser, fieldAttrs } from "./field-host.js"
+import type {
+  FieldProps, FieldLabelProps, FieldControlProps, FieldDescriptionProps, FieldErrorProps,
+  FieldSetProps, FieldGroupProps, FieldLegendProps, LabelProps
+} from "./parts.js"
+import { usePrimitive, usePart, ButtonElement, Block, TextInput, TextareaElement, LabelElement, Paragraph, SetElement, Legend } from "./part.rx"
+
+export context nearestField: FieldScope | null = null
+context described: Owner | null = null
+context setOwner: Owner
+
+// A custom component can ask for the same control bindings as a built-in one.
+export fn useFieldControl(own?: { id?: unknown }) {
+  scope = use nearestField
+  target = scope == null ? null : partOf(scope.owner, "control", {}, optionsOf(scope.owner))
+  source tick := 0
+  effect (target) {
+    if ($0 != null) {
+      return listen($0, (live: boolean) => { if (!live) { tick := n => n + 1 } })
+    }
+  }
+  bind = controlBindings(scope, own, tick)
+  scope == null ? null : {
+    name: () => scope.name,
+    disabled: () => scope.disabled,
+    props: bind
+  }
+}
+
+export component Field(props: Native<FieldProps>) {
+  { name, disabled, invalid, debug, ...rest } = props
+  owner = usePrimitive(field, { name, disabled, invalid, debug })
+  root = usePart(owner, "root", {}, rest)
+  provide nearestField = { owner, name, disabled }
+  provide described = owner
+  <Block slot={root} children={childrenView(props.children, root.state)} />
+}
+
+export component FieldLabel(props: Native<FieldLabelProps>) {
+  nearest = use nearestField
+  {if nearest != null {
+    item = usePart(nearest.owner, "label", { id: props.id }, props)
+    <LabelElement slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    item = outside("label", peek props)
+    <LabelElement slot={item} children={childrenView(props.children, item.state)} />
+  }}
+}
+
+export component FieldDescription(props: Native<FieldDescriptionProps>) {
+  owner = use described
+  value = uniqueId()
+  {if owner != null {
+    item = usePart(owner, "description", { id: props.id, value }, props)
+    <Paragraph slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    item = outside("description", peek props)
+    <Paragraph slot={item} children={childrenView(props.children, item.state)} />
+  }}
+}
+
+export component FieldError(props: Native<FieldErrorProps>) {
+  nearest = use nearestField
+  value = uniqueId()
+  { match, ...rest } = props
+  user = errorProps(rest)
+  {if nearest != null {
+    item = usePart(nearest.owner, "error", { id: props.id, value, match }, user)
+    {if item.present {
+      <Block slot={item} children={childrenView(user.children, item.state)} />
+    }}
+  } else {
+    {if fieldOutsideErrorShown({ match }) {
+      item = outside("error", peek user)
+      <Block slot={item} children={childrenView(user.children, item.state)} />
+    }}
+  }}
+}
+
+export component FieldControl(props: Renderable<FieldControlProps>) {
+  nearest = use nearestField
+  {if nearest != null {
+    user = nativeName(peek props, nearest.name)
+    named = { id: props.id, describedBy: props["aria-describedby"], label: props["aria-label"] }
+    item = usePart(nearest.owner, "control", named, user)
+    <TextInput slot={item} />
+  } else {
+    item = outside("control", peek props)
+    <TextInput slot={item} />
+  }}
+}
+
+export component FieldSet(props: Native<FieldSetProps>) {
+  { disabled, debug, ...rest } = props
+  owner = usePrimitive(fieldSet, { disabled, debug })
+  item = usePart(owner, "set", {}, rest)
+  provide setOwner = owner
+  provide described = owner
+  <SetElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component FieldLegend(props: Native<FieldLegendProps>) {
+  item = usePart(use setOwner, "legend", { id: props.id }, props)
+  <Legend slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component FieldGroup(props: Native<FieldGroupProps>) {
+  owner = usePrimitive(fieldGroup, {})
+  item = usePart(owner, "group", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component Label(props: Native<LabelProps>) {
+  { debug, ...rest } = props
+  owner = usePrimitive(label, { debug })
+  item = usePart(owner, "root", {}, rest)
+  <LabelElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+// A control and its surrounding field bind the same node. Preserve the control's
+// own slot and state callbacks while the field supplies ids and validation.
+export fn joined(ref scope: FieldScope, ref slot: Slot, ref labelMode: string) {
+  element = elementProps(slot.part, slot.attrs, slot.user, slot.state)
+  user = fieldUser(peek element, slot.user)
+  ownLabel = labelMode == "field" ? undefined : labelMode == "author" ? slot.user["aria-label"] : element["aria-label"]
+  named = { id: peek(labelMode == "authorId" ? slot.user.id : element.id), describedBy: element["aria-describedby"], label: ownLabel }
+  control = usePart(scope.owner, "control", named, user)
+  attrs = fieldAttrs(control.attrs, element)
+  { part: control.part, attrs, state: slot.state, user, present: true }
+}
+
+export component ControlButton(props: FieldView & { authorId?: boolean }) {
+  {if props.field != null {
+    item = joined(props.field, props.slot, props.authorId ? "authorId" : "element")
+    <ButtonElement slot={item}>{props.children}</ButtonElement>
+  } else {
+    <ButtonElement slot={props.slot}>{props.children}</ButtonElement>
+  }}
+}
+
+export component ControlGroup(props: FieldView & { authorLabel?: boolean; authorId?: boolean }) {
+  {if props.field != null {
+    item = joined(props.field, props.slot, props.authorLabel ? "author" : props.authorId ? "authorId" : "element")
+    <Block slot={item}>{props.children}</Block>
+  } else {
+    <Block slot={props.slot}>{props.children}</Block>
+  }}
+}
+
+
+export component ControlText(props: FieldView & { authorId?: boolean; area?: boolean; preferField?: boolean }) {
+  {if props.field != null {
+    item = joined(props.field, props.slot, props.preferField ? "field" : props.authorId ? "authorId" : "element")
+    {if props.area {
+      <TextareaElement slot={item} />
+    } else {
+      <TextInput slot={item} />
+    }}
+  } else {
+    {if props.area {
+      <TextareaElement slot={props.slot} />
+    } else {
+      <TextInput slot={props.slot} />
+    }}
+  }}
+}

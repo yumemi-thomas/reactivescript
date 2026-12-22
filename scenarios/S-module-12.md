@@ -7,7 +7,7 @@ Rules: MO-10g, MO-10j, W-2, SC-3, R-io-3, MO-8.
 ```rx
 -- module: ./query.d.rx
 // a mutation hook whose options carry callbacks, and a helper that takes one directly
-export pure fn useMutation(ref options: { mutationFn: (v: string) => Promise<string>; onSuccess?: handler () => void; retry: number }): any instantiates
+export pure fn useMutation(ref options: { mutationFn: handler (v: string) => Promise<string>; onSuccess?: handler () => void; retry: number }): any instantiates
 export pure fn onIdle(run: handler () => void): any instantiates
 // a function type with no word: nothing says when the library calls it (a comparator, a mapper), so it is pure
 export pure fn sortWith(cmp: (a: number, b: number) => number): any instantiates
@@ -148,3 +148,52 @@ export default component App() {
 
 A `tracked` prop is not a handler, whatever its name.
 
+
+Named actions and their aliases have the same restrictions as inline
+closures, including on a setup call and a record forwarded through a binding.
+
+```rx
+-- reject: ACTION_CALLED_IN_OWNED_SCOPE
+import { sortWith } from "./query.js"
+export default component App() {
+  source n := 0
+  action bump() { n := n + 1 }
+  alias = bump
+  result = sortWith(alias)
+  <p>{n}</p>
+}
+```
+
+```rx
+-- reject: ACTION_CALLED_IN_OWNED_SCOPE
+import { useQuery } from "./query.js"
+export default component App() {
+  source n := 0
+  action bump() { n := n + 1 }
+  options = { queryKey: [], queryFn: bump }
+  result = useQuery(options)
+  <p>{n}</p>
+}
+```
+
+```rx
+-- reject: ACTION_CALLED_IN_OWNED_SCOPE
+import { Gauge } from "./ui.js"
+export default component App() {
+  source n := 0
+  action bump() { n := n + 1 }
+  <Gauge value={n} format={bump} />
+}
+```
+
+```rx
+-- reject: ACTION_CALLED_IN_OWNED_SCOPE
+import { sortWith } from "./query.js"
+export default component App() {
+  source n := 0
+  action bump() { n := n + 1 }
+  call = sortWith
+  result = call(bump)
+  <p>{n}</p>
+}
+```

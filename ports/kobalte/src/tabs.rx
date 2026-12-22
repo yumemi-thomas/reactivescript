@@ -1,0 +1,147 @@
+// Kobalte TabsRoot, List, Trigger, Content and Indicator.
+// Portions derived from React Spectrum (Apache-2.0, Copyright 2020 Adobe). See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { i18n } from "./i18n"
+import { createUniqueId } from "solid-js"
+import { getFocusableTreeWalker } from "@rx-ports/solid-primitives/focus"
+import { createResizeObserver } from "@rx-ports/solid-primitives/resize-observer"
+import { callHandler, setRef, combineStyle, asList, watchPanel, indicatorRect, delay, cancelDelay } from "./dom.js"
+import { createSelection, createSelectableItem } from "./selection"
+import type { Orientation, Activation, Selection } from "./selection"
+import { createPresence } from "./presence"
+import type { BoxProps } from "./elements"
+import type { ButtonProps } from "./button"
+
+export type TabsProps = Omit<BoxProps, "onChange"> & {
+  value?: string
+  defaultValue?: string
+  onChange?: (value: string) => void
+  orientation?: Orientation
+  activationMode?: Activation
+  disabled?: boolean
+}
+export type TabsTriggerProps = Omit<ButtonProps, "value"> & { value: string }
+export type TabsContentProps = BoxProps & { value: string; forceMount?: boolean }
+type Part = { key: string; id: string; content: boolean }
+export context tabs: {
+  id: string
+  list: Selection
+  disabled: boolean
+  orientation: Orientation
+  parts: Part[]
+  register: (part: Part) => void
+  unregister: (part: Part) => void
+}
+
+export component Tabs(props: TabsProps) {
+  { as: tag = "div", id, value, defaultValue, onChange, orientation = "horizontal",
+    activationMode = "automatic", disabled = false, ...rest } = props
+  uid = createUniqueId()
+  name = id ?? "tabs-" + uid
+  action notify(keys: string[]) { if (onChange && keys.length) { onChange(keys[0]) } }
+  list = createSelection(asList(value), asList(defaultValue), false, false, orientation, true, activationMode, notify)
+  source parts: Part[] := []
+  action register(part: Part) { parts := old => [...old, part] }
+  action unregister(part: Part) { parts := old => old.filter(item => item.key !== part.key || item.content !== part.content || item.id !== part.id) }
+  provide tabs = { id: name, list, disabled, orientation, parts, register, unregister }
+  <Dynamic component={tag} id={name} data-orientation={orientation} {...rest} />
+}
+
+export component TabsList(props: BoxProps) {
+  p = use tabs
+  { as: tag = "div", onKeyDown, onFocusIn, onFocusOut, onMouseDown, ...rest } = props
+  <Dynamic component={tag} role="tablist" aria-orientation={p.orientation} data-orientation={p.orientation}
+    onKeyDown={(e: KeyboardEvent) => { callHandler(e, onKeyDown); if (!p.disabled) { p.list.onKeyDown(e) } }}
+    onFocusIn={(e: FocusEvent) => { callHandler(e, onFocusIn); p.list.onFocusIn(e) }}
+    onFocusOut={(e: FocusEvent) => { callHandler(e, onFocusOut); p.list.onFocusOut(e) }}
+    onMouseDown={(e: MouseEvent) => { callHandler(e, onMouseDown); if (e.target === e.currentTarget) { e.preventDefault() } }}
+    {...rest} />
+}
+
+export component TabsTrigger(props: TabsTriggerProps) {
+  p = use tabs
+  { as: tag = "button", id, value, disabled, ref: userRef, onPointerDown,
+    onMouseDown, onClick, onFocus, onKeyDown, ...rest } = props
+  name = id ?? p.id + "-trigger-" + value
+  off = disabled || p.disabled
+  selected = p.list.selected[0] === value
+  highlighted = p.list.focused === value
+  controls = p.parts.find(item => item.content && item.key === value)?.id
+  handlers = createSelectableItem(p.list, value, off, props, false)
+  effect (name, value) {
+    let part = { id: $0, key: $1, content: false }
+    p.register(part)
+    return () => { p.unregister(part) }
+  }
+  <Dynamic component={tag} id={name} type="button" role="tab" disabled={off}
+    tabindex={off ? undefined : highlighted ? 0 : -1}
+    aria-selected={selected ? "true" : "false"} aria-disabled={off ? "true" : undefined}
+    aria-controls={selected ? controls : undefined} data-key={value} data-orientation={p.orientation}
+    data-selected={selected ? "" : undefined} data-highlighted={highlighted ? "" : undefined}
+    data-disabled={off ? "" : undefined} {...handlers} {...rest} />
+}
+
+export component TabsContent(props: TabsContentProps) {
+  p = use tabs
+  { as: tag = "div", id, value, forceMount, ref: userRef, ...rest } = props
+  name = id ?? p.id + "-content-" + value
+  labelledBy = p.parts.find(item => !item.content && item.key === value)?.id ?? p.id + "-trigger-" + value
+  selected = p.list.selected[0] === value
+  present = createPresence(forceMount || selected)
+  source element: HTMLElement | undefined := undefined
+  source tabIndex: number | undefined := 0
+  action attach(el: HTMLElement) { element := el; setRef(userRef, el) }
+  action update() {
+    if (element) {
+      tabIndex := getFocusableTreeWalker(element, { tabbable: true }).nextNode() ? undefined : 0
+    }
+  }
+  effect (name, value) {
+    let part = { id: $0, key: $1, content: true }
+    p.register(part)
+    return () => { p.unregister(part) }
+  }
+  effect (present) { if (!$0) { element := undefined } }
+  effect (element, present) {
+    if ($0 && $1) {
+      update()
+      return watchPanel($0, update)
+    }
+  }
+  {if present {
+    <Dynamic component={tag} id={name} ref={attach} role="tabpanel" tabindex={tabIndex}
+      aria-labelledby={labelledBy} data-orientation={p.orientation} data-selected={selected ? "" : undefined}
+      {...rest} />
+  }}
+}
+
+export component TabsIndicator(props: BoxProps) {
+  p = use tabs
+  { as: tag = "div", style, ...rest } = props
+  locale = use i18n
+  direction = locale?.direction()
+  target = p.list.selectedElement
+  source dimensions: import("@solidjs/web").JSX.CSSProperties := {}
+  source last: HTMLElement | undefined := undefined
+  source changes := 0
+  source resizing := false
+  effect (target, p.orientation, direction) {
+    if ($0) { dimensions := indicatorRect($0, $1 === "vertical", $2) }
+  }
+  action resize(rect: DOMRectReadOnly, el: HTMLElement) {
+    dimensions := indicatorRect(el, p.orientation === "vertical", direction)
+    if (last === el) { changes := n => n + 1 }
+    last := el
+  }
+  observer = createResizeObserver(() => target, resize)
+  action finished() { resizing := false }
+  effect (changes) {
+    if ($0) {
+      resizing := true
+      let timer = delay(finished, 1)
+      return () => { cancelDelay(timer) }
+    }
+  }
+  <Dynamic component={tag} role="presentation" style={combineStyle(dimensions, style)}
+    data-orientation={p.orientation} data-resizing={resizing} {...rest} />
+}

@@ -1,9 +1,10 @@
-// The crate's side of the server: `rxc serve`'s requests (spec/11 CP-8e). Volar asks for a file's virtual code
+// The crate's side of the server: `rxc serve`'s requests (spec/11 CP-8e). The mapper asks for a file's virtual code
 // synchronously, so the requests are synchronous calls: into the crate's WebAssembly build, loaded in process (one build
-// for every platform), or, when $RXC names a binary, a short `rxc serve` run per request.
-const { spawnSync } = require("node:child_process");
-const { existsSync, mkdirSync, writeFileSync, readFileSync, statSync, realpathSync } = require("node:fs");
+// for every platform), or, when $RXC names a binary, a short `rxc serve` run per request or batch.
+const { runCompiler } = require("./rxc-process.js");
+const { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, statSync, realpathSync } = require("node:fs");
 const path = require("node:path");
+const { tmpdir } = require("node:os");
 
 const repo = path.resolve(__dirname, "../../..");
 
@@ -53,19 +54,28 @@ function loadWasm(file) {
   };
 }
 
-function viaProcess(method, params) {
-  const r = spawnSync(rxcPath(), ["serve"], { input: JSON.stringify({ id: 1, method, params }) + "\n", maxBuffer: 1 << 28 });
-  if (r.error) throw r.error;
-  const line = r.stdout.toString().split("\n").find(Boolean);
-  if (!line) throw new Error(`rxc serve: no answer (${r.stderr.toString().slice(0, 300)})`);
-  return JSON.parse(line).result;
+function viaProcess(method, requests) {
+  const input = requests.map((params, i) => JSON.stringify({ id: i + 1, method, params })).join("\n") + "\n";
+  const output = runCompiler(rxcPath(), ["serve"], { input, timeout: 60_000 });
+  const lines = output.split("\n").filter(Boolean);
+  if (lines.length !== requests.length) throw new Error(`rxc serve: expected ${requests.length} answers, got ${lines.length}`);
+  return lines.map((line, i) => {
+    const { id, result } = JSON.parse(line);
+    if (id !== i + 1) throw new Error(`rxc serve: unexpected reply ${id} to request ${i + 1}`);
+    return result;
+  });
 }
 
 let wasm;
 function ask(method, params) {
-  if (process.env.RXC || !wasmPath()) return viaProcess(method, params);
+  return askAll(method, [params])[0];
+}
+function askAll(method, requests) {
+  if (!requests.length) return [];
+  if (process.env.RXC || !wasmPath()) return viaProcess(method, requests);
   try {
-    return (wasm ??= loadWasm(wasmPath()))(method, params);
+    const request = wasm ??= loadWasm(wasmPath());
+    return requests.map(params => request(method, params));
   } catch (e) {
     wasm = undefined; // a trap (a panic in the crate) leaves the instance unusable: the next request makes a new one
     throw e;
@@ -85,18 +95,32 @@ function checkProgram(entry, { whole = false, hosts = [], spa = false } = {}) {
 
 /** Where a file's projection imports the prelude from: written once beside the nearest `node_modules`, so its own
  *  `@solidjs/web` resolves; a `.d.ts`, so the import needs no extension. */
-const preludes = new Map();
+const preludes = new Set();
+let scratch;
+function temporaryPrelude() {
+  if (!scratch) {
+    scratch = mkdtempSync(path.join(tmpdir(), "rx-prelude-"));
+    process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
+  }
+  return path.join(scratch, "prelude");
+}
 function preludeFor(file) {
   let dir = path.dirname(file);
-  while (!existsSync(path.join(dir, "node_modules")) && path.dirname(dir) !== dir) dir = path.dirname(dir);
-  const at = path.join(dir, "node_modules", ".reactivescript", "prelude");
-  if (!preludes.has(at)) {
-    const text = ask("prelude", {});
+  while (path.dirname(dir) !== dir && !existsSync(path.join(dir, "node_modules"))) dir = path.dirname(dir);
+  // Standalone files have no project directory. Never create /node_modules.
+  let at = path.dirname(dir) === dir ? temporaryPrelude() : path.join(dir, "node_modules", ".reactivescript", "prelude");
+  if (preludes.has(at)) return at;
+  const text = ask("prelude", {});
+  try {
     mkdirSync(path.dirname(at), { recursive: true });
     const f = at + ".d.ts";
     if (!existsSync(f) || readFileSync(f, "utf8") !== text) writeFileSync(f, text);
-    preludes.set(at, true);
+  } catch (error) {
+    if (!["EACCES", "EROFS", "EPERM", "ENOTDIR", "EEXIST"].includes(error.code)) throw error;
+    at = temporaryPrelude();
+    if (!preludes.has(at)) writeFileSync(at + ".d.ts", text);
   }
+  preludes.add(at);
   return at;
 }
 
@@ -110,12 +134,21 @@ function declaration(file) {
   return ask("declaration", { file });
 }
 
-/** MO-8k: the declaration a package import from `file` finds (rx-types/, the package's, @rx-types, generated), or null. */
-function lookup(file, spec) {
-  return ask("lookup", { file, spec });
+function draftChecks(texts) {
+  return askAll("declaration", texts.map(text => ({ text })));
+}
+
+/** MO-8k: the resolved declaration or null. For drafting, distinguish
+ *  unavailable native exports from JS imports without declarations. */
+function lookup(file, spec, forDraft = false) {
+  return ask("lookup", { file, spec, forDraft });
+}
+/** Resolve the graph's package imports before publishing any drafts. */
+function draftLookups(sites) {
+  return askAll("lookup", sites.map(({ from, spec }) => ({ file: from, spec, forDraft: true })));
 }
 /** MO-8j, TY-7: a declaration file's rows as the parser reads them: `{ rows: [{ name, kind, line, end, trusted }] }`. */
 function rows(file) {
   return ask("rows", { file });
 }
-module.exports = { analyze, checkProgram, preludeFor, boundary, declaration, lookup, rows, rxcPath, wasmPath };
+module.exports = { analyze, checkProgram, preludeFor, boundary, declaration, lookup, draftLookups, draftChecks, rows, rxcPath, wasmPath };

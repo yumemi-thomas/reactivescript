@@ -1,0 +1,49 @@
+  ✓ rx-tsc: main.rx with Kobalte's types, and kobalte.d.rx against them (TY-6)
+  ✓ a part outside <Dialog> is refused: it reads the dialog's context (MO-12)
+  ✓ a member's props are Kobalte's own types (TS2322)
+  ✓ a member Kobalte does not have is refused
+  ✓ mounted: the trigger, closed
+  ✓ the trigger opens the dialog (role=dialog, in a portal), and onOpenChange wrote the .rx source
+  ✓ the stylesheet main.rx imported for its effect applies
+  ✓ the close button closes it
+  ✓ no console errors or warnings
+
+9 passed, 0 failed
+  ✓ rx-tsc: main.rx with Formisch's, valibot's and Solid's types, and the .d.rx against them (TY-6)
+  ✓ the draft itself is not reassigned: the callback returns the new value (MO-10i)
+  ✓ a draft's field is written with its own type (TS2345)
+  ✓ a closure made in the callback may not name the draft: a loop is the statement (DRAFT_ESCAPES)
+  ✓ the setter is called by its own name, not passed on (DRAFT_ESCAPES)
+  ✓ a schema that reads a source is still a snapshot (E-10)
+  ✓ mounted: the form and the list
+  ✓ an empty submit shows valibot's messages
+  ✓ a valid submit writes the .rx source from onSubmit
+  ✓ the store's draft is appended to through its setter
+  ✓ and a field of it written
+  ✓ what is read out of the draft is kept as it was
+  ✓ ...and does not follow the store when it changes (a copy, not Solid's live draft)
+  ✓ a loop over the draft's items writes the draft (for … of)
+  ✓ no console errors or warnings
+
+15 passed, 0 failed
+  ✓ /: served for its URL and hydrated
+  ✓ /people/1: served for its URL and hydrated
+  ✓ /people/2: served for its URL and hydrated
+  ✓ /people/9: the NotFound is sent with its message and declared field only, not its cause or stack (SV-5a)
+  ✓ /people/9: the route's NotFound crosses as itself, to its typed boundary (SV-5a)
+  ✓ a link navigates on the hydrated page, in the same document
+
+6 passed, 0 failed
+  ✓ rx-tsc: the TSX routes and pages.rx type-check together
+  ✓ rx-tsc: a route passing PersonCard a number is refused on its line (pages.rx types the import)
+  ✓ /: rendered on the server, .rx components and all
+  ✓ /people/1: rendered on the server, .rx components and all
+  ✓ /people/9: rendered on the server, .rx components and all
+  ✓ /people/2 served and hydrated
+  ✓ an .rx source, written after hydration
+  ✓ client navigation to another .rx-backed route
+  ✓ the .rx route's typed NotFound boundary
+  ✓ .rx module state kept across routes, in the same document
+  ✓ no console errors or warnings
+
+11 passed, 0 failed

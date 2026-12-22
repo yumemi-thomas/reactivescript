@@ -1,0 +1,10 @@
+FAIL S-solid-44
+  ✓ Frames instant 0: 
+  ✓ Frames instant 1: 3 4 4 false
+  ✓ Frames instant 2: 3 9 9 false
+  ✗ Frames instant 3: expected '3 9 9 false' effects [], got '3 9 9 true' effects []
+  ✓ Frames instant 4: 3 9 9 true
+  ✓ Frames instant 5: 3 9 9 true
+  ✓ Frames instant 6: 1 2 2 false
+
+0 pass, 1 fail, 0 skip; 0 recorded divergence(s) (oracle: solid-js 2.0.6 (next @ f61fcd2))

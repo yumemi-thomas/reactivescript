@@ -1,0 +1,3 @@
+{
+  "immediate": { "events": [["rx-probe", "callback"]], "owner": true }
+}

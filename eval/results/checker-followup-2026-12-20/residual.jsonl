@@ -1,0 +1,14 @@
+{"case": "typed2-128", "bin": "base", "wall": 0.01, "cpu": 0.0, "rss": 14.44, "instructions": 79904786, "sha": "70fa71f61d3202df", "diagnostics": [["ANALYSIS_TOO_DEEP", 257]]}
+{"case": "typed2-129", "bin": "base", "wall": 0.01, "cpu": 0.0, "rss": 13.75, "instructions": 79659902, "sha": "501cd4223b4209cc", "diagnostics": [["ANALYSIS_TOO_DEEP", 258]]}
+{"case": "list2-128", "bin": "base", "wall": 0.01, "cpu": 0.0, "rss": 13.19, "instructions": 70326787, "sha": "3a5a843bf123260b", "diagnostics": [["ANALYSIS_TOO_DEEP", 130]]}
+{"case": "list2-129", "bin": "base", "wall": 0.01, "cpu": 0.0, "rss": 13.19, "instructions": 69952208, "sha": "a8ebd10ccd9c0d70", "diagnostics": [["ANALYSIS_TOO_DEEP", 259]]}
+{"case": "typed3-85", "bin": "base", "stop": "stopped at rss cap (8s, 512 MiB), sampled peak 516.2 MiB"}
+{"case": "typed3-86", "bin": "base", "wall": 0.01, "cpu": 0.0, "rss": 12.09, "instructions": 66768509, "sha": "b9b58390dff19a3b", "diagnostics": [["ANALYSIS_TOO_DEEP", 87]]}
+{"case": "callback6", "bin": "base", "wall": 0.0, "cpu": 0.0, "rss": 9.23, "instructions": 43035917, "sha": "bbfd2294cd97f3e6", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 15]]}
+{"case": "callback6", "bin": "final", "wall": 0.0, "cpu": 0.0, "rss": 9.25, "instructions": 43300853, "sha": "bbfd2294cd97f3e6", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 15]]}
+{"case": "callback9", "bin": "base", "wall": 0.01, "cpu": 0.0, "rss": 11.73, "instructions": 125538034, "sha": "16fa3a0f4db6abce", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 21]]}
+{"case": "callback9", "bin": "final", "wall": 0.01, "cpu": 0.0, "rss": 11.7, "instructions": 125381252, "sha": "16fa3a0f4db6abce", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 21]]}
+{"case": "callback12", "bin": "base", "wall": 0.06, "cpu": 0.04, "rss": 25.78, "instructions": 579968032, "sha": "bee138b153fbc685", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 27]]}
+{"case": "callback12", "bin": "final", "wall": 0.05, "cpu": 0.04, "rss": 24.42, "instructions": 580166057, "sha": "bee138b153fbc685", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 27]]}
+{"case": "callback15", "bin": "base", "wall": 0.28, "cpu": 0.22, "rss": 88.59, "instructions": 2730593173, "sha": "81c6e47417082c95", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 33]]}
+{"case": "callback15", "bin": "final", "wall": 0.25, "cpu": 0.23, "rss": 88.25, "instructions": 2740913836, "sha": "81c6e47417082c95", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 33]]}

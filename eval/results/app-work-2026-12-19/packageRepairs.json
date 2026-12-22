@@ -1,0 +1,42 @@
+[
+  {
+    "round": "field",
+    "id": "field-0336cf",
+    "task": "lineup",
+    "phase": "maintain",
+    "arm": "frozen",
+    "sample": "repair",
+    "sha": "191479092c859fb1d279f215317707f8be853ba216fb8e151308335c3237441c",
+    "edited": "cb7dd05cdb61c0b3a8605f32beb8fb5a9bffa1ebd84276d0b1ea8c8f5ad91c70",
+    "placement": "native-feature",
+    "library": "cb604a3c40acdd7c56390a15d292e521495cd4e500191a76c64e61385e505109",
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "smoke": true,
+    "schedules": 6,
+    "hidden": 5,
+    "failed": [],
+    "pass": true
+  },
+  {
+    "round": "field",
+    "id": "field-0336cf",
+    "task": "lineup",
+    "phase": "maintain",
+    "arm": "frozen",
+    "sample": "repair",
+    "sha": "191479092c859fb1d279f215317707f8be853ba216fb8e151308335c3237441c",
+    "edited": "cb7dd05cdb61c0b3a8605f32beb8fb5a9bffa1ebd84276d0b1ea8c8f5ad91c70",
+    "placement": "native-public",
+    "library": "cb604a3c40acdd7c56390a15d292e521495cd4e500191a76c64e61385e505109",
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "smoke": true,
+    "schedules": 6,
+    "hidden": 5,
+    "failed": [],
+    "pass": true
+  }
+]

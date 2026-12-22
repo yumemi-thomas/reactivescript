@@ -1,0 +1,10 @@
+✔ a shifted baseline occurrence cannot hide an earlier duplicate (1.487959ms)
+✔ reviewed and native controls fail closed while drafts keep their baseline (0.226708ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 47.907666

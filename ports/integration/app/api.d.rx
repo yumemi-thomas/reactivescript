@@ -1,0 +1,6 @@
+export type Issue = { id: number; title: string; state: string; assignee: string | null }
+export pure fn fetchIssues(filter: string): Promise<Issue[]>
+export pure fn fetchIssue(id: number): Promise<Issue | null>
+export pure fn countIssues(filter: string): Promise<number>
+export fn saveTitle(id: number, title: string): Promise<Issue> rejects(Error)
+export fn createIssue(title: string): Promise<Issue> rejects(Error)

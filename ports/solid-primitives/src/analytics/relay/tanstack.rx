@@ -1,0 +1,7 @@
+import { createServerPlugin } from "../relay"
+import type { RelayOptions } from "../relay"
+import { wrapData } from "../relay-platform.js"
+type Payload = import("../../contracts/analytics/types.js").AnyPayload
+
+export fn createTanStackRelayPlugin(send: (input: { data: Payload }) => Promise<void>, options?: RelayOptions) =>
+  createServerPlugin(wrapData(send), { name: "tanstack", ...options })

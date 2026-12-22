@@ -1,0 +1,5 @@
+before start 16:09:08 load { 9.04 24.74 34.26 }
+before end 16:09:50 load { 6.32 21.80 32.68 }
+after end 16:10:14 load { 5.92 20.70 32.03 }
+after start 18:06:10 load { 10.01 9.14 8.82 }
+after end 18:06:40 load { 10.80 9.45 8.95 }

@@ -1,0 +1,18 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module idle-platform.js": "5772dd88be313622",
+    "probe": "44ddb0eceda1034b",
+    "runner": "b9bb23e2be61cb3c",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "494b4e2c6d610dd5": {
+      "line": 1,
+      "status": "ok",
+      "what": "connect: exported, a function; connect: its fields read as declared; connect: publish is not kept: once the call, its result and its owner are gone, it is collected (O-4a); connect: callback publish holds: the library calls it outside tracking, as a handler; connect: rules.transition is pure, as declared; the library calls it outside tracking, so `handler` would let a closure there write (MO-10g); connect: rules.notice is pure, as declared; the library calls it outside tracking, so `handler` would let a closure there write (MO-10g); connect: rules.allow is pure, as declared; the library calls it outside tracking, so `handler` would let a closure there write (MO-10g)"
+    }
+  }
+}

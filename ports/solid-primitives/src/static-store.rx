@@ -1,0 +1,24 @@
+import type { SetterParam } from "./utils"
+import { isObject } from "./utils"
+import { derived, hydrating, sourceStore } from "./static-platform.js"
+
+export type MemoOptions<T> = NonNullable<import("solid-js").SignalOptions<T>>
+export type StaticStoreSetter<T extends object> = {
+  (setter: (prev: T) => Partial<T>): T
+  (state: Partial<T>): T
+  <K extends keyof T>(key: K, state: SetterParam<T[K]>): T
+}
+
+export fn createStaticStore<T extends object>(initial: T) {
+  pair = sourceStore<T>(initial, undefined, isObject)
+  pair
+}
+export fn createHydratableStaticStore<T extends object>(initial: T, update: () => T) {
+  pending = hydrating()
+  pair = sourceStore<T>(peek(pending ? initial : update()), peek(pending ? update : undefined), isObject)
+  pair
+}
+export fn createDerivedStaticStore<T extends object>(compute: (previous: T | undefined) => T) {
+  store = derived<T>(compute)
+  store
+}

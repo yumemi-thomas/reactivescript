@@ -1,0 +1,55 @@
+control safe: ignore(bump)   [accepted and built; a sound program: 0]
+    prod: shows "0"
+    dev : shows "0"
+control (must be refused): invoke(bump)
+    refused before it runs: EFFECT_WRITES_OWN_SOURCE
+NEW hofAns(identity, bump)   [accepted and built; a sound program: 0]
+    prod: shows "4"
+    dev : shows "4"
+NEW hof3(rest closure, bump)   [accepted and built; a sound program: 0]
+    prod: shows "4"
+    dev : shows "4"
+OLD viaClos(bump)   [accepted and built; a sound program: 0]
+    prod: shows "4"
+    dev : shows "4"
+OLD hofChoice(invoke, bump, true)   [accepted and built; a sound program: 0]
+    prod: shows "4"
+    dev : shows "4"
+TYPE generic default Box   [accepted and built; a sound program: 0]
+    prod: shows "0" | go → "4"
+    dev : shows "0" | go → "4"
+TYPE { name: string }   [accepted and built; a sound program: refused or TS error]
+    prod: shows "0" | go → "0"
+    dev : shows "0" | go → "0"
+TYPE conditional naming a function alias   [accepted and built; a sound program: 0]
+    prod: shows "0" | go → "4"
+    dev : shows "0" | go → "4"
+control lifetime (must be refused): register(() => n)
+    refused before it runs: REGION_ESCAPE
+LIFE relayChoice(register, () => n, true)   [accepted and built; a sound program: refused]
+    prod: shows "keepcloseread0live" | keep → "keepcloseread0live" | close → "closeread0disposed" | read → "closeread7disposed"
+    dev : shows "keepcloseread0live" | keep → "keepcloseread0live" | close → "closeread0disposed" | read → "closeread7disposed"
+LIFE regThunk(() => () => n)   [accepted and built; a sound program: refused]
+    prod: shows "keepcloseread0live" | keep → "keepcloseread0live" | close → "closeread0disposed" | read → "closeread7disposed"
+    dev : shows "keepcloseread0live" | keep → "keepcloseread0live" | close → "closeread0disposed" | read → "closeread7disposed"
+LIFE relay3((a, ...gs) => register(gs[1]), () => n)   [accepted and built; a sound program: refused]
+    prod: shows "keepcloseread0live" | keep → "keepcloseread0live" | close → "closeread0disposed" | read → "closeread7disposed"
+    dev : shows "keepcloseread0live" | keep → "keepcloseread0live" | close → "closeread0disposed" | read → "closeread7disposed"
+TYPE { name: string } | null   [accepted and built; a sound program: refused or TS error]
+    prod: shows "0" | go → "4"
+    dev : shows "0" | go → "4"
+TYPE { length: number } | null   [accepted and built; a sound program: refused or TS error]
+    prod: shows "0" | go → "4"
+    dev : shows "0" | go → "4"
+OLD a factory's part: effect (m.c) { m.b() }   [accepted and built; a sound program: 0]
+    prod: shows "4"
+    dev : shows "4"
+control safe: another instance, effect (k.c) { m.b() }   [accepted and built; a sound program: 01]
+    prod: shows "01"
+    dev : shows "01"
+TYPE let c: any at a data parameter   [accepted and built; a sound program: 0]
+    prod: shows "0" | go → "4"
+    dev : shows "0" | go → "4"
+control safe: a component lends a reader, its number added   [accepted and built; a sound program: 14]
+    prod: shows "use0" | use → "use7" | use → "use14"
+    dev : shows "use0" | use → "use7" | use → "use14"

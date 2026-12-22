@@ -1,0 +1,6 @@
+export pure fn plain<T>(first: () => T | undefined, last: () => T | undefined, size: () => number, empty: () => boolean, add: handler (...items: T[]) => void, push: handler (cmp: (a: T, b: T) => number, ...items: T[]) => void, remove: handler () => T | undefined, clear: handler () => void): { add: (...args: never[]) => void; push: (...args: never[]) => void; clear: (...args: never[]) => void; remove: (...args: never[]) => void } instantiates
+export pure fn sorted<T>(items: T[], compare: (a: T, b: T) => number): T[]
+export fn take<T>(set: import("solid-js").Setter<T[]>, update: (items: T[]) => T[]): T | undefined
+export fn makePriorityQueue(...)
+export pure fn invalidLimit(message: string): never
+export fn job<T>(task: handler () => T | Promise<T>): { promise: Promise<T>; start: (done: VoidFunction) => void; cancel: (message: string) => void }

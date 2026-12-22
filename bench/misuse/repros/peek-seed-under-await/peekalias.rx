@@ -1,0 +1,17 @@
+// (2026-12-14, after review) A setup call given a peek of an alias of a prop that comes from its parent's await: the
+// alias is as pending as the prop (E-4, f22).
+import { fetchProfile, makeBox } from "./api.js"
+component Editor(props: { name: string }) {
+  a = props.name
+  box = makeBox(peek(a))
+  <p class="seed">{box.value}</p>
+}
+component Page() {
+  profile = await fetchProfile(1)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

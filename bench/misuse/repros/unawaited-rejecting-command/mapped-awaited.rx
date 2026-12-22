@@ -1,0 +1,16 @@
+// the handled control: the same transformed form, awaited inside the action's try (accepted)
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  fns = [save]
+  action submit() {
+    try {
+      await fns.map(x => x)[0]("a")
+      note := "saved"
+    } catch (e) {
+      note := e.message
+    }
+  }
+  <button onClick={() => { submit() }}>save</button>
+  <p>{note}</p>
+}

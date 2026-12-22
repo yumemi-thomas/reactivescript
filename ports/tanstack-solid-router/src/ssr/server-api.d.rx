@@ -1,0 +1,28 @@
+// Upstream's kept ssr/server module: the handlers and response helpers, request-time JavaScript, io. (<RouterServer>
+// provides the router's context, so it is declared with that context, in ../api.d.rx.)
+export fn renderRouterToString(options: { router: any; responseHeaders: Headers; children: () => View; manifest?: unknown }): Promise<Response>
+export fn renderRouterToStream(options: { request: Request; router: any; responseHeaders: Headers; children: () => View; manifest?: unknown }): Promise<any>
+export const defaultRenderHandler: typeof import("../upstream/ssr/defaultRenderHandler.js").defaultRenderHandler
+export const defaultStreamHandler: typeof import("../upstream/ssr/defaultStreamHandler.js").defaultStreamHandler
+export fn loadFlightTarget(options: any): Promise<any>
+export fn attachRouterServerSsrUtils(options: any): any
+export fn bindSsrResponseToRequest(response: any, request: any): any
+export fn createRawStreamRPCPlugin(options: any): any
+export fn createRequestHandler(options: any): any
+export fn createSsrStreamResponse(options: any): any
+export const defaultSerovalDeserializerPlugins: any
+export pure fn defineHandlerCallback(handler: any): any
+export fn disposeSsrResponse(response: any, reason?: unknown): any
+export pure fn getNormalizedURL(url: any, base?: any): any
+export pure fn getOrigin(request: any): string
+export pure fn getSsrStatus(response: any): any
+export pure fn isSsrResponse(value: any): boolean
+export fn makeSsrSerovalPlugin(options: any, id?: any): any
+export fn normalizeSsrResponse(response: any): any
+export fn renderSsrHtmlResponse(options: any): any
+export fn replaceSsrResponse(response: any, next: any): any
+export fn stripSsrResponseBody(response: any): any
+export fn transformHtmlStringWithRouter(router: any, html: string): any
+export fn transformPipeableStreamWithRouter(router: any, stream: any): any
+export fn transformReadableStreamWithRouter(router: any, stream: any): any
+export fn waitForRequest(request: any): any

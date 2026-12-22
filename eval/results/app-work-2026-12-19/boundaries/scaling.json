@@ -1,0 +1,1295 @@
+{
+  "binaries": [
+    "1760b47f538f725d3bf46f4397dc83281239ac9292e330eccb40388f96ab601d",
+    "5ff93199b577e66d16ee4e6804785857b63e3aaebab876a93fbb01abe032945a",
+    "92bb672572066582fe05157eb24773bf9e18c268b63fe6818ab907eb9189b15e"
+  ],
+  "rows": [
+    {
+      "kind": "startup",
+      "size": 0,
+      "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "measures": [
+        {
+          "instructions": 22555286,
+          "peakBytes": 2883584,
+          "codes": []
+        },
+        {
+          "instructions": 21900900,
+          "peakBytes": 2850816,
+          "codes": []
+        },
+        {
+          "instructions": 21657744,
+          "peakBytes": 2850816,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "empty",
+      "size": 0,
+      "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "measures": [
+        {
+          "instructions": 22834718,
+          "peakBytes": 4997120,
+          "codes": []
+        },
+        {
+          "instructions": 22928849,
+          "peakBytes": 5029888,
+          "codes": []
+        },
+        {
+          "instructions": 23092356,
+          "peakBytes": 5029888,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "imports-and-utilities",
+      "size": 1,
+      "sha": "268b9a76783bb2eee0019659a0966067d72f2f05f3829427bcf105e3989cff1b",
+      "measures": [
+        {
+          "instructions": 114791351,
+          "peakBytes": 11042816,
+          "codes": []
+        },
+        {
+          "instructions": 103884074,
+          "peakBytes": 10928128,
+          "codes": []
+        },
+        {
+          "instructions": 54554737,
+          "peakBytes": 10240000,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "manager-and-utilities",
+      "size": 1,
+      "sha": "1ab7133d6c9adc31e2f959b586dc13e9afe766853bb319c306f26a15a47252d9",
+      "measures": [
+        {
+          "instructions": 296361005,
+          "peakBytes": 13008896,
+          "codes": []
+        },
+        {
+          "instructions": 354660731,
+          "peakBytes": 13221888,
+          "codes": []
+        },
+        {
+          "instructions": 140025862,
+          "peakBytes": 12681216,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "item-and-utilities",
+      "size": 1,
+      "sha": "dbf1ca6b721d91339339c1f8bd51d57ba61efa39326d993afff66ff2127fcb58",
+      "measures": [
+        {
+          "instructions": 132858214,
+          "peakBytes": 11026432,
+          "codes": []
+        },
+        {
+          "instructions": 173460401,
+          "peakBytes": 11468800,
+          "codes": []
+        },
+        {
+          "instructions": 69938395,
+          "peakBytes": 10747904,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "selection",
+      "size": 1,
+      "sha": "15e56011fcc1d2a11f5bc46d3a072f8e8cb547c627ddd9e8dc0785a2e4cab9f2",
+      "measures": [
+        {
+          "instructions": 314999288,
+          "peakBytes": 13369344,
+          "codes": []
+        },
+        {
+          "instructions": 424687663,
+          "peakBytes": 13762560,
+          "codes": []
+        },
+        {
+          "instructions": 154848341,
+          "peakBytes": 12976128,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "manager-and-utilities",
+      "size": 2,
+      "sha": "0173c923098e669e8293108b1f2a4cfdda02c35e18a2ea46b10d7129b618a8b9",
+      "measures": [
+        {
+          "instructions": 473978695,
+          "peakBytes": 15990784,
+          "codes": []
+        },
+        {
+          "instructions": 600824629,
+          "peakBytes": 16138240,
+          "codes": []
+        },
+        {
+          "instructions": 222722264,
+          "peakBytes": 15122432,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "manager-and-utilities",
+      "size": 4,
+      "sha": "3e4e17a123d8fbc8274665f0fb073e69c3913a9f8957334afb90cb663760a1f4",
+      "measures": [
+        {
+          "instructions": 829023432,
+          "peakBytes": 18972672,
+          "codes": []
+        },
+        {
+          "instructions": 1093930754,
+          "peakBytes": 19480576,
+          "codes": []
+        },
+        {
+          "instructions": 389305623,
+          "peakBytes": 18644992,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "manager-and-utilities",
+      "size": 8,
+      "sha": "6a5661289aebcd19cd7005da96d405de99a2de9fff7e51ffffe8f301ca71631f",
+      "measures": [
+        {
+          "instructions": 1549745054,
+          "peakBytes": 24313856,
+          "codes": []
+        },
+        {
+          "instructions": 2086865116,
+          "peakBytes": 24985600,
+          "codes": []
+        },
+        {
+          "instructions": 721392926,
+          "peakBytes": 23707648,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "chain",
+      "size": 8,
+      "sha": "58f7fcfe39b4db3168d8b4cec035da8be25b1aca96dc944a281e2512a44e48f8",
+      "measures": [
+        {
+          "instructions": 38464156,
+          "peakBytes": 8830976,
+          "codes": []
+        },
+        {
+          "instructions": 35651625,
+          "peakBytes": 8929280,
+          "codes": []
+        },
+        {
+          "instructions": 27035217,
+          "peakBytes": 7438336,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "diamond",
+      "size": 8,
+      "sha": "17fb6265e2f1aebb7c6b95ad3c42ddd92d8ad0eb4e0151e20649f2c4da7072a4",
+      "measures": [
+        {
+          "instructions": 58464695,
+          "peakBytes": 9043968,
+          "codes": []
+        },
+        {
+          "instructions": 50704855,
+          "peakBytes": 9109504,
+          "codes": []
+        },
+        {
+          "instructions": 29510389,
+          "peakBytes": 7716864,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "recursive",
+      "size": 8,
+      "sha": "f1272585944336fdfb3648ac8d5153ae42579483fd91fdbbde0763739c556fd1",
+      "measures": [
+        {
+          "instructions": 109452889,
+          "peakBytes": 9076736,
+          "codes": []
+        },
+        {
+          "instructions": 93270058,
+          "peakBytes": 8978432,
+          "codes": []
+        },
+        {
+          "instructions": 37955957,
+          "peakBytes": 7929856,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "helpers",
+      "size": 8,
+      "sha": "31340aded5ce8501fd9d2acaaf84b781065be51a9363fa770b11654755954983",
+      "measures": [
+        {
+          "instructions": 28236530,
+          "peakBytes": 8060928,
+          "codes": []
+        },
+        {
+          "instructions": 28610376,
+          "peakBytes": 8208384,
+          "codes": []
+        },
+        {
+          "instructions": 27725924,
+          "peakBytes": 8028160,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "chain",
+      "size": 16,
+      "sha": "526a2b5af9c9bee7df13b0bbdaba76cebfc004ae14d31a4504ef024adafef35a",
+      "measures": [
+        {
+          "instructions": 65923849,
+          "peakBytes": 9191424,
+          "codes": []
+        },
+        {
+          "instructions": 54359167,
+          "peakBytes": 9469952,
+          "codes": []
+        },
+        {
+          "instructions": 32180997,
+          "peakBytes": 7897088,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "diamond",
+      "size": 16,
+      "sha": "998535ee26a200db150264c02216e73ff28832ec56c972e00579be876f3e740b",
+      "measures": [
+        {
+          "instructions": 181344911,
+          "peakBytes": 9437184,
+          "codes": []
+        },
+        {
+          "instructions": 145678854,
+          "peakBytes": 9633792,
+          "codes": []
+        },
+        {
+          "instructions": 50522535,
+          "peakBytes": 8175616,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "recursive",
+      "size": 16,
+      "sha": "a6fb5c19d020d4ee98cfc6e61cbe1360f190ca5a957c84fbb16252c3fbf06db9",
+      "measures": [
+        {
+          "instructions": 465838179,
+          "peakBytes": 9486336,
+          "codes": []
+        },
+        {
+          "instructions": 327703785,
+          "peakBytes": 9535488,
+          "codes": []
+        },
+        {
+          "instructions": 85541147,
+          "peakBytes": 8372224,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "helpers",
+      "size": 16,
+      "sha": "4307475a1b0ab1cfc4f7a5184ff6bcd1cfd8fcfa616435d5443b69f62165b159",
+      "measures": [
+        {
+          "instructions": 29714946,
+          "peakBytes": 8208384,
+          "codes": []
+        },
+        {
+          "instructions": 30007820,
+          "peakBytes": 8421376,
+          "codes": []
+        },
+        {
+          "instructions": 28626160,
+          "peakBytes": 8224768,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "chain",
+      "size": 32,
+      "sha": "162794925f48a4df53d6bd47e651d95e71ea00936ddd47158a3e9e03aa980c9d",
+      "measures": [
+        {
+          "instructions": 183980311,
+          "peakBytes": 9781248,
+          "codes": []
+        },
+        {
+          "instructions": 135105519,
+          "peakBytes": 10043392,
+          "codes": []
+        },
+        {
+          "instructions": 56878013,
+          "peakBytes": 8552448,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "diamond",
+      "size": 32,
+      "sha": "166ebd992bcd93eb60bbc492cb6aa6ed9d36d60189fbcddeeb2e09278314c9ce",
+      "measures": [
+        {
+          "instructions": 858751438,
+          "peakBytes": 10403840,
+          "codes": []
+        },
+        {
+          "instructions": 702653561,
+          "peakBytes": 10403840,
+          "codes": []
+        },
+        {
+          "instructions": 216195563,
+          "peakBytes": 9043968,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "recursive",
+      "size": 32,
+      "sha": "f9139a33fc853df3b2a5315a4d721a7362afb9c9c0668b611bf296cea06d63f1",
+      "measures": [
+        {
+          "instructions": 2547236341,
+          "peakBytes": 10371072,
+          "codes": []
+        },
+        {
+          "instructions": 1389034551,
+          "peakBytes": 10534912,
+          "codes": []
+        },
+        {
+          "instructions": 332090348,
+          "peakBytes": 9306112,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "helpers",
+      "size": 32,
+      "sha": "4e46e27e7ee9a78dd1808cef08495556f0581feaf5dd45dc26cef2a29145635a",
+      "measures": [
+        {
+          "instructions": 32975312,
+          "peakBytes": 8568832,
+          "codes": []
+        },
+        {
+          "instructions": 33622271,
+          "peakBytes": 8699904,
+          "codes": []
+        },
+        {
+          "instructions": 31613215,
+          "peakBytes": 8568832,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "chain",
+      "size": 64,
+      "sha": "4388199b4cae4c65c5b4075663408b95462059bf56106d513606ba9056de33b5",
+      "measures": [
+        {
+          "instructions": 529395295,
+          "peakBytes": 11075584,
+          "codes": []
+        },
+        {
+          "instructions": 325792873,
+          "peakBytes": 11141120,
+          "codes": []
+        },
+        {
+          "instructions": 93522116,
+          "peakBytes": 9732096,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "diamond",
+      "size": 64,
+      "sha": "c5c195866776b646dec277afb366da8edd614a6bb0bdade100d90de778800688",
+      "measures": [
+        {
+          "instructions": 2974147928,
+          "peakBytes": 11976704,
+          "codes": []
+        },
+        {
+          "instructions": 2305548451,
+          "peakBytes": 11829248,
+          "codes": []
+        },
+        {
+          "instructions": 649348057,
+          "peakBytes": 10551296,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "recursive",
+      "size": 64,
+      "sha": "c4267d5b4385c903b754dfd66793a88f38a357a34d4b2f563a305af027acd86a",
+      "measures": [
+        {
+          "instructions": 14484559152,
+          "peakBytes": 12386304,
+          "codes": []
+        },
+        {
+          "instructions": 4970166571,
+          "peakBytes": 12550144,
+          "codes": []
+        },
+        {
+          "instructions": 1048070977,
+          "peakBytes": 11190272,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "helpers",
+      "size": 64,
+      "sha": "dbdb05757ec94d61850b5273e8e711e357175281734b639ad960d3d4c3bf2863",
+      "measures": [
+        {
+          "instructions": 39933171,
+          "peakBytes": 9207808,
+          "codes": []
+        },
+        {
+          "instructions": 40325379,
+          "peakBytes": 9191424,
+          "codes": []
+        },
+        {
+          "instructions": 37112826,
+          "peakBytes": 9191424,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "nested-map",
+      "size": 4,
+      "sha": "e6f98dea18ed52991a107a299e9a58efa0ad54cc26e7497a0f32779ed8a15943",
+      "measures": [
+        {
+          "instructions": 57733073,
+          "peakBytes": 9043968,
+          "codes": []
+        },
+        {
+          "instructions": 47299104,
+          "peakBytes": 9011200,
+          "codes": []
+        },
+        {
+          "instructions": 30186392,
+          "peakBytes": 7733248,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "nested-map",
+      "size": 6,
+      "sha": "e8f117111aaa5803073ba4964e15fb6eb24a57157985c449a3b98822fdfb5f15",
+      "measures": [
+        {
+          "instructions": 248229908,
+          "peakBytes": 10993664,
+          "codes": []
+        },
+        {
+          "instructions": 150832636,
+          "peakBytes": 10797056,
+          "codes": []
+        },
+        {
+          "instructions": 45724402,
+          "peakBytes": 8404992,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "nested-map",
+      "size": 8,
+      "sha": "42e717a2054e9b5a84bc590136ac416c8194632ab0e86a91d81e2b2477f4b01c",
+      "measures": [
+        {
+          "instructions": 1752550915,
+          "peakBytes": 25657344,
+          "codes": []
+        },
+        {
+          "instructions": 941219573,
+          "peakBytes": 22544384,
+          "codes": []
+        },
+        {
+          "instructions": 118197353,
+          "peakBytes": 10698752,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "nested-map",
+      "size": 10,
+      "sha": "d45e0e24d4c3f8ee5d8174f91d75e99d8d4c68235366506eefde681b8a637cc8",
+      "measures": [
+        {
+          "instructions": 9084352863,
+          "peakBytes": 44269568,
+          "codes": [
+            "IO_IN_FN"
+          ]
+        },
+        {
+          "instructions": 7796526751,
+          "peakBytes": 129138688,
+          "codes": []
+        },
+        {
+          "instructions": 523474744,
+          "peakBytes": 23248896,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "nested-map",
+      "size": 12,
+      "sha": "21b1a2a763fc00c2c7b5e79d02a11cc89276864054a51094676a463ecacedc0a",
+      "measures": [
+        {
+          "instructions": 21722167552,
+          "peakBytes": 66387968,
+          "codes": [
+            "IO_IN_FN"
+          ]
+        },
+        {
+          "instructions": 23868328144,
+          "peakBytes": 146915328,
+          "codes": [
+            "IO_IN_FN"
+          ]
+        },
+        {
+          "instructions": 1868179792,
+          "peakBytes": 18448384,
+          "codes": [
+            "IO_IN_FN"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "nested-map",
+      "size": 14,
+      "sha": "3bde8fbc9714532352d24a2d4d41108b5088129e1d47ade3e729f3789a2adab6",
+      "measures": [
+        {
+          "instructions": 39426605020,
+          "peakBytes": 87228416,
+          "codes": [
+            "IO_IN_FN"
+          ]
+        },
+        {
+          "instructions": 32611611410,
+          "peakBytes": 147177472,
+          "codes": [
+            "IO_IN_FN"
+          ]
+        },
+        {
+          "instructions": 1921797298,
+          "peakBytes": 18923520,
+          "codes": [
+            "IO_IN_FN"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "read-path",
+      "size": 8,
+      "sha": "1fed244617a113d1e2c37a099edd7cc17de12d3da789da693fdbdf7776024516",
+      "measures": [
+        {
+          "instructions": 29218674,
+          "peakBytes": 8044544,
+          "codes": []
+        },
+        {
+          "instructions": 29573315,
+          "peakBytes": 8175616,
+          "codes": []
+        },
+        {
+          "instructions": 25254886,
+          "peakBytes": 6782976,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "read-path",
+      "size": 64,
+      "sha": "eece38e7eaf191aa55872b68f17225d4205525073ab365a73a097c4b308dc15d",
+      "measures": [
+        {
+          "instructions": 138694167,
+          "peakBytes": 9191424,
+          "codes": []
+        },
+        {
+          "instructions": 222816889,
+          "peakBytes": 9076736,
+          "codes": []
+        },
+        {
+          "instructions": 74799473,
+          "peakBytes": 8093696,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "read-path",
+      "size": 128,
+      "sha": "b2e107dd16432eee893914dabda9e45aeff8d6678003658ce7bf4589cbbab3c2",
+      "measures": [
+        {
+          "instructions": 594790692,
+          "peakBytes": 10272768,
+          "codes": []
+        },
+        {
+          "instructions": 1231738264,
+          "peakBytes": 10567680,
+          "codes": []
+        },
+        {
+          "instructions": 208799893,
+          "peakBytes": 9371648,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "read-path",
+      "size": 192,
+      "sha": "bb2648f92fc96a4190de699289719bf77bf1084fdfa8dcbcccea362c785535b8",
+      "measures": [
+        {
+          "instructions": 1620202203,
+          "peakBytes": 12369920,
+          "codes": []
+        },
+        {
+          "instructions": 3726253604,
+          "peakBytes": 13058048,
+          "codes": []
+        },
+        {
+          "instructions": 431310013,
+          "peakBytes": 11599872,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "input-fields",
+      "size": 8,
+      "sha": "9e78495efbbea36b00e2ca4f140c1a9001e3d08687926414901826a295661e6a",
+      "measures": [
+        {
+          "instructions": 27835407,
+          "peakBytes": 7946240,
+          "codes": []
+        },
+        {
+          "instructions": 27924361,
+          "peakBytes": 8142848,
+          "codes": []
+        },
+        {
+          "instructions": 24366673,
+          "peakBytes": 6635520,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "input-fields",
+      "size": 32,
+      "sha": "f4f72de79c64c1bf9e2945e36b31f682754e807a6ea736b59c313cf3dcd29229",
+      "measures": [
+        {
+          "instructions": 30893885,
+          "peakBytes": 8044544,
+          "codes": []
+        },
+        {
+          "instructions": 30945902,
+          "peakBytes": 8224768,
+          "codes": []
+        },
+        {
+          "instructions": 25915064,
+          "peakBytes": 6766592,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "input-fields",
+      "size": 128,
+      "sha": "a77bd4074f680801f548764e43fe41fe84eab052b93053a5998b12f21ce424d6",
+      "measures": [
+        {
+          "instructions": 47497685,
+          "peakBytes": 8192000,
+          "codes": []
+        },
+        {
+          "instructions": 47567305,
+          "peakBytes": 8404992,
+          "codes": []
+        },
+        {
+          "instructions": 30757648,
+          "peakBytes": 6930432,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "input-fields",
+      "size": 512,
+      "sha": "aa48786a107971e3adc0ff76af8254640de3b8eb9c861debcdd207b265059f09",
+      "measures": [
+        {
+          "instructions": 185251086,
+          "peakBytes": 8585216,
+          "codes": []
+        },
+        {
+          "instructions": 184870795,
+          "peakBytes": 8421376,
+          "codes": []
+        },
+        {
+          "instructions": 49407404,
+          "peakBytes": 7307264,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "input-fields",
+      "size": 1024,
+      "sha": "7aff5c9a90f6b1bd62f824887d480e8730184efe0e62a4fd8fe237a0ac27ee61",
+      "measures": [
+        {
+          "instructions": 547313368,
+          "peakBytes": 8585216,
+          "codes": []
+        },
+        {
+          "instructions": 547086207,
+          "peakBytes": 8650752,
+          "codes": []
+        },
+        {
+          "instructions": 73829707,
+          "peakBytes": 7569408,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "readers",
+      "size": 8,
+      "sha": "2caa20c90b0cfbde2fd1bbb2c482aba9a9298e7b6e194e8049538df846063510",
+      "measures": [
+        {
+          "instructions": 53077007,
+          "peakBytes": 9666560,
+          "codes": []
+        },
+        {
+          "instructions": 155922380,
+          "peakBytes": 9289728,
+          "codes": []
+        },
+        {
+          "instructions": 39174326,
+          "peakBytes": 8847360,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "forwarded",
+      "size": 8,
+      "sha": "825e8e38176060a76210fe248b1bc1bb8dc843db63825e174de531bccf0717fa",
+      "measures": [
+        {
+          "instructions": 54981674,
+          "peakBytes": 9519104,
+          "codes": []
+        },
+        {
+          "instructions": 97683068,
+          "peakBytes": 9535488,
+          "codes": []
+        },
+        {
+          "instructions": 40789782,
+          "peakBytes": 9224192,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "readers",
+      "size": 32,
+      "sha": "db8c903fc3b9352c2959c589a7d059ea512e64b5ed12b9b4bc34134166244d73",
+      "measures": [
+        {
+          "instructions": 171861880,
+          "peakBytes": 12058624,
+          "codes": []
+        },
+        {
+          "instructions": 586369269,
+          "peakBytes": 12353536,
+          "codes": []
+        },
+        {
+          "instructions": 69952217,
+          "peakBytes": 11386880,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "forwarded",
+      "size": 32,
+      "sha": "d42324baaae25d0bfac409c4f308173e1310cc0671d68e048a5fc26cef6537b2",
+      "measures": [
+        {
+          "instructions": 213630705,
+          "peakBytes": 12550144,
+          "codes": []
+        },
+        {
+          "instructions": 344964988,
+          "peakBytes": 12648448,
+          "codes": []
+        },
+        {
+          "instructions": 72141515,
+          "peakBytes": 11845632,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "readers",
+      "size": 128,
+      "sha": "07a8e6b6b4ef664bc3807bcb2cd85274709fda430cd71d3c1cf33acfbc098385",
+      "measures": [
+        {
+          "instructions": 1314105015,
+          "peakBytes": 22593536,
+          "codes": []
+        },
+        {
+          "instructions": 2966014256,
+          "peakBytes": 22675456,
+          "codes": []
+        },
+        {
+          "instructions": 194176750,
+          "peakBytes": 20856832,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "forwarded",
+      "size": 128,
+      "sha": "9f45eff03dee95eab65c283248558f704cf1c748f99afde836f2475624a78733",
+      "measures": [
+        {
+          "instructions": 2128485083,
+          "peakBytes": 24756224,
+          "codes": []
+        },
+        {
+          "instructions": 2608508596,
+          "peakBytes": 24100864,
+          "codes": []
+        },
+        {
+          "instructions": 201708635,
+          "peakBytes": 22642688,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "readers",
+      "size": 256,
+      "sha": "1ae07d65e8526c4e9fbbb0672430c32ba530a30d566b3de065ea09ee70dda121",
+      "measures": [
+        {
+          "instructions": 4495080251,
+          "peakBytes": 35946496,
+          "codes": []
+        },
+        {
+          "instructions": 7812579686,
+          "peakBytes": 36110336,
+          "codes": []
+        },
+        {
+          "instructions": 367945984,
+          "peakBytes": 32915456,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "forwarded",
+      "size": 256,
+      "sha": "ed485f0f7f35eb6ed4ec7b316ba7a4e03187dace0d47706ab98cfac652e70e89",
+      "measures": [
+        {
+          "instructions": 7868772327,
+          "peakBytes": 39288832,
+          "codes": []
+        },
+        {
+          "instructions": 8805406623,
+          "peakBytes": 38993920,
+          "codes": []
+        },
+        {
+          "instructions": 383242693,
+          "peakBytes": 36814848,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "cyclic",
+      "size": 3,
+      "sha": "788dc236e43ed5622e30dd3663463d802731b5da2bed5aeef34aea905f5d14a9",
+      "measures": [
+        {
+          "instructions": 91477716,
+          "peakBytes": 9076736,
+          "codes": []
+        },
+        {
+          "instructions": 80703875,
+          "peakBytes": 9175040,
+          "codes": []
+        },
+        {
+          "instructions": 33480993,
+          "peakBytes": 9060352,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "cyclic",
+      "size": 4,
+      "sha": "a1545f11b84dac816afaf8882e4be7d54c7ba817fdef9ae438bc3ad38eb65d39",
+      "measures": [
+        {
+          "instructions": 996128458,
+          "peakBytes": 9191424,
+          "codes": []
+        },
+        {
+          "instructions": 786154508,
+          "peakBytes": 9519104,
+          "codes": []
+        },
+        {
+          "instructions": 39483746,
+          "peakBytes": 9207808,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "cyclic",
+      "size": 5,
+      "sha": "a96119440219e1357f5c21af370bc85ae80a70f5d4799453f43b5232585aa09d",
+      "measures": [
+        {
+          "instructions": 24202086743,
+          "peakBytes": 9338880,
+          "codes": []
+        },
+        {
+          "instructions": 18845447607,
+          "peakBytes": 9650176,
+          "codes": []
+        },
+        {
+          "instructions": 49243029,
+          "peakBytes": 9322496,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "cyclic-own",
+      "size": 3,
+      "sha": "6d8f3dd3bdcca7f2c5b397df499b88cb0194b190bca1fef2235609441c8173cb",
+      "measures": [
+        {
+          "instructions": 194314592,
+          "peakBytes": 9388032,
+          "codes": []
+        },
+        {
+          "instructions": 160844677,
+          "peakBytes": 9961472,
+          "codes": []
+        },
+        {
+          "instructions": 78202917,
+          "peakBytes": 9617408,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "cyclic-source",
+      "size": 3,
+      "sha": "a21d0fb719e1f9d839519c3c25c3ab45761c87365e6b1904f9561677dcecbbb5",
+      "measures": [
+        {
+          "instructions": 194182885,
+          "peakBytes": 9453568,
+          "codes": [
+            "MUTATION_IN_PLACE"
+          ]
+        },
+        {
+          "instructions": 161629458,
+          "peakBytes": 10027008,
+          "codes": [
+            "MUTATION_IN_PLACE"
+          ]
+        },
+        {
+          "instructions": 78087229,
+          "peakBytes": 9797632,
+          "codes": [
+            "MUTATION_IN_PLACE"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "cyclic-own",
+      "size": 4,
+      "sha": "5e5e5d9d59ae2758a4554f92365dd8404afa16b9069f6a371bade4739cdbdce8",
+      "measures": [
+        {
+          "instructions": 2618074316,
+          "peakBytes": 9633792,
+          "codes": []
+        },
+        {
+          "instructions": 2150066618,
+          "peakBytes": 9994240,
+          "codes": []
+        },
+        {
+          "instructions": 128568999,
+          "peakBytes": 9814016,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "cyclic-source",
+      "size": 4,
+      "sha": "1f30111c44e500cb75e6c7d20e33be7c85e767680d9fb34b0f04013e78dc28a5",
+      "measures": [
+        {
+          "instructions": 2619773068,
+          "peakBytes": 9732096,
+          "codes": [
+            "MUTATION_IN_PLACE"
+          ]
+        },
+        {
+          "instructions": 2150034452,
+          "peakBytes": 9961472,
+          "codes": [
+            "MUTATION_IN_PLACE"
+          ]
+        },
+        {
+          "instructions": 127756517,
+          "peakBytes": 9748480,
+          "codes": [
+            "MUTATION_IN_PLACE"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "cyclic-own",
+      "size": 5,
+      "sha": "a26b2f3f7f6b6293c59fcaf86d897989d044ddd6b758921940225cdc8f4c385b",
+      "measures": [
+        {
+          "instructions": 72991904543,
+          "peakBytes": 9814016,
+          "codes": []
+        },
+        {
+          "instructions": 60775411715,
+          "peakBytes": 10371072,
+          "codes": []
+        },
+        {
+          "instructions": 227496754,
+          "peakBytes": 10092544,
+          "codes": []
+        }
+      ]
+    },
+    {
+      "kind": "cyclic-source",
+      "size": 5,
+      "sha": "84184e79fa6c405f4ed9a3ceb29760acf3708fff433f6589984533ab59686a05",
+      "measures": [
+        {
+          "instructions": 73089464761,
+          "peakBytes": 9928704,
+          "codes": [
+            "MUTATION_IN_PLACE"
+          ]
+        },
+        {
+          "instructions": 60861660940,
+          "peakBytes": 10092544,
+          "codes": [
+            "MUTATION_IN_PLACE"
+          ]
+        },
+        {
+          "instructions": 227736336,
+          "peakBytes": 10010624,
+          "codes": [
+            "MUTATION_IN_PLACE"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1551 @@
+{
+  "total": 372,
+  "stats": {
+    "local": {
+      "cases": 80,
+      "accepted": 24,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 56
+      }
+    },
+    "signature": {
+      "cases": 80,
+      "accepted": 80,
+      "codes": {}
+    },
+    "retain": {
+      "cases": 64,
+      "accepted": 32,
+      "codes": {
+        "REGION_ESCAPE": 32
+      }
+    },
+    "fallback": {
+      "cases": 32,
+      "accepted": 8,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 32
+      }
+    },
+    "barrel": {
+      "cases": 80,
+      "accepted": 24,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 56
+      }
+    },
+    "depth": {
+      "cases": 36,
+      "accepted": 16,
+      "codes": {
+        "ANALYSIS_TOO_DEEP": 20
+      }
+    }
+  },
+  "changed": [
+    {
+      "id": 1,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 3,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 5,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 7,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 9,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 11,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          615,
+          6721
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 15,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          599,
+          8379
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 16,
+      "group": "local",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            4,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 17,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          841,
+          9600
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 19,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          669,
+          9367
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 23,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          691,
+          10412
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 29,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 31,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 33,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 35,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 37,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 39,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          405,
+          6435
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 43,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          389,
+          8073
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 44,
+      "group": "barrel",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 45,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          626,
+          9199
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 47,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          457,
+          8966
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 51,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          479,
+          10011
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 57,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 59,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 61,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 63,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 65,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          577,
+          7301
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 67,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          615,
+          6721
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 71,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          599,
+          8379
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 72,
+      "group": "local",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            4,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 73,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          841,
+          9600
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 75,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          669,
+          9367
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 79,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          691,
+          10412
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 85,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 87,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 89,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 91,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 93,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          367,
+          6995
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 95,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          405,
+          6435
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 99,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          389,
+          8073
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 100,
+      "group": "barrel",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 101,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          626,
+          9199
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 103,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          457,
+          8966
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 107,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          479,
+          10011
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 113,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 115,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 117,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 119,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 121,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 123,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          821,
+          7409
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 127,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          781,
+          9210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 128,
+      "group": "local",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            4,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 129,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1227,
+          10187
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 131,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          951,
+          10332
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 135,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1006,
+          11553
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 141,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 143,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 145,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 147,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 149,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 151,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          608,
+          7110
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 155,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          568,
+          8891
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 156,
+      "group": "barrel",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 157,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1004,
+          9767
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 159,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          733,
+          9902
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 163,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          788,
+          11123
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 169,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 171,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 173,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 175,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 177,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          726,
+          7989
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 179,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          821,
+          7409
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 183,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          781,
+          9210
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 184,
+      "group": "local",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            4,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 185,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1227,
+          10187
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 187,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          951,
+          10332
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 191,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1006,
+          11553
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 197,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 199,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 201,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 203,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 205,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          513,
+          7670
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 207,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          608,
+          7110
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 211,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          568,
+          8891
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 212,
+      "group": "barrel",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 213,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          1004,
+          9767
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 215,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          733,
+          9902
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 219,
+      "group": "signature",
+      "sigs": [
+        [
+          "main.rx",
+          788,
+          11123
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 233,
+      "group": "local",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            4,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 247,
+      "group": "barrel",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 261,
+      "group": "local",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            4,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 275,
+      "group": "barrel",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 289,
+      "group": "local",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            4,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 303,
+      "group": "barrel",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 317,
+      "group": "local",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            4,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 331,
+      "group": "barrel",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 336,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 337,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 338,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 339,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 340,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 345,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          606,
+          6849
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 346,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          606,
+          6849
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 347,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          606,
+          6849
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 354,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 355,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 356,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 357,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 358,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          512,
+          7487
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 363,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          606,
+          6849
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 364,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          606,
+          6849
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 365,
+      "group": "depth",
+      "sigs": [
+        [
+          "main.rx",
+          606,
+          6849
+        ]
+      ],
+      "diags": null,
+      "other": false
+    }
+  ]
+}

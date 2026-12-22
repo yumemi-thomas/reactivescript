@@ -1,0 +1,57 @@
+// The edits of cards, done to the three columns
+import type { Card } from "./api"
+import type { Column, Op, Row, View } from "./ops.rx"
+
+fn cardRow(c: Card): Row => ({ rid: `c${c.id}`, id: c.id, title: c.title, done: c.done, total: c.total })
+fn insert(rows: Row[], row: Row, index: number): Row[] => [...rows.slice(0, index), row, ...rows.slice(index)]
+export fn allRows(v: View): Row[] => [...(v.todo ?? []), ...(v.doing ?? []), ...(v.done ?? [])]
+fn without(v: View, id: number): View => ({
+  todo: v.todo == null ? null : v.todo.filter(r => r.id !== id),
+  doing: v.doing == null ? null : v.doing.filter(r => r.id !== id),
+  done: v.done == null ? null : v.done.filter(r => r.id !== id),
+})
+fn retitled(rows: Row[], id: number, title: string): Row[] => rows.map(r => r.id === id ? { ...r, title } : r)
+fn put(v: View, column: Column, row: Row, index: number): View => ({
+  todo: column === "todo" && v.todo != null ? insert(v.todo, row, index) : v.todo,
+  doing: column === "doing" && v.doing != null ? insert(v.doing, row, index) : v.doing,
+  done: column === "done" && v.done != null ? insert(v.done, row, index) : v.done,
+})
+
+/** the new card under its title. An answer may hold it before the server has told its id: then it shows once */
+fn withAdding(rows: Row[], op: Op): Row[] {
+  twin = op.known == null ? -1 : rows.findIndex(r => r.id != null && r.title === op.text && !op.known?.includes(r.id))
+  [...rows.filter((r, i) => i !== twin), { rid: op.key, id: null, title: op.text, done: 0, total: 0 }]
+}
+
+fn moved(v: View, op: Op): View {
+  row = allRows(v).find(r => r.id === op.card) ?? op.row
+  row == null ? v : put(without(v, op.card), op.column, { ...row }, op.index)
+}
+fn renamed(v: View, op: Op): View => ({
+  todo: v.todo == null ? null : retitled(v.todo, op.card, op.text),
+  doing: v.doing == null ? null : retitled(v.doing, op.card, op.text),
+  done: v.done == null ? null : retitled(v.done, op.card, op.text),
+})
+fn added(v: View, op: Op): View {
+  todo = v.todo ?? []
+  v.todo == null || (op.newId != null && allRows(v).some(r => r.id === op.newId)) ? v
+    : op.newId == null ? { ...v, todo: withAdding(todo, op) }
+    : { ...v, todo: [...todo, { rid: `c${op.newId}`, id: op.newId, title: op.text, done: 0, total: 0 }] }
+}
+fn applied(v: View, op: Op): View =>
+  op.kind === "move" ? moved(v, op)
+    : op.kind === "archive" ? without(v, op.card)
+    : op.kind === "rename" ? renamed(v, op)
+    : op.kind === "add" ? added(v, op)
+    : v
+
+fn absent(rows: Row[] | null, others: Row[]): Row[] | null =>
+  rows == null ? null : rows.filter(r => !others.some(x => x.id === r.id))
+/** the columns are three answers: a card that someone moved between two of them shows once */
+export fn answered(todo: Card[] | null, doing: Card[] | null, done: Card[] | null): View {
+  first = todo == null ? null : todo.map(cardRow)
+  second = absent(doing == null ? null : doing.map(cardRow), first ?? [])
+  third = absent(done == null ? null : done.map(cardRow), [...(first ?? []), ...(second ?? [])])
+  ({ todo: first, doing: second, done: third })
+}
+export fn withEdits(v: View, ops: Op[]): View => ops.reduce((shown: View, op: Op) => applied(shown, op), v)

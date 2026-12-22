@@ -1,0 +1,11 @@
+import type { EffectOptions, Signal, SignalOptions } from "solid-js";
+import type { CacheCalculation, CacheOptions } from "./memo.js";
+type Input<T> = { read(): T; take(): boolean };
+type Select<T, R> = (items: Input<T>[], index: () => number) => R;
+export function reaction(invalidate: VoidFunction, options: EffectOptions | undefined, ready: (remaining: number) => boolean): (track: VoidFunction) => void;
+export function computed<T>(calc: (prev: T | undefined) => T, initial: T | undefined, options: object): () => T;
+export function observe<T, R>(sources: readonly (() => T)[], select: Select<T, R>, options: object | undefined, lazy: boolean): () => R;
+export function writable<T>(calc: (prev: T | undefined) => T, initial: T | undefined, settings: object): { sources: (() => T)[]; bind(read: () => T): Signal<T> };
+export function bind<T>(inputs: { bind(read: () => T): Signal<T> }, read: () => T): Signal<T>;
+export function cache<K, V>(first: (() => K) | CacheCalculation<K, V>, second: CacheCalculation<K, V> | CacheOptions<V> | undefined, third: CacheOptions<V> | undefined, lookup: (entries: { find(key: K): (() => V) | undefined; size(): number; make(key: K, keep: boolean): () => V }, key: K, limit?: number) => V): (key?: K) => V;
+export function reducer<T, A extends any[]>(dispatch: (state: T, ...args: A) => T, initial: T, options: SignalOptions<T>): [() => T, (...args: A) => void];

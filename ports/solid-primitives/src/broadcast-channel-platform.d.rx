@@ -1,0 +1,1 @@
+export pure fn share<T>(name: string, release: (count: number, listeners: import("./broadcast-channel-platform.js").Shared["onMessageCBList"], id: Symbol) => import("./broadcast-channel-platform.js").Shared, receive?: handler (event: MessageEvent<T>) => void): import("./broadcast-channel.js").TBroadcastChannelInstance<T>["instance"] instantiates

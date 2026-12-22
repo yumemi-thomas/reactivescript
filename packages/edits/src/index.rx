@@ -1,0 +1,91 @@
+import { createAsks, copy, messageOf, sameKey } from "./host/asks.js"
+import type { Answer, Asks } from "./host/asks.js"
+
+// An edit the server has not answered yet.
+export type Edit<O> = { id: number; op: O }
+// An edit the server refused, or that never reached it. It stays until `dismiss(id)`.
+export type FailedEdit<O> = { id: number; op: O; error: string }
+
+// `savedAt` is how many questions had been asked when the server accepted the edit. An answer to a later question
+// holds the edit; an answer to an earlier one may not, so the edit stays on top of it.
+type Kept<O> = { id: number; op: O; savedAt: number | null }
+
+// Edits shown at once over a server's answer, each kept apart from the others.
+export fn createEdits<K, T, O>(ref options: {
+  // What is asked. A new key asks again.
+  key: K
+  // Asks the server. It must not answer from a cache, or an accepted edit would be dropped for an answer without it.
+  read: (key: K) => Promise<T>
+  // Sends one edit. It rejects when the server refuses it.
+  save: (op: O) => Promise<unknown>
+  // One edit on an answer. It can run on an answer that already holds the edit, or on another key's answer.
+  apply: (value: T, op: O, key: K) => T
+}) {
+  asks: Asks<K, T> = createAsks(k => options.read(k))
+  source tries := 0
+  first = await asks.ask(options.key, tries)
+  // The newest answer to `reload`. It is for the key asked for then, which need not be the one on screen.
+  source newer: Answer<K, T> | null := null
+  source kept: Kept<O>[] := []
+  source failed: FailedEdit<O>[] := []
+  source refused := { asked: 0, message: "" }
+
+  shown = newer != null && asks.place(newer) > asks.place(first) && sameKey(newer.key, first.key) ? newer : first
+  over = kept.filter(e => e.savedAt == null || e.savedAt >= asks.place(shown))
+  // On a copy: Solid's keyed stores show a removed row's old fields when the same row object comes back.
+  value = over.reduce((v, e) => options.apply(v, e.op, shown.key), copy(shown.value))
+  running = kept.filter(e => e.savedAt == null).map(e => ({ id: e.id, op: e.op }))
+  refreshError = refused.asked > asks.place(shown) ? refused.message : ""
+
+  effect (asks.place(shown)) { asks.see($0) }
+
+  // True once the server has accepted the edit, false when it has not. It never rejects.
+  action run(op: O) {
+    let id = asks.nextEdit()
+    let seen = asks.seen()
+    // The accepted edits the list on screen holds are done with.
+    onFlush(() => { kept := es => [...es.filter(e => e.savedAt == null || e.savedAt >= seen), { id, op, savedAt: null }] })
+    try {
+      await options.save(op)
+    } catch (e) {
+      onFlush(() => { failed := es => [...es, { id, op, error: messageOf(e) }] })
+      onFlush(() => { kept := es => es.filter(x => x.id != id) })
+      return false
+    }
+    let savedAt = asks.accept()
+    let unread = asks.unread()
+    onFlush(() => {
+      kept := es => es.map(x => x.id == id ? { ...x, savedAt } : x)
+      if (unread) tries := n => n + 1
+    })
+    if (!unread) await reload()
+    return true
+  }
+
+  // Asks again. A failure is `refreshError`: the last answer stays, with the accepted edits on it. While the list itself
+  // is still out, this answer is the list if it comes first: a question that is never answered holds nothing up for good.
+  action reload() {
+    if (asks.unread()) {
+      onFlush(() => { tries := n => n + 1 }) // nothing to lay the edits on: the list itself is asked again
+      return
+    }
+    let asked = asks.now() + 1 // the number `ask` takes below
+    try {
+      // Not `latest options.key`: an action that reads it joins the change that is moving the key, and each would wait
+      // for the other.
+      let answer = await asks.again(options.key)
+      onFlush(() => {
+        newer := old => old != null && asks.place(old) > asked ? old : answer
+        if (asks.found()) tries := n => n + 1 // the list's own question failed meanwhile: this answer is the list
+      })
+    } catch (e) {
+      onFlush(() => { refused := r => r.asked > asked ? r : { asked, message: messageOf(e) } })
+    }
+  }
+
+  action dismiss(id: number) {
+    onFlush(() => { failed := es => es.filter(e => e.id != id) })
+  }
+
+  { value, running, failed, refreshError, run, reload, dismiss }
+}

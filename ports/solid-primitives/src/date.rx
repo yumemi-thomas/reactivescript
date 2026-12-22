@@ -1,0 +1,131 @@
+import { access } from "./utils"
+import { absolute, calendar, clock, dateOf, digits, floor, format, infinite, poll, round, schedule, store, timeOf } from "./date-platform.js"
+
+export type TimeoutSource = number | (() => number | false)
+export type MessageFormatter<T = number> = (value: T, past: boolean) => string
+export type RelativeFormatter = (now: Date, target: Date, difference: number) => string
+type UnitName = "year" | "month" | "week" | "day" | "hour" | "minute" | "second"
+export type RelativeFormatMessages = {
+  justNow: string
+  past: string | MessageFormatter<string>
+  future: string | MessageFormatter<string>
+} & Record<UnitName, string | MessageFormatter>
+export type Unit = { max: number; value: number; name: UnitName }
+export type Countdown = { days?: number; hours?: number; minutes?: number; seconds?: number; milliseconds?: number }
+export type DateInit = number | Date | string
+export type DateSetter = (input: DateInit | ((prev: Date) => DateInit)) => Date
+export type TimeSetter = (input: DateInit | ((prev: number) => DateInit)) => number
+export type GetUpdateInterval = (difference: number) => number | false
+export type TimeAgoOptions = {
+  interval?: TimeoutSource | GetUpdateInterval
+  min?: number
+  max?: number
+  messages?: Partial<RelativeFormatMessages>
+  dateFormatter?: (date: Date) => string
+  relativeFormatter?: RelativeFormatter
+}
+type Input = DateInit | (() => DateInit)
+type Interval = TimeoutSource | GetUpdateInterval
+type Metadata = { now: () => Date; target: () => Date; update: VoidFunction }
+
+export SECOND = 1000
+export MINUTE = 60000
+export HOUR = 3600000
+export DAY = 86400000
+export WEEK = 604800000
+export MONTH = 2592000000
+export YEAR = 31536000000
+export UNITS: Unit[] = [
+  { max: 59500, value: SECOND, name: "second" }, { max: 2760000, value: MINUTE, name: "minute" },
+  { max: 72000000, value: HOUR, name: "hour" }, { max: 518400000, value: DAY, name: "day" },
+  { max: 2419200000, value: WEEK, name: "week" }, { max: 28512000000, value: MONTH, name: "month" },
+  { max: infinite, value: YEAR, name: "year" }
+]
+fn plural(n: number, unit: string): string => str(n) + " " + unit + (n > 1 ? "s" : "")
+fn named(n: number, unit: string, past: boolean): string =>
+  n === 1 ? (past ? "last " : "next ") + unit : plural(n, unit)
+export DEFAULT_MESSAGES: RelativeFormatMessages = {
+  justNow: "just now",
+  past: (value: string) => digits(value) ? value + " ago" : value,
+  future: (value: string) => digits(value) ? "in " + value : value,
+  month: (n: number, past: boolean) => named(n, "month", past),
+  year: (n: number, past: boolean) => named(n, "year", past),
+  day: (n: number, past: boolean) => n === 1 ? (past ? "yesterday" : "tomorrow") : plural(n, "day"),
+  week: (n: number, past: boolean) => named(n, "week", past),
+  hour: (n: number) => plural(n, "hour"),
+  minute: (n: number) => plural(n, "minute"),
+  second: (n: number) => plural(n, "second")
+}
+export fn getDate(init: DateInit): Date => dateOf(init)
+export fn getTime(init: DateInit): number => timeOf(init)
+export fn getDateDifference(start: Date, end: Date): number => end.getTime() - start.getTime()
+export fn getCountdown(difference: number): Countdown =>
+  { days: floor(difference / DAY), hours: floor((difference / HOUR) % 24), minutes: floor((difference / MINUTE) % 60),
+    seconds: floor((difference / SECOND) % 60), milliseconds: difference % SECOND }
+export fn formatDate(date: Date): string => date.toISOString().slice(0, 10)
+fn label(unit: Unit | undefined, ms: number, past: boolean, messages: RelativeFormatMessages): string =>
+  !unit || ms < SECOND / 2 ? messages.justNow :
+    format(past ? messages.past : messages.future, format(messages[unit.name], round(ms / unit.value), past), past)
+export fn formatDateRelative(difference: number, messages?: Partial<RelativeFormatMessages>): string =>
+  label(UNITS.find(unit => absolute(difference) < unit.max), absolute(difference), difference < 0, { ...DEFAULT_MESSAGES, ...messages })
+
+export fn createDate(init: Input) {
+  pair = calendar(() => getDate(access(init)))
+  pair
+}
+export fn createDateNow(interval?: TimeoutSource) {
+  current = clock()
+  effect (access(interval ?? MINUTE / 2)) {
+    if ($0) return schedule($0, current[1])
+  }
+  current
+}
+type Difference = [() => number, { from: () => Date; to: () => Date }]
+fn difference(read: () => number, start: () => Date, end: () => Date): Difference => [read, { from: start, to: end }]
+export fn createTimeDifference(start: Input, end: Input) {
+  a = getDate(access(start))
+  b = getDate(access(end))
+  ms = getDateDifference(a, b)
+  result = difference(() => ms, () => a, () => b)
+  result
+}
+
+fn wait(interval: Interval | undefined, ms: number): number | false =>
+  interval === undefined ? (absolute(ms) <= HOUR ? MINUTE / 2 : HOUR / 2) : poll(interval, ms)
+fn since(read: () => number, target: () => Date, current: [() => Date, VoidFunction]): [() => number, Metadata] =>
+  [read, { target, now: current[0], update: current[1] }]
+export fn createTimeDifferenceFromNow(end: Input, interval?: Interval) {
+  current = clock()
+  target = getDate(access(end))
+  ms = getDateDifference(current[0](), target)
+  effect (wait(interval, ms)) {
+    if ($0) return schedule($0, current[1])
+  }
+  result = since(() => ms, () => target, current)
+  result
+}
+fn pretty(ms: number, meta: Metadata, options?: TimeAgoOptions): string =>
+  absolute(ms) < (options?.min ?? MINUTE) ? options?.messages?.justNow ?? DEFAULT_MESSAGES.justNow :
+    absolute(ms) > (options?.max ?? infinite) ? (options?.dateFormatter ?? formatDate)(meta.target()) :
+    options?.relativeFormatter ? options.relativeFormatter(meta.now(), meta.target(), ms) : formatDateRelative(ms, options?.messages)
+type Ago = [() => string, Metadata & { difference: () => number }]
+fn ago(text: () => string, pair: [() => number, Metadata]): Ago => [text, { ...pair[1], difference: pair[0] }]
+export fn createTimeAgo(end: Input, options?: TimeAgoOptions) {
+  pair = createTimeDifferenceFromNow(end, options?.interval)
+  text = pretty(pair[0](), pair[1], options)
+  result = ago(() => text, pair)
+  result
+}
+fn duration(start: Input, end?: Input): number =>
+  end === undefined ? getTime(access(start)) : getTime(access(end)) - getTime(access(start))
+export fn createCountdown(start: Input, end?: Input) {
+  countdown = store(() => getCountdown(duration(start, end)))
+  countdown
+}
+fn counting(countdown: Countdown, meta: Metadata): [Countdown, Metadata] => [countdown, meta]
+export fn createCountdownFromNow(end: Input, interval?: Interval) {
+  pair = createTimeDifferenceFromNow(end, interval ?? SECOND)
+  countdown = createCountdown(peek(pair[0]))
+  result = counting(countdown, pair[1])
+  result
+}

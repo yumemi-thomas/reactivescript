@@ -51,7 +51,7 @@
   "scripts": {
     "build": "node build.mjs",
     "prepack": "node build.mjs",
-    "test": "node test.mjs"
+    "test": "node --test stream.test.mjs && node test.mjs"
   },
   "peerDependencies": {
     "@solidjs/signals": "^2.0.0",
@@ -59,10 +59,10 @@
     "solid-js": "^2.0.0"
   },
   "devDependencies": {
-    "@solidjs/signals": "2.0.2",
-    "@solidjs/web": "2.0.2",
+    "@solidjs/signals": "2.0.6",
+    "@solidjs/web": "2.0.6",
     "esbuild": "^0.28.2",
-    "solid-js": "2.0.2",
-    "typescript": "^6.0.3"
+    "solid-js": "2.0.6",
+    "tsrs": "7.1.0"
   }
 }

@@ -1,0 +1,57 @@
+{
+  "verifiedBy": "rx-verify-browser",
+  "version": 5,
+  "chromium": "160.0.8195.19",
+  "inputs": {
+    "module favicon-platform.js": "6b7b7b7928131ea0",
+    "browserProbe": "b9ee3a9861357714",
+    "browserRunner": "222bb12d319c1aac",
+    "solid": "2.0.6",
+    "playwright": "1.66.0",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency favicon-platform.js": "6b7b7b7928131ea0"
+  },
+  "rows": {
+    "a06bf99daa6ddde5": {
+      "line": 7,
+      "status": "ok",
+      "what": "schemeReader: instantiated twice under an owner in Chromium; no global added, nothing left running after disposal; schemeReader: in Chromium, dark() follows the emulated prefers-color-scheme, listen delivers each change after it registers, and its stopper releases the MediaQueryList listener; nothing left running after cleanup, no delivery on late events"
+    },
+    "88606684e56f6f1c": {
+      "line": 8,
+      "status": "ok",
+      "what": "listenScheme: in Chromium, update is delivered on each real scheme change, never during the call, and the owner's cleanup removes the listener; callbacks update delivered later, outside tracking; nothing left running after cleanup, no delivery on late events"
+    },
+    "4f68ca04bf818c39": {
+      "line": 9,
+      "status": "ok",
+      "what": "schemeController: in Chromium, scheme answers through the controller, update is delivered on a real change, and dispose removes the listener and the link it made; callbacks scheme called, update delivered later, outside tracking; nothing left running after cleanup, no delivery on late events"
+    },
+    "ca77df1478b83976": {
+      "line": 2,
+      "status": "ok",
+      "what": "bind: in Chromium, makes or reuses the page's icon link, setHref changes it, and dispose removes a link it made and restores one it found; nothing left running after cleanup"
+    },
+    "84d3587592e91c54": {
+      "line": 11,
+      "status": "ok",
+      "what": "paint: in Chromium, apply is delivered once the image is decoded and drawn (a PNG data URL), never during the call, and cancelling first suppresses it; callbacks apply delivered later, outside tracking; nothing left running after cleanup"
+    },
+    "03d17ede6f53a1a3": {
+      "line": 10,
+      "status": "ok",
+      "what": "draw: in Chromium, draws onto the link once the image decodes, and dispose before that cancels the drawing and removes the link; nothing left running after cleanup"
+    },
+    "a1da1f4b81ec94f6": {
+      "line": 5,
+      "status": "ok",
+      "what": "animate: in Chromium, autoplay starts during the call (playing() true at the setup's flush, frames advance on the clock), an immediate pause wins, a frame change restarts the cycle, a hidden tab pauses and showing it resumes, and the owner's cleanup stops the clock and removes the link; callbacks read called inside tracking, step called; nothing left running after cleanup, no delivery on late events"
+    },
+    "c70ce6e2ca7c1bcc": {
+      "line": 6,
+      "status": "ok",
+      "what": "animation: in Chromium, autoplay starts during the call (playing true at once), dispose stops the clock and removes the link, and play after dispose is refused; callbacks step called; nothing left running after cleanup"
+    }
+  }
+}

@@ -1,0 +1,2 @@
+export pure fn environment(): any
+export pure fn matches(text: string, pattern: string, insensitive?: boolean): boolean

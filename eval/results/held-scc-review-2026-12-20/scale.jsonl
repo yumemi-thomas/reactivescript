@@ -1,0 +1,80 @@
+{"case": "1-getter-refused", "version": "base", "wall": 0.02, "cpu": 0.01, "rss": 9.58, "instructions": 305189813, "sha": "b6b788280db619e3", "diagnostics": [["ANALYSIS_TOO_DEEP", 3]]}
+{"case": "1-getter-refused", "version": "refBase", "wall": 0.22, "cpu": 0.44, "rss": 137.89, "instructions": 4927449164, "sha": "ed99fd5274082b35", "diagnostics": [["ANALYSIS_TOO_DEEP", 3]]}
+{"case": "1-getter-refused", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 8.62, "instructions": 32447882, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "1-getter-refused", "version": "refFinal", "wall": 0.15, "cpu": 0.23, "rss": 121.52, "instructions": 2508798810, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "1b-closure-returns-source", "version": "base", "wall": 0.01, "cpu": 0.01, "rss": 8.83, "instructions": 173092628, "sha": "a882066359df448d", "diagnostics": [["ANALYSIS_TOO_DEEP", 1]]}
+{"case": "1b-closure-returns-source", "version": "refBase", "wall": 0.17, "cpu": 0.32, "rss": 132.34, "instructions": 3578993222, "sha": "057123fbe34a0502", "diagnostics": [["ANALYSIS_TOO_DEEP", 1]]}
+{"case": "1b-closure-returns-source", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 8.25, "instructions": 32925953, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "1b-closure-returns-source", "version": "refFinal", "wall": 0.14, "cpu": 0.23, "rss": 120.52, "instructions": 2434159047, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "1c-was-precise-escape", "version": "base", "wall": 0.02, "cpu": 0.01, "rss": 9.56, "instructions": 293570391, "sha": "5db1d821d0f6813c", "diagnostics": [["ANALYSIS_TOO_DEEP", 5]]}
+{"case": "1c-was-precise-escape", "version": "refBase", "wall": 0.18, "cpu": 0.38, "rss": 136.22, "instructions": 4126981205, "sha": "3a8d6bc47ff70e12", "diagnostics": [["ANALYSIS_TOO_DEEP", 5]]}
+{"case": "1c-was-precise-escape", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 8.88, "instructions": 52209870, "sha": "21fb31e8a16a1cbd", "diagnostics": [["REGION_ESCAPE", 12]]}
+{"case": "1c-was-precise-escape", "version": "refFinal", "wall": 0.17, "cpu": 0.3, "rss": 123.94, "instructions": 3298690794, "sha": "133822f172cabfa4", "diagnostics": [["REGION_ESCAPE", 12]]}
+{"case": "1d-was-precise-safe", "version": "base", "wall": 0.02, "cpu": 0.01, "rss": 9.56, "instructions": 293603800, "sha": "aa0520574b13eef9", "diagnostics": [["ANALYSIS_TOO_DEEP", 5]]}
+{"case": "1d-was-precise-safe", "version": "refBase", "wall": 0.19, "cpu": 0.4, "rss": 137.05, "instructions": 4173784754, "sha": "3a8d6bc47ff70e12", "diagnostics": [["ANALYSIS_TOO_DEEP", 5]]}
+{"case": "1d-was-precise-safe", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 8.8, "instructions": 51614285, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "1d-was-precise-safe", "version": "refFinal", "wall": 0.18, "cpu": 0.33, "rss": 126.36, "instructions": 3265936440, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "2-order-accepted", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 8.94, "instructions": 33454193, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "2-order-accepted", "version": "refBase", "wall": 0.16, "cpu": 0.26, "rss": 125.78, "instructions": 2521605438, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "2-order-accepted", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 8.89, "instructions": 34342399, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "2-order-accepted", "version": "refFinal", "wall": 0.16, "cpu": 0.25, "rss": 120.72, "instructions": 2540483499, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "2-order-refused", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 15.47, "instructions": 86789875, "sha": "26e18f6eca66189c", "diagnostics": [["ANALYSIS_TOO_DEEP", 6]]}
+{"case": "2-order-refused", "version": "refBase", "wall": 0.15, "cpu": 0.27, "rss": 125.12, "instructions": 2577725720, "sha": "c12a6c945ae8daf3", "diagnostics": [["ANALYSIS_TOO_DEEP", 6]]}
+{"case": "2-order-refused", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 8.92, "instructions": 34476973, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "2-order-refused", "version": "refFinal", "wall": 0.16, "cpu": 0.27, "rss": 123.05, "instructions": 2556459303, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "5-cleanup-from-held-preexisting", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 8.56, "instructions": 27926641, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "5-cleanup-from-held-preexisting", "version": "refBase", "wall": 0.14, "cpu": 0.24, "rss": 118.56, "instructions": 2396042360, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "5-cleanup-from-held-preexisting", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 8.59, "instructions": 27972787, "sha": "590efcd8e20a2c2b", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 8]]}
+{"case": "5-cleanup-from-held-preexisting", "version": "refFinal", "wall": 0.15, "cpu": 0.25, "rss": 120.16, "instructions": 2434737076, "sha": "4b9d696fa0c740bb", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 8]]}
+{"case": "escape", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 8.41, "instructions": 27559284, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "escape", "version": "refBase", "wall": 0.14, "cpu": 0.23, "rss": 112.72, "instructions": 2332673533, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "escape", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 8.53, "instructions": 27786586, "sha": "0810577936a66ef2", "diagnostics": [["REGION_ESCAPE", 10]]}
+{"case": "escape", "version": "refFinal", "wall": 0.14, "cpu": 0.23, "rss": 115.47, "instructions": 2344742288, "sha": "aedecaf1bd1c7e44", "diagnostics": [["REGION_ESCAPE", 10]]}
+{"case": "order-stale", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 15.2, "instructions": 87014382, "sha": "0e911a6f4d4b294e", "diagnostics": [["ANALYSIS_TOO_DEEP", 6]]}
+{"case": "order-stale", "version": "refBase", "wall": 0.15, "cpu": 0.25, "rss": 122.31, "instructions": 2547890012, "sha": "c12a6c945ae8daf3", "diagnostics": [["ANALYSIS_TOO_DEEP", 6]]}
+{"case": "order-stale", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 9.02, "instructions": 34716819, "sha": "f431aa396b81fc7e", "diagnostics": [["STALE_OWN_READ", 11]]}
+{"case": "order-stale", "version": "refFinal", "wall": 0.15, "cpu": 0.25, "rss": 119.3, "instructions": 2543354837, "sha": "e2e4fcd7d3127401", "diagnostics": [["STALE_OWN_READ", 11]]}
+{"case": "typed", "version": "base", "wall": 0.02, "cpu": 0.01, "rss": 9.75, "instructions": 305468617, "sha": "a7c800db7bd68ca9", "diagnostics": [["ANALYSIS_TOO_DEEP", 4]]}
+{"case": "typed", "version": "refBase", "wall": 0.22, "cpu": 0.44, "rss": 138.84, "instructions": 4903122925, "sha": "b6131b9f1fc5ad26", "diagnostics": [["ANALYSIS_TOO_DEEP", 4]]}
+{"case": "typed", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 8.72, "instructions": 33882421, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "typed", "version": "refFinal", "wall": 0.16, "cpu": 0.27, "rss": 124.14, "instructions": 2540554968, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "ring-30-1-bump", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 10.11, "instructions": 106135877, "sha": "3b5a0c1ad29d40e0", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-30-1-bump", "version": "refBase", "wall": 0.21, "cpu": 0.4, "rss": 134.98, "instructions": 4045816723, "sha": "8e8fb7876e2b68c2", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-30-1-bump", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 10.08, "instructions": 106499937, "sha": "3b5a0c1ad29d40e0", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-30-1-bump", "version": "refFinal", "wall": 0.22, "cpu": 0.42, "rss": 134.75, "instructions": 4186786469, "sha": "8e8fb7876e2b68c2", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-30-1-quiet", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 10.38, "instructions": 105459789, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "ring-30-1-quiet", "version": "refBase", "wall": 0.21, "cpu": 0.41, "rss": 135.44, "instructions": 4015995317, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "ring-30-1-quiet", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 10.03, "instructions": 106265064, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "ring-30-1-quiet", "version": "refFinal", "wall": 0.22, "cpu": 0.42, "rss": 135.08, "instructions": 4208160389, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "ring-36-1-bump", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 9.52, "instructions": 54663719, "sha": "91a9c64c37c10073", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-36-1-bump", "version": "refBase", "wall": 0.15, "cpu": 0.26, "rss": 124.77, "instructions": 2558288131, "sha": "478343a828b6c322", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-36-1-bump", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 10.27, "instructions": 128366841, "sha": "bab13ed9fbcac0ca", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-36-1-bump", "version": "refFinal", "wall": 0.22, "cpu": 0.44, "rss": 136.23, "instructions": 4580174805, "sha": "8e8fb7876e2b68c2", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-36-1-quiet", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 9.5, "instructions": 54622848, "sha": "618668bd4f8a06a1", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-36-1-quiet", "version": "refBase", "wall": 0.15, "cpu": 0.27, "rss": 124.55, "instructions": 2577456488, "sha": "478343a828b6c322", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-36-1-quiet", "version": "final", "wall": 0.0, "cpu": 0.0, "rss": 10.3, "instructions": 128382078, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "ring-36-1-quiet", "version": "refFinal", "wall": 0.22, "cpu": 0.42, "rss": 134.89, "instructions": 4584185909, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "ring-40-1-bump", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 9.67, "instructions": 54602292, "sha": "a4dd72ce0e4084bd", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-40-1-bump", "version": "refBase", "wall": 0.14, "cpu": 0.25, "rss": 122.14, "instructions": 2557888133, "sha": "478343a828b6c322", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-40-1-bump", "version": "final", "wall": 0.01, "cpu": 0.0, "rss": 10.64, "instructions": 144371387, "sha": "45d383edb7fc5f71", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-40-1-bump", "version": "refFinal", "wall": 0.23, "cpu": 0.43, "rss": 135.03, "instructions": 4743803209, "sha": "8e8fb7876e2b68c2", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-40-1-quiet", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 9.7, "instructions": 54580514, "sha": "837630f05ffb191a", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-40-1-quiet", "version": "refBase", "wall": 0.15, "cpu": 0.25, "rss": 122.56, "instructions": 2566831435, "sha": "478343a828b6c322", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-40-1-quiet", "version": "final", "wall": 0.01, "cpu": 0.0, "rss": 10.33, "instructions": 143719669, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "ring-40-1-quiet", "version": "refFinal", "wall": 0.23, "cpu": 0.44, "rss": 134.0, "instructions": 4774458488, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "ring-100-2-bump", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 11.66, "instructions": 67663308, "sha": "e754ba6941c2ddcc", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-100-2-bump", "version": "refBase", "wall": 0.15, "cpu": 0.27, "rss": 124.52, "instructions": 2633031277, "sha": "478343a828b6c322", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-100-2-bump", "version": "final", "wall": 0.02, "cpu": 0.02, "rss": 12.95, "instructions": 432045003, "sha": "6d6d488a8e316596", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-100-2-bump", "version": "refFinal", "wall": 0.27, "cpu": 0.53, "rss": 160.78, "instructions": 6200232077, "sha": "8e8fb7876e2b68c2", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-100-2-quiet", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 11.72, "instructions": 67804181, "sha": "3b63a84b8a7754ab", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-100-2-quiet", "version": "refBase", "wall": 0.15, "cpu": 0.25, "rss": 124.23, "instructions": 2621669092, "sha": "478343a828b6c322", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-100-2-quiet", "version": "final", "wall": 0.02, "cpu": 0.02, "rss": 12.97, "instructions": 432151144, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "ring-100-2-quiet", "version": "refFinal", "wall": 0.27, "cpu": 0.59, "rss": 160.61, "instructions": 6451155360, "sha": "37517e5f3dc66819", "diagnostics": []}
+{"case": "ring-120-3-bump", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 12.61, "instructions": 76264687, "sha": "cbdccb68d449dff8", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-120-3-bump", "version": "refBase", "wall": 0.16, "cpu": 0.27, "rss": 125.27, "instructions": 2663386960, "sha": "478343a828b6c322", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-120-3-bump", "version": "final", "wall": 0.03, "cpu": 0.03, "rss": 13.86, "instructions": 567936488, "sha": "c88a2198827c1b46", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-120-3-bump", "version": "refFinal", "wall": 0.3, "cpu": 0.62, "rss": 160.81, "instructions": 6676372070, "sha": "8e8fb7876e2b68c2", "diagnostics": [["EFFECT_WRITES_OWN_SOURCE", 4]]}
+{"case": "ring-120-3-quiet", "version": "base", "wall": 0.0, "cpu": 0.0, "rss": 12.69, "instructions": 76585933, "sha": "86d034b99683c755", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-120-3-quiet", "version": "refBase", "wall": 0.15, "cpu": 0.28, "rss": 129.0, "instructions": 2678090853, "sha": "478343a828b6c322", "diagnostics": [["ANALYSIS_TOO_DEEP", 7]]}
+{"case": "ring-120-3-quiet", "version": "final", "wall": 0.03, "cpu": 0.02, "rss": 14.05, "instructions": 569484466, "sha": "fe3954485a9c5e9a", "diagnostics": []}
+{"case": "ring-120-3-quiet", "version": "refFinal", "wall": 0.29, "cpu": 0.62, "rss": 161.42, "instructions": 6569125185, "sha": "37517e5f3dc66819", "diagnostics": []}

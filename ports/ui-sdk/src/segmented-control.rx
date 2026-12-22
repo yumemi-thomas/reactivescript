@@ -1,0 +1,49 @@
+// Adapted from packages/solid/src/segmented-control.tsx.
+import type { Native } from "./part.rx"
+import { segmentedControl, makeSegmentedControlController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import type { SegmentedControlProps, SegmentedControlItemProps, SegmentedControlIndicatorProps } from "./parts.js"
+import { nearestField, ControlGroup } from "./field.rx"
+import { useToolbarScope } from "./toolbar.rx"
+import { usePrimitive, usePart, Inline, TextInput, ButtonElement } from "./part.rx"
+
+context root: Owner
+
+export fn createSegmentedControlController<T extends string = string>() {
+  controller = makeSegmentedControlController<T>()
+  controller
+}
+
+export component SegmentedControl<T extends string = string>(props: Native<SegmentedControlProps<T>>) {
+  {
+    value, defaultValue, onValueChange, disabled, readOnly, required, name, form,
+    loop, orientation, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  toolbar = useToolbarScope()
+  options = {
+    value, defaultValue, onValueChange, disabled: disabled || field?.disabled,
+    readOnly, required, name: name ?? field?.name, form, loop, orientation,
+    controller, debug, toolbar
+  }
+  owner = usePrimitive(segmentedControl, options)
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <ControlGroup field={field} slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component SegmentedControlItem(props: Native<SegmentedControlItemProps>) {
+  { value, disabled, ...rest } = props
+  owner = use root
+  named = { value, disabled }
+  item = usePart(owner, "item", named, rest)
+  input = usePart(owner, "input", named, {})
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+  <TextInput slot={input} />
+}
+
+export component SegmentedControlIndicator(props: Native<SegmentedControlIndicatorProps>) {
+  { followHover, ...rest } = props
+  item = usePart(use root, "indicator", { followHover }, rest)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}

@@ -1,0 +1,9 @@
+export pure fn list<T>(input: T | T[] | (() => T | T[])): T[]
+export pure fn entries(input: object): [string, (e: Event) => void][]
+export pure fn host(kind: string): EventTarget | undefined
+export fn immediate(target: EventTarget, name: string, callback: handler (event: any) => void, options?: import("./event-platform.js").Options): cleanup () => void instantiates
+export pure fn grouped(target: EventTarget | undefined, props: import("./event-platform.js").Row[]): void instantiates
+export type Row = [string, handler (e: Event) => void]
+export pure fn subscribe(target: unknown, compute: tracked (name: string) => [EventTarget, string][], handlers: Row[], options?: import("./event-platform.js").Options): void instantiates
+export pure fn directive<T>(input: T, props?: () => unknown): void | ((node: EventTarget) => void) instantiates
+export pure fn stack<T>(target: EventTarget, resolve: (options?: import("./event-platform.js").Options) => import("./event-platform.js").Options | undefined): [(...args: never[]) => VoidFunction, () => void] instantiates

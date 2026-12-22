@@ -1,0 +1,3 @@
+export source v: any := 0
+export action grow() { v := [() => v] }
+export fn read() => v

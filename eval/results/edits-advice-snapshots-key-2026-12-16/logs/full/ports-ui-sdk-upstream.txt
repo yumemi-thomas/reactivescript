@@ -1,0 +1,167 @@
+
+> @rx-ports/ui-sdk@0.1.0 test:upstream
+> npm run build && node test/upstream.mjs
+
+
+> @rx-ports/ui-sdk@0.1.0 build
+> node ../../compiler/build-lib.mjs
+
+@rx-ports/ui-sdk built 127 modules (797 files)
+Upstream suites: 79 runtime, 6 TypeScript
+✓ 6 strict TypeScript consumer suite(s)
+
+ RUN  v5.0.3 /Users/thomas/dev/reactivescript/ports/ui-sdk
+
+ ❯ |dom| .work/contracts/packages/solid/test/agent-off-page-order.test.tsx (1 test | 1 failed) 72ms
+   × controls that leave the page together are listed in their order on it 71ms
+ ❯ |dom| .work/contracts/packages/solid/test/close-actions.test.tsx (2 tests | 2 failed) 64ms
+   × a dialog's Close action hears how it was pressed 64ms
+   × a toast's action and cancel buttons hear how they were pressed 0ms
+stderr | .work/contracts/packages/solid/test/token-input.test.tsx > tokens a token input starts with show only what renderToken renders, or their label without it
+[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.
+  in <TokenInput> › computed › computed › computed
+  at http://localhost:3000/.work/contracts/packages/solid/test/token-input.test.tsx:53:7 TypeError: (0 , __vite_ssr_import_6__.fromText) is not a function
+    at Object.get defaultValue [as defaultValue] (/Users/thomas/dev/reactivescript/ports/ui-sdk/.work/contracts/packages/solid/test/token-input.test.tsx:54:23)
+    at Object.get (/Users/thomas/dev/solid-next/packages/signals/dist/dev.js:7459:28)
+    at Object._fn (/Users/thomas/dev/reactivescript/ports/ui-sdk/src/token-input.rx:25:3)
+    at recompute (/Users/thomas/dev/solid-next/packages/signals/dist/dev-shared.js:6015:27)
+    at setupComputedNode (/Users/thomas/dev/solid-next/packages/signals/dist/dev-shared.js:6632:21)
+    at computed (/Users/thomas/dev/solid-next/packages/signals/dist/dev-shared.js:6406:3)
+    at createMemo (/Users/thomas/dev/solid-next/packages/signals/dist/dev.js:2280:19)
+    at createMemo (/Users/thomas/dev/solid-next/packages/solid/dist/solid.dev.js:1019:38)
+    at Object.memo (/Users/thomas/dev/reactivescript/ports/node_modules/@reactivescript/runtime/dist/web.js:799:14)
+    at /Users/thomas/dev/reactivescript/ports/ui-sdk/src/token-input.rx:25:3
+[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted
+[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#reactivity_halted — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#reactivity_halted
+
+ ❯ |dom| .work/contracts/packages/solid/test/token-input.test.tsx (2 tests | 1 failed) 63ms
+   × tokens a token input starts with show only what renderToken renders, or their label without it 30ms
+ ❯ |dom| .work/contracts/packages/solid/test/button.test.tsx (4 tests | 2 failed) 24ms
+   × a press hands the handler how the button was pressed 14ms
+   × Solid's bound form runs with its data, the event on the button and how it was pressed 1ms
+ ❯ |ssr| .work/contracts/packages/solid/test/toast-ssr.test.tsx (3 tests | 1 failed) 9ms
+   ❯ toast server rendering (3)
+     × toasts queued on the server stay unrendered and start no timers 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |dom| .work/contracts/packages/solid/test/agent-off-page-order.test.tsx > controls that leave the page together are listed in their order on it
+TypeError: createAgent is not a function
+ ❯ .work/contracts/packages/solid/test/agent-off-page-order.test.tsx:35:17
+     33|   flush()
+     34|   await new Promise((resolve) => setTimeout(resolve))
+     35|   const agent = createAgent()
+       |                 ^
+     36|   agent.snapshot()
+     37|   setOpen(false)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  |dom| .work/contracts/packages/solid/test/button.test.tsx > a press hands the handler how the button was pressed
+TypeError: withSource is not a function
+ ❯ .work/contracts/packages/solid/test/button.test.tsx:33:3
+     31|     <Button onClick={(_event, { source }) => sources.push(source)}>Sav…
+     32|   ))
+     33|   withSource("agent", () => el.click())
+       |   ^
+     34|   expect(sources).toEqual(["agent"])
+     35| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  |dom| .work/contracts/packages/solid/test/button.test.tsx > Solid's bound form runs with its data, the event on the button and how it was pressed
+TypeError: withSource is not a function
+ ❯ .work/contracts/packages/solid/test/button.test.tsx:45:3
+     43|   ) => calls.push(data, event.currentTarget, details.source)
+     44|   const el = mount(() => <Button onClick={[handler, "saved"]}>Save</Bu…
+     45|   withSource("keyboard", () => el.click())
+       |   ^
+     46|   expect(calls).toEqual(["saved", el, "keyboard"])
+     47| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  |dom| .work/contracts/packages/solid/test/close-actions.test.tsx > a dialog's Close action hears how it was pressed
+TypeError: withSource is not a function
+ ❯ .work/contracts/packages/solid/test/close-actions.test.tsx:54:3
+     52|     </Dialog>
+     53|   ))
+     54|   withSource("agent", () => buttonNamed("Save").click())
+       |   ^
+     55|   expect(sources).toEqual(["agent"])
+     56| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  |dom| .work/contracts/packages/solid/test/close-actions.test.tsx > a toast's action and cancel buttons hear how they were pressed
+TypeError: createToaster is not a function
+ ❯ .work/contracts/packages/solid/test/close-actions.test.tsx:60:19
+     58| test("a toast's action and cancel buttons hear how they were pressed",…
+     59|   const sources: string[] = []
+     60|   const toaster = createToaster()
+       |                   ^
+     61|   mount(() => <ToastRegion toaster={toaster} />)
+     62|   toaster("Deleted", {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  |dom| .work/contracts/packages/solid/test/token-input.test.tsx > tokens a token input starts with show only what renderToken renders, or their label without it
+TypeError: fromText is not a function
+ ❯ Object.get defaultValue [as defaultValue] .work/contracts/packages/solid/test/token-input.test.tsx:54:23
+     52|     () => (
+     53|       <TokenInput
+     54|         defaultValue={fromText("Open [@routes.ts](file:routes.ts)")}
+       |                       ^
+     55|         renderToken={custom() ? renderToken : undefined}
+     56|       >
+ ❯ Object._fn src/token-input.rx:25:3
+ ❯ Object.memo ../node_modules/@reactivescript/runtime/dist/web.js:799:14
+ ❯ src/token-input.rx:25:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  |ssr| .work/contracts/packages/solid/test/toast-ssr.test.tsx > toast server rendering > toasts queued on the server stay unrendered and start no timers
+TypeError: createToaster is not a function
+ ❯ .work/contracts/packages/solid/test/toast-ssr.test.tsx:26:21
+     24|
+     25|   test("toasts queued on the server stay unrendered and start no timer…
+     26|     const toaster = createToaster()
+       |                     ^
+     27|     toaster("Saved")
+     28|     const html = renderToString(() => <ToastRegion toaster={toaster} /…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  5 failed | 74 passed (79)
+      Tests  7 failed | 1420 passed | 1 expected fail | 15 skipped (1443)
+   Start at  13:56:43
+   Duration  53.72s (tests 70%, import 13%, environment 12%, transform 5%)
+
+    Isolate  79 workers spawned · ~173ms startup each (spawn + environment, per file)
+             at least ~6.65s faster with isolate: false — reuses workers across files instead of one per file
+
+node:internal/errors:999
+  const err = new Error(message);
+              ^
+
+Error: Command failed: /Users/thomas/.vite-plus/js_runtime/node/26.15.0/bin/node node_modules/vitest/vitest.mjs run --config test/upstream.config.mjs --maxWorkers=2
+    at genericNodeError (node:internal/errors:999:15)
+    at wrappedFn (node:internal/errors:544:14)
+    at checkExecSyncError (node:child_process:999:11)
+    at execFileSync (node:child_process:1035:15)
+    at file:///Users/thomas/dev/reactivescript/ports/ui-sdk/test/upstream.mjs:64:1
+    at #evaluateSync (node:internal/modules/esm/module_job:702:24)
+    at ModuleJobSync.runSync (node:internal/modules/esm/module_job:717:43)
+    at node:internal/modules/esm/loader:383:11
+    at TracingChannel.traceSync (node:diagnostics_channel:557:14)
+    at ModuleLoader.importForEntryPoint (node:internal/modules/esm/loader:372:21) {
+  status: 1,
+  signal: null,
+  output: [ null, null, null ],
+  pid: 47934,
+  stdout: null,
+  stderr: null
+}
+
+Node.js v26.15.0

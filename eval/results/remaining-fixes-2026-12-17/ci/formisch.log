@@ -1,0 +1,17 @@
+  ✓ rx-tsc: main.rx with Formisch's, valibot's and Solid's types, and the .d.rx against them (TY-6)
+  ✓ the draft itself is not reassigned: the callback returns the new value (MO-10i)
+  ✓ a draft's field is written with its own type (TS2345)
+  ✓ a closure made in the callback may not name the draft: a loop is the statement (DRAFT_ESCAPES)
+  ✓ the setter is called by its own name, not passed on (DRAFT_ESCAPES)
+  ✓ a schema that reads a source is still a snapshot (E-10)
+  ✓ mounted: the form and the list
+  ✓ an empty submit shows valibot's messages
+  ✓ a valid submit writes the .rx source from onSubmit
+  ✓ the store's draft is appended to through its setter
+  ✓ and a field of it written
+  ✓ what is read out of the draft is kept as it was
+  ✓ ...and does not follow the store when it changes (a copy, not Solid's live draft)
+  ✓ a loop over the draft's items writes the draft (for … of)
+  ✓ no console errors or warnings
+
+15 passed, 0 failed

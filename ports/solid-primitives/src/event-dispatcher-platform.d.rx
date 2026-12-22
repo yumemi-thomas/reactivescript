@@ -1,0 +1,1 @@
+export pure fn dispatcher<P>(props: P, handlerName: (name: string) => string, init: (detail: unknown, options?: import("./event-dispatcher.js").DispatcherOptions) => CustomEventInit): (...args: Parameters<import("./event-dispatcher.js").Dispatcher<P>>) => void instantiates

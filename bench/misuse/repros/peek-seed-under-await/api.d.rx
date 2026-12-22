@@ -1,0 +1,11 @@
+// The app's own JS (api.js), reviewed: the read is a question, the save is io and says what it rejects with.
+export type Tag
+export type Profile
+export error Taken
+export pure fn fetchProfile(...): Promise<unknown>
+export pure fn fetchSlow(...): Promise<unknown>
+export fn saveProfile(...): Promise<unknown> rejects(Taken | Error)
+export pure fn initials(...)
+export const blankProfile
+export pure fn makeBox(...): unknown instantiates
+export pure fn makeCell(init: string): { current: ref string; label: () => string } instantiates

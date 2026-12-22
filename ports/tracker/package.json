@@ -1,0 +1,10 @@
+{
+  "name": "tracker-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs",
+    "serve": "node server/serve.mjs"
+  }
+}

@@ -1,0 +1,9 @@
+ok   local hof(ignore, bump): refused, conservatively             rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 27ms
+ok   import hof(ignore, bump): refused, conservatively            rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local hof(keep, bump): refused, conservatively               rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import hof(keep, bump): refused, conservatively              rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   local ignore(bump): accepted (control)                       rust [] 8ms ref [] 4ms
+ok   import ignore(bump): accepted (control)                      rust [] 19ms ref [] 8ms
+ok   local keep(bump): accepted (control)                         rust [] 10ms ref [] 3ms
+ok   import keep(bump): accepted (control)                        rust [] 7ms ref [] 3ms
+0 bad of 8

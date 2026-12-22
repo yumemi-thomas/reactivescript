@@ -1,0 +1,5 @@
+// what changes of verdict between two binaries on a request file
+import{spawnSync}from"node:child_process";import{readFileSync}from"node:fs";
+const[a,b,...fs]=process.argv.slice(2);const c={},ex={};let n=0;for(const f of fs){const rs=JSON.parse(readFileSync(f));const run=x=>{const j=JSON.parse(spawnSync(x,["conform"],{input:JSON.stringify(rs),maxBuffer:2**31}).stdout);return j.programs??j};const x=run(a),y=run(b);
+rs.forEach((r,i)=>{n++;const v=p=>p.error!==undefined||!p.diags?"does not load":p.diags.length?"refused "+[...new Set(p.diags.map(d=>d.code))].sort().join(","):"accepted";if(JSON.stringify(x[i])===JSON.stringify(y[i]))return;const k=v(x[i])===v(y[i])?"same verdict ("+v(x[i]).split(" ")[0]+"), "+["sigs","diags","advice","asts","models"].filter(k=>JSON.stringify(x[i][k])!==JSON.stringify(y[i][k])).join("+"):v(x[i])+" → "+v(y[i]);c[k]=(c[k]??0)+1;ex[k]??=r.id});}
+console.log(n,"programs");for(const[k,v]of Object.entries(c).sort((a,b)=>b[1]-a[1]))console.log(String(v).padStart(5),k,"| e.g.",ex[k].slice(0,90));

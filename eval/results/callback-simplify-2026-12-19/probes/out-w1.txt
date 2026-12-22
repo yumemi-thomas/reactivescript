@@ -1,0 +1,62 @@
+ok   S1 unsafe {} accepts a function; called through any
+ok   S2 unsafe object
+ok   S3 unsafe unknown
+ok   S4 unsafe { name: string } (every function has .name)
+ok   S5 unsafe { length: number }
+ok   S6 unsafe Object
+ok   S7 unsafe Function
+ok   S8 unsafe VoidFunction
+ok   S9 unsafe EventListener
+ok   S10 unsafe interface E {} (empty)
+ok   S11 unsafe imported { name: string }
+ok   S12 control: { id: string } given to call (function needs a cast)
+ok   S13 unsafe any
+ok   S14 unsafe NonNullable<unknown>
+ok   S15 unsafe { toString(): string }
+ok   S16 unsafe Record<string, unknown>
+ok   S17 unsafe { [k: string]: any }
+ok   S18 unsafe { k: unknown }
+ok   S19 unsafe { k?: {} }
+ok   S20 unsafe unknown[]
+ok   T1 unsafe typeof bump
+ok   T2 unsafe conditional type yielding a function
+ok   T3 unsafe indexed access
+ok   T4 unsafe generic default
+ok   T5 unsafe ReturnType
+ok   T6 unsafe Array<F>
+ok   T7 unsafe Map<string, F>
+ok   T8 unsafe Set<F>
+ok   T9 unsafe Readonly<{k:F}>
+ok   T10 unsafe Pick
+ok   T11 safe Omit of the function field
+ok   T12 unsafe tuple
+ok   T13 unsafe CustomEvent<F> detail
+ok   T14 unsafe Id<F> identity alias
+ok   T15 unsafe nested Box<Box<F>>
+ok   T16 unsafe Wrap<T> = Box<T>
+ok   T17 safe recursive data type
+ok   T18 unsafe recursive type with a function
+BAD  T19 unsafe interface extends one with a method  | want W | src: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+ok   T20 unsafe interface merged across two declarations
+ok   T21 unsafe constructor type
+ok   T22 unsafe getter-like optional method
+ok   T23 unsafe template/infer
+ok   T24 unsafe Extract<D|F, Function>
+ok   T25 unsafe Parameters<(f: () => void) => void>[0]
+ok   T26 unsafe Awaited<Promise<F>>
+ok   T27 unsafe keyed mapped type
+ok   T28 unsafe Iterable<F>
+BAD  H1 unsafe type parameter shadows an imported data type  | want W | src: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+BAD  H2 unsafe type parameter shadows a local data alias  | want W | src: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+ok   H3 unsafe local alias shadows a host name
+ok   H4 unsafe imported alias shadows a host name
+ok   H5 unsafe local alias shadows a builtin generic
+ok   H6 unsafe barrel swaps names F<->D
+ok   H7 safe barrel swaps names (the data one)
+BAD  H8 unsafe export * barrel  | want W | src: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+BAD  H9 safe export * barrel data  | want ok | src: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52 | pkg: rust PARSE ref THROW /private/tmp/claude-501/-Users-thomas-dev-reactivescript/c79285f0-880d-45a3-b598-d52
+ok   H10 unsafe exported alias of an applied generic
+ok   H11 unsafe exported alias using a private function alias
+ok   H12 unsafe mutual recursion across modules
+ok   H13 safe mutual recursion across modules, data
+5 bad

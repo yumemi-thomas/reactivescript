@@ -1,0 +1,21 @@
+{
+  "name": "@tracker/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    }
+  },
+  "peerDependencies": {
+    "@tracker/domain": "0.1.0",
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
+  }
+}

@@ -23,7 +23,7 @@ export default component App() {
 ## Rejected variants
 
 ```
--- reject: JS_LOCAL
+-- accept
 export default component App() {
   const n = 1
   <p>{n}</p>

@@ -1,0 +1,8 @@
+// G7 negative: a handler that calls a rejecting action without awaiting it
+// drops the rejection (REJECTION_DROPPED).
+import { fetchIt } from "./api.js"
+export default component App() {
+  source last := ""
+  action run(v: number) rejects(Error) { let r = await fetchIt(v); last := r }
+  <button onClick={() => { run(1) }}>{last}</button>
+}

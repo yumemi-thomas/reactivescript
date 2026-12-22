@@ -291,7 +291,7 @@ export default component App() {
 }
 ```
 
-## The result is read a field at a time (ruled 2026-11-22)
+## Rejected: the result is read whole (ruled 2026-11-22)
 
 A result whose fields hold or fail is not a value the program holds: it is
 read a field at a time, by a path from the name it is bound to (MO-10f).
@@ -541,8 +541,11 @@ refused where it is declared, not ignored.
 export pure fn usePair(): [pending fails(Error) any, boolean]
 ```
 
+The parser says so (`PARSE`). The two blocks here are shown, not run: the
+declaration is not among this scenario's modules, which would all be refused
+with it.
+
 ```rx
--- reject: PARSE
 import { usePair } from "./pair.js"
 export default component App() {
   [a, b] = usePair()

@@ -1,0 +1,56 @@
+
+> props:extended
+> node --experimental-strip-types props.ts --extended
+
+FAIL case 0x5295a774 [found → item of valueOf → other item of a concat → w1a → local] (rerun: --case 0x5295a774 --extended)
+  [[[roles].find(() => true)].valueOf()[0]].concat([["x"]])[1]
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0xa193b86d [flat two levels → w1a → local] (rerun: --case 0xa193b86d --extended)
+  [[[roles]]].flat(2)[0]
+  expected MUTATION_IN_PLACE
+  ref: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+  crate: IO_IN_REACTIVE besides the rule's own (a valid program refused)
+FAIL case 0x84a6911e [helper → other item of a concat → io → local] (rerun: --case 0x84a6911e --extended)
+  [same(log)].concat([calm])[1]
+  expected accepted
+  ref: IO_IN_REACTIVE, but JavaScript never reaches the import (a valid program refused)
+  crate: IO_IN_REACTIVE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0xa0bed88 [item of a spread copy → mapped into a field named call → other item of a concat → w1a → local] (rerun: --case 0xa0bed88 --extended)
+  [[[...[roles]][0]].map(y => ({ call: y }))[0].call].concat([["x"]])[1]
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x5ceeb0fb [field a choice may write → second item → independent indexes, the other → other item of a concat → io → local] (rerun: --case 0x5ceeb0fb --extended)
+  [(flags[0] ? (flags[1] ? [calm, ({ k: log, ...(on ? { k: calm } : {}) }).k][1] : calm) : calm)].concat([calm])[1]
+  expected accepted
+  ref: IO_IN_REACTIVE, but JavaScript never reaches the import (a valid program refused)
+  crate: IO_IN_REACTIVE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x8819944b [mapped into a record → item of a copy → other item of a concat → mapped into a field named call → w1a → local] (rerun: --case 0x8819944b --extended)
+  [[[[roles].map(y => ({ c: y }))[0].c].slice()[0]].concat([["x"]])[1]].map(y => ({ call: y }))[0].call
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x51b248da [and → independent indexes, the other → reversed copy's first item → w1a-handler → local] (rerun: --case 0x51b248da --extended)
+  [(flags[0] ? (flags[1] ? (["x"] && src) : ["x"]) : ["x"]), ["x"]].toReversed()[0]
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0xec3b679f [field written over → field named bind → reversed copy's first item → optional nullish → w1a → local] (rerun: --case 0xec3b679f --extended)
+  (maybeList ?? [({ bind: ({ k: roles, k: ["x"] }).k }).bind, ["x"]].toReversed()[0])
+  expected accepted
+  ref: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+  crate: MUTATION_IN_PLACE, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0xa724b0e0 [field a choice of spreads writes over → rf6 → fn] (rerun: --case 0xa724b0e0 --extended)
+  ({ k: save, ...(on ? { k: quiet } : { k: quiet }) }).k
+  expected accepted
+  ref: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+  crate: REJECTION_DROPPED, but JavaScript never reaches the import (a valid program refused)
+FAIL case 0x74a217e9 [other item of a concat → io → local] (rerun: --case 0x74a217e9 --extended)
+  [log].concat([calm])[1]
+  expected accepted
+  ref: IO_IN_REACTIVE, but JavaScript never reaches the import (a valid program refused)
+  crate: IO_IN_REACTIVE, but JavaScript never reaches the import (a valid program refused)
+
+400/410 generated programs (seed 20261215, 400 extended cases + 10 regressions): 0 with a refusal missed, 10 with a valid program refused wrongly, 181 refused for how it is written (restrictions.ts), 55 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences

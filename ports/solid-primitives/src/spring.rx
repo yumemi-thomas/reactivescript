@@ -1,0 +1,57 @@
+// @solid-primitives/spring. Integrate each leaf with the same frame delta.
+// A composite only settles once every coordinate is within tolerance.
+import type { MaybeAccessor } from "./utils"
+import { access, keys } from "./utils"
+import { absolute, array, date, fail, fromPairs, isDate, machine, numeric, owned, watch } from "./spring-platform.js"
+
+export type SpringOptions = { stiffness?: number; damping?: number; precision?: number }
+export type SpringTarget = number | Date | { [key: string]: SpringTarget } | readonly SpringTarget[]
+export type WidenSpringTarget<T> = T extends number ? number : T
+export type SpringSetterOptions = { hard?: boolean; soft?: boolean | number }
+export type SpringSetter<T> = (next: T | ((prev: T) => T), opts?: SpringSetterOptions) => Promise<void>
+export type SpringExtras = { isAnimating: () => boolean }
+export type Spring<T> = [() => T, SpringSetter<T>, SpringExtras]
+export type UnownedSpring<T> = [...Spring<T>, VoidFunction]
+type Frame = { dt: number; mass: number; damping: number; stiffness: number; precision: number }
+type Sample = { value: any; settled: boolean }
+
+fn config(params?: SpringOptions) =>
+  { stiffness: params?.stiffness ?? 0.15, damping: params?.damping ?? 0.8, precision: params?.precision ?? 0.01 }
+fn frame(dt: number, mass: number, params?: SpringOptions): Frame =>
+  { ...config(params), dt: dt < 1 / 60 ? 1 / 60 : dt, mass: mass > 1 ? 1 : mass }
+fn recovery(soft?: boolean | number): number =>
+  !soft ? 0 : soft === true ? 1 / 30 : 1 / (soft * 60)
+fn immediate(opts?: SpringSetterOptions, params?: SpringOptions): boolean =>
+  !!opts?.hard || (config(params).stiffness >= 1 && config(params).damping >= 1)
+fn displacement(speed: number, delta: number, f: Frame): number =>
+  (speed + (f.stiffness * delta - f.damping * speed) * f.mass) * f.dt
+fn shift(current: any, target: any, change: number, remaining: number, tolerance: number): Sample =>
+  absolute(change) < tolerance && absolute(remaining) < tolerance ?
+    { value: target, settled: true } :
+    { value: isDate(current) ? date(numeric(current) + change) : current + change, settled: false }
+fn scalar(last: any, current: any, target: any, f: Frame, delta: number): Sample =>
+  shift(current, target, displacement((numeric(current) - numeric(last)) / f.dt, delta, f), delta, f.precision)
+fn vector(samples: Sample[]): Sample =>
+  { value: samples.map(s => s.value), settled: samples.every(s => s.settled) }
+fn record(names: (keyof any)[], samples: Sample[]): Sample =>
+  { value: fromPairs(names.map((name, i) => [name, samples[i].value])), settled: samples.every(s => s.settled) }
+fn tick(last: any, current: any, target: any, f: Frame): Sample =>
+  typeof (current) === "number" || isDate(current) ? scalar(last, current, target, f, numeric(target) - numeric(current)) :
+    array(current) ? vector(current.map((v: any, i: number) => tick(last[i], v, target[i], f))) :
+      typeof (current) === "object" ? record(keys(current), keys(current).map(k => tick(last[k], current[k], target[k], f))) :
+        fail(typeof (current))
+
+export fn makeSpring<T extends SpringTarget>(initial: T, options?: MaybeAccessor<SpringOptions>) {
+  spring = machine<T>(initial, () => access(options), { tick, immediate, recovery, frame })
+  spring
+}
+export fn createSpring<T extends SpringTarget>(initial: T, options?: MaybeAccessor<SpringOptions>) {
+  raw = makeSpring<T>(initial, options)
+  spring = owned<T>(peek(raw))
+  spring
+}
+export fn createDerivedSpring<T extends SpringTarget>(target: () => T, options?: MaybeAccessor<SpringOptions>) {
+  spring = createSpring<T>(peek(target()), options)
+  subscription = watch<T>(target, peek(spring))
+  spring[0]()
+}

@@ -1,0 +1,94 @@
+import { encode, popup, sender, web } from "./share-platform.js"
+
+export type Network = string
+export type SharePopupOptions = { height?: number; width?: number; popupLeft?: number; popupTop?: number }
+export type SocialShareOptions = {
+  network?: Network
+  url: string
+  title: string
+  description: string
+  quote?: string
+  hashtags?: string
+  twitterUser?: string
+  media?: string
+  tag?: string
+  popup?: SharePopupOptions
+}
+export type SocialShareResult = { share: (network?: Network) => void; close: VoidFunction; isSharing: () => boolean }
+export type WebShareResult = {
+  share: (data: ShareData) => Promise<void>
+  pending: () => boolean
+  status: () => boolean | undefined
+  message: () => string | undefined
+}
+
+fn denial(data: ShareData, supported: boolean, files: boolean): string | undefined =>
+  !supported ? "your browser does not support web share." :
+    data.files && !files ? "your browser does not support share files." : undefined
+export fn makeWebShare() {
+  send = sender(denial)
+  send
+}
+export fn createWebShare() {
+  send = makeWebShare()
+  state = web(peek(send))
+  state
+}
+
+fn tags(network: Network, input?: string): string =>
+  network === "facebook" && input ? "%23" + input.split(",")[0] : input ?? ""
+fn link(network: Network, data: SocialShareOptions): string =>
+  [
+    ["@tu", "&via=" + encode(data.twitterUser || "")],
+    ["@u", encode(data.url)], ["@t", encode(data.title)],
+    ["@d", encode(data.description)], ["@q", encode(data.quote || "")],
+    ["@h", tags(network, data.hashtags)], ["@m", encode(data.media || "")]
+  ].reduce((url, pair) => url.split(pair[0]).join(pair[1]), network)
+fn rectangle(width: number, height: number, left: number, top: number): string =>
+  ",height=" + height + ",width=" + width + ",left=" + left + ",top=" + top + ",screenX=" + left + ",screenY=" + top
+fn placement(w: number, h: number, zoom: number, x: number, y: number, width: number, height: number): string =>
+  rectangle(width, height, (w - width) / 2 / zoom + x, (h - height) / 2 / zoom + y)
+export fn createSocialShare(options?: () => SocialShareOptions, controller?: Window) {
+  state = popup(options ?? (() => ({ url: "", title: "", description: "" })), controller, { link, placement })
+  state
+}
+
+// Network templates from the pinned @solid-primitives/share data table.
+export BLUESKY: Network = "https://bsky.app/intent/compose?text=@t%0D%0A@u%0D%0A@d"
+export BUFFER: Network = "https://buffer.com/add?text=@t&url=@u"
+export EMAIL: Network = "mailto:?subject=@t&body=@u%0D%0A@d"
+export EVERNOTE: Network = "https://www.evernote.com/clip.action?url=@u&title=@t"
+export FACEBOOK: Network =
+  "https://www.facebook.com/sharer/sharer.php?u=@u&title=@t&description=@d&quote=@q&hashtag=@h"
+export FLIPBOARD: Network =
+  "https://share.flipboard.com/bookmarklet/popout?v=2&url=@u&title=@t"
+export HACKERNEWS: Network = "https://news.ycombinator.com/submitlink?u=@u&t=@t"
+export INSTAPAPER: Network = "https://www.instapaper.com/edit?url=@u&title=@t&description=@d"
+export LINE: Network = "https://line.me/R/msg/text/?@t%0D%0A@u%0D%0A@d"
+export LINKEDIN: Network = "https://www.linkedin.com/sharing/share-offsite/?url=@u"
+export MESSENGER: Network = "fb-messenger://share/?link=@u"
+export MESSANGER: Network = MESSENGER
+export ODNOKLASSNIKI: Network =
+  "https://connect.ok.ru/dk?st.cmd=WidgetSharePreview&st.shareUrl=@u&st.comments=@t"
+export PINTEREST: Network =
+  "https://pinterest.com/pin/create/button/?url=@u&media=@m&description=@t"
+export POCKET: Network = "https://getpocket.com/save?url=@u&title=@t"
+export QUORA: Network = "https://www.quora.com/share?url=@u&title=@t"
+export REDDIT: Network = "https://www.reddit.com/submit?url=@u&title=@t"
+export SKYPE: Network = "https://web.skype.com/share?url=@t%0D%0A@u%0D%0A@d"
+export SMS: Network = "sms:?body=@t%0D%0A@u%0D%0A@d"
+export STUMBLEUPON: Network = "https://www.stumbleupon.com/submit?url=@u&title=@t"
+export TELEGRAM: Network = "https://t.me/share/url?url=@u&text=@t%0D%0A@d"
+export TUMBLR: Network = "https://www.tumblr.com/share/link?url=@u&name=@t&description=@d"
+export TWITTER: Network = "https://twitter.com/intent/tweet?text=@t&url=@u&hashtags=@h@tu"
+export VIBER: Network = "viber://forward?text=@t%0D%0A@u%0D%0A@d"
+export VK: Network =
+  "https://vk.com/share.php?url=@u&title=@t&description=@d&image=@m&noparse=true"
+export WARPCAST: Network = "https://warpcast.com/~/compose?text=@t%0D%0A@u"
+export WEIBO: Network = "https://service.weibo.com/share/share.php?url=@u&title=@t&pic=@m"
+export WHATSAPP: Network = "https://api.whatsapp.com/send?text=@t%0D%0A@u%0D%0A@d"
+export WORDPRESS: Network = "https://wordpress.com/press-this.php?u=@u&t=@t&s=@d&i=@m"
+export X: Network = "https://www.x.com/intent/tweet?text=@t&url=@u&hashtags=@h@tu"
+export XING: Network = "https://www.xing.com/social/share/spi?op=share&url=@u&title=@t"
+export YAMMER: Network =
+  "https://www.yammer.com/messages/new?login=true&status=@t%0D%0A@u%0D%0A@d"

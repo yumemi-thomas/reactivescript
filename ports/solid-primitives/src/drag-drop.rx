@@ -1,0 +1,336 @@
+import { INTERNAL_OPTIONS, access, noop, createServerSafeSignal, tryOnCleanup, isServer } from "./utils"
+import { cell } from "./scheduled-platform.js"
+import { handler } from "./handler.js"
+import { bindDrop, listenDrop, rejectDrop, half, targets, dragContext, provideDrag, trackDrag, scrollPosition, viewportSize, scrollWindow, trackPointer, bindDrag, bindPointerDrop, listenDrag, decorate, markAsDraggable } from "./drag-drop-platform.js"
+
+export type Transform = import("./contracts/drag-drop/index.js").Transform
+export type Point = import("./contracts/drag-drop/index.js").Point
+export type Rect = import("./contracts/drag-drop/index.js").Rect
+export type DragItem<T = unknown> = import("./contracts/drag-drop/index.js").DragItem<T>
+export type DroppableItem<T = unknown> = import("./contracts/drag-drop/index.js").DroppableItem<T>
+export type DragRect = import("./contracts/drag-drop/index.js").DragRect
+export type DroppableRect = import("./contracts/drag-drop/index.js").DroppableRect
+export type CollisionDetector = import("./contracts/drag-drop/index.js").CollisionDetector
+export type AcceptPredicate = import("./contracts/drag-drop/index.js").AcceptPredicate
+export type MakeDraggableOptions<T = unknown> = import("./contracts/drag-drop/index.js").MakeDraggableOptions<T>
+export type MakeDroppableOptions = import("./contracts/drag-drop/index.js").MakeDroppableOptions
+export type MakeNativeDroppableOptions = import("./contracts/drag-drop/index.js").MakeNativeDroppableOptions
+export type CreateDraggableOptions = import("./contracts/drag-drop/index.js").CreateDraggableOptions
+export type CreateDroppableOptions = import("./contracts/drag-drop/index.js").CreateDroppableOptions
+export type CreateNativeDroppableOptions = import("./contracts/drag-drop/index.js").CreateNativeDroppableOptions
+export type DraggableReturn<_T = unknown> = import("./contracts/drag-drop/index.js").DraggableReturn<_T>
+export type DroppableReturn<_T = unknown> = import("./contracts/drag-drop/index.js").DroppableReturn<_T>
+export type NativeDroppableReturn = import("./contracts/drag-drop/index.js").NativeDroppableReturn
+export type SortableReturn<_T = unknown> = import("./contracts/drag-drop/index.js").SortableReturn<_T>
+export type DragContextOptions = import("./contracts/drag-drop/index.js").DragContextOptions
+export type DragContextReturn = import("./contracts/drag-drop/index.js").DragContextReturn
+
+type TargetId = string | number | null
+type Match = { id: TargetId; score: number }
+fn min(a: number, b: number): number => a < b ? a : b
+fn overlap(a: number, b: number, c: number, d: number): number =>
+  min(b, d) > (a > c ? a : c) ? min(b, d) - (a > c ? a : c) : 0
+fn area(a: Rect, b: Rect): number =>
+  overlap(a.left, a.right, b.left, b.right) * overlap(a.top, a.bottom, b.top, b.bottom)
+fn containsPoint(p: Point, r: Rect): boolean =>
+  p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
+fn square(x: number): number => x * x
+fn centerDistance(p: Point, r: Rect): number =>
+  square(p.x - (r.left + half(r.width))) + square(p.y - (r.top + half(r.height)))
+fn cornerDistance(p: Point, r: Rect): number =>
+  min(square(p.x - r.left), square(p.x - r.right)) + min(square(p.y - r.top), square(p.y - r.bottom))
+
+// Strict comparison keeps the first target on ties. Negated area makes zero overlap ineligible.
+fn better(best: Match, item: DroppableRect, score: number): Match =>
+  score < best.score ? { id: item.id, score } : best
+fn closest(items: DroppableRect[], score: (rect: Rect) => number, limit: number): TargetId =>
+  items.reduce((best: Match, item) => better(best, item, score(item.rect)), { id: null, score: limit }).id
+export fn closestCenter(drag: DragRect, items: DroppableRect[], pointer: Point): TargetId =>
+  closest(items, r => centerDistance(pointer, r), 1 / 0)
+export fn closestCorners(drag: DragRect, items: DroppableRect[], pointer: Point): TargetId =>
+  closest(items, r => cornerDistance(pointer, r), 1 / 0)
+export fn rectIntersection(drag: DragRect, items: DroppableRect[], pointer: Point): TargetId =>
+  closest(items, r => -area(drag.rect, r), 0)
+export fn pointerWithin(drag: DragRect, items: DroppableRect[], pointer: Point): TargetId =>
+  items.reduceRight((id: TargetId, item) => id ?? (containsPoint(pointer, item.rect) ? item.id : null), null)
+
+type Id = string | number
+type Start = { pointer: Point; scroll: Point }
+type Drag = Start & { item: DragItem; box: Rect }
+type AutoScroll = DragContextOptions["autoScroll"]
+fn pointer(event: PointerEvent): Point => { x: event.clientX, y: event.clientY }
+fn center(box: Rect): Point => { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+fn plus(a: Point, b: Point): Point => { x: a.x + b.x, y: a.y + b.y }
+fn minus(a: Point, b: Point): Point => { x: a.x - b.x, y: a.y - b.y }
+fn origin(): Point => { x: 0, y: 0 }
+fn displacement(start: Start, point: Point, scroll: Point): Point =>
+  plus(minus(point, start.pointer), minus(scroll, start.scroll))
+fn translated(box: Rect, d: Point): Rect =>
+  { left: box.left + d.x, top: box.top + d.y, x: box.left + d.x, y: box.top + d.y,
+    right: box.left + box.width + d.x, bottom: box.top + box.height + d.y, width: box.width, height: box.height }
+fn edge(at: number, size: number, threshold: number, speed: number): number =>
+  at < threshold ? -speed : at > size - threshold ? speed : 0
+fn scrollDelta(p: Point, viewport: Point, config: AutoScroll): Point =>
+  typeof config === "object" ? scrollAt(p, viewport, config.threshold ?? 60, config.speed ?? 15) : scrollAt(p, viewport, 60, 15)
+fn scrollAt(p: Point, viewport: Point, threshold: number, speed: number): Point =>
+  { x: edge(p.x, viewport.x, threshold, speed), y: edge(p.y, viewport.y, threshold, speed) }
+fn nudge(key: string, step: number): Point | undefined =>
+  key === "ArrowUp" ? { x: 0, y: -step } : key === "ArrowDown" ? { x: 0, y: step } :
+  key === "ArrowLeft" ? { x: -step, y: 0 } : key === "ArrowRight" ? { x: step, y: 0 } : undefined
+
+export fn createDragContext(options?: DragContextOptions) {
+  active = createServerSafeSignal<DragItem | null>(null, INTERNAL_OPTIONS)
+  over = createServerSafeSignal<DroppableItem | null>(null, INTERNAL_OPTIONS)
+  transform = createServerSafeSignal<Transform | null>(null, INTERNAL_OPTIONS)
+  registry = targets()
+  drag = cell<Drag | undefined>(undefined)
+  last = cell(origin())
+  stop = cell<VoidFunction>(noop)
+  collide = options?.collisionDetection ?? pointerWithin
+  refreshRects = handler(() => {
+    let current = drag.read()
+    if (current) registry.measure(current.item.id)
+  })
+  move = handler((p: Point, auto: boolean) => {
+    let current = drag.read()
+    if (!current) return
+    last.write(p)
+    let delta = minus(p, current.pointer)
+    transform[1](displacement(current, p, scrollPosition()))
+    let id = collide({ id: current.item.id, rect: translated(current.box, delta) }, registry.rects(), p)
+    let match = id === null ? undefined : registry.get(id)
+    let winner = match && (!match.accept || match.accept(current.item)) ? match.item : null
+    if (winner?.id !== peek(over[0]())?.id) over[1](winner)
+    options?.onDragMove?.(current.item, delta)
+    if (auto && options?.autoScroll) {
+      let amount = scrollDelta(p, viewportSize(), options.autoScroll)
+      if (amount.x !== 0 || amount.y !== 0) scrollWindow(amount)
+    }
+  })
+  end = handler((cancel: boolean) => {
+    let current = drag.read()
+    if (!current) return
+    drag.write(undefined)
+    stop.read()()
+    if (cancel) options?.onDragCancel?.(current.item)
+    else options?.onDragEnd?.(current.item, peek(over[0]()))
+    active[1](null)
+    over[1](null)
+    transform[1](null)
+  })
+  begin = handler((item: DragItem, position?: Point) => {
+    let box = item.element.getBoundingClientRect()
+    let p = position ?? center(box)
+    stop.read()()
+    drag.write({ item, box, pointer: p, scroll: scrollPosition() })
+    last.write(p)
+    refreshRects()
+    active[1](item)
+    transform[1](origin())
+    stop.write(trackDrag(move, end, refreshRects))
+    options?.onDragStart?.(item)
+  })
+  moveBy = handler((d: Point) => { move(plus(last.read(), d), false) })
+  register = handler((item: DroppableItem, accept?: AcceptPredicate) => {
+    registry.add(item, accept)
+    refreshRects()
+  })
+  unregister = handler((id: Id) => {
+    registry.remove(id)
+    refreshRects()
+  })
+  cleanup = tryOnCleanup(() => stop.read()())
+  provider = provideDrag(peek({ active: active[0], over: over[0], transform: transform[0], begin, moveBy, end, register, unregister }))
+  api: DragContextReturn = { Provider: provider, active: active[0], over: over[0], transform: transform[0] }
+  api
+}
+
+export fn makeDraggable<T = unknown>(el: HTMLElement, options?: MakeDraggableOptions<T>) {
+  start = cell<Start | undefined>(undefined)
+  respond = handler((event: PointerEvent) => {
+    if (event.type === "pointerdown") {
+      if (options?.disabled || event.button !== 0) return false
+      event.preventDefault()
+      start.write({ pointer: pointer(event), scroll: scrollPosition() })
+      return true
+    }
+    let prev = start.read()
+    if (!prev) return false
+    let delta = displacement(prev, pointer(event), scrollPosition())
+    if (event.type === "pointermove") options?.onMove?.(delta, event)
+    else options?.onEnd?.(delta, event)
+    return false
+  })
+  dispose = bindDrag(el, respond, options?.onStart)
+  dispose
+}
+
+export fn createDraggable<T = unknown>(id: Id, data?: T, options?: CreateDraggableOptions) {
+  ctx = dragContext(false)
+  el = createServerSafeSignal<HTMLElement | undefined>(undefined, INTERNAL_OPTIONS)
+  local = createServerSafeSignal<Transform | null>(null, INTERNAL_OPTIONS)
+  dragging = ctx ? ctx.isActive(id) : local[0]() !== null
+  transform = ctx ? (dragging ? ctx.transform() : null) : local[0]()
+  stop = cell<VoidFunction>(noop)
+  down = handler((node: HTMLElement, event: PointerEvent) => {
+    if (access(options?.disabled) || event.button !== 0) return
+    event.preventDefault()
+    node.setPointerCapture(event.pointerId)
+    if (ctx) {
+      ctx.begin({ id, element: node, data }, pointer(event))
+      return
+    }
+    let start = { pointer: pointer(event), scroll: scrollPosition() }
+    local[1](origin())
+    stop.read()()
+    stop.write(trackPointer((e: PointerEvent) => { local[1](displacement(start, pointer(e), scrollPosition())) },
+      () => { local[1](null) }))
+  })
+  key = handler((node: HTMLElement, event: KeyboardEvent) => {
+    if (access(options?.disabled)) return
+    let toggle = event.key === " " || event.key === "Enter"
+    if (!dragging) {
+      if (!toggle) return
+      event.preventDefault()
+      if (ctx) ctx.begin({ id, element: node, data })
+      else local[1](origin())
+      return
+    }
+    let delta = nudge(event.key, options?.keyboardStep ?? 25)
+    if (delta) {
+      event.preventDefault()
+      if (ctx) ctx.moveBy(delta)
+      else local[1](prev => plus(prev ?? origin(), delta))
+    } else if (toggle || (!ctx && event.key === "Escape")) {
+      event.preventDefault()
+      if (ctx) ctx.end(false)
+      else local[1](null)
+    }
+  })
+  attach = handler((node: HTMLElement) => {
+    if (isServer) return
+    el[1](() => node)
+    decorate(node, true, options?.style, options?.class)
+    markAsDraggable(node)
+  })
+  effect (el[0]()) {
+    if (!$0) return
+    let unbind = listenDrag($0, down, key)
+    return () => {
+      unbind()
+      stop.read()()
+      if (!ctx) local[1](null)
+    }
+  }
+  effect (el[0](), dragging) {
+    if ($0) decorate($0, $1, options?.draggingStyle, options?.draggingClass)
+  }
+  api: DraggableReturn<T> = { ref: attach, isDragging: () => dragging, transform: () => transform, id }
+  api
+}
+
+export fn makeDroppable(el: HTMLElement, options?: MakeDroppableOptions) {
+  dispose = bindPointerDrop(el, (event: PointerEvent) => {
+    if (options?.disabled) return
+    if (event.type === "pointerenter") options?.onEnter?.(event)
+    else if (event.type === "pointerleave") options?.onLeave?.(event)
+    else options?.onDrop?.(event)
+  })
+  dispose
+}
+export fn createDroppable<T = unknown>(id: Id, data?: T, options?: CreateDroppableOptions) {
+  ctx = dragContext(true)
+  el = createServerSafeSignal<HTMLElement | undefined>(undefined, INTERNAL_OPTIONS)
+  over = ctx ? ctx.isOver(id) : false
+  active = ctx && over ? ctx.active() : null
+  attach = handler((node: HTMLElement) => {
+    if (isServer) return
+    el[1](() => node)
+    decorate(node, true, options?.style, options?.class)
+  })
+  effect (el[0](), access(options?.disabled)) {
+    if (!ctx) return
+    if (!$0 || $1) {
+      ctx.unregister(id)
+      return
+    }
+    ctx.register({ id, element: $0, data }, options?.accept)
+    return () => { ctx.unregister(id) }
+  }
+  effect (el[0](), over) {
+    if ($0) decorate($0, $1, options?.overStyle, options?.overClass)
+  }
+  api: DroppableReturn<T> = { ref: attach, isOver: () => over, active: () => active, id }
+  api
+}
+
+// Descendants emit nested enter/leave events. Only transitions across the
+// outer boundary change isOver. A drop always ends the current drag.
+fn nativeEvents(options: CreateNativeDroppableOptions, update: (over: boolean) => void) {
+  depth = cell(0)
+  respond = handler((event: DragEvent) => {
+    let kind = event.type
+    if (kind === "dragover" || kind === "drop") event.preventDefault()
+    if (kind === "drop") {
+      depth.write(0)
+      update(false)
+    }
+    if (access(options.disabled)) return
+    if (options.accept && !options.accept(event)) {
+      if (kind === "dragenter" || kind === "dragover") rejectDrop(event)
+      return
+    }
+    if (kind === "dragenter") {
+      depth.write(depth.read() + 1)
+      if (depth.read() === 1) {
+        update(true)
+        options.onEnter?.(event)
+      }
+    } else if (kind === "dragleave") {
+      if (depth.read() > 0) depth.write(depth.read() - 1)
+      if (depth.read() === 0) {
+        update(false)
+        options.onLeave?.(event)
+      }
+    } else if (kind === "drop") options.onDrop?.(event)
+    else options.onOver?.(event)
+  })
+  reset = handler(() => { depth.write(0) })
+  { respond, reset }
+}
+
+export fn makeNativeDroppable(el: HTMLElement, options?: MakeNativeDroppableOptions) {
+  events = nativeEvents(options ?? {}, noop)
+  dispose = bindDrop(el, peek(events.respond))
+  dispose
+}
+export fn createNativeDroppable(options?: CreateNativeDroppableOptions) {
+  element = createServerSafeSignal<HTMLElement | undefined>(undefined, INTERNAL_OPTIONS)
+  over = createServerSafeSignal(false, INTERNAL_OPTIONS)
+  events = nativeEvents(options ?? {}, peek(over[1]))
+  attach = handler((el: HTMLElement) => { element[1](() => el) })
+  effect (element[0]()) {
+    if (!$0) return
+    events.reset()
+    return listenDrop($0, events.respond)
+  }
+  { ref: attach, isOver: over[0] }
+}
+export fn createSortable<T = unknown>(id: string | number, data?: T) {
+  drag = createDraggable<T>(id, data)
+  drop = createDroppable<T>(id, data)
+  attach = handler((el: HTMLElement) => {
+    drag.ref(el)
+    drop.ref(el)
+  })
+  api: SortableReturn<T> = { id, ref: attach, isDragging: drag.isDragging, transform: drag.transform,
+    isOver: drop.isOver, active: drop.active, isActiveDropzone: drop.isOver }
+  api
+}
+
+fn validIndex(index: number, size: number) => index >= 0 && index < size && index % 1 === 0
+fn insertItem<T>(items: T[], index: number, value: T): T[] =>
+  [...items.slice(0, index), value, ...items.slice(index)]
+export fn arrayMove<T>(items: readonly T[], from: number, to: number): T[] =>
+  from === to || !validIndex(from, items.length) || !validIndex(to, items.length) ? items.slice() :
+    insertItem([...items.slice(0, from), ...items.slice(from + 1)], to, items[from])

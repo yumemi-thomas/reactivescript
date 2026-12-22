@@ -1,0 +1,18 @@
+import { INTERNAL_OPTIONS, access, noop } from "./utils"
+import { connect } from "./post-message-platform.js"
+
+export type PostMessageTarget = import("./contracts/post-message/index.js").PostMessageTarget
+export type PostMessageBaseOptions<TIn = unknown> = import("./contracts/post-message/index.js").PostMessageBaseOptions<TIn>
+export type PostMessageWindowOptions<TIn = unknown> = import("./contracts/post-message/index.js").PostMessageWindowOptions<TIn>
+export type PostMessagePortOptions<TIn = unknown> = import("./contracts/post-message/index.js").PostMessagePortOptions<TIn>
+export type CreatePostMessageWindowOptions<TIn = unknown> = import("./contracts/post-message/index.js").CreatePostMessageWindowOptions<TIn>
+export type CreatePostMessagePortOptions<TIn = unknown> = import("./contracts/post-message/index.js").CreatePostMessagePortOptions<TIn>
+export type PostMessageHandle<TIn = unknown, TOut = unknown> = import("./contracts/post-message/index.js").PostMessageHandle<TIn, TOut>
+export type PostMessageReturn<TIn = unknown, TOut = unknown> = import("./contracts/post-message/index.js").PostMessageReturn<TIn, TOut>
+export type PostMessageListener<T> = import("./contracts/post-message/index.js").PostMessageListener<T>
+
+fn rejectOrigin(allowed: string[], origin: string): boolean => !allowed.includes("*") && !allowed.includes(origin)
+fn receiverFor(port: boolean, target: any, options: any, host: any): any => port ? target : options.receiver ?? host
+bindings = connect(peek({ INTERNAL_OPTIONS, access, noop, rejectOrigin, receiverFor }))
+export createPostMessage = bindings.createPostMessage
+export makePostMessage = bindings.makePostMessage

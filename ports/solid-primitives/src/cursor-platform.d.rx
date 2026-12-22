@@ -1,0 +1,6 @@
+export pure fn body(): HTMLElement | undefined
+export pure fn immediate(target: HTMLElement | undefined, cursor: string): () => void instantiates
+export fn apply(target: HTMLElement | undefined, cursor: string): VoidFunction
+export fn restoreAll(targets: HTMLElement[], cursor: string): VoidFunction
+export fn bindPointer(target: HTMLElement, update: handler (next: boolean) => void): VoidFunction
+export pure fn collect(): { elements: ref HTMLElement[]; attach: (node: HTMLElement) => VoidFunction } instantiates

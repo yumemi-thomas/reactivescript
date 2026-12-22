@@ -1,0 +1,101 @@
+// A todo app on TanStack Query (upstream @tanstack/solid-query 6, declared in rx-types/): a list filtered by tag, a
+// detail page for the picked todo, a toggle and an add that invalidate the list, a rename that writes the detail's cache
+// entry and reports its failure, and a sync indicator. Rendered on the server and hydrated, or mounted in the browser.
+import { QueryClientProvider, useQuery, useMutation, useQueryClient, useIsFetching } from "@tanstack/solid-query"
+import { makeClient, fetchTodos, fetchTodo, addTodo, renameTodo, toggleTodo, track } from "./api.js"
+import type { Todo, Tag } from "./api.js"
+
+component Busy() {
+  n = useIsFetching()
+  <small class="busy">{n > 0 ? "syncing" : "idle"}</small>
+}
+
+component TodoList(props: { tag: Tag; selected: number; onPick: (id: number) => void }) {
+  client = useQueryClient()
+  todos = useQuery({ queryKey: ["todos", props.tag], queryFn: () => fetchTodos(props.tag) })
+  toggle = useMutation({
+    mutationFn: (id: number) => toggleTodo(id),
+    onSuccess: (saved: Todo) => {
+      client.invalidateQueries({ queryKey: ["todos"] })
+      client.invalidateQueries({ queryKey: ["todo", saved.id] })
+    },
+  })
+  <ul class="list">
+    {for t in todos.data {
+      <li class={t.id == props.selected ? "row picked" : "row"} data-id={t.id}>
+        <button class="pick" onClick={() => { props.onPick(t.id) }}>{t.title}</button>
+        <button class="done" onClick={() => { toggle.mutate(t.id) }}>{t.done ? "done" : "open"}</button>
+      </li>
+    }}
+  </ul>
+  <p class="count">{todos.data.length} shown</p>
+}
+
+component Detail(props: { id: number }) {
+  client = useQueryClient()
+  todo = useQuery({ queryKey: ["todo", props.id], queryFn: () => fetchTodo(props.id) })
+  source draft := ""
+  source message := ""
+  rename = useMutation({
+    mutationFn: (input: { id: number; title: string }) => renameTodo(input),
+    onSuccess: (saved: Todo) => {
+      client.setQueryData(["todo", saved.id], saved)
+      client.invalidateQueries({ queryKey: ["todos"] })
+      message := `saved ${saved.title}`
+    },
+    onError: (e: Error) => { message := e.message },
+  })
+  <h2 class="title">{todo.data.title}</h2>
+  <p class="state">{todo.data.done ? "done" : "open"}</p>
+  <input class="draft" value={draft} onInput={(e) => { draft := e.target.value }} />
+  <button class="rename" disabled={rename.isPending} onClick={() => { rename.mutate({ id: props.id, title: draft }) }}>rename</button>
+  <p class="msg">{message}</p>
+}
+
+component AddTodo(props: { tag: Tag }) {
+  client = useQueryClient()
+  source title := ""
+  source problem := ""
+  add = useMutation({
+    mutationFn: (input: { title: string; tag: "home" | "work" }) => addTodo(input),
+    onSuccess: () => { client.invalidateQueries({ queryKey: ["todos"] }); title := "" },
+  })
+  action submit() {
+    problem := ""
+    try {
+      await add.mutate({ title: title, tag: props.tag == "work" ? "work" : "home" })
+      track("added")
+    } catch (e) {
+      problem := e.message
+    }
+  }
+  <input class="new" value={title} onInput={(e) => { title := e.target.value }} />
+  <button class="add" onClick={() => { submit() }}>add</button>
+  <p class="problem">{problem}</p>
+}
+
+export default component App() {
+  client = makeClient()
+  source tag: Tag := "all"
+  source selected := 1
+  <QueryClientProvider client={client}>
+    <nav>
+      <button class="all" onClick={() => { tag := "all" }}>all</button>
+      <button class="home" onClick={() => { tag := "home" }}>home</button>
+      <button class="work" onClick={() => { tag := "work" }}>work</button>
+      <button class="missing" onClick={() => { selected := 99 }}>missing</button>
+    </nav>
+    <Busy />
+    {errored fallback(e) { <p class="list-err">list failed: {e.message}</p> } {
+      {loading fallback { <p class="list-wait">loading list…</p> } {
+        <TodoList tag={tag} selected={selected} onPick={id => { selected := id }} />
+      }}
+    }}
+    <AddTodo tag={tag} />
+    <section class="detail">
+      {errored fallback(e) { <p class="detail-err">{e.message}</p> } {
+        {loading fallback { <p class="detail-wait">loading todo…</p> } { {for id in [selected] { <Detail id={id} /> }} }}
+      }}
+    </section>
+  </QueryClientProvider>
+}

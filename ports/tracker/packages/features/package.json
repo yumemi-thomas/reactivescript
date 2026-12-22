@@ -1,0 +1,27 @@
+{
+  "name": "@tracker/features",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    }
+  },
+  "peerDependencies": {
+    "@rx-ports/formisch": "0.1.0",
+    "@rx-ports/solid-primitives": "*",
+    "@rx-ports/tanstack-solid-query": "*",
+    "@rx-ports/tanstack-solid-router": "*",
+    "@solidjs/web": "2.0.6",
+    "@tracker/domain": "0.1.0",
+    "@tracker/ui": "0.1.0",
+    "solid-js": "2.0.6",
+    "valibot": ">=1.4.1 <2"
+  }
+}

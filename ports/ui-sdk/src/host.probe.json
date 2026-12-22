@@ -1,0 +1,4 @@
+{
+  "listen": {"subscription": "repeat", "initial": false},
+  "uniqueId": {"instantiates": true}
+}

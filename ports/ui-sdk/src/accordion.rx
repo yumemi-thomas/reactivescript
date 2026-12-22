@@ -1,0 +1,61 @@
+// Adapted from packages/solid/src/accordion.tsx and Core's part schema.
+import type { Native } from "./part.rx"
+import { accordion, makeAccordionController } from "./core.js"
+import { itemPart } from "./list-host.js"
+import { Owner, childrenView, uniqueId } from "./host.js"
+import type {
+  AccordionProps, AccordionItemProps, AccordionHeaderProps, AccordionTriggerProps, AccordionPanelProps
+} from "./parts.js"
+import { usePrimitive, usePart, Block, Subheading, ButtonElement } from "./part.rx"
+
+context root: Owner
+context itemProps: { value: string; disabled?: boolean }
+
+export fn createAccordionController<T extends string = string>() {
+  controller = makeAccordionController<T>()
+  controller
+}
+
+export component Accordion<T extends string = string>(props: Native<AccordionProps<T>>) {
+  {
+    value, defaultValue, onValueChange, multiple, collapsible, disabled,
+    keepMounted, hiddenUntilFound, controller, debug, ...rest
+  } = props
+  options = {
+    value, defaultValue, onValueChange, multiple, collapsible, disabled,
+    keepMounted, hiddenUntilFound, controller, debug
+  }
+  owner = usePrimitive(accordion, options)
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component AccordionItem(props: Native<AccordionItemProps>) {
+  { value, disabled, onOpenChange, onOpenChangeComplete, ...rest } = props
+  generated = uniqueId()
+  key = value ?? generated
+  named = { value: key, disabled, onOpenChange, onOpenChangeComplete }
+  item = usePart(use root, "item", named, rest)
+  provide itemProps = named
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component AccordionHeader(props: Native<AccordionHeaderProps>) {
+  item = usePart(use root, "header", itemPart(use root, use itemProps), props)
+  <Subheading slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component AccordionTrigger(props: Native<AccordionTriggerProps>) {
+  { disabled, ...rest } = props
+  item = usePart(use root, "trigger", { ...itemPart(use root, use itemProps), disabled }, rest)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component AccordionPanel(props: Native<AccordionPanelProps>) {
+  { keepMounted, hiddenUntilFound, ...rest } = props
+  item = usePart(use root, "panel", { ...itemPart(use root, use itemProps), keepMounted, hiddenUntilFound }, rest)
+  {if item.present {
+    <Block slot={item} children={childrenView(props.children, item.state)} />
+  }}
+}

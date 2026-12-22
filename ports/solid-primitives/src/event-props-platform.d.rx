@@ -1,0 +1,2 @@
+export pure fn signals(names: string[]): [() => Event | undefined, (event: Event) => void][] instantiates
+export pure fn bindEvent<T>(pair: T, name: string, prop: string, signal: import("./event-props-platform.js").EventSignal): T

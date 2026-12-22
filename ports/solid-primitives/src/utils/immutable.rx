@@ -1,0 +1,92 @@
+// @solid-primitives/utils/immutable. All writes are restricted to fresh copies.
+import type { AnyClass, Many, Modify } from "../utils"
+import { clamp as bound, compare, ofClass } from "../utils"
+import { pow, array, callable, fields, from, mutate, present, set, spliced } from "./immutable-platform.js"
+
+export type Predicate<T> = (item: T, index: number, array: readonly T[]) => boolean
+export type MappingFn<T, U> = (item: T, index: number, array: readonly T[]) => U
+export type FlattenArray<T> = T extends any[] ? FlattenArray<T[number]> : T
+export type ModifyValue<O, K extends keyof O, V> = Omit<O, K> & { [key in K]: V }
+export type UpdateSetter<O, K extends keyof O, V> = V | ((prev: O[K]) => V)
+
+export fn shallowArrayCopy<T>(list: readonly T[]): T[] => list.slice()
+export fn shallowObjectCopy<T extends object>(obj: T): T => { ...obj }
+export fn shallowCopy<T extends object>(source: T): T => array(source) ? duplicate(source) : shallowObjectCopy(source)
+fn duplicate(list: any[]): any => list.slice()
+export fn withArrayCopy<T>(list: readonly T[], write: (copy: T[]) => void): T[] => mutate(list.slice(), write)
+export fn withObjectCopy<T extends object>(obj: T, write: (copy: T) => void): T => mutate(shallowObjectCopy(obj), write)
+export fn withCopy<T extends object>(source: T, write: (copy: T) => void): T => mutate(shallowCopy(source), write)
+
+export fn add<T extends string | number>(...items: T[]): T => items.reduce((sum: any, n: any) => sum + n, 0)
+export fn substract(start: number, ...items: number[]): number => items.reduce((a, b) => a - b, start)
+export fn multiply(start: number, ...items: number[]): number => items.reduce((a, b) => a * b, start)
+export fn divide(start: number, ...items: number[]): number => items.reduce((a, b) => a / b, start)
+export fn power(start: number, ...items: number[]): number => items.reduce((a, b) => pow(a, b), start)
+export fn clamp(n: number, low: number, high: number): number => bound(n, low, high)
+
+type Path = [PropertyKey, ...PropertyKey[]]
+export type Value<O, P extends unknown[]> = P extends [infer K extends keyof O, ...infer Rest] ? Value<O[K], Rest> : P extends [] ? O : number extends P["length"] ? unknown : never
+export type Change<O, P, V> = P extends [infer K extends keyof O, ...infer Rest] ? ModifyValue<O, K, Change<O[K], Rest, V>> : V
+// Keep the setter directly callable for contextual typing. Check the path separately.
+type ValidPath<O, P extends unknown[]> = [Value<O, P>] extends [never] ? never : unknown
+type PathSetter<O, P extends unknown[], V> = V | ((prev: Value<O, P>) => V)
+export type Update = typeof update
+fn change(source: any, path: PropertyKey[], setter: any): any =>
+  path.length === 0 ? (callable(setter) ? setter(source) : setter) :
+    set(shallowCopy(source), path[0], change(source[path[0]], path.slice(1), setter))
+export fn update<O extends object, K0 extends keyof O, V>(object: O, k0: K0, setter: V | ((prev: O[K0]) => V)): Change<O, [K0], V>
+export fn update<O extends object, K0 extends keyof O, K1 extends keyof O[K0], V>(object: O, k0: K0, k1: K1, setter: V | ((prev: O[K0][K1]) => V)): Change<O, [K0, K1], V>
+export fn update<O extends object, K0 extends keyof O, K1 extends keyof O[K0], K2 extends keyof O[K0][K1], V>(object: O, k0: K0, k1: K1, k2: K2, setter: V | ((prev: O[K0][K1][K2]) => V)): Change<O, [K0, K1, K2], V>
+export fn update<O extends object, K0 extends keyof O, K1 extends keyof O[K0], K2 extends keyof O[K0][K1], K3 extends keyof O[K0][K1][K2], V>(object: O, k0: K0, k1: K1, k2: K2, k3: K3, setter: V | ((prev: O[K0][K1][K2][K3]) => V)): Change<O, [K0, K1, K2, K3], V>
+export fn update<O extends object, K0 extends keyof O, K1 extends keyof O[K0], K2 extends keyof O[K0][K1], K3 extends keyof O[K0][K1][K2], K4 extends keyof O[K0][K1][K2][K3], V>(object: O, k0: K0, k1: K1, k2: K2, k3: K3, k4: K4, setter: V | ((prev: O[K0][K1][K2][K3][K4]) => V)): Change<O, [K0, K1, K2, K3, K4], V>
+export fn update<O extends object, const P extends Path, V>(object: O, keys: P & ValidPath<O, P>, setter: PathSetter<O, P, V>): Change<O, P, V>
+export fn update<O extends object, const P extends Path, V>(object: O, ...args: [...P, PathSetter<O, P, V>] & ValidPath<O, P>): Change<O, P, V>
+export fn update(object: object, ...args: any[]): any =>
+  change(object, array(args[0]) ? args[0] : args.slice(0, -1), args[args.length - 1])
+fn at(value: any, key: PropertyKey): any => value[key]
+export fn get<O extends object, const P extends Path>(obj: O, ...path: P): Value<O, P> => path.reduce(at, obj)
+export fn omit<O extends object, K extends keyof O>(obj: O, ...keys: K[]): Omit<O, K> =>
+  from(fields(obj).filter(key => !keys.some(k => k === key)).map(key => [key, obj[key]]))
+export fn pick<O extends object, K extends keyof O>(obj: O, ...keys: K[]): Pick<O, K> =>
+  from(keys.filter(key => present(obj, key)).map(key => [key, obj[key]]))
+fn splitKeys(obj: any, groups: PropertyKey[][]): any =>
+  groups.length ? [from(groups[0].map(key => [key, obj[key]])), ...splitKeys(omit(obj, ...groups[0]), groups.slice(1))] : [obj]
+type Split<O, P> = P extends [infer Group extends (keyof O)[], ...infer Rest] ? [Pick<O, Group[number]>, ...Split<Omit<O, Group[number]>, Rest>] : [O]
+fn keyGroups(groups: any[]): PropertyKey[][] => array(groups[0]) ? groups : [groups]
+export fn split<O extends object, const P extends (keyof O)[][] | (keyof O)[]>(obj: O, ...groups: P): P extends (keyof O)[][] ? Split<O, P> : Split<O, [P]> =>
+  splitKeys(shallowObjectCopy(obj), keyGroups(groups))
+export type Combined<T, A = {}> = T extends [infer H, ...infer Rest] ? Combined<Rest, Modify<A, H>> : A
+export fn merge<T extends [object, ...object[]]>(...objects: T): Combined<T> =>
+  objects.reduce((copy: any, item) => ({ ...copy, ...item }), {})
+
+export fn push<T>(list: readonly T[], ...items: T[]): T[] => [...list, ...items]
+export fn drop<T>(list: readonly T[], n?: number): T[] => list.slice(n ?? 1)
+export fn dropRight<T>(list: readonly T[], n?: number): T[] => list.slice(0, list.length - (n ?? 1))
+type Filtered<T> = T[] & { removed: number }
+fn removed<T>(copy: T[], before: number): Filtered<T> => set(copy, "removed", before - copy.length)
+export fn filter<T>(list: readonly T[], predicate: Predicate<T>): Filtered<T> =>
+  removed(list.filter(predicate), list.length)
+export fn filterOut<T>(list: readonly T[], value: T): Filtered<T> => filter(list, item => item !== value)
+export fn sort<T>(list: readonly T[], compareFn?: (a: T, b: T) => number): T[] => list.slice().sort(compareFn)
+export fn map<T, U>(list: readonly T[], transform: MappingFn<T, U>): U[] => list.map(transform)
+export fn slice<T>(list: readonly T[], start?: number, end?: number): T[] => list.slice(start, end)
+export fn splice<T>(list: readonly T[], start: number, count?: number, ...items: T[]): T[] =>
+  spliced(list.slice(), start, count ?? 0, items)
+export fn fill<T>(list: readonly T[], value: T, start?: number, end?: number): T[] =>
+  list.slice().fill(value, start, end)
+export fn concat<T extends any[]>(...parts: T): FlatArray<T, 1>[] => parts.flat()
+export fn remove<T>(list: readonly T[], item: T, ...insert: T[]): T[] => splice(list, list.indexOf(item), 1, ...insert)
+fn removeOne<T>(list: T[], item: T): T[] => list.includes(item) ? remove(list, item) : list
+export fn removeItems<T>(list: readonly T[], ...items: T[]): T[] => items.reduce(removeOne, list.slice())
+fn flattenNested(list: any[]): any[] => list.flatMap(item => array(item) ? flattenNested(item) : [item])
+export fn flatten<T extends any[]>(list: T): FlattenArray<T>[] => flattenNested(list)
+type Selector<T> = keyof T | ((item: T) => any)
+fn select<T>(item: T, by: Selector<T>): any => callable(by) ? by(item) : item[by]
+export fn sortBy<T>(list: T[], ...paths: Many<Selector<T>>[]): T[] =>
+  flattenNested(paths).reduce((items: T[], by) => sort(items, (a, b) => compare(select(a, by), select(b, by))), list)
+fn match(list: readonly any[], classes: AnyClass[], exclude: boolean): any[] =>
+  list.filter(item => !!item && classes.some(ctor => ofClass(item, ctor)) !== exclude)
+export fn filterInstance<T, C extends AnyClass[]>(list: readonly T[], ...classes: C): Extract<T, InstanceType<C[number]>>[] =>
+  match(list, classes, false)
+export fn filterOutInstance<T, C extends AnyClass[]>(list: readonly T[], ...classes: C): Exclude<T, InstanceType<C[number]>>[] =>
+  match(list, classes, true)

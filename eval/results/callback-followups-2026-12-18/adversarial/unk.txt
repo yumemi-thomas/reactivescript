@@ -1,0 +1,9 @@
+BAD  local direct $1()                                            rust [] 5ms ref [] 16ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import direct $1()                                           rust [] 4ms ref [] 3ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local reachAll($1)                                           rust [] 4ms ref [] 3ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import reachAll($1)                                          rust [] 4ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local reach($1)                                              rust [] 5ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import reach($1)                                             rust [] 4ms ref [] 2ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local $1.k()                                                 rust [] 4ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import $1.k()                                                rust [] 4ms ref [] 1ms want ["EFFECT_WRITES_OWN_SOURCE"]
+8 bad of 8

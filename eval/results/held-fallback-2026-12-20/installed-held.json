@@ -1,0 +1,174 @@
+[
+  {
+    "n": 6,
+    "signature": "0a2871781ee1f6fb0bff9893c26d7c6d33e356823b6a8b61e5cac5baab9202b4",
+    "checks": [
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            7,
+            "get(…)[…].keep(…): the closure passed captures local (declared in a region that ends sooner), and get(…)[…].keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            19,
+            "v0[…].keep(…): the closure passed captures local (declared in a region that ends sooner), and v0[…].keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "n": 18,
+    "signature": "8cc06cddd3b2bde96d17369a0b7aa24ce9d8a81e4d2d8529c7e2897137965c0d",
+    "checks": [
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            7,
+            "get(…)[…].keep(…): the closure passed captures local (declared in a region that ends sooner), and get(…)[…].keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            43,
+            "v0[…].keep(…): the closure passed captures local (declared in a region that ends sooner), and v0[…].keep keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      }
+    ],
+    "refusedRebuild": {
+      "status": 1,
+      "priorSignaturesPreserved": true,
+      "diags": [
+        [
+          "ANALYSIS_TOO_DEEP",
+          6,
+          "too many combinations of cyclic source writes to check what callbacks this source may hold — separate the callbacks from the cyclic data"
+        ],
+        [
+          "ANALYSIS_TOO_DEEP",
+          1,
+          "./core.rx was refused at the analysis limit (ANALYSIS_TOO_DEEP there), so what it exports is not known and what this module does with it is not checked — fix ./core.rx first"
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,24 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+as built                                                         ok
+unrelated export added                                           ok
+unused fn's parameter renamed                                    ok
+unused type changed                                              ok
+private behaviour only (a*2 → a*3)                               ok
+comment                                                          ok
+USED alias changed (Opts gains required)                         ok
+USED fn gains failure through private helper                     STALE_PACKAGE: its contract changed for `f`, which it was built against
+USED: Panel gains required prop                                  ok
+USED: apply defers its callback                                  ok
+used: sort's answer type changes                                 STALE_PACKAGE: its contract changed for `sort`, which it was built against
+release from installed action dropped | ./src.rx                 DISPOSER_DROPPED
+release from installed action dropped | clib                     DISPOSER_DROPPED
+release from installed action dropped | cbar                     DISPOSER_DROPPED
+kept | ./src.rx                                                  ok
+kept | clib                                                      ok
+kept | cbar                                                      ok
+as updater | ./src.rx                                            AWAIT_IN_EXPRESSION, RELEASE_AS_UPDATER
+as updater | clib                                                AWAIT_IN_EXPRESSION, RELEASE_AS_UPDATER
+as updater | cbar                                                AWAIT_IN_EXPRESSION, RELEASE_AS_UPDATER
+component callback | ./src.rx                                    DISPOSER_DROPPED
+component callback | clib                                        DISPOSER_DROPPED
+component callback | cbar                                        DISPOSER_DROPPED

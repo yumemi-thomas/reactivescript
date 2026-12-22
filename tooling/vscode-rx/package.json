@@ -7,7 +7,7 @@
   "license": "MIT",
   "icon": "icon.png",
   "engines": {
-    "vscode": "^1.82.0"
+    "vscode": "^1.110.0"
   },
   "categories": [
     "Programming Languages"
@@ -67,17 +67,17 @@
           "default": "",
           "description": "An rxc binary for the server to run per request instead of the bundled WebAssembly build (dist/rxc.wasm). Empty: the bundled build."
         },
-        "reactivescript.typescript.tsdk": {
+        "reactivescript.tsrs.path": {
           "type": "string",
           "default": "",
-          "description": "TypeScript's lib folder. Empty: the workspace's node_modules/typescript, else the one VS Code ships."
+          "description": "Absolute path to the tsrs 7.1.0 executable. Empty uses the bundled executable."
         }
       }
     },
     "markdown.markdownItPlugins": true
   },
   "dependencies": {
-    "highlight.js": "^11.11.1",
+    "highlight.js": "^11.12.0",
     "vscode-languageclient": "^9.0.1"
   },
   "repository": {
@@ -87,10 +87,16 @@
   },
   "scripts": {
     "build": "node build.js",
-    "package": "node build.js && vsce package --no-dependencies"
+    "package": "node build.js --package"
   },
   "devDependencies": {
     "@vscode/vsce": "^3.2.2",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.28.2"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "ReactiveScript runs a native language server and a content mapper in trusted workspaces."
+    }
   }
 }

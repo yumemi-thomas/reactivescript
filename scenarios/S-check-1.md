@@ -179,7 +179,7 @@ export default component App() {
 ```
 
 ```rx
--- reject: IO_IN_FN
+-- reject: IO_IN_REACTIVE
 import { log } from "./prelude"
 export default component App() {
   fn noisy(v) => log(v)
@@ -300,6 +300,44 @@ export default component App() {
   <ul>{for r in rows {
     c = counter(r)
     <li onClick={() => { handlers := [...handlers, c.get] }}>{r}</li>
+  }}</ul>
+}
+```
+
+A spread can pass a closure to a field the component stores. The row
+owns `hits`, so a callback reading it must not reach the module registry.
+A callback reading only module state can safely outlive the row.
+
+```rx
+-- reject: REGION_ESCAPE
+source registry := []
+component Item(props) {
+  effect (props.label) { registry := r => [...r, props.onFocus] }
+  <i>{props.label}</i>
+}
+export default component App() {
+  source rows := [1, 2]
+  <ul>{for r in rows {
+    source hits := 0
+    callbacks = { onFocus: () => hits }
+    <Item label={r} {...callbacks} />
+  }}</ul>
+}
+```
+
+```rx
+-- accept
+source registry := []
+source hits := 0
+component Item(props) {
+  effect (props.label) { registry := r => [...r, props.onFocus] }
+  <i>{props.label}</i>
+}
+export default component App() {
+  source rows := [1, 2]
+  <ul>{for r in rows {
+    callbacks = { onFocus: () => hits }
+    <Item label={r} {...callbacks} />
   }}</ul>
 }
 ```

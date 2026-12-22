@@ -1,0 +1,149 @@
+RX_VERIFY_JOBS=5 node scripts/verify.mjs full
+full  5 setup commands, 48 test groups
+ok setup 78.84s
+ok verification 0.27s
+ok contracts 58.57s
+ok bench 135.37s
+ok tanstack-solid-query+tanstack-solid-router 144.69s
+ok formisch 13.36s
+ok micro 0.37s
+ok solid-primitives+kobalte 138.33s
+ok typecheck 0.22s
+ok scenarios 55.27s
+ok focused 8.05s
+ok crate 5.58s
+ok spa 5.51s
+ok project 4.62s
+ok whole-program 5.53s
+ok editor 2.86s
+ok lower 6.68s
+ok oracle 6.02s
+ok types 2.05s
+ok signatures 2.58s
+ok equiv 1.22s
+ok props 0.85s
+ok compiled 10.40s
+ok cargo 3.80s
+ok soundness 12.16s
+ok ui-sdk 104.54s
+ok roundtrip 24.31s
+ok runtime 24.22s
+ok packages 24.91s
+ok libraries 19.68s
+ok vite 3.60s
+ok edits 41.26s
+ok language 340.20s
+ok ssr-setup-wait 47.17s
+ok ssr-host-state 0.22s
+ok ssr-held 0.15s
+ok ssr-text 3.88s
+ok browser-hosts 6.45s
+ok ssr 351.10s
+ok followup 9.03s
+ok ssr-module-host 19.69s
+ok cuts 14.56s
+ok type-words 22.04s
+ok extended 70.72s
+ok nodes 94.55s
+ok handlers 106.22s
+ok safety 247.01s
+ok composition 95.45s
+ok bounds 2.35s
+79 commands in 660.44s
+
+Selected suite output
+cargo  test result: ok. 90 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.29s
+cargo  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+cargo  test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+cargo  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+cargo  test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+cargo  test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+cargo  test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+cargo  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+safety  ✓ 4371 safety and control programs in both checkers
+bench  55 passed, 0 failed
+oracle  290 pass, 0 fail, 0 skip; 10 recorded divergence(s) (oracle: solid-js 2.0.6 (next @ f61fcd2))
+compiled  290 pass, 0 fail, 0 skip; 4 recorded divergence(s) (compiled → solid-js 2.0.6 (next @ f61fcd2))
+ssr  290 pass, 0 fail, 0 skip (server render → solid-js 2.0.6 (next @ f61fcd2), streamed to Chromium)
+language  82 pass, 0 fail
+language  82 pass, 0 fail
+tanstack-solid-query+tanstack-solid-router  original: 298 passed, 0 failed, 2 skipped/todo of 300
+tanstack-solid-query+tanstack-solid-router  rx: 298 passed, 0 failed, 2 skipped/todo of 300
+tanstack-solid-query+tanstack-solid-router  ✓ all 300 outcomes match
+tanstack-solid-query+tanstack-solid-router  original: 987 passed, 0 failed, 4 skipped/todo of 991
+tanstack-solid-query+tanstack-solid-router  rx: 987 passed, 0 failed, 4 skipped/todo of 991
+tanstack-solid-query+tanstack-solid-router  ✓ all 991 outcomes match
+8839/8839 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for their form; 0 parity differences, 0 crashes; 64 that throw on their own left out
+seed 2: 10000 handlers, 4929 unsafe, 0 missed (1401 refused by a restriction alone); 5071 safe, 417 wrongly refused, 1772 refused for their form; 0 parity differences, 0 crashes; 402 that throw on their own left out
+seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1355 refused by a restriction alone); 5129 safe, 401 wrongly refused, 2112 refused for their form; 0 parity differences, 0 crashes; 369 that throw on their own left out
+400/410 generated programs (seed 20261215, 400 extended cases + 10 regressions): 0 with a refusal missed, 10 with a valid program refused wrongly, 179 refused for how it is written (restrictions.ts), 55 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+9747/10010 generated programs (seed 2, 10000 extended cases + 10 regressions): 0 with a refusal missed, 263 with a valid program refused wrongly, 3941 refused for how it is written (restrictions.ts), 1316 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+9725/10010 generated programs (seed 3, 10000 extended cases + 10 regressions): 0 with a refusal missed, 285 with a valid program refused wrongly, 4007 refused for how it is written (restrictions.ts), 1302 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+9738/10010 generated programs (seed 2027, 10000 extended cases + 10 regressions): 0 with a refusal missed, 272 with a valid program refused wrongly, 4088 refused for how it is written (restrictions.ts), 1252 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+
+cd ref && RX_CRATE=1 node --conditions=browser --conditions=development compile/run.ts
+290 pass, 0 fail, 0 skip; 4 recorded divergence(s) (compiled → solid-js 2.0.6 (next @ f61fcd2))
+
+cd ref && RX_CRATE=1 node ssr/run.ts
+290 pass, 0 fail, 0 skip (server render → solid-js 2.0.6 (next @ f61fcd2), streamed to Chromium)
+
+node ports/audit/test.mjs
+solid-primitives 506 without runtime evidence, 428 after static checks
+ui-sdk 307 without runtime evidence, 128 after static checks
+
+Additional checks
+items := xs => xs.push(2) → items := current => [...current, 2]
+store := s => { s.users.pop() } → store.users := current => current.slice(0, -1)
+store.users := us => { let alias = us; alias.push(2) } → store.users := current => [...current, 2]
+items.unshift(3) → items := current => [3, ...current]
+items.splice(0, 1) → items := current => current.toSpliced(0, 1)
+items.reverse() → items := current => [...current].reverse()
+items.sort() → items := current => [...current].sort()
+let ys = items; ys.push(2) → items := current => [...current, 2]
+let current = 3; items.push(current) → items := current_ => [...current_, current]
+Both checkers agree on coupling controls, replacements and Board syntax hints.
+Both request probes passed with each emitter.
+{ observed: false, interpreter: [ 'probe' ], compiled: [ 'probe' ] }
+{ observed: true, interpreter: [ 'probe' ], compiled: [ 'probe' ] }
+
+Editor and Vite
+1051 modules       parsed  checked  median ms
+cold                  1051     1051      346.1
+unchanged                0        0       48.6
+private edit             1        1       73.8
+effect change            1        3       47.8
+82 pass, 0 fail
+Total parses: 87; successful parses: 87; failed parses: 0; success percentage: 100.00%; average speed: 920 bytes/ms
+every module and declaration file rxc reads parses here with no ERROR or MISSING node
+✓ the first build is checked and passes
+✓ a type error in a .ts module alone fails the rebuild (TY-1d, by buildStart)
+✓ fixing it builds again
+✓ an undeclared JS module's call in reactive scope fails the rebuild
+✓ a .d.rx created since is read by the next rebuild, whatever starts it (MO-8k)
+✓ under the dev server, the undeclared call is refused
+✓ and the next compile reads a .d.rx created since, with no restart (MO-8k)
+✓ with context.resolve, the aliased ?rx-lib import is followed: the peek of a prop the host applies is refused (E-5a)
+✓ without it (npm's 3.0.1), the alias is not seen: the build is accepted, with a warning naming the import
+✓ with context.resolve, a host beyond the root that hostRoots names is counted: the peek is refused (E-5a)
+✓ with context.resolve, the scan stops at the Vite root: the same host unnamed is not counted
+✓ without it, a host beyond the root that hostRoots names is counted: the peek is refused (E-5a)
+✓ without it, the scan stops at the Vite root: the same host unnamed is not counted
+
+Isolated npm ci, using --legacy-peer-deps for the three ports
+ports/tanstack-solid-query  added 169 packages in 2s
+ports/tanstack-solid-router  added 166 packages in 2s
+ports/formisch  added 162 packages in 2s
+runtime  added 10 packages in 545ms
+eval (livelock)  added 230 packages in 7s
+eval (testpatch/eval)  added 228 packages in 7s
+
+After refreshing the four type fingerprints, RX_VERIFY_JOBS=5 node scripts/verify.mjs targeted
+targeted 4 changed inputs, 5 setup commands, 5 test groups
+ok setup 1.55s
+ok typecheck 0.16s
+ok crate 5.93s
+ok focused 6.53s
+ok ui-sdk 103.83s
+ok solid-primitives+kobalte 125.35s
+11 commands in 127.18s

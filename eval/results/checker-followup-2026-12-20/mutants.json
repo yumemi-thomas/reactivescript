@@ -1,0 +1,190 @@
+{
+  "m1-no-depth-guard": [
+    [
+      "compiler/src/check/confine.rs",
+      "self.confined.fits(s)",
+      "self.confined.failed.contains_key(&s)"
+    ],
+    [
+      "ref/src/check.ts",
+      "this.failureFits(s)",
+      "this.failedRenders.has(s)"
+    ]
+  ],
+  "m2-never-clear-failed": [
+    [
+      "compiler/src/check/confine.rs",
+      "if self.confined.depth == 0 { self.confined.failed.clear(); }",
+      ""
+    ],
+    [
+      "ref/src/check.ts",
+      "if (!this.taintDepth) this.failedRenders.clear();",
+      ""
+    ]
+  ],
+  "m3-share-across-factory": [
+    [
+      "compiler/src/check/stores.rs",
+      "if factory { walk.done.clear(); }",
+      ""
+    ],
+    [
+      "compiler/src/check/stores.rs",
+      "if factory {\n                                    walk.done.clear();",
+      "if factory {"
+    ],
+    [
+      "ref/src/check.ts",
+      "if (f.instantiating) done.forEach(set => set.clear());\n            const mark",
+      "const mark"
+    ],
+    [
+      "ref/src/check.ts",
+      "if (f.instantiating) done.forEach(set => set.clear());\n            else if (mark === state.cuts) tails.add(f);",
+      "if (!f.instantiating && mark === state.cuts) tails.add(f);"
+    ]
+  ],
+  "m4-publish-despite-cuts": [
+    [
+      "compiler/src/check/stores.rs",
+      "} else if mark == walk.cuts {",
+      "} else {"
+    ],
+    [
+      "ref/src/check.ts",
+      "else if (mark === state.cuts) tails.add(f);",
+      "else tails.add(f);"
+    ]
+  ],
+  "m5-field-memo-shared": [
+    [
+      "compiler/src/check/type_views.rs",
+      "let mut fields = FxHashMap::default();",
+      ""
+    ],
+    [
+      "compiler/src/check/type_views.rs",
+      "visit(value, decls, opts, js, true, walk, &mut fields)",
+      "visit(value, decls, opts, js, true, walk, memo)"
+    ],
+    [
+      "ref/src/check.ts",
+      "const v = visit(f.slice(i + 1), js, fields, true);",
+      "const v = visit(f.slice(i + 1), js, memo, true);"
+    ]
+  ],
+  "m6-views-cache-despite-cuts": [
+    [
+      "compiler/src/check/type_views.rs",
+      "if mark == walk.cuts { memo.insert(index, v.clone()); }",
+      "if source.is_none() { memo.insert(index, v.clone()); }"
+    ],
+    [
+      "ref/src/check.ts",
+      "if (!cached && d && mark === cuts) memo.set(d, nested);",
+      "if (!cached && d) memo.set(d, nested);"
+    ]
+  ],
+  "m7-no-fuel-replay": [
+    [
+      "compiler/src/check/shapes.rs",
+      "self.fuel.set(start - cost);",
+      ""
+    ],
+    [
+      "ref/src/shapes.ts",
+      "this.fuel -= cached.cost;",
+      ""
+    ]
+  ],
+  "m8-forward-save-despite-cuts": [
+    [
+      "compiler/src/check/shapes.rs",
+      "if mark == via.cuts && (left > 0 || start == 0) {",
+      "if left > 0 || start == 0 {"
+    ],
+    [
+      "ref/src/shapes.ts",
+      "if (mark === via.cuts && (this.fuel > 0 || start === 0))",
+      "if (this.fuel > 0 || start === 0)"
+    ]
+  ],
+  "m9-forward-save-at-zero": [
+    [
+      "compiler/src/check/shapes.rs",
+      "if mark == via.cuts && (left > 0 || start == 0) {",
+      "if mark == via.cuts {"
+    ],
+    [
+      "ref/src/shapes.ts",
+      "if (mark === via.cuts && (this.fuel > 0 || start === 0))",
+      "if (mark === via.cuts)"
+    ]
+  ],
+  "m11-done-ignores-mode": [
+    [
+      "compiler/src/check/stores.rs",
+      "!walk.done.contains(&(fs, res))",
+      "!walk.done.contains(&(fs, false))"
+    ],
+    [
+      "compiler/src/check/stores.rs",
+      "walk.done.insert((fs, res));",
+      "walk.done.insert((fs, false));"
+    ],
+    [
+      "ref/src/check.ts",
+      "const tails = done[Number(res)];",
+      "const tails = done[0];"
+    ]
+  ],
+  "m13-eq-no-cut": [
+    [
+      "compiler/src/check/stores.rs",
+      "walk.seen.insert(s);\n                        walk.cuts += 1;",
+      "walk.seen.insert(s);"
+    ],
+    [
+      "ref/src/check.ts",
+      "seen.add(s); state.cuts++;",
+      "seen.add(s);"
+    ]
+  ],
+  "m14-recursion-no-cut": [
+    [
+      "compiler/src/check/stores.rs",
+      "if factory || walk.seen.contains(&fs) { walk.cuts += 1; }",
+      ""
+    ],
+    [
+      "ref/src/check.ts",
+      "if (f && (f.instantiating || seen.has(f))) state.cuts++;",
+      ""
+    ]
+  ],
+  "m15-owned-selection-no-cut": [
+    [
+      "compiler/src/check/stores.rs",
+      "walk.cuts += 1;\n                                walk.done.clear();\n                                if self.value_of(e, env).has_owned()",
+      "if self.value_of(e, env).has_owned()"
+    ],
+    [
+      "ref/src/check.ts",
+      "state.cuts++;\n            done.forEach(set => set.clear());\n            if (V.hasOwned",
+      "if (V.hasOwned"
+    ]
+  ],
+  "m16-forward-hit-ignores-path": [
+    [
+      "compiler/src/check/shapes.rs",
+      "if via.path.contains(&key) { via.cuts += 1; return Shape::Open; }\n        let start = self.fuel.get();\n        if let Some((printed, cost)) = via.memo.as_ref().and_then(|m| m.get(&key)) {\n            if *cost <= start {\n                self.fuel.set(start - cost);\n                return Shape::read(printed.as_ref());\n            }\n        }",
+      "let start = self.fuel.get();\n        if let Some((printed, cost)) = via.memo.as_ref().and_then(|m| m.get(&key)) {\n            if *cost <= start {\n                self.fuel.set(start - cost);\n                return Shape::read(printed.as_ref());\n            }\n        }\n        if via.path.contains(&key) { return Shape::Open; }"
+    ],
+    [
+      "ref/src/shapes.ts",
+      "if (via.path.includes(key)) { via.cuts++; return OPEN; }\n    const start = this.fuel, cached = via.memo?.get(key);\n    if (cached && cached.cost <= start) {\n      this.fuel -= cached.cost;\n      return readShape(cached.printed);\n    }",
+      "const start = this.fuel, cached = via.memo?.get(key);\n    if (cached && cached.cost <= start) {\n      this.fuel -= cached.cost;\n      return readShape(cached.printed);\n    }\n    if (via.path.includes(key)) return OPEN;"
+    ]
+  ]
+}

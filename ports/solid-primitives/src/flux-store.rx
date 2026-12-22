@@ -1,0 +1,14 @@
+import { connect } from "./flux-store-platform.js"
+
+export type AnyFunction = import("./contracts/flux-store/index.js").AnyFunction
+export type AnyFunctionsRecord = import("./contracts/flux-store/index.js").AnyFunctionsRecord
+export type Actions<T extends AnyFunctionsRecord> = import("./contracts/flux-store/index.js").Actions<T>
+export type FluxStore<TState extends object, TActions extends AnyFunctionsRecord, TGetters extends AnyFunctionsRecord = {}> = import("./contracts/flux-store/index.js").FluxStore<TState, TActions, TGetters>
+export type FluxFactory<TState extends object, TActions extends AnyFunctionsRecord, TGetters extends AnyFunctionsRecord = {}> = import("./contracts/flux-store/index.js").FluxFactory<TState, TActions, TGetters>
+
+fn gettersFor(methods: any, state: any): any => methods.getters ? methods.getters(state) : {}
+bindings = connect(peek({ gettersFor }))
+export createAction = bindings.createAction
+export createActions = bindings.createActions
+export createFluxStore = bindings.createFluxStore
+export createFluxStoreFactory = bindings.createFluxStoreFactory

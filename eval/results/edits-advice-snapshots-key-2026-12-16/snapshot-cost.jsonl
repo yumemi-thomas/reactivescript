@@ -1,0 +1,5 @@
+{"rows":1,"fresh":"0.006","read":"0.003","written":"0.015","oneRow":"0.003","filtered":"0.009","filterAlone":"0.001","plainAnswer":"0.002","structuredClone":"0.002"}
+{"rows":100,"fresh":"0.073","read":"0.106","written":"0.117","oneRow":"0.002","filtered":"0.076","filterAlone":"0.016","plainAnswer":"0.076","structuredClone":"0.088"}
+{"rows":1000,"fresh":"0.355","read":"0.881","written":"0.907","oneRow":"0.001","filtered":"0.642","filterAlone":"0.140","plainAnswer":"0.736","structuredClone":"0.814"}
+{"rows":10000,"fresh":"4.362","read":"12.225","written":"12.652","oneRow":"0.001","filtered":"8.676","filterAlone":"1.621","plainAnswer":"7.301","structuredClone":"8.794"}
+{"rows":50000,"fresh":"23.455","read":"80.678","written":"85.629","oneRow":"0.002","filtered":"67.134","filterAlone":"22.300","plainAnswer":"39.917","structuredClone":"47.801"}

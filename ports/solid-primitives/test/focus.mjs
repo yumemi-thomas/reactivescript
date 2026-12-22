@@ -1,0 +1,16 @@
+import focus from "@rx-ports/solid-primitives/focus";
+import { createApp } from "@reactivescript/runtime";
+const api = focus(createApp({ root: null }));
+export const getFocusableTreeWalker = api.getFocusableTreeWalker;
+const read = name => (...args) => api[name](...args)();
+export const autofocus = read("autofocus");
+export const createAutofocus = (...args) => void api.createAutofocus(...args);
+export const createFocusSignal = api.createFocusSignal;
+export const makeFocusListener = read("makeFocusListener");
+export const createFocusGroup = read("createFocusGroup");
+export const createFocusRestore = (...args) => void api.createFocusRestore(...args);
+export const createFocusTrap = (...args) => void api.createFocusTrap(...args);
+export const makePressKeepsFocus = read("makePressKeepsFocus");
+export const createPressKeepsFocus = read("createPressKeepsFocus");
+export const makeRovingScope = read("makeRovingScope");
+export const createRovingScope = read("createRovingScope");

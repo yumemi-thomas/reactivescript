@@ -1,0 +1,10 @@
+export {
+  Collapsible as Root,
+  CollapsibleTrigger as Trigger,
+  CollapsibleContent as Content,
+  Collapsible,
+  disclosure
+} from "../collapsible"
+export type { CollapsibleState, CollapsibleProps as CollapsibleRootProps, CollapsibleProps } from "../collapsible"
+export type { ButtonProps as CollapsibleTriggerProps } from "../button"
+export type { BoxProps as CollapsibleContentProps } from "../elements"

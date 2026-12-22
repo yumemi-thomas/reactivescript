@@ -4,15 +4,23 @@
 //! program; an editor's positions are only as good as these.
 
 use crate::ast::*;
+use crate::visit::Node;
 
 struct Spans<'a> {
     src: &'a str,
     out: Vec<String>,
+    /// (2026-12-18, CP-9 cost) where each line break is: a span's line is found there, not counted from the file's start
+    /// at each declaration (10,000 of them were 2 s)
+    breaks: Vec<usize>,
 }
 
 impl Spans<'_> {
+    /// `Span::line`, from the line breaks found once
+    fn line(&self, at: Span) -> usize {
+        self.breaks.partition_point(|&b| b < (at.start as usize).min(self.src.len())) + 1
+    }
     fn bad(&mut self, at: Span, what: String) {
-        self.out.push(format!("{}..{} (line {}): {}", at.start, at.end, at.line(self.src), what));
+        self.out.push(format!("{}..{} (line {}): {}", at.start, at.end, self.line(at), what));
     }
     /// `at` is a real span, inside the source and inside `parent`.
     fn inside(&mut self, at: Span, parent: Span, what: &str) -> bool {
@@ -33,6 +41,8 @@ impl Spans<'_> {
         if name.starts_with("$$") {
             return; // a destructuring's temp (RG-4b): the parser's own name for its right side
         }
+        // RG-2d: a row list's row fn is written in the list's declaration, under the list's name
+        let name = name.strip_suffix("·row").unwrap_or(name);
         let t = at.text(self.src);
         let found = t.match_indices(name).any(|(i, _)| {
             let before = t[..i].chars().next_back();
@@ -44,102 +54,63 @@ impl Spans<'_> {
         }
     }
 
-    fn decls(&mut self, ds: &[Decl], parent: Span) {
-        for d in ds {
-            self.decl(d, parent);
+    /// Its own promises, then those of every node it holds.
+    fn node(&mut self, n: Node, parent: Span) {
+        let at = n.span();
+        let what = match n { Node::E(e) => e.kind(), Node::S(_) => "statement", Node::D(_) => "declaration", Node::M(_) => "markup" };
+        if !self.inside(at, parent, what) {
+            match n {
+                // the expressions the parser makes: a statement-bodied arrow's `body`, and a destructured name's projection
+                // (RG-4b: `.field`, `[i]`, the default's `=== undefined ? d : v`, the right side's temp or `props`, a rest's `omit`, `.slice(n)` or `{ ...omit }`)
+                Node::E(e) if matches!(e.k, ExprKind::Lit(Lit::Undefined) | ExprKind::Lit(Lit::Num(_)) | ExprKind::Member { .. } | ExprKind::Index { .. } | ExprKind::If { .. } | ExprKind::Bin { .. } | ExprKind::Id(_) | ExprKind::Omit { .. } | ExprKind::Call { .. } | ExprKind::Rec(_)) => {}
+                // the space between two texts, and a module's view of its default component (MO-1c)
+                Node::M(m) if m.line.is_none() || matches!(m.kind, MarkupKind::El { .. }) => {}
+                Node::E(e) => self.bad(parent, format!("a {} expression has no span", e.kind())),
+                Node::S(s) => self.bad(parent, format!("a {} statement has no span", s.kind())),
+                Node::D(d) => self.bad(at, format!("the declaration of {} has no span", d.name().unwrap_or("nothing"))),
+                Node::M(_) => self.bad(parent, "a markup item has no span".into()),
+            }
+            return;
         }
+        match n {
+            Node::E(e) => self.expr(e),
+            Node::S(s) => self.stmt(s),
+            Node::D(d) => self.decl(d),
+            Node::M(m) => self.markup(m),
+        }
+        // 07 §5a: what a local is given later is read where its `let` stands, and written elsewhere
+        if let Node::E(e) = n {
+            let start = crate::locals::first(e);
+            if !std::ptr::eq(start, e) { return self.node(Node::E(start), at); }
+        }
+        n.parts(&mut |p, _| p.nodes(&mut |n| self.node(n, at)));
     }
-    fn decl(&mut self, d: &Decl, parent: Span) {
+    fn decl(&mut self, d: &Decl) {
         let at = d.span();
-        if !self.inside(at, parent, "declaration") {
-            self.bad(at, format!("a {} declaration has no span", d.to_json()["k"]));
-            return;
+        if self.line(at) != d.line() {
+            self.bad(at, format!("declaration on line {}, its span starts on line {}", d.line(), self.line(at)));
         }
-        if at.line(self.src) != d.line() {
-            self.bad(at, format!("declaration on line {}, its span starts on line {}", d.line(), at.line(self.src)));
-        }
-        if let Some(n) = d.name() {
-            self.word_in(at, n, "the declared name");
-        }
-        match d {
-            Decl::Source { init: e, .. } | Decl::Eq { e, .. } | Decl::Provide { e, .. } => self.expr(e, at),
-            Decl::Error { msg, .. } => msg.iter().for_each(|e| self.expr(e, at)),
-            Decl::Context { dflt, .. } => dflt.iter().for_each(|e| self.expr(e, at)),
-            Decl::Effect { inputs, body, .. } => {
-                inputs.iter().for_each(|e| self.expr(e, at));
-                self.stmts(body, at);
+        if let Some(n) = d.name() { self.word_in(at, n, "the declared name"); }
+        let Decl::Import { names, .. } = d else { return };
+        for n in names {
+            if !self.inside(n.alias_span, at, "import binding") || n.alias_span.text(self.src) != n.alias {
+                self.bad(n.alias_span, "incorrect import binding span".into());
             }
-            Decl::Fn { decls, tail, .. } => {
-                self.decls(decls, at);
-                self.expr(tail, at);
+            if n.name != "default" && (!self.inside(n.name_span, at, "import name") || n.name_span.text(self.src) != n.name) {
+                self.bad(n.name_span, "incorrect import name span".into());
             }
-            Decl::Component { decls, view, .. } => {
-                self.decls(decls, at);
-                self.markups(view, at);
-            }
-            Decl::Action { body, .. } | Decl::Server { body, .. } => self.stmts(body, at),
-            Decl::Import { .. } | Decl::TypeDecl { .. } => {}
         }
     }
-
-    fn stmts(&mut self, ss: &[Stmt], parent: Span) {
-        for s in ss {
-            self.stmt(s, parent);
-        }
-    }
-    fn stmt(&mut self, s: &Stmt, parent: Span) {
-        let at = s.span;
-        if !self.inside(at, parent, "statement") {
-            self.bad(parent, format!("a {} statement has no span", s.kind()));
-            return;
-        }
+    fn stmt(&mut self, s: &Stmt) {
         match &s.k {
-            StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
-                self.word_in(at, &target.name, "the written name");
-                for p in &target.path {
-                    if let PathSeg::Expr(x) = p {
-                        self.expr(x, at);
-                    }
-                }
-                self.expr(e, at);
-            }
-            StmtKind::Let { name, e, .. } => {
-                self.word_in(at, name, "the bound name");
-                self.expr(e, at);
-            }
-            StmtKind::Expr(e) | StmtKind::Throw(e) => self.expr(e, at),
-            StmtKind::Return(e) => e.iter().for_each(|e| self.expr(e, at)),
-            StmtKind::Refresh(n) | StmtKind::Affects(n) => self.word_in(at, n, "the name"),
-            StmtKind::Action(body) => self.stmts(body, at),
-            StmtKind::Sif { c, t, f } => {
-                self.expr(c, at);
-                self.stmts(t, at);
-                self.stmts(f, at);
-            }
-            StmtKind::For { name, e, body } => {
-                self.word_in(at, name, "the bound name");
-                self.expr(e, at);
-                self.stmts(body, at);
-            }
-            StmtKind::Try { body, handler, fin, .. } => {
-                self.stmts(body, at);
-                handler.iter().for_each(|h| self.stmts(h, at));
-                fin.iter().for_each(|h| self.stmts(h, at));
-            }
+            StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. } => self.word_in(s.span, &target.name, "the written name"),
+            StmtKind::Let { name, .. } | StmtKind::For { name, .. } => self.word_in(s.span, name, "the bound name"),
+            StmtKind::Refresh(n) | StmtKind::Affects(n) => self.word_in(s.span, n, "the name"),
+            _ => {}
         }
     }
-
-    fn expr(&mut self, e: &Expr, parent: Span) {
-        let at = e.span;
-        if !self.inside(at, parent, e.kind()) {
-            // the expressions the parser makes: a statement-bodied arrow's `body`, and a destructured name's projection
-            // (RG-4b: `.field`, `[i]`, the default's `=== undefined ? d : v`, the right side's temp or `props`, a rest's `omit`, `.slice(n)` or `{ ...omit }`)
-            if !matches!(e.k, ExprKind::Lit(Lit::Undefined) | ExprKind::Lit(Lit::Num(_)) | ExprKind::Member { .. } | ExprKind::Index { .. } | ExprKind::If { .. } | ExprKind::Bin { .. } | ExprKind::Id(_) | ExprKind::Omit { .. } | ExprKind::Call { .. } | ExprKind::Rec(_)) {
-                self.bad(parent, format!("a {} expression has no span", e.kind()));
-            }
-            return;
-        }
-        let text = at.text(self.src);
+    fn expr(&mut self, e: &Expr) {
+        let (at, text) = (e.span, e.span.text(self.src));
         match &e.k {
             ExprKind::Id(n) if text != n => self.bad(at, format!("the name `{n}` spans `{text}`")),
             ExprKind::Member { p, .. } if !text.ends_with(p.as_str()) => self.bad(at, format!("the member `.{p}` spans `{text}`")),
@@ -148,135 +119,28 @@ impl Spans<'_> {
             ExprKind::Lit(Lit::Num(_)) if !text.starts_with(|c: char| c.is_ascii_digit()) => self.bad(at, format!("a number spans `{text}`")),
             _ => {}
         }
-        let mut sub = |x: &Expr| self.expr(x, at);
-        match &e.k {
-            ExprKind::Lit(_) | ExprKind::Id(_) | ExprKind::Use(_) | ExprKind::StyleMap { .. } => {}
-            ExprKind::Bin { l, r, .. } => {
-                sub(l);
-                sub(r);
-            }
-            ExprKind::Un { e, .. } | ExprKind::Peek(e) | ExprKind::Latest(e) | ExprKind::Pending(e) | ExprKind::Spread(e) | ExprKind::Omit { e, .. } | ExprKind::Throw(e) => sub(e),
-            ExprKind::Pre { init, .. } => init.iter().for_each(|x| sub(x)),
-            ExprKind::Await { e, init, .. } => {
-                sub(e);
-                init.iter().for_each(|x| sub(x));
-            }
-            ExprKind::If { c, t, f } => {
-                sub(c);
-                sub(t);
-                sub(f);
-            }
-            ExprKind::Tpl(parts) => parts.iter().for_each(|p| {
-                if let TplPart::Expr(x) = p {
-                    sub(x)
-                }
-            }),
-            ExprKind::Member { o, .. } => sub(o),
-            ExprKind::Index { o, i, .. } => {
-                sub(o);
-                sub(i);
-            }
-            ExprKind::Call { f, args, .. } => {
-                sub(f);
-                args.iter().for_each(&mut sub);
-            }
-            ExprKind::Arr(items) => items.iter().for_each(&mut sub),
-            ExprKind::Rec(fields) => fields.iter().for_each(|f| match f {
-                Field::Kv { v, .. } => sub(v),
-                Field::Spread(x) => sub(x),
-            }),
-            ExprKind::Catch { e, alt, .. } => {
-                sub(e);
-                sub(alt);
-            }
-            ExprKind::Fn { body, stmts, .. } => {
-                sub(body);
-                if let Some(ss) = stmts {
-                    self.stmts(ss, at);
-                }
-            }
-            ExprKind::Draft { seed, body } => {
-                sub(seed);
-                self.stmts(body, at);
-            }
-            ExprKind::ServerFn { body, .. } => self.stmts(body, at),
-        }
     }
-
-    fn markups(&mut self, ms: &[Markup], parent: Span) {
-        for m in ms {
-            self.markup(m, parent);
-        }
-    }
-    fn markup(&mut self, m: &Markup, parent: Span) {
-        let at = m.span;
-        if !self.inside(at, parent, "markup") {
-            // made by the parser: the space between two texts, and a module's view of its default component (MO-1c)
-            if m.line.is_some() && !matches!(m.kind, MarkupKind::El { .. }) {
-                self.bad(parent, "a markup item has no span".into());
-            }
-            return;
-        }
-        if let Some(l) = m.line {
-            if at.line(self.src) != l {
-                self.bad(at, format!("markup on line {l}, its span starts on line {}", at.line(self.src)));
-            }
+    fn markup(&mut self, m: &Markup) {
+        let (at, text) = (m.span, m.span.text(self.src));
+        if let Some(l) = m.line.filter(|l| self.line(at) != *l) {
+            self.bad(at, format!("markup on line {l}, its span starts on line {}", self.line(at)));
         }
         match &m.kind {
-            MarkupKind::El { tag, attrs, children } => {
-                if !tag.is_empty() && !at.text(self.src)[1..].starts_with(tag.as_str()) {
-                    self.bad(at, format!("the element <{tag}> spans `{}`", at.text(self.src)));
-                }
+            MarkupKind::El { tag, attrs, .. } => {
+                if !tag.is_empty() && !text[1..].starts_with(tag.as_str()) { self.bad(at, format!("the element <{tag}> spans `{text}`")); }
                 for a in attrs {
                     if self.inside(a.span, at, "attribute") && a.span.text(self.src) != a.name {
                         self.bad(a.span, format!("the attribute `{}` spans `{}`", a.name, a.span.text(self.src)));
                     }
-                    self.expr(&a.e, at);
                 }
-                self.markups(children, at);
             }
-            MarkupKind::Read(e) => self.expr(e, at),
-            MarkupKind::Text(t) if at.text(self.src) != t => self.bad(at, format!("the text {t:?} spans {:?}", at.text(self.src))),
-            MarkupKind::Text(_) | MarkupKind::Style(_) => {}
-            MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
-                self.expr(c, at);
-                self.decls(t_decls, at);
-                self.markups(t, at);
-                self.decls(f_decls, at);
-                self.markups(f, at);
+            MarkupKind::Text(t) if text != t => self.bad(at, format!("the text {t:?} spans {text:?}")),
+            MarkupKind::Mview { prop, params, .. } => {
+                if let Some(p) = prop { self.word_in(at, p, "the render prop"); }
+                for p in params { self.word_in(at, p, "the bound name"); }
             }
-            MarkupKind::Mview { prop, params, decls, body } => {
-                if let Some(p) = prop {
-                    self.word_in(at, p, "the render prop");
-                }
-                for p in params {
-                    self.word_in(at, p, "the bound name");
-                }
-                self.decls(decls, at);
-                self.markups(body, at);
-            }
-            MarkupKind::Mfor { name, xs, decls, body } => {
-                self.word_in(at, name, "the bound name");
-                self.expr(xs, at);
-                self.decls(decls, at);
-                self.markups(body, at);
-            }
-            MarkupKind::Loading { on, fallback, decls, body } => {
-                on.iter().for_each(|e| self.expr(e, at));
-                self.markups(fallback, at);
-                self.decls(decls, at);
-                self.markups(body, at);
-            }
-            MarkupKind::Errored { fallback, decls, body, .. } => {
-                self.markups(fallback, at);
-                self.decls(decls, at);
-                self.markups(body, at);
-            }
-            MarkupKind::Portal { to, decls, body } => {
-                to.iter().for_each(|e| self.expr(e, at));
-                self.decls(decls, at);
-                self.markups(body, at);
-            }
+            MarkupKind::Mfor { name, .. } if name != crate::ast::KEY_ROW => self.word_in(at, name, "the bound name"),
+            _ => {}
         }
     }
 }
@@ -287,9 +151,8 @@ fn is_word(c: char) -> bool {
 
 /// Every way `p`'s spans break their promise, against `src`, the text it was parsed from; empty when they keep it.
 pub fn check_spans(src: &str, p: &Program) -> Vec<String> {
-    let mut s = Spans { src, out: vec![] };
-    s.decls(&p.decls, Span::NONE);
-    s.markups(&p.view, Span::NONE);
+    let mut s = Spans { src, out: vec![], breaks: src.bytes().enumerate().filter(|(_, b)| *b == b'\n').map(|(i, _)| i).collect() };
+    p.parts().into_iter().for_each(|part| part.nodes(&mut |n| s.node(n, Span::NONE)));
     s.out
 }
 
@@ -322,104 +185,11 @@ pub fn line_range(src: &str, p: &Program, line: usize) -> Option<Span> {
 
 /// Every span `p` holds: declarations, statements, expressions, markup and attributes.
 pub fn walk(p: &Program, f: &mut dyn FnMut(Span)) {
-    fn decl(d: &Decl, f: &mut dyn FnMut(Span)) {
-        f(d.span());
-        match d {
-            Decl::Source { init: e, .. } | Decl::Eq { e, .. } | Decl::Provide { e, .. } => expr(e, f),
-            Decl::Error { msg, .. } => msg.iter().for_each(|e| expr(e, f)),
-            Decl::Context { dflt, .. } => dflt.iter().for_each(|e| expr(e, f)),
-            Decl::Effect { inputs, body, .. } => {
-                inputs.iter().for_each(|e| expr(e, f));
-                body.iter().for_each(|s| stmt(s, f));
-            }
-            Decl::Fn { decls, tail, .. } => {
-                decls.iter().for_each(|d| decl(d, f));
-                expr(tail, f);
-            }
-            Decl::Component { decls, view, .. } => {
-                decls.iter().for_each(|d| decl(d, f));
-                view.iter().for_each(|m| markup(m, f));
-            }
-            Decl::Action { body, .. } | Decl::Server { body, .. } => body.iter().for_each(|s| stmt(s, f)),
-            Decl::Import { .. } | Decl::TypeDecl { .. } => {}
-        }
-    }
-    fn stmt(s: &Stmt, f: &mut dyn FnMut(Span)) {
-        f(s.span);
-        match &s.k {
-            StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
-                target.path.iter().for_each(|p| if let PathSeg::Expr(x) = p { expr(x, f) });
-                expr(e, f);
-            }
-            StmtKind::Let { e, .. } | StmtKind::Expr(e) | StmtKind::Throw(e) => expr(e, f),
-            StmtKind::Return(e) => e.iter().for_each(|e| expr(e, f)),
-            StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
-            StmtKind::Action(b) => b.iter().for_each(|s| stmt(s, f)),
-            StmtKind::Sif { c, t, f: e } => {
-                expr(c, f);
-                t.iter().chain(e).for_each(|s| stmt(s, f));
-            }
-            StmtKind::For { e, body, .. } => {
-                expr(e, f);
-                body.iter().for_each(|s| stmt(s, f));
-            }
-            StmtKind::Try { body, handler, fin, .. } => body.iter().chain(handler.iter().flatten()).chain(fin.iter().flatten()).for_each(|s| stmt(s, f)),
-        }
-    }
-    fn expr(e: &Expr, f: &mut dyn FnMut(Span)) {
-        f(e.span);
-        let mut sub: Vec<&Expr> = vec![];
-        match &e.k {
-            ExprKind::Lit(_) | ExprKind::Id(_) | ExprKind::Use(_) | ExprKind::StyleMap { .. } => {}
-            ExprKind::Bin { l, r, .. } => sub.extend([&**l, &**r]),
-            ExprKind::Un { e, .. } | ExprKind::Peek(e) | ExprKind::Latest(e) | ExprKind::Pending(e) | ExprKind::Spread(e) | ExprKind::Omit { e, .. } | ExprKind::Throw(e) => sub.push(e),
-            ExprKind::Pre { init, .. } => sub.extend(init.iter().map(|x| &**x)),
-            ExprKind::Await { e, init, .. } => sub.extend(std::iter::once(&**e).chain(init.iter().map(|x| &**x))),
-            ExprKind::If { c, t, f } => sub.extend([&**c, &**t, &**f]),
-            ExprKind::Tpl(parts) => sub.extend(parts.iter().filter_map(|p| if let TplPart::Expr(x) = p { Some(x) } else { None })),
-            ExprKind::Member { o, .. } => sub.push(o),
-            ExprKind::Index { o, i, .. } => sub.extend([&**o, &**i]),
-            ExprKind::Call { f, args, .. } => sub.extend(std::iter::once(&**f).chain(args.iter())),
-            ExprKind::Arr(items) => sub.extend(items.iter()),
-            ExprKind::Rec(fields) => sub.extend(fields.iter().map(|x| match x {
-                Field::Kv { v, .. } => v,
-                Field::Spread(x) => x,
-            })),
-            ExprKind::Catch { e, alt, .. } => sub.extend([&**e, &**alt]),
-            ExprKind::Fn { body, stmts, .. } => {
-                sub.push(body);
-                stmts.iter().flatten().for_each(|s| stmt(s, f));
-            }
-            ExprKind::Draft { seed, body } => {
-                sub.push(seed);
-                body.iter().for_each(|s| stmt(s, f));
-            }
-            ExprKind::ServerFn { body, .. } => body.iter().for_each(|s| stmt(s, f)),
-        }
-        sub.into_iter().for_each(|x| expr(x, f));
-    }
-    fn markup(m: &Markup, f: &mut dyn FnMut(Span)) {
-        f(m.span);
-        let (ds, ms, es): (Vec<&Decl>, Vec<&Markup>, Vec<&Expr>) = match &m.kind {
-            MarkupKind::El { attrs, children, .. } => {
-                attrs.iter().for_each(|a| f(a.span));
-                (vec![], children.iter().collect(), attrs.iter().map(|a| &a.e).collect())
-            }
-            MarkupKind::Read(e) => (vec![], vec![], vec![e]),
-            MarkupKind::Text(_) | MarkupKind::Style(_) => (vec![], vec![], vec![]),
-            MarkupKind::Mif { c, t, t_decls, f: fm, f_decls } => (t_decls.iter().chain(f_decls).collect(), t.iter().chain(fm).collect(), vec![c]),
-            MarkupKind::Mfor { xs, decls, body, .. } => (decls.iter().collect(), body.iter().collect(), vec![xs]),
-            MarkupKind::Mview { decls, body, .. } => (decls.iter().collect(), body.iter().collect(), vec![]),
-            MarkupKind::Loading { on, fallback, decls, body } => (decls.iter().collect(), fallback.iter().chain(body).collect(), on.iter().collect()),
-            MarkupKind::Errored { fallback, decls, body, .. } => (decls.iter().collect(), fallback.iter().chain(body).collect(), vec![]),
-            MarkupKind::Portal { to, decls, body } => (decls.iter().collect(), body.iter().collect(), to.iter().collect()),
-        };
-        es.into_iter().for_each(|e| expr(e, f));
-        ds.into_iter().for_each(|d| decl(d, f));
-        ms.into_iter().for_each(|m| markup(m, f));
-    }
-    p.decls.iter().for_each(|d| decl(d, f));
-    p.view.iter().for_each(|m| markup(m, f));
+    p.visit(&mut |n| {
+        f(n.span());
+        if let Node::M(Markup { kind: MarkupKind::El { attrs, .. }, .. }) = n { attrs.iter().for_each(|a| f(a.span)); }
+        true
+    });
 }
 
 /// A byte offset as a 1-based line and 0-based column in UTF-16 code units (what LSP and TypeScript count).

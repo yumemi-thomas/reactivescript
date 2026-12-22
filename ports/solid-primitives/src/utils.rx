@@ -1,0 +1,146 @@
+// Public type utilities adapted from @solid-primitives/utils/src/types.ts (MIT).
+type Accessor<T> = () => T
+type Setter<T> = import("solid-js").Setter<T>
+export type Many<T> = T | T[]
+export type Values<O extends Object> = O[keyof O]
+export type Noop = (...a: any[]) => void
+export type Directive<P = true> = (el: Element, props: Accessor<P>) => void
+export type ItemsOf<T> = T extends (infer E)[] ? E : never
+export type ItemsOfMany<T> = T extends any[] ? ItemsOf<T> : T
+export type SetterParam<T> = Parameters<Setter<T>>[0]
+export type MaybeAccessor<T> = T | Accessor<T>
+export type MaybeAccessorValue<T extends MaybeAccessor<any>> = T extends () => any ? ReturnType<T> : T
+export type AccessorArray<T> = [...Extract<{ [K in keyof T]: Accessor<T[K]> }, readonly unknown[]>]
+export type OnAccessEffectFunction<S, Prev, Next extends Prev = Prev> = ( input: AccessReturnTypes<S>, prevInput: AccessReturnTypes<S>, v: Prev, ) => Next
+export type AccessReturnTypes<S> = S extends MaybeAccessor<any>[] ? { [I in keyof S]: AccessReturnTypes<S[I]>; } : MaybeAccessorValue<S>
+export type Modify<T, R> = Omit<T, keyof R> & R
+export type ModifyDeep<A extends AnyObject, B extends DeepPartialAny<A>> = { [K in keyof A]: B[K] extends never ? A[K] : B[K] extends AnyObject ? ModifyDeep<A[K], B[K]> : B[K]; } & (A extends AnyObject ? Omit<B, keyof A> : A)
+export type DeepPartialAny<T> = { [P in keyof T]?: T[P] extends AnyObject ? DeepPartialAny<T[P]> : any; }
+export type NonIterable<T> = T & { [Symbol.iterator]: never; }
+export type RequiredKeys<T> = keyof { [K in keyof T as T extends { [_ in K]: unknown } ? K : never]: 0; }
+export type Tail<T extends any[]> = ((...t: T) => void) extends (x: any, ...u: infer U) => void ? U : never
+export type UnionToIntersection<U> = (U extends any ? (k: U) => void : never) extends ( k: infer I, ) => void ? I : never
+export type ExtractIfPossible<T, U> = Extract<T, U> extends never ? U : Extract<T, U>
+export type AnyObject = Record<PropertyKey, any>
+export type AnyStatic = [] | any[] | AnyObject
+export type AnyFunction = (...args: any[]) => any
+export type AnyClass = abstract new (...args: any) => any
+export type PrimitiveValue = PropertyKey | boolean | bigint | null | undefined
+export type FalsyValue = false | 0 | "" | null | undefined
+export type Truthy<T> = Exclude<T, FalsyValue>
+export type Falsy<T> = Extract<T, FalsyValue>
+export type Position = { x: number; y: number; }
+export type Size = { width: number; height: number; }
+export type Simplify<T> = T extends object ? { [K in keyof T]: T[K] } : T
+export type UnboxLazy<T> = T extends () => infer U ? U : T
+type RawNarrow<T> = | (T extends [] ? [] : never) | (T extends string | number | bigint | boolean ? T : never) | { [K in keyof T]: T[K] extends Function ? T[K] : RawNarrow<T[K]> }
+export type Narrow<T> = T extends [] ? T : RawNarrow<T>
+export type NoInfer<T> = [T][T extends any ? 0 : never]
+
+import { accessor, array, chainOf, cleanup, coalesce, decode, deferred, development, frame, generator, guard, hostOf, hydrating, identical, instance, invoke, numeric, objectKeys, pairs, server, shared, signal, stack, writable } from "./utils-platform.js"
+
+export isServer = server
+export isClient = !server
+export isDev = development
+export isProd = !development
+export EQUALS_FALSE_OPTIONS = { equals: false }
+export INTERNAL_OPTIONS = { ownedWrite: true }
+export fn noop(): void => undefined
+export fn trueFn(): boolean => true
+export fn falseFn(): boolean => false
+export fn defaultEquals(a: unknown, b: unknown): boolean => identical(a, b)
+export fn ofClass(value: any, ctor: AnyClass): boolean => instance(value, ctor)
+export fn isObject(value: any): value is AnyObject => value !== null && (typeof (value) === "object" || typeof (value) === "function")
+export fn isNonNullable<T>(value: T): value is NonNullable<T> => value !== undefined && value !== null
+export fn filterNonNullable<T extends readonly unknown[]>(arr: T): NonNullable<T[number]>[] => arr.filter(isNonNullable)
+export fn compare(a: any, b: any): number => a < b ? -1 : a > b ? 1 : 0
+export fn arrayEquals(a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a === b || (a.length === b.length && a.every((item, i) => item === b[i]))
+type Callbacks<A extends any[]> = Iterable<((...args: A) => any) | undefined>
+export fn chain<A extends any[]>(callbacks: Callbacks<A>): ((...args: A) => void) => chainOf(callbacks, false)
+export fn reverseChain<A extends any[]>(callbacks: Callbacks<A>): ((...args: A) => void) => chainOf(callbacks, true)
+export fn clamp(n: number, low: number, high: number): number => n > high || low > high ? high : n < low ? low : n
+export fn createIdGenerator() {
+  next = generator()
+  next
+}
+
+fn resolve(value: any): any => typeof (value) === "function" && !value.length ? value() : value
+export fn access<T>(value: T): MaybeAccessorValue<T> => resolve(value)
+fn list(value: any): any[] => array(value) ? value : isNonNullable(value) ? [value] : []
+export fn asArray<T>(value: T): (T extends any[] ? T[number] : NonNullable<T>)[] => list(value)
+export fn accessArray<T>(inputs: readonly T[]): MaybeAccessorValue<T>[] => inputs.map(access)
+fn visit<T>(value: T, callback: (value: NonNullable<T>) => void): void => isNonNullable(value) ? callback(value) : undefined
+export fn withAccess<T>(value: T, callback: (value: NonNullable<MaybeAccessorValue<T>>) => void): void =>
+  visit(access(value), callback)
+export fn asAccessor<T>(value: T): Accessor<MaybeAccessorValue<T>> => accessor(value)
+export fn accessWith<T>(value: T, ...args: T extends AnyFunction ? Parameters<T> : []): T extends AnyFunction ? ReturnType<T> : T =>
+  invoke(value, args)
+type Deps<T> = AccessorArray<T> | Accessor<T>
+fn read(deps: any): any => array(deps) ? deps.map(get => get()) : deps()
+export fn defer<S, T>(deps: Deps<S>, callback: (input: S, last: S, previous: T | undefined) => T, initial?: T) {
+  compute = deferred<S, T>(() => read(deps), callback, initial)
+  compute
+}
+export fn entries<T extends object>(input: T): [keyof T, T[keyof T]][] => pairs(input)
+export fn keys<T extends object>(input: T): (keyof T)[] => objectKeys(input)
+export fn tryOnCleanup(callback: VoidFunction) {
+  clear = cleanup(callback)
+  clear
+}
+export fn createCallbackStack<A = void, B = void, C = void, D = void>() {
+  operations = stack<A, B, C, D>()
+  operations
+}
+export fn createMicrotask<A extends any[]>(callback: (...args: A) => void) {
+  run = coalesce(callback)
+  run
+}
+
+type Options<T> = import("solid-js").SignalOptions<T>
+export fn createServerSafeSignal<T>(value: T, options?: Options<T>) {
+  pair = writable(value, options)
+  pair
+}
+export fn createHydratableSignal<T>(initial: T, update: () => T, options?: Options<T>) {
+  deferRead = server || hydrating()
+  pair = signal(peek(deferRead ? initial : update()), peek(deferRead ? update : undefined), options)
+  pair
+}
+export fn createHydrateSignal<T>(initial: T, update: () => T, options?: Options<T>) {
+  pair = createHydratableSignal(initial, update, options)
+  pair
+}
+
+// Remove the common prefix before comparing suffixes. This keeps the same
+// duplicate handling and callback order as the original primitive.
+fn diff<T>(current: readonly T[], previous: readonly T[], added: (value: T) => void, removed: (value: T) => void): void =>
+  [previous.filter(value => !current.includes(value)).forEach(removed), current.filter(value => !previous.includes(value)).forEach(added)][1]
+fn suffix<T>(current: readonly T[], previous: readonly T[], offset: number, added: (value: T) => void, removed: (value: T) => void): void =>
+  diff(current.slice(offset < 0 ? previous.length : offset), previous.slice(offset < 0 ? previous.length : offset), added, removed)
+export fn handleDiffArray<T>(current: readonly T[], previous: readonly T[], added: (value: T) => void, removed: (value: T) => void): void =>
+  suffix(current, previous, previous.findIndex((item, i) => item !== current[i]), added, removed)
+export fn afterPaint(callback: VoidFunction) {
+  queued = frame(callback, 2)
+  undefined
+}
+
+export fn json<T>(raw: string): T => decode<T>(raw)
+export fn lines(raw: string): string[] => raw.split("\n").filter(line => line !== "")
+export fn ndjson<T>(raw: string): T[] => lines(raw).map(line => json<T>(line))
+export fn number(raw: string): number => numeric(raw)
+export fn safe<T>(transform: (raw: string) => T, fallback?: T): ((raw: string) => T | undefined) => guard(transform, fallback)
+export fn pipe<A, B>(first: (raw: string) => A, second: (value: A) => B): ((raw: string) => B) => raw => second(first(raw))
+
+fn ancestor(wrapper: HTMLElement, node: HTMLElement | null): boolean =>
+  node === wrapper || (!!node && ancestor(wrapper, hostOf(node)))
+export fn contains(wrapper: HTMLElement, target: HTMLElement): boolean =>
+  wrapper.contains(target) || ancestor(wrapper, target)
+export fn globalRegistry<T>(key: string, init: () => T) {
+  entry = shared(key, init)
+  entry
+}
+fn wrapped(tuple: readonly unknown[], wrapper: AnyFunction): any =>
+  [tuple[0], wrapper(tuple[1]), ...tuple.slice(2)]
+export fn wrapSetter<S extends readonly [unknown, AnyFunction, ...unknown[]]>(tuple: S, wrapper: (setter: S[1]) => S[1]): S =>
+  wrapped(tuple, wrapper)

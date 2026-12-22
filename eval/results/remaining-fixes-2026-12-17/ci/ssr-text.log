@@ -1,0 +1,15 @@
+✓ the shell held the fallback, and the answer was streamed after it
+✓ hydrated, every text as the server sent it ({"h1":"count 2 and 20!","name":"Ann","empty":"[]","rec":"{\"n\":2}","lines":"one\ntwo","pre":"indented","items":"a,b","later":"answer: streamed"})
+✓ no warning while texts that agree hydrate (marker regions, a sole child, empty, a number, a record, \r\n, <pre>, a list, a prop, a streamed answer)
+✓ a failure's fallback is not compared: the server sends it redacted (SV-5b) (error: Internal Server Error)
+✓ a click updates every hole in the browser ({"h1":"count 3 and 30!","name":"Bo","rec":"{\"n\":3}","items":"c"})
+✓ and still nothing reported
+✓ development: each differing text warns HYDRATION_MISMATCH, one in the streamed fragment too (3)
+✓ development: the page shows the browser's text (Hello from the browser | the browser | streamed from the browser)
+✓ development: a later write still updates its hole (1)
+✓ DOM output takes its insert from the runtime
+✓ production: nothing is compared or reported
+✓ production: the server's text stays, as Solid adopts it (Hello from the server | streamed from the server)
+✓ production: a later write still updates its hole (1)
+
+13 passed, 0 failed

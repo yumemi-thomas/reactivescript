@@ -1,0 +1,14 @@
+import makeModule from "@rx-ports/solid-primitives/gestures";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const DEFAULT_DELAY = api.DEFAULT_DELAY();
+export const DEFAULT_MIN_SWIPE_DISTANCE = api.DEFAULT_MIN_SWIPE_DISTANCE();
+export const doubleTap = props => api.doubleTap(props)();
+export const getCenterOfTwoPoints = api.getCenterOfTwoPoints;
+export const longPress = props => api.longPress(props)();
+export const pan = props => api.pan(props)();
+export const pinch = props => api.pinch(props)();
+export const registerPointerListener = (...args) => api.registerPointerListener(...args)();
+export const rotate = props => api.rotate(props)();
+export const swipe = props => api.swipe(props)();
+export const tap = props => api.tap(props)();

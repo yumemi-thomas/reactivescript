@@ -1,0 +1,38 @@
+// The Solid adapter delegates this whole subpath to Core.
+import {
+  sdkAddDays, sdkAddMonths, sdkAddYears, sdkClampDate, sdkDateFormatter, sdkDateParts,
+  sdkDatePattern, sdkDaysBetween, sdkDaysInMonth, sdkEndOfMonth, sdkEndOfWeek, sdkFirstDayOfWeek,
+  sdkFormatDate, sdkFormatDateRange, sdkFormatDateToParts, sdkIsISODate, sdkIsSameMonth,
+  sdkIsoDate, sdkMonthGrid, sdkMonthNames, sdkParseDate, sdkStartOfMonth, sdkStartOfWeek,
+  sdkToISODate, sdkTodayDate, sdkWeekday, sdkWeekdayNames
+} from "../utilities.js"
+
+export addDays = sdkAddDays
+export addMonths = sdkAddMonths
+export addYears = sdkAddYears
+export clampDate = sdkClampDate
+export dateFormatter = sdkDateFormatter
+export dateParts = sdkDateParts
+export datePattern = sdkDatePattern
+export daysBetween = sdkDaysBetween
+export daysInMonth = sdkDaysInMonth
+export endOfMonth = sdkEndOfMonth
+export endOfWeek = sdkEndOfWeek
+export firstDayOfWeek = sdkFirstDayOfWeek
+export formatDate = sdkFormatDate
+export formatDateRange = sdkFormatDateRange
+export formatDateToParts = sdkFormatDateToParts
+export isISODate = sdkIsISODate
+export isSameMonth = sdkIsSameMonth
+export isoDate = sdkIsoDate
+export monthGrid = sdkMonthGrid
+export monthNames = sdkMonthNames
+export parseDate = sdkParseDate
+export startOfMonth = sdkStartOfMonth
+export startOfWeek = sdkStartOfWeek
+export toISODate = sdkToISODate
+export todayDate = sdkTodayDate
+export weekday = sdkWeekday
+export weekdayNames = sdkWeekdayNames
+
+export type { DateField, DateParts, DatePattern, ISODate } from "@ui-sdk/core/date"

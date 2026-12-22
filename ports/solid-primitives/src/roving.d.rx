@@ -1,0 +1,3 @@
+export type Scope
+export pure fn direct(root: HTMLElement, selector: string, options: object, logic: import("./roving.js").Logic): import("./roving.js").Scope instantiates
+export pure fn controller(options: object, logic: import("./roving.js").Logic): { api: Omit<Scope, "dispose">; mount: (root: HTMLElement | undefined | null, selector: string) => VoidFunction | undefined } instantiates

@@ -1,0 +1,141 @@
+// Adapted from packages/solid/src/listbox.tsx, list-items.tsx and form-inputs.tsx.
+import type { Native } from "./part.rx"
+import { listbox, makeListboxController } from "./core.js"
+import { Owner, uniqueId, childrenView } from "./host.js"
+import { FieldView } from "./field-host.js"
+import { keyOf, serialized, listContent, isString, hasType } from "./list-host.js"
+import type {
+  ListboxProps, ListboxItemProps, ListboxItemIconProps, ListboxItemIndicatorProps,
+  ListboxGroupProps, ListboxGroupLabelProps, ListboxSeparatorProps, ListboxItemsProps, ListboxRowProps
+} from "./parts.js"
+import { nearestField, ControlGroup } from "./field.rx"
+import { usePrimitive, usePart, Block, Inline, TextInput, TextareaElement } from "./part.rx"
+
+context root: Owner
+context itemKey: string
+context groupId: string
+context nearestGroup: string | undefined = undefined
+
+export fn createListboxController<T = string, Multiple extends boolean | undefined = false>() {
+  controller = makeListboxController<T, Multiple>()
+  controller
+}
+
+export component Listbox<T = string, Multiple extends boolean | undefined = false>(props: Native<ListboxProps<T, Multiple>>) {
+  {
+    value, defaultValue, onValueChange, multiple, activation, deselectable, orientation,
+    loop, virtualFocus, keepInView, items, itemToValue, isItemEqualToValue, onHighlight,
+    disabled, readOnly, required, name, form, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  options = {
+    value, defaultValue, onValueChange, multiple, activation, deselectable, orientation,
+    loop, virtualFocus, keepInView, items, itemToValue, isItemEqualToValue, onHighlight,
+    disabled: disabled || field?.disabled, readOnly, required, name: name ?? field?.name,
+    form, controller, debug
+  }
+  owner = usePrimitive(listbox, options)
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <ListboxBody field={field} slot={item} content={props.children}>
+    {if items != undefined {
+      <ListboxItems items={item.state.items} />
+    }}
+  </ListboxBody>
+  <FormInputs owner={owner} multiple={multiple} />
+}
+
+component ListboxBody(props: FieldView & { content?: unknown }) {
+  item = listContent(peek props.slot, peek props)
+  <ControlGroup authorId field={props.field} slot={item} children={childrenView(item.user.children, item.state)} />
+}
+
+// The textarea participates in validation. Multiple lists submit one hidden
+// input per selected key, refreshed when the serialized value changes.
+export component FormInputs(props: { owner: Owner; multiple?: boolean }) {
+  input = usePart(props.owner, "form-input", {}, {})
+  <TextareaElement slot={input} />
+  {if props.multiple {
+    keys = serialized(props.owner, input.attrs.value)
+    {for key in keys {
+      hidden = usePart(props.owner, "value-input", { id: key, value: key }, {})
+      <TextInput slot={hidden} />
+    }}
+  }}
+}
+
+export component ListboxItem<T = string>(props: Native<ListboxItemProps<T>>) {
+  { value, label, disabled, index, ...rest } = props
+  owner = use root
+  id = keyOf(owner, value)
+  named = { id, value, label, disabled, index, group: use nearestGroup }
+  item = usePart(owner, "item", named, rest)
+  provide itemKey = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ListboxItemIndicator(props: Native<ListboxItemIndicatorProps>) {
+  { keepMounted, ...rest } = props
+  generated = uniqueId()
+  named = { item: use itemKey, keepMounted, id: props.id ?? generated }
+  item = usePart(use root, "item-indicator", named, rest)
+  {if item.present {
+    <Inline slot={item} children={childrenView(props.children, item.state)} />
+  }}
+}
+
+export component ListboxItemIcon(props: Native<ListboxItemIconProps>) {
+  { mirror, ...rest } = props
+  generated = uniqueId()
+  named = { item: use itemKey, mirror, id: props.id ?? generated }
+  item = usePart(use root, "item-icon", named, rest)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ListboxGroup(props: Native<ListboxGroupProps>) {
+  generated = uniqueId()
+  id = props.id || generated
+  item = usePart(use root, "group", { id }, props)
+  provide groupId = id
+  provide nearestGroup = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ListboxGroupLabel(props: Native<ListboxGroupLabelProps>) {
+  group = use groupId
+  item = usePart(use root, "group-label", { id: props.id ?? group, group }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component ListboxSeparator(props: Native<ListboxSeparatorProps>) {
+  item = usePart(use root, "separator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+component ListboxRow(props: ListboxRowProps) {
+  row = props.entry
+  {if isString(row) {
+    <ListboxItem value={row}>{row}</ListboxItem>
+  } else {
+    <ListboxItem value={row.value} label={row.label} disabled={row.disabled} keywords={row.keywords}>{row.label}</ListboxItem>
+  }}
+}
+
+export component ListboxItems(props: ListboxItemsProps) {
+  {for entry in props.items {
+    {if hasType(entry) {
+      {if entry.type == "separator" {
+        <ListboxSeparator />
+      } else {
+        <ListboxGroup>
+          {if entry.label {
+            <ListboxGroupLabel>{entry.label}</ListboxGroupLabel>
+          }}
+          {for row in entry.items { <ListboxRow entry={row} /> }}
+        </ListboxGroup>
+      }}
+    } else {
+      <ListboxRow entry={entry} />
+    }}
+  }}
+}

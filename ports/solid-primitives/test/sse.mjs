@@ -1,0 +1,17 @@
+import makeModule from "@rx-ports/solid-primitives/sse";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const NotReadyError = api.NotReadyError();
+export const SSEReadyState = api.SSEReadyState();
+export const createSSE = (...args) => api.createSSE(...args)();
+export const createSSEStream = (...args) => api.createSSEStream(...args)();
+export const isPending = api.isPending();
+export const json = api.json;
+export const lines = api.lines;
+export const makeSSE = api.makeSSE();
+export const makeSSEAsyncIterable = api.makeSSEAsyncIterable();
+export const ndjson = api.ndjson;
+export const number = api.number;
+export const onSettled = api.onSettled();
+export const pipe = api.pipe;
+export const safe = api.safe;

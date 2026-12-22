@@ -1,0 +1,15 @@
+ok   local unsafe f given from elsewhere                          rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 27ms
+ok   import unsafe f given from elsewhere                         rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local safe g given data                                      rust [] 9ms ref [] 6ms
+ok   import safe g given data                                     rust [] 10ms ref [] 5ms
+ok   local unsafe r written with bump                             rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe r written with bump                            rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   local safe q's k never bump                                  rust [] 6ms ref [] 4ms
+ok   import safe q's k never bump                                 rust [] 9ms ref [] 4ms
+ok   local unsafe kept item called                                rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import unsafe kept item called                               rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+ok   local unsafe pick answers bump                               rust ["EFFECT_WRITES_OWN_SOURCE"] 16ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import unsafe pick answers bump                              rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   local safe pick answers a closure                            rust [] 8ms ref [] 4ms
+ok   import safe pick answers a closure                           rust [] 7ms ref [] 4ms
+0 bad of 14

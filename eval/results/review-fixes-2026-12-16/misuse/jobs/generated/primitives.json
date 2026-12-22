@@ -1,0 +1,2579 @@
+{
+ "app": "primitives",
+ "mode": "generated",
+ "title": "Solid Primitives (upstream @solid-primitives/*)",
+ "boundaries": {
+  "@solid-primitives/event-listener": "js-package",
+  "@solid-primitives/resize-observer": "js-package",
+  "@solid-primitives/timer": "js-package",
+  "@solid-primitives/keyboard": "js-package",
+  "@solid-primitives/scheduled": "js-package",
+  "@solid-primitives/media": "js-package",
+  "@solid-primitives/intersection-observer": "js-package",
+  "@solid-primitives/active-element": "js-package",
+  "./notes.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/rxc-579a4ddb09dd",
+ "generated": {
+  "removed": [
+   {
+    "kind": "local",
+    "spec": "./host.js",
+    "file": "host.d.rx"
+   },
+   {
+    "kind": "local",
+    "spec": "./notes.js",
+    "file": "notes.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@solid-primitives/active-element",
+    "file": "rx-types/@solid-primitives/active-element.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@solid-primitives/event-listener",
+    "file": "rx-types/@solid-primitives/event-listener.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@solid-primitives/intersection-observer",
+    "file": "rx-types/@solid-primitives/intersection-observer.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@solid-primitives/keyboard",
+    "file": "rx-types/@solid-primitives/keyboard.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@solid-primitives/media",
+    "file": "rx-types/@solid-primitives/media.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@solid-primitives/resize-observer",
+    "file": "rx-types/@solid-primitives/resize-observer.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@solid-primitives/scheduled",
+    "file": "rx-types/@solid-primitives/scheduled.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@solid-primitives/timer",
+    "file": "rx-types/@solid-primitives/timer.d.rx"
+   }
+  ],
+  "packages": [
+   {
+    "spec": "@solid-primitives/event-listener",
+    "file": "node_modules/.rx-types/@solid-primitives/event-listener.d.rx",
+    "status": "written",
+    "covers": [
+     "createEventListener",
+     "makeEventListener"
+    ]
+   },
+   {
+    "spec": "@solid-primitives/resize-observer",
+    "file": "node_modules/.rx-types/@solid-primitives/resize-observer.d.rx",
+    "status": "written",
+    "covers": [
+     "makeResizeObserver"
+    ]
+   },
+   {
+    "spec": "@solid-primitives/timer",
+    "file": "node_modules/.rx-types/@solid-primitives/timer.d.rx",
+    "status": "written",
+    "covers": [
+     "createIntervalCounter",
+     "makeTimer"
+    ]
+   },
+   {
+    "spec": "@solid-primitives/keyboard",
+    "file": "node_modules/.rx-types/@solid-primitives/keyboard.d.rx",
+    "status": "written",
+    "covers": [
+     "createShortcut"
+    ]
+   },
+   {
+    "spec": "@solid-primitives/scheduled",
+    "file": "node_modules/.rx-types/@solid-primitives/scheduled.d.rx",
+    "status": "written",
+    "covers": [
+     "debounce"
+    ]
+   },
+   {
+    "spec": "@solid-primitives/media",
+    "file": "node_modules/.rx-types/@solid-primitives/media.d.rx",
+    "status": "written",
+    "covers": [
+     "createMediaQuery"
+    ]
+   },
+   {
+    "spec": "@solid-primitives/intersection-observer",
+    "file": "node_modules/.rx-types/@solid-primitives/intersection-observer.d.rx",
+    "status": "written",
+    "covers": [
+     "makeIntersectionObserver"
+    ]
+   },
+   {
+    "spec": "@solid-primitives/active-element",
+    "file": "node_modules/.rx-types/@solid-primitives/active-element.d.rx",
+    "status": "written",
+    "covers": [
+     "createActiveElement"
+    ]
+   }
+  ],
+  "locals": [
+   {
+    "spec": "./host.js",
+    "file": "host.d.rx",
+    "status": "written",
+    "cli": "rx-declare",
+    "notes": []
+   },
+   {
+    "spec": "./notes.js",
+    "file": "notes.d.rx",
+    "status": "written",
+    "cli": "rx-declare",
+    "notes": []
+   }
+  ],
+  "drafts": {
+   "node_modules/.rx-types/@solid-primitives/active-element.d.rx": "//@ generated @solid-primitives/active-element@3.0.2 (MO-8l, draft 7, types 1c8555049327): drafted from @solid-primitives/active-element's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@solid-primitives/active-element.d.rx, which comes first (MO-8k):\n// npx rx-declare @solid-primitives/active-element --out rx-types/@solid-primitives/active-element.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @solid-primitives/active-element's TypeScript types for what this app imports: createActiveElement (1 of 3 value exports). `--all` drafts every export.\n// 1 open decision, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @solid-primitives/active-element ^3.0.2\n//@ covers createActiveElement\n// TODO createActiveElement: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn createActiveElement(): ref Element | null\n",
+   "node_modules/.rx-types/@solid-primitives/event-listener.d.rx": "//@ generated @solid-primitives/event-listener@3.0.0 (MO-8l, draft 7, types e9b288afae12): drafted from @solid-primitives/event-listener's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@solid-primitives/event-listener.d.rx, which comes first (MO-8k):\n// npx rx-declare @solid-primitives/event-listener --out rx-types/@solid-primitives/event-listener.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @solid-primitives/event-listener's TypeScript types for what this app imports: createEventListener, makeEventListener (2 of 11 value exports). `--all` drafts every export.\n// 4 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @solid-primitives/event-listener ^3.0.0\n//@ covers createEventListener makeEventListener\n// TODO createEventListener: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO createEventListener: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn createEventListener(ref target: any, ref type_: any, handler: (...args: any[]) => any, options?: any): void\n// TODO makeEventListener: this draft shows the shortest overload. Use the overlay (the default; `--no-overlay` asked for this) to check all calling conventions\n// TODO makeEventListener: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn makeEventListener(target: any, type_: any, handler: (...args: any[]) => any, options?: any): () => void\n",
+   "node_modules/.rx-types/@solid-primitives/intersection-observer.d.rx": "//@ generated @solid-primitives/intersection-observer@3.0.0 (MO-8l, draft 7, types 09dc06b6ecd9): drafted from @solid-primitives/intersection-observer's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@solid-primitives/intersection-observer.d.rx, which comes first (MO-8k):\n// npx rx-declare @solid-primitives/intersection-observer --out rx-types/@solid-primitives/intersection-observer.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @solid-primitives/intersection-observer's TypeScript types for what this app imports: makeIntersectionObserver (1 of 12 value exports). `--all` drafts every export.\n// 3 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @solid-primitives/intersection-observer ^3.0.0\n//@ covers makeIntersectionObserver\n// TODO makeIntersectionObserver: onChange: called later, outside any computation? mark it `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\n// TODO makeIntersectionObserver: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO makeIntersectionObserver: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn makeIntersectionObserver(elements: Element[], onChange: (...args: any[]) => any, options?: any): any\n",
+   "node_modules/.rx-types/@solid-primitives/keyboard.d.rx": "//@ generated @solid-primitives/keyboard@2.1.0 (MO-8l, draft 7, types bfc31d5ae5ef): drafted from @solid-primitives/keyboard's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@solid-primitives/keyboard.d.rx, which comes first (MO-8k):\n// npx rx-declare @solid-primitives/keyboard --out rx-types/@solid-primitives/keyboard.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @solid-primitives/keyboard's TypeScript types for what this app imports: createShortcut (1 of 9 value exports). `--all` drafts every export.\n// 2 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @solid-primitives/keyboard ^2.1.0\n//@ covers createShortcut\n// TODO createShortcut: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\n// TODO createShortcut: does it change `keys` or `options` in place? mark that parameter `draft keys`, and a store's draft is given to it as it is (MO-10i)\nexport fn createShortcut(keys: any, callback: (...args: any[]) => any, options?: { preventDefault?: boolean | undefined; requireReset?: boolean | undefined; ignoreWithinInputs?: boolean | undefined; anyOrder?: boolean | undefined; }): void instantiates\n",
+   "node_modules/.rx-types/@solid-primitives/media.d.rx": "//@ generated @solid-primitives/media@4.0.0 (MO-8l, draft 7, types 26e704c4a1d8): drafted from @solid-primitives/media's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@solid-primitives/media.d.rx, which comes first (MO-8k):\n// npx rx-declare @solid-primitives/media --out rx-types/@solid-primitives/media.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @solid-primitives/media's TypeScript types for what this app imports: createMediaQuery (1 of 6 value exports). `--all` drafts every export.\n// 1 open decision, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @solid-primitives/media ^4.0.0\n//@ covers createMediaQuery\n// TODO createMediaQuery: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn createMediaQuery(query: string, serverFallback?: boolean): ref boolean\n",
+   "node_modules/.rx-types/@solid-primitives/resize-observer.d.rx": "//@ generated @solid-primitives/resize-observer@4.1.2 (MO-8l, draft 7, types ac95792caa63): drafted from @solid-primitives/resize-observer's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@solid-primitives/resize-observer.d.rx, which comes first (MO-8k):\n// npx rx-declare @solid-primitives/resize-observer --out rx-types/@solid-primitives/resize-observer.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @solid-primitives/resize-observer's TypeScript types for what this app imports: makeResizeObserver (1 of 11 value exports). `--all` drafts every export.\n// 2 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @solid-primitives/resize-observer ^4.1.2\n//@ covers makeResizeObserver\n// TODO makeResizeObserver: is the result a store with fields that wait or throw when read? mark them `pending fails(<classes>)` (MO-10f)\n// TODO makeResizeObserver: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn makeResizeObserver(callback: (...args: any[]) => any, options?: any): any\n",
+   "node_modules/.rx-types/@solid-primitives/scheduled.d.rx": "//@ generated @solid-primitives/scheduled@2.1.0 (MO-8l, draft 7, types 44baaab32de5): drafted from @solid-primitives/scheduled's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@solid-primitives/scheduled.d.rx, which comes first (MO-8k):\n// npx rx-declare @solid-primitives/scheduled --out rx-types/@solid-primitives/scheduled.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @solid-primitives/scheduled's TypeScript types for what this app imports: debounce (1 of 8 value exports). `--all` drafts every export.\n// 1 open decision, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @solid-primitives/scheduled ^2.1.0\n//@ covers debounce\n// TODO debounce: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn debounce(callback: (...args: any[]) => any, wait?: number): any\n",
+   "node_modules/.rx-types/@solid-primitives/timer.d.rx": "//@ generated @solid-primitives/timer@2.0.0 (MO-8l, draft 7, types cd435680f86c): drafted from @solid-primitives/timer's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@solid-primitives/timer.d.rx, which comes first (MO-8k):\n// npx rx-declare @solid-primitives/timer --out rx-types/@solid-primitives/timer.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @solid-primitives/timer's TypeScript types for what this app imports: makeTimer, createIntervalCounter (2 of 7 value exports). `--all` drafts every export.\n// 2 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @solid-primitives/timer ^2.0.0\n//@ covers createIntervalCounter makeTimer\n// TODO makeTimer: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn makeTimer(fn_: (...args: any[]) => any, delay: number, timer: (...args: any[]) => any): () => void\n// TODO createIntervalCounter: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn createIntervalCounter(ref timeout: number | false, options?: { name?: string | undefined; loc?: string | undefined; equals?: any; ownedWrite?: boolean | undefined; unobserved?: (...args: any[]) => any; deferStream?: boolean | undefined; ssrSource?: \"server\" | \"hybrid\" | \"client\" | undefined }): ref number\n",
+   "host.d.rx": "//@ generated ./host.js (rx-declare): drafted from ./host.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)\n// Drafted by rx-declare from ./host.js's TypeScript types for what this app imports: px, win, later (3 of 3 value exports; main.rx). `--all` drafts every export.\n// 2 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n// Evidence lines say what reading ./host.js's installed code (not running it) showed, 1 file read; a row carries only what makes it stricter (uses, instantiates).\n//@ covers later px win\n// TODO px: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn px(...)\nexport const win\n// TODO later: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn later(...)\n",
+   "notes.d.rx": "//@ generated ./notes.js (rx-declare): drafted from ./notes.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)\n// Drafted by rx-declare from ./notes.js's TypeScript types for what this app imports: fetchNotes, saveNote, bus (3 of 4 value exports; main.rx). `--all` drafts every export.\n// 2 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n// Evidence lines say what reading ./notes.js's installed code (not running it) showed, 1 file read; a row carries only what makes it stricter (uses, instantiates).\n//@ covers Note bus fetchNotes saveNote\n// TODO fetchNotes: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (notes.js:7); throws nothing it could see, and calls 4 functions it could not follow, which may throw anything\nexport fn fetchNotes(...): Promise<unknown>\n// TODO saveNote: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (notes.js:12); throws Conflict (notes.js:14), and calls 2 functions it could not follow, which may throw anything\nexport fn saveNote(...): Promise<unknown>\nexport type Note\nexport error Conflict\nexport const bus\n"
+  }
+ },
+ "control": {
+  "rx": [
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 36,
+    "msg": "a statement-bodied closure given to createShortcut(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 37,
+    "msg": "makeResizeObserver(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/resize-observer's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/resize-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 37,
+    "msg": "a statement-bodied closure given to makeResizeObserver(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/resize-observer's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/resize-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 69,
+    "msg": "fetchNotes(…) is io and is called in reactive scope (R-io-3) — this rests on ./notes.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./notes.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 73,
+    "msg": "debounce(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 73,
+    "msg": "a statement-bodied closure given to debounce(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 74,
+    "msg": "a statement-bodied closure given to createShortcut(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 75,
+    "msg": "a statement-bodied closure given to createEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 76,
+    "msg": "a statement-bodied closure given to createEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 77,
+    "msg": "makeIntersectionObserver(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/intersection-observer's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/intersection-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 77,
+    "msg": "a statement-bodied closure given to makeIntersectionObserver(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/intersection-observer's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/intersection-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 36,
+    "msg": "createShortcut(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 74,
+    "msg": "createShortcut(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 75,
+    "msg": "createEventListener(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   },
+   {
+    "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 76,
+    "msg": "createEventListener(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)"
+   }
+  ],
+  "advice": [
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 27,
+    "msg": "error := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { error := … })` (EF-8); to show it now and take it back when the work ends, `guess error := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 36,
+     "msg": "a statement-bodied closure given to createShortcut(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 37,
+     "msg": "makeResizeObserver(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/resize-observer's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/resize-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 37,
+     "msg": "a statement-bodied closure given to makeResizeObserver(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/resize-observer's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/resize-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 69,
+     "msg": "fetchNotes(…) is io and is called in reactive scope (R-io-3) — this rests on ./notes.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./notes.js, its `//@ generated` line removed); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 73,
+     "msg": "debounce(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 73,
+     "msg": "a statement-bodied closure given to debounce(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 74,
+     "msg": "a statement-bodied closure given to createShortcut(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 75,
+     "msg": "a statement-bodied closure given to createEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 76,
+     "msg": "a statement-bodied closure given to createEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 77,
+     "msg": "makeIntersectionObserver(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/intersection-observer's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/intersection-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 77,
+     "msg": "a statement-bodied closure given to makeIntersectionObserver(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/intersection-observer's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/intersection-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 36,
+     "msg": "createShortcut(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 74,
+     "msg": "createShortcut(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 75,
+     "msg": "createEventListener(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 76,
+     "msg": "createEventListener(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)"
+    }
+   ],
+   "status": 1
+  },
+  "strict": {
+   "status": 1,
+   "errors": 0,
+   "rx": [
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 36,
+     "msg": "a statement-bodied closure given to createShortcut(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 37,
+     "msg": "makeResizeObserver(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/resize-observer's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something on"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 37,
+     "msg": "a statement-bodied closure given to makeResizeObserver(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/resize-observer's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) ="
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 69,
+     "msg": "fetchNotes(…) is io and is called in reactive scope (R-io-3) — this rests on ./notes.js's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a stor"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 73,
+     "msg": "debounce(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 73,
+     "msg": "a statement-bodied closure given to debounce(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-type"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 74,
+     "msg": "a statement-bodied closure given to createShortcut(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 75,
+     "msg": "a statement-bodied closure given to createEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) ="
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 76,
+     "msg": "a statement-bodied closure given to createEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) ="
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 77,
+     "msg": "makeIntersectionObserver(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/intersection-observer's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes "
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 77,
+     "msg": "a statement-bodied closure given to makeIntersectionObserver(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/intersection-observer's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `h"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 36,
+     "msg": "createShortcut(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 74,
+     "msg": "createShortcut(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 75,
+     "msg": "createEventListener(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) =>"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 76,
+     "msg": "createEventListener(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) =>"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/event-listener.d.rx",
+     "line": 11,
+     "msg": "createEventListener: event-listener.d.rx is a generated draft (@solid-primitives/event-listener@3.0.0 (MO-8l, draft 7, types e9b288afae12): drafted from @solid-primitives/event-listener's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/event-listener.d.rx",
+     "line": 14,
+     "msg": "makeEventListener: event-listener.d.rx is a generated draft (@solid-primitives/event-listener@3.0.0 (MO-8l, draft 7, types e9b288afae12): drafted from @solid-primitives/event-listener's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/resize-observer.d.rx",
+     "line": 11,
+     "msg": "makeResizeObserver: resize-observer.d.rx is a generated draft (@solid-primitives/resize-observer@4.1.2 (MO-8l, draft 7, types ac95792caa63): drafted from @solid-primitives/resize-observer's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, r"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/timer.d.rx",
+     "line": 10,
+     "msg": "makeTimer: timer.d.rx is a generated draft (@solid-primitives/timer@2.0.0 (MO-8l, draft 7, types cd435680f86c): drafted from @solid-primitives/timer's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no reco"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/timer.d.rx",
+     "line": 12,
+     "msg": "createIntervalCounter: timer.d.rx is a generated draft (@solid-primitives/timer@2.0.0 (MO-8l, draft 7, types cd435680f86c): drafted from @solid-primitives/timer's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact,"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/keyboard.d.rx",
+     "line": 11,
+     "msg": "createShortcut: keyboard.d.rx is a generated draft (@solid-primitives/keyboard@2.1.0 (MO-8l, draft 7, types bfc31d5ae5ef): drafted from @solid-primitives/keyboard's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fac"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/scheduled.d.rx",
+     "line": 10,
+     "msg": "debounce: scheduled.d.rx is a generated draft (@solid-primitives/scheduled@2.1.0 (MO-8l, draft 7, types 44baaab32de5): drafted from @solid-primitives/scheduled's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/media.d.rx",
+     "line": 10,
+     "msg": "createMediaQuery: media.d.rx is a generated draft (@solid-primitives/media@4.0.0 (MO-8l, draft 7, types 26e704c4a1d8): drafted from @solid-primitives/media's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/intersection-observer.d.rx",
+     "line": 12,
+     "msg": "makeIntersectionObserver: intersection-observer.d.rx is a generated draft (@solid-primitives/intersection-observer@3.0.0 (MO-8l, draft 7, types 09dc06b6ecd9): drafted from @solid-primitives/intersection-observer's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@solid-primitives/active-element.d.rx",
+     "line": 10,
+     "msg": "createActiveElement: active-element.d.rx is a generated draft (@solid-primitives/active-element@3.0.2 (MO-8l, draft 7, types 1c8555049327): drafted from @solid-primitives/active-element's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "notes.d.rx",
+     "line": 7,
+     "msg": "fetchNotes: notes.d.rx is a generated draft (./notes.js (rx-declare): drafted from ./notes.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "notes.d.rx",
+     "line": 9,
+     "msg": "saveNote: notes.d.rx is a generated draft (./notes.js (rx-declare): drafted from ./notes.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `t"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "notes.d.rx",
+     "line": 11,
+     "msg": "Conflict: notes.d.rx is a generated draft (./notes.js (rx-declare): drafted from ./notes.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `t"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "notes.d.rx",
+     "line": 12,
+     "msg": "bus: notes.d.rx is a generated draft (./notes.js (rx-declare): drafted from ./notes.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `truste"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "host.d.rx",
+     "line": 7,
+     "msg": "px: host.d.rx is a generated draft (./host.js (rx-declare): drafted from ./host.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` m"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "host.d.rx",
+     "line": 8,
+     "msg": "win: host.d.rx is a generated draft (./host.js (rx-declare): drafted from ./host.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted` "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "host.d.rx",
+     "line": 10,
+     "msg": "later: host.d.rx is a generated draft (./host.js (rx-declare): drafted from ./host.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `trusted"
+    }
+   ]
+  },
+  "runtime": null
+ },
+ "controls": [
+  {
+   "id": "pc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "pc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 19
+    },
+    {
+     "file": "main.rx",
+     "first": 48,
+     "last": 48
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "pc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 19
+    },
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 38
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "pc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "pc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 19
+    },
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "pc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 85
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "pc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 27
+    },
+    {
+     "file": "main.rx",
+     "first": 58,
+     "last": 58
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "pc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 28,
+     "last": 32
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "pc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 98,
+     "last": 98
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "pc10",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 27
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "a statement-bodied closure given to createEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "createEventListener(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 17
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "a statement-bodied closure given to createEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "createEventListener(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "p01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 53
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "makeEventListener(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeEventListener(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "makeEventListener(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeEventListener(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 50,
+      "msg": "makeEventListener(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 50,
+      "msg": "a statement-bodied closure given to makeEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 17
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 50,
+      "msg": "makeEventListener(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 50,
+      "msg": "a statement-bodied closure given to makeEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 55,
+     "last": 55
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 55,
+      "msg": "makeEventListener(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeEventListener(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 55,
+      "msg": "makeEventListener(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeEventListener(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 75,
+     "last": 75
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 94,
+     "last": 94
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "createEventListener(…) declares state: bind it, `x = createEventListener(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "createEventListener(…) declares state: bind it, `x = createEventListener(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 44
+    },
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "IO_IN_REACTIVE|main.rx|makeResizeObserver(…) is io and is called in reactive scope (R-io-#) — this rests on @solid-primitives/resize-observer's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/resize-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)",
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure given to makeResizeObserver(…) in reactive scope (SC-#: a closure created here is a pure function) — this rests on @solid-primitives/resize-observer's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/resize-observer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 13
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 39
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 38,
+      "msg": "Argument of type 'HTMLTextAreaElement | undefined' is not assignable to parameter of type 'Element'. Type 'undefined' is not assignable to type 'Element'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "Property 'inlineSize' does not exist on type 'readonly ResizeObserverSize[]'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 38,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 39,
+      "msg": "Argument of type 'HTMLTextAreaElement | undefined' is not assignable to parameter of type 'Element'. Type 'undefined' is not assignable to type 'Element'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "Argument of type 'HTMLTextAreaElement | undefined' is not assignable to parameter of type 'Element'. Type 'undefined' is not assignable to type 'Element'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 30,
+     "last": 32
+    },
+    {
+     "file": "main.rx",
+     "first": 45,
+     "last": 45
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "makeTimer(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeTimer(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "makeTimer(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeTimer(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 45
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 44,
+      "msg": "makeTimer(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/timer's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/timer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 44,
+      "msg": "a statement-bodied closure given to makeTimer(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/timer's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/timer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 17
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 44,
+      "msg": "makeTimer(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/timer's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/timer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 44,
+      "msg": "a statement-bodied closure given to makeTimer(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/timer's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/timer.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 49
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "makeTimer(…) answers the function that undoes it (its declaration: `() => void`), and `stop` is never used after it is bound: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeTimer(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "makeTimer(…) answers the function that undoes it (its declaration: `() => void`), and `stop` is never used after it is bound: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = makeTimer(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 87,
+     "last": 87
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 87,
+      "msg": "createIntervalCounter(…) declares state: bind it, `x = createIntervalCounter(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2365",
+      "file": "main.rx",
+      "line": 87,
+      "msg": "Operator '>' cannot be applied to types 'Accessor<number>' and 'number'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 87,
+      "msg": "createIntervalCounter(…) declares state: bind it, `x = createIntervalCounter(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 72,
+     "last": 72
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "Argument of type '() => string' is not assignable to parameter of type 'TimeoutSource'. Type '() => string' is not assignable to type 'Accessor<number | false>'. Type 'string' is not assignable to type 'number | false'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p15",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 72,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "source ticks := … reads counter outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "source ticks := … reads counter outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 50
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_IN_EFFECT",
+      "rule": "EF-1b",
+      "file": "main.rx",
+      "line": 45,
+      "msg": "the apply block reads flash, which is not one of the effect's inputs: the block runs once, when the effect is declared (it has no inputs), and sees flash as it is then — it is not run again when flash changes. Name it as an input (`effect (flash) { … }`, read as `$0`) to run when it changes; where a reading taken once is meant, say so: `peek(flash)`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_IN_EFFECT",
+      "file": "main.rx",
+      "line": 45,
+      "msg": "the apply block reads flash, which is not one of the effect's inputs: the block runs once, when the effect is declared (it has no inputs), and sees flash as it is then — it is not run again when flash changes. Name it as an input (`effect (flash) { … }`, read as `$0`) to run when it changes; where a reading taken once is meant, say so: `peek(flash)` (EF-1b)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    },
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure given to createShortcut(…) in reactive scope (SC-#: a closure created here is a pure function) — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|createShortcut(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 14
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "createShortcut(…) declares state: bind it, `x = createShortcut(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "save(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure given to createShortcut(…) in reactive scope (SC-#: a closure created here is a pure function) — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|createShortcut(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 14
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "Argument of type 'Promise<void>' is not assignable to parameter of type '(event: KeyboardEvent | null) => void'. Type 'Promise<void>' provides no match for the signature '(event: KeyboardEvent | null): void'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "save(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 74,
+     "last": 74
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "Argument of type 'string' is not assignable to parameter of type 'KbdKey[]'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 73
+    },
+    {
+     "file": "main.rx",
+     "first": 89,
+     "last": 89
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "IO_IN_REACTIVE|main.rx|debounce(…) is io and is called in reactive scope (R-io-#) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)",
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure given to debounce(…) in reactive scope (SC-#: a closure created here is a pure function) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 13
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "Argument of type 'string' is not assignable to parameter of type 'number'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 74
+    },
+    {
+     "file": "main.rx",
+     "first": 90,
+     "last": 90
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p25",
+   "kind": "case",
+   "redrafted": [
+    {
+     "kind": "package",
+     "spec": "@solid-primitives/scheduled",
+     "file": "node_modules/.rx-types/@solid-primitives/scheduled.d.rx",
+     "covers": [
+      "debounce",
+      "throttle"
+     ]
+    }
+   ],
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 9,
+     "last": 9
+    },
+    {
+     "file": "main.rx",
+     "first": 73,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "throttle(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "a statement-bodied closure given to throttle(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [
+     "IO_IN_REACTIVE|main.rx|debounce(…) is io and is called in reactive scope (R-io-#) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)",
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure given to debounce(…) in reactive scope (SC-#: a closure created here is a pure function) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "throttle(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 73,
+      "msg": "a statement-bodied closure given to throttle(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/scheduled's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/scheduled.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 71,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "rule": "E-5a",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "`peek query600` is kept where it is read, but query600 changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek query600`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "`peek query600` is kept where it is read, but query600 changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek query600` (E-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 71,
+     "last": 71
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 71,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "source compact := … reads narrow outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "source compact := … reads narrow outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 83
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 79
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "Argument of type 'HTMLElement | undefined' is not assignable to parameter of type 'Element'. Type 'undefined' is not assignable to type 'Element'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p31",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 77
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p32",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 95,
+     "last": 95
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p33",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 27
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "rule": "E-5a",
+      "file": "main.rx",
+      "line": 26,
+      "msg": "`peek activeNow` is kept where it is read, but activeNow changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek activeNow`",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "file": "main.rx",
+      "line": 26,
+      "msg": "`peek activeNow` is kept where it is read, but activeNow changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek activeNow` (E-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p34",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 57,
+     "last": 57
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 57,
+      "msg": "createActiveElement(…) declares state: bind it, `x = createActiveElement(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 57,
+      "msg": "This comparison appears to be unintentional because the types 'Accessor<Element | null>' and 'HTMLTextAreaElement | undefined' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 57,
+      "msg": "createActiveElement(…) declares state: bind it, `x = createActiveElement(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p35",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 57,
+     "last": 57
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 57,
+      "msg": "This comparison appears to be unintentional because the types 'Element | null' and 'Note' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p36",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 98,
+     "last": 98
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p37",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 28,
+     "last": 30
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 26,
+      "msg": "action save can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 26,
+      "msg": "action save can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p38",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 84,
+     "last": 84
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p39",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 74,
+     "last": 75
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "makeEventListener(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "a statement-bodied closure given to makeEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure given to createShortcut(…) in reactive scope (SC-#: a closure created here is a pure function) — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|createShortcut(…) invokes an action through a callback. Pass a pure callback or move this call into a handler or action. — this rests on @solid-primitives/keyboard's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/keyboard.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-#l)"
+    ],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2769",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "No overload matches this call. Overload 1 of 2, '(target: TargetWithEventMap, type: never, handler: (event: never) => void, options?: EventListenerOptions | undefined): VoidFunction', gave the following error. Argument of type 'Window | undefined' is not assignable to parameter of type 'TargetWithEventMap'. Type 'undefined' is not assignable to type 'TargetWithEventMap'. Overload 2 of 2, '(target: EventTarget, type: \"keydown\", handler: (event: Event) => void, options?: EventListenerOptions | undefined): VoidFunction', gave the following error. Argument of type 'Window | undefined' is not assignable to parameter of type 'EventTarget'. Type 'undefined' is not assignable to type 'EventTarget'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "makeEventListener(…) is io and is called in reactive scope (R-io-3) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     },
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 74,
+      "msg": "a statement-bodied closure given to makeEventListener(…) in reactive scope (SC-3: a closure created here is a pure function) — this rests on @solid-primitives/event-listener's generated draft, which leaves it undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@solid-primitives/event-listener.d.rx); a project may accept such refusals as advice until decided with `\"reactivescript\": { \"drafts\": \"advice\" }` in its package.json (MO-8l) (W-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "control-not-compiled",
+    "why": "the mode's control does not compile: REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, REACTIVE_WRITE_IN_OWNED_SCOPE, IO_IN_REACTIVE, REACTIVE_WRITE_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE, ACTION_CALLED_IN_OWNED_SCOPE"
+   }
+  },
+  {
+   "id": "p40",
+   "kind": "case",
+   "invalid": "edit does not apply: \"export pure fn px(...)\" is not in host.d.rx"
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 109428,
+ "at": "2026-12-16T09:41:31.930Z"
+}

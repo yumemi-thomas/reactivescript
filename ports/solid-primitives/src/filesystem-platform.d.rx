@@ -1,0 +1,15 @@
+export pure fn connect(bindings: object): object instantiates
+export pure fn startMakeChokidarWatcher<F extends (...args: any[]) => () => void>(factory: F, args: Parameters<F>): () => void instantiates
+export pure fn cache<T>(load: (path: string) => T | Promise<T>, async: boolean): { read: Function; keys: Function; update: (...args: never[]) => void; refresh: (...args: never[]) => void; drop: (...args: never[]) => void } instantiates
+export pure fn subscribe(watcher: import("./contracts/filesystem/index.js").Watcher | undefined, listener: handler () => void): void instantiates
+export pure fn recursiveMove<T>(run: handler (move: import("./filesystem-platform.js").Move<T>, from: string, to: string) => T): (from: string, to: string) => void instantiates
+export pure fn invalidMove(message: string): never
+export pure fn selectFactory(sync: Function, async: Function): setup (adapter: import("./contracts/filesystem/types.js").SyncFileSystemAdapter, watcher?: import("./contracts/filesystem/types.js").Watcher) => { mkdir: (...args: any[]) => void; rename: (...args: any[]) => void; rm: (...args: any[]) => void; writeFile: (...args: any[]) => void } instantiates
+export pure fn virtualTree(initial: import("./contracts/filesystem/index.js").ObjectFileSystem | undefined, storage: Storage | undefined, key: string): { root: Function; save: (...args: never[]) => void; asMap: (...args: never[]) => void } instantiates
+export pure fn child(dir: import("./contracts/filesystem/index.js").ObjectFileSystem, name: string): import("./contracts/filesystem/index.js").ObjectFileSystemItem
+export fn put<T extends string | import("./contracts/filesystem/index.js").ObjectFileSystem>(dir: import("./contracts/filesystem/index.js").ObjectFileSystem, name: string, data: T): T
+export fn erase(dir: import("./contracts/filesystem/index.js").ObjectFileSystem, name: string): void
+export pure fn names(dir: import("./contracts/filesystem/index.js").ObjectFileSystem): string[]
+export fn resolved<T>(value?: T): Promise<T>
+export pure fn recursiveCopy(run: handler (copy: typeof import("./contracts/filesystem/index.js").rsync, ...args: Parameters<typeof import("./contracts/filesystem/index.js").rsync>) => Promise<void>): (...args: Parameters<typeof import("./contracts/filesystem/index.js").rsync>) => void instantiates
+export fn readEntry<T>(fs: object, read: handler () => T | Promise<T> | undefined, wait: typeof import("./contracts/filesystem/index.js").toPromise): Promise<T>

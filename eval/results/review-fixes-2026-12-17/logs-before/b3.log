@@ -1,0 +1,16 @@
+# side=before rxc=5cb162d2b3e0 web.js=3f895603d790
+before ok   return after try/await                               PROP_AFTER_AWAIT@10 
+before ok   throw after await                                    PROP_AFTER_AWAIT@11,UNCAUGHT_ACTION_FAILURE@4 
+before ok   nested return                                        PROP_AFTER_AWAIT@11,UNCAUGHT_ACTION_FAILURE@4 
+before ok   try body returns, finally plain                      PROP_AFTER_AWAIT@11,UNCAUGHT_ACTION_FAILURE@4 
+before ok   catch returns                                        PROP_AFTER_AWAIT@11 
+before late fallthrough after await                              PROP_AFTER_AWAIT@10,UNCAUGHT_ACTION_FAILURE@4 
+before late catch falls through                                  PROP_AFTER_AWAIT@11 
+before late else returns, then awaited                           PROP_AFTER_AWAIT@10,UNCAUGHT_ACTION_FAILURE@4 
+before late finally reads                                        PROP_AFTER_AWAIT@10,UNCAUGHT_ACTION_FAILURE@4 
+before ok   event: return after await                            UNCAUGHT_ACTION_FAILURE@4 
+before ok   event: async branch returns                          ok 
+before ok   event action: return after await                     EXPIRED_EVENT_FIELD@6 
+before late event action: fallthrough                            EXPIRED_EVENT_FIELD@6,UNCAUGHT_ACTION_FAILURE@4 
+before [deve] ✗ refused return after try/await: typed then saved [["PROP_AFTER_AWAIT",10,"after an `await`, this reads props.note.id: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one. Take it before the `await`, `let id = props.note.id`; if what it is at that moment is what you mean, "]]
+before [prod] ✗ refused return after try/await: typed then saved [["PROP_AFTER_AWAIT",10,"after an `await`, this reads props.note.id: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one. Take it before the `await`, `let id = props.note.id`; if what it is at that moment is what you mean, "]]

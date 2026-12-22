@@ -1,0 +1,12 @@
+export default component App() {
+ source open := true
+ source outer: any := []
+ <div>{if open {
+   source local := 0
+   source a: any := []
+   source b: any := []
+   action inc() { local := local + 1 }
+   action s1() { a := [inc] }
+   <button onClick={() => { outer := a }}>x</button>
+ }}</div>
+}

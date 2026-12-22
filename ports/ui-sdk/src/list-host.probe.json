@@ -1,0 +1,4 @@
+{
+  "tokenHosts": {"subscription": "repeat", "initial": true},
+  "childCount": {"instantiates": true}
+}

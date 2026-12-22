@@ -11,10 +11,16 @@ name: suites
 on:
   push:
     branches: [main]
-    paths: ["compiler/**", "ref/**", "runtime/**", "scenarios/**", "examples/**", "bench/**", ".github/workflows/suites.yml"]
+    paths: ["compiler/**", "ref/**", "runtime/**", "scenarios/**", "examples/**", "packages/**", "bench/**", ".github/workflows/suites.yml"]
   pull_request:
-    paths: ["compiler/**", "ref/**", "runtime/**", "scenarios/**", "examples/**", "bench/**", ".github/workflows/suites.yml"]
+    paths: ["compiler/**", "ref/**", "runtime/**", "scenarios/**", "examples/**", "packages/**", "bench/**", ".github/workflows/suites.yml"]
   workflow_dispatch:
+
+# A newer run of this workflow on the same PR supersedes the previous SHA.
+# Pushes and manual runs each keep their own group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # the crate's own tests (compiler/src's units, compiler/tests/)
@@ -65,12 +71,29 @@ jobs:
           npm ci
           cargo build --release
           npx napi build --platform --release --features node --manifest-path ./Cargo.toml -- --lib
+      - name: Check the type reader against installed declarations
+        working-directory: compiler
+        run: cargo test --release --test installed_types -- --ignored
       - name: The runtime
         run: npm --prefix runtime ci && npm --prefix runtime run build
       - name: Native libraries built, packed, installed and hydrated
         run: |
           npm --prefix tooling/rx-language-server ci
           npm --prefix compiler run test:packages
+      - name: Runtime setup ownership, streaming and package controls
+        run: npm --prefix runtime test
+      - name: "the Vite plugin answers what is on disk, and a library build removes what it no longer builds"
+        run: |
+          node compiler/test/vite-cache.mjs
+          node compiler/test/build-lib.mjs
+          node compiler/test/abi.mjs
+      # The reference runners all use the release CLI built above. RXC here
+      # would switch props and equiv to their external-compiler control mode.
+      - name: Reuse rxc for reference comparisons
+        run: echo "NO_BUILD=1" >> "$GITHUB_ENV"
+      - name: "ref: strict TypeScript for the reference implementation"
+        working-directory: ref
+        run: npm run typecheck
       - name: "ref: the interpreter over every scenario"
         working-directory: ref
         run: npm test
@@ -80,6 +103,9 @@ jobs:
       - name: "ref: compiled modules"
         working-directory: ref
         run: npm run compiled
+      - name: "ref: rejected and handled action promises"
+        working-directory: ref
+        run: npm run test:rejections
       - name: "ref: streamed SSR and hydration in Chromium"
         working-directory: ref
         run: npm run ssr
@@ -104,13 +130,77 @@ jobs:
       - name: "crate editor results agree with fresh checks (--editor)"
         working-directory: ref
         run: npm run crate -- --editor
-      - name: "the guarantees, run: drafts (MO-10i) and held results (MO-10f) on the server"
+      - name: "crate against ref/: every kind of node and binder, and every place a type word may stand (--nodes, --types)"
+        working-directory: ref
+        run: |
+          npm run crate -- --nodes
+          npm run crate -- --nodes --lower
+          npm run crate -- --types
+          npm run crate -- --types --project
+      - name: "every row of a signature, whole, cut short and damaged (spec/09-modules.md MO-9b)"
+        run: |
+          node ref/signatures.ts
+          node ref/crate.ts --signatures
+      - name: "what a literal says changes nothing, and a program cut short kills nothing"
+        run: |
+          node ref/literals.ts
+          node ref/crate.ts --requests /tmp/requests.json
+          node ref/cuts.ts compiler/target/release/rxc /tmp/requests.json
+      - name: "equivalent rewrites get the same verdict, in the crate and ref/ (spec/14-analysis.md)"
+        working-directory: ref
+        run: npm run equiv
+      - name: "seeded metamorphic programs: JavaScript's verdict, from the crate and ref/ alike (spec/14-analysis.md §9.6)"
+        working-directory: ref
+        run: npm run props
+      - name: "extended metamorphic programs: no refusal missed, the same report from the crate and ref/ (spec/14-analysis.md §9.6)"
+        working-directory: ref
+        run: |
+          npm run props:extended
+          for seed in 2 3 2027; do
+            npm run props:extended -- --seed "$seed" --cases 10000
+          done
+      - name: "seeded handlers: no dropped promise or shared list changed is accepted, the crate and ref/ alike (spec/14-analysis.md §9.6)"
+        working-directory: ref
+        run: |
+          node --experimental-strip-types conform-controls.ts
+          npm run handlers
+          npm run handlers -- --seed 2 --cases 10000
+          npm run handlers -- --seed 3 --cases 10000 --modules
+      - name: "bounded signatures and time, the same text from the crate and ref/ (spec/14-analysis.md §9.5)"
+        working-directory: ref
+        run: npm run bounds
+      - name: "soundness controls: no refusal JavaScript makes missed, the crate and ref/ alike (spec/14-analysis.md §9.8)"
+        working-directory: ref
+        run: npm run soundness
+      - name: "Focused analysis and package compatibility controls"
+        working-directory: ref
+        run: npm run focused
+      - name: "the guarantees, run: drafts (MO-10i), held results (MO-10f) and equations over library state (SV-2a) on the server"
         run: |
           node compiler/test/drafts.mjs
           node compiler/test/ssr-held.mjs
+          node compiler/test/ssr-host-state.mjs
       - name: The libraries confined.mjs runs against (bench/package.json)
         run: |
           mkdir -p bench/.out/ws && cp bench/package.json bench/.out/ws/package.json
           (cd bench/.out/ws && npm install --no-audit --no-fund --legacy-peer-deps)
       - name: "the guarantees, run: the counterexamples and their controls, in Chromium (CN-7)"
         run: node compiler/test/confined.mjs
+      - name: "a text hole checked as the page hydrates, in Chromium (10 SV-7c)"
+        run: node compiler/test/ssr-text.mjs
+      - name: "a JS host primed from the server's transfer at module setup hydrates without loading again, in Chromium (MO-10, R-f)"
+        run: node compiler/test/ssr-module-host.mjs
+      - name: "a setup call waits for its arguments as JS evaluates them (dead arms, short-circuits, aliases), fresh, server-rendered and hydrated, in Chromium (E-4)"
+        run: node compiler/test/ssr-setup-wait.mjs
+      - name: "the review after the evaluator was taken out: its valid programs run as meant and its faults are refused, in Chromium (14 §9.8)"
+        run: node compiler/test/followup.mjs
+      - name: "@reactivescript/edits: the example app, served and hydrated, and random schedules with stalled requests"
+        run: |
+          node compiler/test/edits.mjs
+          node compiler/test/edits-schedules.mjs 1000 --controls
+          node compiler/test/edits-schedules.mjs 500 5001 --prod
+          node compiler/test/edits-schedules.mjs 1000 --record
+      - name: "one ABI for compiled code and its runtime: an older or newer runtime, module or installed package is refused when it loads, on both sides (CP-4f), and a failure nobody caught is said once (AC-7a)"
+        run: node compiler/test/runtime-abi.mjs
+      - name: "browser-only hosts' lifecycle in Chromium, with leaky and misplaced controls (rx-verify-browser, MO-8j)"
+        run: node tooling/rx-language-server/test/browser.js

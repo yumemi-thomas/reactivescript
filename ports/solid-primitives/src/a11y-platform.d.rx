@@ -1,0 +1,9 @@
+export type Maybe
+export type Registration
+export pure fn access<T>(value: T | (() => T)): T
+export pure fn unique(prefix: string): ref string instantiates
+export pure fn registration(): { id: () => string | undefined; register: (id: string) => VoidFunction } instantiates
+export pure fn required<T>(value: T | undefined): T
+export pure fn regions(style: string, delay: number, managed: boolean): [(message: string, mode?: "polite" | "assertive") => void, VoidFunction] instantiates
+export pure fn matchMedia(query: string): MediaQueryList | undefined instantiates
+export pure fn subscribe(query: MediaQueryList | undefined, handler: handler (matches: boolean) => void): void instantiates

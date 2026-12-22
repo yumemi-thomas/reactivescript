@@ -1,0 +1,28 @@
+-- development throttle 1
+[deve] worker 5000: ["5000|1",5001,"97ms"]  
+[deve] websocket 5000: ["5000|1",5001,"122ms"]  
+[deve] MessageChannel 1500: ["1500|1",1501,"59ms"]  
+[deve] cached awaits 1500: ["1500|1",1501,"21ms"]  
+-- development throttle 6
+[deve] worker 5000: ["5000|1",5001,"310ms"]  
+[deve] websocket 5000: ["5000|1",5001,"512ms"]  
+[deve] MessageChannel 1500: ["1500|1",1501,"179ms"]  
+[deve] cached awaits 1500: ["1500|1",1501,"144ms"]  
+-- production throttle 1
+[prod] worker 5000: ["5000|1",5001,"97ms"]  
+[prod] websocket 5000: ["5000|1",5001,"126ms"]  
+[prod] MessageChannel 1500: ["1500|1",1501,"59ms"]  
+[prod] cached awaits 1500: ["1500|1",1501,"35ms"]  
+-- production throttle 6
+[prod] worker 5000: ["5000|1",5001,"225ms"]  
+[prod] websocket 5000: ["5000|1",5001,"473ms"]  
+[prod] MessageChannel 1500: ["1500|1",1501,"157ms"]  
+[prod] cached awaits 1500: ["1500|1",1501,"122ms"]  
+[deve] loop ping-pong: {"ticks":100001,"after":100001,"stoppedMs":104,"freeMs":107} PROBLEMS ["Error: Potential Infinite Loop Detected. Kept alive by scheduled work; last staged node: signal"] 
+[deve] loop prop onFlush: {"ticks":527110,"after":527110,"stoppedMs":1000,"freeMs":1003} PROBLEMS ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <V$C> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/r 
+[deve] loop cached await: {"ticks":411385,"after":411385,"stoppedMs":1000,"freeMs":1003} PROBLEMS ["[REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or treat this as a crash.\n  in <V$App> › <V$D> › effect","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","[REACTIVITY_HALTED] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactivity-halted\n[REACTIVITY_HALTED] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/S","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write  
+[deve] loop onFlush onFlush: {"ticks":684050,"after":684050,"stoppedMs":1000,"freeMs":1001} PROBLEMS ["[reactivescript] an action failed, and nothing caught it: what it wrote and had not shown yet is dropped. Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbac"] 
+[prod] loop ping-pong: {"ticks":1577002,"after":1577002,"stoppedMs":1000,"freeMs":1002} PROBLEMS ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."] 
+[prod] loop prop onFlush: {"ticks":653141,"after":653141,"stoppedMs":1000,"freeMs":1002} PROBLEMS ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."] 
+[prod] loop cached await: {"ticks":511027,"after":511027,"stoppedMs":1000,"freeMs":1002} PROBLEMS ["[REACTIVITY_HALTED]","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3).","Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbacks that write their own inputs (C-3)."] 
+[prod] loop onFlush onFlush: {"ticks":706042,"after":706042,"stoppedMs":1000,"freeMs":1001} PROBLEMS ["[reactivescript] an action failed, and nothing caught it: what it wrote and had not shown yet is dropped. Error: REACTIVE_FEEDBACK: over 1000 updates in a second without yielding. Check effect inputs, onFlush and callbac"] 

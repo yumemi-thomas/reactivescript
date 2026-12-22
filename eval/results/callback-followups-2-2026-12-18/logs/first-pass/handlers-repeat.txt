@@ -1,0 +1,9 @@
+run 1 exit=0 22s load { 3.35 3.18 5.90 } seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a rest
+run 2 exit=0 22s load { 2.96 3.10 5.81 } seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a rest
+run 3 STALLED after 300s; rxc children:
+32551          04:55   0:00.00 S    /Users/thomas/dev/reactivescript/compiler/target/release/rxc conform
+run 4 exit=0 22s load { 3.15 2.81 4.80 } seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a rest
+run 5 exit=0 22s load { 2.75 2.74 4.73 } seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a rest
+run 6 exit=0 22s load { 3.20 2.85 4.71 } seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a rest
+run 7 exit=0 23s load { 3.00 2.83 4.66 } seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a rest
+run 8 exit=0 22s load { 3.31 2.92 4.65 } seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a rest

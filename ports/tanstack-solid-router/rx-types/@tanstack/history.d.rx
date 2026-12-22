@@ -1,0 +1,18 @@
+//@ for @tanstack/history 1.162.5
+// Histories: each makes a history object over the window's (or a memory) location. Making one writes nothing reactive.
+export pure fn createHistory(options: any): any
+export pure fn createBrowserHistory(options?: any): any
+export pure fn createHashHistory(options?: any): any
+export pure fn createMemoryHistory(options?: any): any
+
+// every type the package exports (types only: its classes are values above), as it declares it
+export type BlockerFn
+export type BlockerFnArgs
+export type HistoryAction
+export type HistoryLocation
+export type HistoryState
+export type NavigateOptions
+export type NavigationBlocker
+export type ParsedHistoryState
+export type ParsedPath
+export type RouterHistory

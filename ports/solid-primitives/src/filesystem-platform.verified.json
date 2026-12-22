@@ -1,0 +1,91 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module filesystem-platform.js": "ca3bb6ae8cc0c4d2",
+    "probe": "none",
+    "fixture": "361d614568122d26",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency instantiate.js": "5ee0a26109cbe628"
+  },
+  "rows": {
+    "fff34eb6a5afe95c": {
+      "line": 13,
+      "status": "ok",
+      "what": "resolved: async resolve"
+    },
+    "264b79e110dfa8b2": {
+      "line": 1,
+      "status": "unverified",
+      "what": "connect: the export not checked by running"
+    },
+    "9b32fd80fec74d9b": {
+      "line": 2,
+      "status": "unverified",
+      "what": "startMakeChokidarWatcher: the export not checked by running; startMakeChokidarWatcher: callback factory (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "695171e364f562cd": {
+      "line": 3,
+      "status": "unverified",
+      "what": "cache: the export not checked by running; cache: callback load (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "128d84bbfc28e4d7": {
+      "line": 4,
+      "status": "unverified",
+      "what": "subscribe: the export not checked by running; subscribe: callback listener (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "625e4518c874813a": {
+      "line": 5,
+      "status": "unverified",
+      "what": "recursiveMove: the export not checked by running; recursiveMove: callback run (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "5158df6f7ab045ee": {
+      "line": 6,
+      "status": "unverified",
+      "what": "invalidMove: the export not checked by running; invalidMove: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "155ad1890a5c5141": {
+      "line": 7,
+      "status": "unverified",
+      "what": "selectFactory: the export not checked by running; selectFactory: callback sync (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; selectFactory: callback async (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "44a2e19653c43e93": {
+      "line": 8,
+      "status": "unverified",
+      "what": "virtualTree: the export not checked by running"
+    },
+    "e044173a66464faf": {
+      "line": 9,
+      "status": "unverified",
+      "what": "child: the export not checked by running; child: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "36c64d58488f2b7e": {
+      "line": 10,
+      "status": "unverified",
+      "what": "put: the export not checked by running"
+    },
+    "cb4b5eed7a413a84": {
+      "line": 11,
+      "status": "unverified",
+      "what": "erase: the export not checked by running"
+    },
+    "4f65a0a5304f886d": {
+      "line": 12,
+      "status": "unverified",
+      "what": "names: the export not checked by running; names: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "c75aefac90f77124": {
+      "line": 14,
+      "status": "unverified",
+      "what": "recursiveCopy: the export not checked by running; recursiveCopy: callback run (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "70dfa0479a91a731": {
+      "line": 15,
+      "status": "unverified",
+      "what": "readEntry: the export not checked by running; readEntry: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

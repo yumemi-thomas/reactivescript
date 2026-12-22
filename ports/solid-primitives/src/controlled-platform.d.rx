@@ -1,0 +1,4 @@
+export pure fn entries(value: object): [string, any][]
+export pure fn array(value: unknown): boolean
+export pure fn one(name: string, input, describe: (value: any) => object, ...): [() => unknown, (value: never) => void, Component] instantiates
+export pure fn many(inputs, setter: (name: string) => string, describe: (value: any) => object, ...): [object, unknown[]] instantiates

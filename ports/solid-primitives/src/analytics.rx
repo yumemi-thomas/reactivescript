@@ -1,0 +1,161 @@
+export { createServerPlugin } from "./analytics/relay"
+import { INTERNAL_OPTIONS, createIdGenerator, createServerSafeSignal, isServer, tryOnCleanup } from "./utils"
+import { makeQueue } from "./queue"
+import { createPageLeaveBlocker, makePageLeave } from "./page-utilities"
+
+import { provider, locationInfo, timestamp, interval, inflight, initialize, collect, flag } from "./analytics-platform.js"
+import { handler } from "./handler.js"
+import { cell } from "./scheduled-platform.js"
+
+export type PageProperties = import("./contracts/analytics/index.js").PageProperties
+export type TrackProperties = import("./contracts/analytics/index.js").TrackProperties
+export type IdentifyTraits = import("./contracts/analytics/index.js").IdentifyTraits
+export type EventMeta = import("./contracts/analytics/index.js").EventMeta
+export type PagePayload = import("./contracts/analytics/index.js").PagePayload
+export type TrackPayload = import("./contracts/analytics/index.js").TrackPayload
+export type IdentifyPayload = import("./contracts/analytics/index.js").IdentifyPayload
+export type AnyPayload = import("./contracts/analytics/index.js").AnyPayload
+export type PluginArgs<P extends AnyPayload> = import("./contracts/analytics/index.js").PluginArgs<P>
+export type AnalyticsPlugin = import("./contracts/analytics/index.js").AnalyticsPlugin
+export type AnalyticsOptions = import("./contracts/analytics/index.js").AnalyticsOptions
+export type AnalyticsControls = import("./contracts/analytics/index.js").AnalyticsControls
+export type ReactiveAnalyticsControls = import("./contracts/analytics/index.js").ReactiveAnalyticsControls
+export type BeforeLeaveEvent = import("./contracts/analytics/index.js").BeforeLeaveEvent
+
+generateId = createIdGenerator()
+
+export fn makeAnalytics(plugins: AnalyticsPlugin[], options?: AnalyticsOptions, onQueueChange?: (size: number) => void) {
+  queue = makeQueue<AnyPayload>()
+  // Registered from the start, as upstream: an event goes to every plugin, or waits until the last of them is ready.
+  registered = cell<AnalyticsPlugin[]>(peek([...plugins]))
+  initialized = cell<string[]>([])
+  pending = inflight()
+  poll = cell<VoidFunction | undefined>(undefined)
+  timer = cell<VoidFunction | undefined>(undefined)
+  batching = options?.drainInterval !== undefined
+  ready = handler(() => {
+    let all = registered.read()
+    return all.length > 0 && all.every(plugin => initialized.read().includes(plugin.name) && (plugin.loaded?.() ?? true))
+  })
+  send = handler((payload: AnyPayload) => {
+    for (const plugin of registered.read()) {
+      let config = plugin.config ?? {}
+      let aborted = flag()
+      let abort = () => { aborted.raise() }
+      try {
+        if (payload.type === "page" && plugin.page) await plugin.page({ payload, config, abort })
+        else if (payload.type === "track" && plugin.track) await plugin.track({ payload, config, abort })
+        else if (payload.type === "identify" && plugin.identify) await plugin.identify({ payload, config, abort })
+      } catch (error) {
+        // An individual plugin failure does not interrupt the pipeline.
+      }
+      if (aborted.raised()) return
+    }
+  })
+  drainBatch = handler(() => {
+    let count = queue.size
+    let limit = batching ? options?.drainSize ?? count : count
+    let events = collect<AnyPayload>(limit < count ? limit : count, () => {
+      let item = queue.remove()
+      onQueueChange?.(queue.size)
+      return item
+    })
+    for (const item of events) { pending.add(send(item)) }
+  })
+  stopPolling = handler(() => {
+    poll.read()?.()
+    poll.write(undefined)
+  })
+  activate = handler(() => {
+    stopPolling()
+    if (!batching) drainBatch()
+    else if (!timer.read()) timer.write(interval(() => { if (queue.size > 0) drainBatch() }, options?.drainInterval ?? 0))
+  })
+  check = handler(() => {
+    if (ready()) activate()
+    else if (!poll.read()) poll.write(interval(() => { if (ready()) activate() }, options?.retryInterval ?? 500))
+  })
+  init = handler((plugin: AnalyticsPlugin) => {
+    if (plugin.initialize) await plugin.initialize({ config: plugin.config ?? {} })
+    initialized.write([...initialized.read(), plugin.name])
+    check()
+  })
+  start = handler((plugin: AnalyticsPlugin) => {
+    init(plugin)
+    if (!ready()) check()
+  })
+  addPlugin = handler((plugin: AnalyticsPlugin) => {
+    registered.write([...registered.read(), plugin])
+    start(plugin)
+  })
+  setup = initialize(plugins, start)
+  dispatch = handler((payload: AnyPayload) => {
+    if (!batching && ready()) pending.add(send(payload))
+    else if (queue.size < (options?.queueLimit ?? 100)) {
+      queue.add(payload)
+      onQueueChange?.(queue.size)
+    }
+  })
+  reset = handler(() => {
+    stopPolling()
+    timer.read()?.()
+    timer.write(undefined)
+    queue.clear()
+    onQueueChange?.(0)
+  })
+  meta = handler(() => { return { rid: generateId(), ts: timestamp() } })
+  page = handler((properties?: PageProperties) => {
+    let defaults = isServer ? {} : locationInfo()
+    dispatch({ type: "page", properties: { ...defaults, ...properties }, meta: meta() })
+  })
+  track = handler((event: string, properties?: TrackProperties) => {
+    dispatch({ type: "track", event, properties: properties ?? {}, meta: meta() })
+  })
+  identify = handler((userId: string, traits?: IdentifyTraits) => {
+    dispatch({ type: "identify", userId, traits: traits ?? {}, meta: meta() })
+  })
+  controls: AnalyticsControls = { page, track, identify, use: addPlugin, reset, drain: pending.drain }
+  result: [AnalyticsControls, VoidFunction] = [controls, reset]
+  result
+}
+
+export fn createAnalytics(plugins: AnalyticsPlugin[], options?: AnalyticsOptions) {
+  count = createServerSafeSignal(0, INTERNAL_OPTIONS)
+  core = makeAnalytics(plugins, options, peek(count[1]))
+  cleanup = tryOnCleanup(peek(core[1]))
+  result: ReactiveAnalyticsControls = { ...core[0], pendingCount: count[0] }
+  result
+}
+
+scope = provider(createAnalytics)
+export AnalyticsProvider = scope.Provider
+export fn useAnalytics() {
+  result = scope.read()
+  result
+}
+
+type Drainable = Pick<AnalyticsControls, "drain">
+fn guard(analytics: Drainable) {
+  guarding = cell(false)
+  before = handler((event: BeforeLeaveEvent) => {
+    if (isServer || guarding.read() || event.defaultPrevented) return
+    event.preventDefault()
+    guarding.write(true)
+    analytics.drain().finally(() => {
+      guarding.write(false)
+      event.retry(true)
+    })
+  })
+  before
+}
+export fn makeAnalyticsGuard(analytics: Drainable) {
+  before = guard(analytics)
+  dispose = makePageLeave()
+  pair: [(event: BeforeLeaveEvent) => void, VoidFunction] = [before, dispose]
+  pair
+}
+export fn createAnalyticsGuard(analytics: Drainable) {
+  registration = createPageLeaveBlocker()
+  before = guard(analytics)
+  before
+}

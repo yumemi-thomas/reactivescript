@@ -1,0 +1,8 @@
+import { connect } from "./worker-platform.js"
+
+export type WorkerScopeResult<I extends Record<string, unknown>, O extends Record<string, unknown>> = import("../contracts/workers/worker-scope.js").WorkerScopeResult<I, O>
+
+fn outputMessage(snapshot: any): any => { type: "outputs", snapshot }
+fn inputMessage(msg: any): boolean => msg.type === "input"
+bindings = connect(peek({ outputMessage, inputMessage }))
+export workerScope = bindings.workerScope

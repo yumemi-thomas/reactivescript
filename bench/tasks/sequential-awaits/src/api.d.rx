@@ -1,9 +1,6 @@
-// Drafted by rx-declare from ./api.js's TypeScript types. Check every TODO, then delete it; rx-tsc checks the rest (TY-6).
-// TODO loadUser: what does its promise reject with? add rejects(<classes>) (default Error)
-export fn loadUser(id: number): Promise<{ id: number; team: string; }>
-// TODO loadTeam: what does its promise reject with? add rejects(<classes>) (default Error)
-export fn loadTeam(team: string): Promise<{ name: string; size: number; }>
-// TODO loadNews: what does its promise reject with? add rejects(<classes>) (default Error)
-export fn loadNews(): Promise<string[]>
-// TODO all: what does its promise reject with? add rejects(<classes>) (default Error)
-export fn all(ps: any): any
+// These three fixture reads can overlap. The fake backend records their
+// timing so the benchmark can observe concurrency. No read changes the data.
+export pure fn loadUser(id: number): Promise<{ id: number; team: string; }>
+export pure fn loadTeam(team: string): Promise<{ name: string; size: number; }>
+export pure fn loadNews(): Promise<string[]>
+export fn all(ps: any): Promise<unknown>

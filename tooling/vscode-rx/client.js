@@ -8,30 +8,23 @@ const { extendMarkdownIt } = require("./markdown.js");
 
 let client;
 
-/** TypeScript's lib folder: the setting, else the workspace's, else VS Code's own. */
-function tsdk(config) {
-  const set = config.get("typescript.tsdk");
-  if (set) return set;
-  for (const f of vscode.workspace.workspaceFolders ?? []) {
-    const lib = path.join(f.uri.fsPath, "node_modules", "typescript", "lib");
-    if (fs.existsSync(lib)) return lib;
-  }
-  return path.join(vscode.env.appRoot, "extensions", "node_modules", "typescript", "lib");
-}
-
 function start(context) {
-  if (client) return;
+  if (client || !vscode.workspace.isTrusted) return;
   const config = vscode.workspace.getConfiguration("reactivescript");
   // the bundled server (node build.js), else the repository's, when the extension runs from a checkout
   const bundled = context.asAbsolutePath(path.join("dist", "server.js"));
   const module = config.get("server.path") || (fs.existsSync(bundled) ? bundled : context.asAbsolutePath(path.join("..", "rx-language-server", "bin", "server.js")));
   const env = { ...process.env, ...(config.get("rxc.path") ? { RXC: config.get("rxc.path") } : {}) };
+  if (config.get("tsrs.path")) env.TSRS_BINARY = config.get("tsrs.path");
   const run = { module, transport: TransportKind.ipc, options: { env } };
+  const watcher = vscode.workspace.createFileSystemWatcher("**/*.{rx,ts,tsx,js,jsx,mts,cts,mjs,cjs,json}");
+  context.subscriptions.push(watcher);
   client = new LanguageClient(
     "reactivescript",
     "ReactiveScript",
     { run, debug: { ...run, options: { ...run.options, execArgv: ["--nolazy", "--inspect=6009"] } } },
-    { documentSelector: [{ language: "reactivescript" }], initializationOptions: { typescript: { tsdk: tsdk(config) } } },
+    { documentSelector: [{ scheme: "file", language: "reactivescript" }], initializationOptions: { workspaceTrusted: true },
+      synchronize: { fileEvents: watcher } },
   );
   client.start();
 }

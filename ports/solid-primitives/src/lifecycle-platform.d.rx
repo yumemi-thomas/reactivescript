@@ -1,0 +1,4 @@
+export pure fn observing(): boolean
+export pure fn ownedRefs<T extends Element>(attach: handler (el: T, stop: VoidFunction) => VoidFunction, returnStop: true): (el: T) => VoidFunction instantiates
+export pure fn watch(el: Element, connected: (el: Element) => boolean, notify: handler () => void): VoidFunction
+export pure fn readOnSettled(pending: boolean, ready: boolean): boolean

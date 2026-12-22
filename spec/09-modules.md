@@ -41,6 +41,18 @@ see the list at the end.
   value, which nothing checks before run time (no type checker in the
   loop, 11). Found in round 4 of the AI eval: a component's
   `source filter` hid the prelude's `filter`.
+- **MO-1f.** [taken by default 2026-12-13] A local name an import binds
+  is bound once in its module (`DUPLICATE_DECLARATION`). A second import
+  binding of it — from another module or the same one, named or default,
+  `.rx` or JS, a value or a type-only import — and a declaration of it in
+  the same block (a source, an equation, a function, a component, an
+  action, a context, an error class, a type) are refused, in either order.
+  JavaScript allows one binding per name in a module scope: the emitted
+  module would declare the name twice, a SyntaxError when it loads, and two
+  type meanings of one name are refused by the TypeScript projection.
+  One export under two local names (`import { a, a as b }`), distinct
+  aliases of one name from two modules, and a forwarded name (MO-1e, which
+  binds nothing locally) stay legal. See S-module-60.
 - **MO-1e.** `export { x, y as z } from "./model"` forwards named values
   from a ReactiveScript module. The forwarding file binds no local names.
   Its public names must be unique (`DUPLICATE_DECLARATION`). The binding,
@@ -110,6 +122,19 @@ Substitution preserves parameters bound inside a returned closure. A callback
 used exclusively as a callee can have a borrow path beginning with `()`.
 A bare use or capture prevents that proof (O-3). These summaries travel in
 the same `.d.rx` signature through a re-export or an installed package.
+
+Selecting `call`, `apply` or `bind` on a known callable preserves its
+contract. The first two invoke the target with the arguments after the
+receiver or the supplied argument list. Binding captures a prefix of
+arguments. The target's effects happen when the bound function is called.
+The signature stores the target, captured arguments and operation in
+`adapters`. An unresolved parameter keeps its selection until substitution,
+so a record with a field named `apply` can still describe its own method.
+
+Array operations that return elements or copies preserve restrictions on
+the possible elements. For example, `xs.slice().at(0)` selects position
+zero. A dynamic index or an operation that reorders elements combines
+possible positions. See S-module-57.
 
 A component's summary is what the static application tree needs from it
 (R-f-5, RG-7b), reduced to the component's own boundary:
@@ -202,6 +227,14 @@ unknown. An explicit `export action clear()` accepts zero arguments.
   value: types are text to the checker (07 §2). (The first text refused the
   import, found by S-ai2-settings.)
 
+  A type and a value can share one exported name. For example, a module can
+  export both `type Box<T>` and `fn Box<T>`. A named value re-export such as
+  `export { Box as Item } from "./core"` carries both meanings to `Item`.
+  A type-only re-export carries only the type. Duplicate exports within a
+  namespace still fail E-7. A paired name has two entries in the native
+  signature. The TypeScript declaration preserves the generic type and
+  public overloads. The native function has one set of reactive requirements.
+
   A named `export type { Options as Props } from "./parts.js"` or a
   type-only re-export from a package preserves the public TypeScript type
   without adding a runtime dependency. When a JS declaration file exists,
@@ -214,9 +247,27 @@ The `reactivescript` condition in a package export map selects a native
 module or its compiled `.d.rx` signature. Resolve from the importing file,
 using the closest installation and the active platform (`browser` or
 `node`). An exact subpath precedes the most specific matching pattern.
-An unavailable native export is `MODULE_NOT_FOUND`. A JS package without
+The nearest enclosing package scope ends at the first `package.json` or
+`node_modules` boundary. A scope with the requested package name and an
+export map resolves its own subpaths before any installed copy. A matched
+`null` stops condition selection, including fallback to a later `default`.
+An unavailable native export is `MODULE_NOT_FOUND` and cannot acquire a JS
+overlay or an inferred JS effect (S-module-58). A subpath whose row names no
+`reactivescript` module, but a JavaScript file the package declares
+(MO-10c), is that declared module: a native package can publish the JS its
+modules import (route factories, a provider), and its declaration, shared
+by both targets beside the row's `types` file, is the one the package's
+native signatures name, so a context it declares is one context to both
+(S-module-64). A `null` row, or a file with no declaration, stays
+unavailable. A JS package without
 this condition continues to use MO-8. The type projection keeps the bare
-specifier for TypeScript's `types` condition.
+specifier for TypeScript's `types` condition. A native row may name that
+projection under an `rx-projection` condition before `types` and point
+`types` at the module's JavaScript view, `<module>.abi.d.ts` (G9 split,
+opt-in): the factory as its default export and every named export
+type-only, as the compiled JavaScript has no named exports. RX tools add
+`rx-projection` to TypeScript's `customConditions`. Plain TypeScript does
+not, and refuses a named value import (guide/packages.md).
 
 A compiled package imports the JS module factory by its public specifier.
 The runtime memoizes the factory on the app (MO-1b). A declaration's
@@ -226,7 +277,11 @@ crosses packages, a printed signature can include
 specifier from the previous installation and interpret keys with that
 prefix relative to the last target. This preserves context and error
 identity across package re-exports, symlinks and dependency hoisting.
-The [package guide](../guide/packages.md) defines the build layout.
+Link identifiers are `rxdep` followed by decimal digits and a slash. Each
+referenced identifier must have exactly one link in the installed signature.
+A library build writing one shared signature requires the same signature
+from both browser and server compilation. The [package guide](../guide/packages.md)
+defines the build layout.
 
 ## MO-7 — Contexts across modules
 
@@ -270,7 +325,8 @@ The [package guide](../guide/packages.md) defines the build layout.
 - **MO-8b.** With a declaration file, the file is the row, as a signature is
   for an `.rx` import (MO-4a): an import that names an undeclared export is
   `NOT_EXPORTED`; `pure` on the import must agree (`IMPORT_ROW_MISMATCH`
-  for an io export); `fails` on the import is refused. Without one, a JS
+  for an io export), except for a generated draft's default under MO-8l.
+  `fails` on the import is refused. Without one, a JS
   import is what R-io-4 and R-f-8 say: io unless `pure`, `fails(Error)`
   unless narrowed at the import. The declaration is unchecked against the
   JS, as `pure` is (CN-5): it is the boundary's one statement, written once
@@ -309,7 +365,20 @@ The [package guide](../guide/packages.md) defines the build layout.
 - **MO-8g (Values) — proposed 2026-11-18.** `export const pageSearch:
   Schema` declares a value the module exports (a validator, a config
   object, a symbol): imported, it is read as any import is, never io, and
-  projected as `export declare const`. TY-6 checks its type.
+  projected as `export declare const`. TY-6 checks its type. A call of the
+  value itself (`v(x)`, or through a name bound to it) is a JS call, io
+  (R-io-4): the row says nothing of what a call does. A function that writes
+  nothing is declared `pure fn` (2026-12-13; before, the call was taken as
+  pure, and `client = QueryClient()` compiled in reactive scope).
+- **MO-8g2 (Types from another declaration) — 2026-12-21.** The `.d.rx` of a
+  relative module may import types from another one beside it, `import type {
+  Card } from "./api"` (or `import { Card } from "./api"`: a declaration has
+  no values to import). The names are the types that file exports, through its
+  own imports too, and the rows that use them are read as if the types were
+  written here: a callback `handler (id) => void` in an imported record is a
+  handler (MO-8k). A name the other file does not export is `NOT_EXPORTED`, a
+  name declared twice is refused, and so are a cycle of such files and an
+  import from a package or from an `.rx` module.
 
 - **MO-8h (Rest parameters) — proposed 2026-11-19.** `export pure fn
   pipe(...items: any[]): any` declares a variadic JS function (valibot's
@@ -325,9 +394,30 @@ The [package guide](../guide/packages.md) defines the build layout.
   | --- | --- | --- |
   | the kind of fn | before `fn` | `pure`, `server`, `client` |
   | a parameter | before the parameter, as in an `.rx` fn (`fn f(ref n)`) | `ref`, `signal`, `...` (rest); `draft` on a callback's parameter |
-  | a value read | before its type, as in an `.rx` row annotation (`x: pending fails(E) T`) | `ref` (an accessor), `pending`, `fails(E)` on a result, a field or a part; `renders` and `catches(E)` on a prop; `handler` and `tracked` on a function type (MO-10g, MO-10j) |
+  | a value read | before its type, as in an `.rx` row annotation (`x: pending fails(E) T`) | `ref` (an accessor), `pending`, `fails(E)` on a result, a field or a part; `renders` and `catches(E)` on a prop; `handler` and `tracked` on a function type (MO-10g, MO-10j); `io` on a function type a result's field, an alias or a result answers (MO-10b) |
   | what calling it, or rendering it, does | after the signature | `rejects(E)`, `instantiates`, `uses(c)`, `provides(c)`, `renders`, `renders(root, c…)`, `renders(later)`, `nests(…)`, `joins(field)`, `forwards`, `outlet`, `shape(…)`, `methods(m, …)` (02 E-10), a component's `fails(E)`, `trusted` |
   | a pin | a comment line | `//@ for <package> <range>` |
+
+  **Where a word is a word (2026-12-16).** The words of *a value read* (and
+  `key`, `keyed`, `tracked`, `handler`, MO-10g/j/l) stand where a type
+  begins: after the `:` of a parameter, a field or a result, after `=>`,
+  and inside parentheses, a union, an intersection, an array or a tuple.
+  Nowhere else: the same letters inside a string literal type, a template
+  literal type, a quoted key (also one that holds a `:`) or a comment, and
+  a field, a method, a parameter or a type of that name, are TypeScript's
+  and are printed and projected as they were written. A generic function
+  type, `<T>(x: T) => T`, is a function type. A method's parameters are the
+  method's, not fields beside it. A word in a place where it would mean
+  nothing is refused or left out of the projection as MO-10i and MO-10m
+  say. A declaration must have readable types for its function parameters,
+  results, component props and constants. If the type reader fails, RX
+  reports a parse error. An ordinary callback can constrain the caller
+  even when its type carries no explicit contract word. A line break
+  before an index or generic call signature separates it from the
+  previous field. The crate reads these types in `compiler/src/ty.rs`.
+  The reference and crate share the cases in `ref/typewords.ts`.
+  A signature row ends at the end of its value, even if a literal in
+  that value contains the text of the next row (S-module-76).
 
   A row word names the same row as the `.rx` word for it: a field that may
   wait is `pending` (first drafted as `holds`, now refused with the word
@@ -346,11 +436,12 @@ The [package guide](../guide/packages.md) defines the build layout.
   declaration the program imports (`fn`, `component`, `error`, `const`)
   must be one `rx-verify --record` ran and found to hold (or found to have
   nothing to run, as a `pure … instantiates` constructor), recorded beside
-  the declaration in `<name>.verified.json` by a hash of the row's text
-  (every line it spans, comments left out and whitespace collapsed outside
-  string literals: `"a  b"` and `"a b"` are different rows); or
-  the row must say `trusted`, after its signature (MO-8i), so the trust is a
-  word a reviewer reads rather than the default. A row nothing recorded, one
+  the declaration in `<name>.verified.json`. The hash covers the row and
+  the local type definitions it names, transitively. Matching identifiers
+  conservatively includes names that may be shadowed. Comments are left
+  out and whitespace is collapsed outside string literals, so `"a  b"`
+  and `"a b"` are different rows. The alternative is an explicit
+  `trusted` after the signature (MO-8i). A row nothing recorded, one
   recorded as a mismatch or as not checked, and one edited since the record
   (its hash changed) are `UNVERIFIED_ROW` (13 TY-7), each saying which and
   what to run. `trusted` changes nothing else: outside strict mode it is
@@ -370,6 +461,27 @@ The [package guide](../guide/packages.md) defines the build layout.
   verified, so such a row needs `trusted`. A record carries the version of
   rx-verify's checks it was made with; one from an earlier version (whose
   checks could miss a claim) no longer counts and is said to need a rerun.
+  Function arguments also contribute callback paths through local type
+  aliases, generic arguments, bounds, nested record methods and tuple
+  positions. The compiler reports these additional positions in
+  `inferredCallbacks`. Their paths participate in the row's evidence key.
+  Reading a ref accessor does not establish invocation of its result.
+  Dynamic array positions and repeated recursive paths remain open.
+- **MO-8j.1 (Static evidence).** With `--rx-static`, strict checking can
+  also discharge a complete row from the current JavaScript AST. The
+  scope is an adjacent ES module and its statically resolved local named
+  bindings. For a named re-export declared with `typeof import("pkg").name`,
+  the checker may also establish binding identity when the declaration
+  and bridge resolve to the same explicit ES module entry and named
+  export. Ambiguous conditional targets supply no proof. An export's
+  existence alone can clear only a binding claim.
+  Pure expressions must establish every call and operand under the
+  declared input types. Callback, owner, async, result-field and placement
+  obligations still require runtime evidence. A current probe mismatch
+  takes precedence over an inferred proof. Unsupported syntax supplies no
+  proof. The analysis runs again on each check and writes no evidence.
+  Recorded runtime evidence also depends on statically named local host
+  and probe imports and the versions of their package imports.
 - **MO-8k (Where a package's declaration is found) — proposed 2026-11-21.**
   A package import's declaration is the first of these that exists:
   1. the project's, `rx-types/<spec>.d.rx` in the importer's directory or
@@ -393,15 +505,18 @@ The [package guide](../guide/packages.md) defines the build layout.
 - **MO-8l (Generated declarations) — proposed 2026-11-21.** A package the
   program imports that has no declaration in the first three places of
   MO-8k gets one drafted from its TypeScript types, by the tooling, before
-  the program is read: the Vite plugin before each build, the language
-  server when a module's imports change, rx-tsc as it analyses. It is
-  written to `node_modules/.rx-types/<spec>.d.rx` with a first line
+  the program uses the draft. The language server, rx-tsc, Vite, rx-build
+  and disk commands of rxc (with Node and the generator available) share
+  the same generator. It refreshes the names requested by clients of the
+  same installation together. Only its own MO-8l drafts may be replaced.
+  The low-level serve and in-memory compiler requests remain read-only.
+  The generator writes the draft to `node_modules/.rx-types/<spec>.d.rx` with a first line
   `//@ generated <package>@<version> (MO-8l, draft <n>, types <hash>)`,
-  the hash of the declaration file TypeScript resolves the import to, of
-  every declaration file that one reaches by relative imports, re-exports
-  and references (an `index.d.ts` is often only `export * from "./parts"`),
-  of the entry file of each package it names, and of its package.json, so a
-  package that changes at the same version (a linked workspace package) is
+  a hash of the resolved TypeScript declaration graph and the package
+  manifests consulted during resolution. This includes types reached
+  through other packages and renamed re-exports. Adding a nearer
+  installation invalidates an earlier lookup. A package that changes at
+  the same version (for example a linked workspace package) is
   redrafted too. A draft is written whole (to a file of its own, then
   renamed into place, so a build and the editor never read half of one) and
   only under `.rx-types/`: an import whose path has a `.` or `..` segment
@@ -415,11 +530,17 @@ The [package guide](../guide/packages.md) defines the build layout.
   the import is undeclared rather than read under an earlier rule); a package with no types gets none, and a row
   the notation cannot say is left out as a comment, not the whole file.
   The draft is `rx-declare`'s from types alone (the package is not run):
-  every fn io (revised 2026-11-21: a name such as `use…` is a convention,
-  not a fact, so no draft guesses `pure`, and an import nothing reviewed
-  cannot make the checker accept more; `IO_IN_REACTIVE` on such a call
-  says where to declare it `pure`), `ref` where the types show an
-  accessor, components with their props. What types cannot show is
+  every fn io by default, `ref` where the types show an accessor, components
+  with their props. An explicit `import pure` supplies that binding's
+  missing purity decision, whether the draft is new, cached or refreshed.
+  It changes no other import or row fact, including sides, callbacks,
+  cleanup requirements and rejection types. This requires a draft marked
+  `//@ generated` locally or in the generated cache. An authored IO row,
+  a `trusted` IO row, a cleanup function or an IO contract shipped by a
+  package or shared declaration still conflicts (MO-8b). The assertion
+  remains unverified under `rx-tsc --rx-strict`, `--rx-static` and
+  `rx-audit --strict`, independently of the draft's own undecided rows.
+  See S-module-73. What types cannot show is
   left out: where a component it is given is rendered then takes the
   cautious reading (MO-11s); a hook's context (`uses`) and a field that
   waits or throws (`pending`, `fails`) are not checked, and fail at run time
@@ -432,6 +553,64 @@ The [package guide](../guide/packages.md) defines the build layout.
   siblings of a workspace, each with its own version) get a draft each,
   beside each copy; only imports that reach the same copy and subpath
   share one.
+  **Revised 2026-12-14 (the package misuse benchmark, `bench/misuse`;
+  corrected the same day after an independent review): a refusal that
+  rests only on a draft's undecided word is refused by default, and is
+  advice only where the project says so.** A draft's defaults are the
+  cautious reading of what its types cannot show, not facts about the
+  package: every fn io, a callback not `handler`, a parameter a value (not
+  `ref`), a returned instance's methods not `methods(…)`, a component it is
+  given rendered under a root of its own (MO-11s). Where a refusal holds
+  only because of such a default — `IO_IN_REACTIVE`,
+  `ACTION_CALLED_IN_OWNED_SCOPE` or `REACTIVE_WRITE_IN_OWNED_SCOPE` at a
+  call of a draft's fn or a closure given to one, `SNAPSHOT_ARGUMENT` for a
+  draft's value parameter or an equation bound to a draft's call, and
+  `UNHANDLED_FAILURE`, `CONTEXT_NOT_FOUND`, `ASYNC_OUTSIDE_LOADING_BOUNDARY`
+  or `CLIENT_QUESTION_UNHELD` for a component only a draft's fn renders —
+  the refusal stands, as it would for the same declaration written by a
+  person, and its text adds the question to decide and where (the draft's
+  home, `rx-types/<spec>.d.rx`, or the draft beside an app's own JS with
+  its `//@ generated` line removed). A project that wants to run on
+  undecided drafts says so: `"reactivescript": { "drafts": "advice" }` in
+  the nearest `package.json` above the module (not one inside
+  `node_modules`), or `rxc check --drafts=advice` (`--drafts=refuse`
+  overrides the file). Then each such refusal is advice `DRAFT_UNDECIDED`,
+  which names the refusal it stands for, the question and the file that
+  chose the policy; `rxc check` counts them (`drafts` in `--json`) and the
+  Vite plugin prints each once, so the permissive policy is never silent.
+  Under either policy:
+  - a refusal that holds whatever the draft decides (a write in a view, a
+    dropped rejection the draft declares, a store changed in place, a
+    setup call given a value that changes) stays an error: the policy
+    never downgrades a proven error, only one whose ground is the draft's
+    default (S-module-74: `makeBox(n + id)` is refused under advice as
+    `makeBox(id + n)` is);
+  - a declaration a person wrote (no `//@ generated` line) is a decision
+    and is checked as written;
+  - under strict declarations (MO-8j) every row of a generated draft — by
+    its place (`node_modules/.rx-types/`) or its first line
+    (`//@ generated`, which `rx-declare` writes on each draft it makes) —
+    and every row an open `// TODO name: …` names is `UNDECIDED_ROW`,
+    whatever is recorded: a record, a static proof or `trusted` never
+    makes an undecided default a fact. Which file is a declaration is the
+    loader's provenance (the modules it read as signatures), never the
+    file's first line alone, so a forged or missing header neither hides a
+    draft from TY-6 nor makes a source file one (TY-6e).
+  `rx-declare <module>` drafts a declaration for the app's own JS beside
+  it, in the same form: the names the app's `.rx` files import from it —
+  matched by relative path and by every bare specifier the package's
+  `exports`/`main` publishes it under — with the decisions types cannot
+  make as `// TODO` lines. A module with no TypeScript declarations (a
+  `.js` file read through `allowJs`) is drafted with full signatures, since
+  an overlay row has nothing to take its signature from (MO-8m). A draft
+  covers what the app imported when it was made: a new import of a name it
+  lacks is `NOT_EXPORTED`, whose text names the command that drafts it
+  again (`rx-declare ./api.js --out api.d.rx`); a package draft is redone
+  by the next build (`//@ covers`). What the advice leaves open is checked at run
+  time where Solid can: its dev build reports a write in owned scope, an
+  action called while a view computes, an untracked read of pending async
+  and an async read with no `Loading` above it (S-module-26,
+  S-module-73).
 
 - **MO-8m (Semantic overlays).** A final unnamed `...` in a JS function's parameter list,
   or a type export containing just `export type Name`, takes the signature from the
@@ -484,6 +663,361 @@ The [package guide](../guide/packages.md) defines the build layout.
     compiler infers this list, including uses through other components.
     A function signature uses the same notation with parameter names
     in place of prop names, after any `value(…)` suffix.
+  - An action's or a fn's `keeps([0])` lists the zero-based parameters it
+    keeps: stores, or passes to a parameter that is kept (03 O-4a). A
+    component's `lends({"onReady":[0]})` lists, by prop, the arguments it
+    passes that prop's function as closures over its own names, and under
+    `"onReady()"` those whose answer is one too (2026-12-19). Both are
+    last on the line and inferred; a closure the caller passes to a kept
+    parameter, or a function passed for a lent prop that keeps the argument,
+    is checked against the regions it captures (`REGION_ESCAPE`). A value
+    signature (an instance's action) carries `keeps` and `escapes`: the
+    parameters kept within the instance, and beyond it.
+  - Each part is read where it stands (2026-12-17), and nothing is looked
+    for further on: a string, a template literal and a nested bracket are
+    whole, so what a type spells (`") : pending fails("`, `" borrows(["`)
+    is never a row. Comments in generic parameters are part of the type
+    text. Their quotes and brackets cannot close the list or hide a row.
+    What is left over, cut short, unknown, misspelled or
+    written twice is an error that names where reading stopped, as in
+    `a component's rows near 'junk'`; it is never passed over. The words after a
+    parameter list, and the rows after a declaration, may come in any
+    order, each once. Each prop name occurs once, and each clause of that
+    prop occurs once at most. An action's own `catches` is separate from
+    the prop's `catches`. A prop or a field whose name is not plain (letters,
+    digits, `_`, `$`, `-`, `.`, and what is not ASCII) is written as a JSON string: `"a;b": view`. A
+    context's key holds a `#`, or is `loading`; `retains(…)` also takes
+    `module`. A key's path is read up to its `#`, so a folder or a file in it may
+    hold a comma, a quote, or parentheses (`./(auth)/a,b's.rx#theme`).
+    A printed relative path ending in `.rx#` may include an unmatched
+    parenthesis (`./a)1/t.rx#theme`). An opening parenthesis after an
+    unmatched close starts another clause, so a missing key cannot
+    consume the next clause. A value's `args` projection of a declared
+    context requires a key with `#`.
+    `ref/signatures.ts` holds the format row by row, with what each
+    broken row answers.
+  - Version 4 signatures preserve initial availability separately from
+    `pending` and `fails`. `first` means a first render can require a loading
+    boundary in an SPA. `absent` records possible absence for snapshots.
+    `client` records an unseeded client-only question. Components propagate
+    the corresponding requirements as `uses(first)` and `uses(loading)`.
+    A factory returning a directly seeded question carries `seeded`.
+    A first paint supplies an initial answer without handling failures
+    or removing the pending row.
+  - Actions list visible source identities in `writes`. Callable values
+    preserve write identities, relay argument triples and cleanup contracts
+    through selection and joins. Declaration keys move with the package.
+    Local closure and symbol identities stay in the originating checker.
+    `transient` and `delayed` identify parameter positions with dispatch
+    lifetime reads and deferred delivery (SC-4a). `cleanup` records automatic registration of
+    a release in setup or effect apply (EF-5a), `(cleanup () => void) |
+    undefined` one that may set up nothing; the word anywhere else in a type
+    is `CONTRACT_WORD_UNREAD`. An ordinary disposer has no such
+    registration. An action that answers a release says so in its row's
+    `value({"disposer":true})`, so its callers keep the obligation.
+  - Installed native signatures require the current header and a generated
+    entry contract binding the signature, target code, ABI and, for each
+    resolved dependency, a digest of each export it uses: the rows of that
+    export's own signature lines (2026-12-17; before, the digest of the
+    dependency's whole signature), with, since contract rows 2 (`"rows": 2`
+    in `.rx.json`, 2026-12-17), the top-level statements of the `.d.ts`
+    beside the signature that declare it — a type's body, a component's
+    props, a function's parameter types — and, closed over the names they
+    mention, the declarations they reach, followed through the package's own
+    relative `.d.ts` files (`export *` included); another package's name stops
+    there, its own edge carries it. Comments and white space are not part of
+    a row. A contract without the current `rows` is `STALE_PACKAGE`, "its contract was
+    written by an earlier rxc". When a function calls a callback it is given
+    is a row only as far as a caller's verdict reads it: during the call
+    (`runs`, `borrows`, a component's `calls`), whether the answer is
+    awaited, dropped or caught (`awaits`, `accepts`), and `handler` (only
+    outside any computation, proven for an `.rx` fn); among the later
+    times (an effect's apply, `onFlush`, a returned trigger, never) no
+    verdict and no dependent's build differs (2026-12-17: the dependent
+    rebuilt against each is byte for byte the same), so they are one row.
+    Since contract rows 3 (`"rows": 3`, 2026-12-17) a target also lists
+    `declarations`: by specifier, each installed JS module's declaration
+    its modules were checked against (the package's own beside its JS, a
+    shared `@rx-types` one, a generated draft; the project's own
+    `rx-types/` and a declaration beside its own JS ship as its author's
+    words and are not listed), with a digest of the row of each name it
+    imports, closed over the declared names that row mentions; a row is
+    the export's text up to the next, comments and white space out.
+    Installed, the declaration is found as the package's own modules
+    would find it now; one that says otherwise for such a name (a
+    callback no longer `handler`, a fn no longer `pure`, a type its
+    row names) is `STALE_PACKAGE`, "the declaration of `x` changed for
+    `name`, which it was checked against", one that no longer declares it
+    or is gone likewise; a generated draft that is not there (not drafted
+    yet) is not stale. The JS behind a declaration stays trusted (the
+    contract's `trust`): what is checked is that the claims the package
+    was built on are still the ones made. Validate every selected edge through
+    reexports. A dependency that adds an export, changes one the package does
+    not use, renames a parameter of an unused function or edits a comment
+    stays valid; one whose used export changed is `STALE_PACKAGE`, "its
+    contract changed for `x`, which it was built against", and one that no
+    longer exports it, "it no longer exports `x`", through barrels and
+    transitive dependencies too (compiler/test/contracts.mjs).
+    Each generated entry ends with `// rx-entry TARGET SHA256`, where
+    the digest covers its exact generated signature. Validate the selected
+    target and the presence of its listed files. Changes to private JS
+    bytes alone leave the contract valid. Metadata, stamps, completeness of
+    edges and host behavior depend on the publisher. The current runtime
+    ABI is 4 (2026-12-19). Compiled modules use the prelude's scalar
+    conversions and numeric operations, and the runtime supports local
+    equations and record results in calculations (02 E-9). An unreadable installed signature or a stale
+    contract is `STALE_PACKAGE`. In an editor this points to the import
+    through which the open file reaches the package.
+    See [package contracts](../guide/packages.md).
+    Rebuild missing, unversioned or stale installations dependency first.
+    Local unversioned signature fixtures retain the older mutation checks.
+    Handwritten JS declarations describe the host directly. Package hashes
+    establish consistency only. Expose the transitive JS trust separately.
+  - `mutates` describes the places a call can change in place (02 W-1a).
+    A draft can change the argument itself (`mutates([0])`).
+    `mutates([[0,["tags","push"]]])` says the first argument's `tags`
+    receives a possible array `push`. At a call, follow that path through
+    the actual argument. A copy protects only the list that was copied.
+    Check the same paths through forwarding calls, aliases, callbacks and
+    imported actions. A proven record with its own `push` is a command
+    receiver. An array can satisfy a structural type naming that method.
+  - An fn's or an action's `accepts(["0","1.run"])` (2026-12-16) lists what
+    it calls, or hands on to what does, whose answer it always handles (04
+    R-f-6a): a zero-based parameter, or a field in a record given there,
+    its steps joined by dots. A function that rejects may be given at such
+    a path. The word is inferred, and printed after `mutates`. A parameter
+    that is not called needs no word. A rejecting function given at a path
+    that is not listed is `REJECTION_DROPPED`, also a field the body never
+    reads: the signature does not say that it does not.
+    `answers(["0"])` beside it lists those of the paths whose answer the
+    function answers in turn (`fn call(f) => f()`), so what becomes of it
+    is the caller's question again.
+  - An action's or a fn's `relays([[0,0,1]])` lists what it calls its
+    parameters with: `[r, p, a]`, parameter `r` called with parameter `a`
+    at position `p` (03 O-4b). It follows `keeps` and is
+    inferred. A host declaration writes the same fact by name after the
+    signature, `relays(send(read))`, with `_` for a position it does not
+    fill; a name that is no parameter, a parameter relayed to itself, a
+    repeat and an empty call are refused when the declaration is read.
+    A relay through a part of a parameter (`o.send(read)`) named the
+    whole parameter (2026-12-17); since signature version 7 (2026-12-18)
+    it names the part as a fourth item, `relays([[0,0,1,["send"]]])`,
+    and only what the argument holds there is the receiver. A host
+    declaration's `relays(send(read))` still names whole parameters.
+  - An action's or `fn`'s `invokes([0])` (2026-12-17, signature version 5; 6 and then 7 since 2026-12-18) lists the
+    parameters it calls before its call ends, directly or through what it
+    hands them to (02 C-3): what is given there writes as part of the
+    caller's run. It is inferred and printed after `relays`. It is part of
+    the export's row, so a package whose helper starts calling its
+    callback changes the contract of every package that re-exports it
+    (MO-10d's per-export digests): a dependent built against the old row
+    is stale. A version 4 signature is silent on it and is refused with
+    the advice to rebuild. A closure in a value row — an exported closure
+    (`export apply = (f) => f()`), a field of a record a fn answers — carries
+    the same fact in its value as `"invokes":[0]` (2026-12-18, signature
+    version 6): it was read only where the closure was written, so an
+    importer took `apply(bump)` and `pass(apply)(bump)` as calling nothing.
+    A version 5 signature is silent on it and is refused the same way.
+    Since signature version 7 (2026-12-18) a position may carry the part
+    of the parameter called: `invokes([[0,["k"]],1])` is field `k` of
+    parameter 0 and the whole of parameter 1. A path has at most 8 keys;
+    `"*"` is any key (a computed one) and `"()"` what calling the part
+    answers (`o.get()()` is `[[0,["get"]],[0,["get","()"]]]`). A path
+    never claims less than the program calls: what cannot be named is
+    the whole part above it (02 C-3). A version 6 signature, whose
+    positions are whole parameters, is refused with the advice to
+    rebuild, as each older version is: its facts are coarser, never
+    wrong, but the digests of every export change with the text
+    (eval/results/callback-followups-2026-12-18).
+  - Since signature version 8 (2026-12-18, follow-ups 2) an action's
+    `value({…})` carries, beside what it answers to undo (EF-5a), what its
+    answer holds as far as calling it goes, a function of its parameters
+    as a fn's result is (`export action pick(o) value({"args":[[0,0,["k"]]]})`
+    for `return o.k`), and an exported source's `value({…})` what the
+    source may hold (02 C-3): the callables its writes leave there, and
+    `"opaque":true` where a write names something given from elsewhere
+    (`export source f := … value({"opaque":true})` for `f := () => h`, `h`
+    an exported action's parameter typed `any`). An importer reads both
+    as the module would. They are part of the export's row, so a package
+    whose action starts answering another field, or whose source stops
+    holding a writer, makes the packages re-exporting it stale. A version
+    7 signature is silent on both (an importer would take the answer and
+    the source as holding nothing) and is refused with the advice to
+    rebuild (eval/results/callback-followups-2-2026-12-18).
+  - Since signature version 10 (2026-12-19) a signature says which of its
+    types and parameters are data, and what a factory's parts read (02 C-3,
+    03 O-4b). Version 9's `passes` and `hands` rows are gone: what they
+    said is in `invokes` and `writes`.
+    - `export type H views({…,"data":[…]})`: the type is data at every depth.
+      The list is its shape, for a type made from it elsewhere: `[]` is data
+      of no named fields, `["id","due?"]` a record with those fields (`?`:
+      may be left out) and `["=a","=b"]` the literals it is one of. A type
+      that may be or hold a function, or is not known, has no `data`.
+    - `data([0,1])` on a fn or action: the parameters declared as data. A
+      value typed by a bare type parameter is `"checked":true` opacity in a
+      value row (`holder<T>()`'s `{"opaque":true,"checked":true}`): it is
+      data where given at a parameter declared as data, because TypeScript
+      (rx-tsc) checks the value there. `"any":true` is a value TypeScript
+      does not check anywhere, which keeps every function.
+    - A path of `invokes`, `keeps` or `relays` may go through what a call
+      answers (`"()"`), any key (`"*"`), everything the part holds (`"**"`)
+      and the rest of a parameter list (`"..."`).
+    - `"reads":[…]` in a value: the sources of its own module a part gives
+      when it is read (a factory's `get c()`, `{ c }`), so that an importer's
+      `effect (m.c) { m.b() }` knows `m.b` writes it. The keys are the ones
+      `writes` uses and move with the signature as those do.
+    - `writes(["*"])` is any source: what the module runs is a function it
+      cannot follow (`emit() { listeners.forEach(l => { l() }) }` over a
+      source of functions). Both readers take it since 2026-12-19; version
+      9's printer wrote it and no reader did, so such a library passed
+      `rxc check` and failed `rxc build --lib`.
+    All of it is part of the export's row, so a package whose type starts
+    holding a function or whose parameter loses its data type makes the
+    packages re-exporting it stale, and an unrelated change does not. Any
+    older version is refused with the advice to rebuild
+    (eval/results/callback-simplify-2026-12-19).
+  - Version 12 (2026-12-20) requires the effects and retained arguments
+    of recursive source values. Version 11 can omit a write reachable
+    through a previous value of the same source. Rebuild every producer
+    and re-export with a version 12 compiler.
+  - Version 15 (2026-12-21) says `stores`, `sources` and
+    `calls` in places where version 14 was silent: a source declared as a
+    record or a list that an exported action writes, and a prop declared
+    as data that a component gives to a helper calling a list method on
+    it. An importer reading version 14 accepted io there. A run in a value
+    may be `"may"`: a call that may happen, by a JS function's answer
+    (`export run = debounce(f)`) or one an action makes with what it was given
+    (`action give(f) { each(f, put) }`), with what such a call `stores`. It
+    counts for io, writes and stores, and for no refusal that needs the
+    call to be certain. A path may hold the step `"\u0000given"`: any part
+    of the value there, for an answer typed `any`, `unknown`, `object` or
+    `Function`, or a part of a type parameter (04 R-io-3b).
+  - *How an old version is told.* The signature of an installed package
+    that another version printed is `STALE_PACKAGE`, at the import. A
+    printed signature that lies beside its importer (`./lib.d.rx`, no
+    package) is read as a source file is, so the same message comes with the code `PARSE`.
+    Both refuse the program.
+  - Version 14 (2026-12-21, second review round) says which functions a
+    module keeps in a source and which of its sources it calls while
+    something is computed (04 R-io-3b), both as printed source keys with a
+    path. `stores([[0,["./index.rx#cb"]],[[1,["g"]],["!","other"]]])` on an
+    action, or `"stores"` in the value of a closure: argument 0 is kept in
+    `cb`, field `g` of argument 1 in a source that the module itself calls
+    while computing (`"!"`, then the name for the message), so a command
+    there is refused in any case.
+    `"runs":[[{"sources":[["./index.rx#cb"]]},[],"sync"]]` in the value of
+    an export: calling it calls what `cb` holds. A path may end in `"()"`
+    (what it answers), `"*"` or `"**"` as the paths of `invokes` do. `"?"` in the place of a key is a function given from elsewhere that
+    the module cannot name, `"*"` any source: more than 8 paths into one
+    source are printed as the whole of it, and more than 8 sources as any.
+    The importer that gives a function joins the two rows. Version 13 is
+    silent on both: a command given to such an action ran on every render.
+    It is refused with the advice to rebuild.
+  - Version 13 (2026-12-21) says which list methods an exported function
+    took as the built-in ones because their receiver is declared as data
+    or as a list: `"runs":[[{"args":[[0,0,["map"]]]},[],"list"]]` in its
+    value, for `rows.map(…)` on parameter 0. The importer that gives a
+    value with its own function there has that function read (11,
+    CP-9b). Version 12, as printed by a compiler of 2026-12-21, is silent
+    on it: its importer accepted io called from an equation. It is refused
+    with the advice to rebuild, as each older version is.
+    A recursive summary may use a wildcard field and a reserved
+    `"\u0000result"` call step in its cycle paths. A shorter encoding
+    of a value is `value([[payload, fields, result], …])`. Each row
+    holds the ordinary value facts, pairs of field keys and earlier row
+    indices, and a result index or null. The last row is the root.
+    All rows must be reachable. Readers bound expanded work to 2,048
+    nodes, depth 32 and 1 MiB of row data before relocating names.
+  - Version 11 (2026-12-19) carries the following facts through re-exports
+    and installed packages. These are inferred. No new annotation is needed.
+    - A value's `reads` can refer to a source, a parameter path, or a
+      callback result. Substitute as for `args` when arguments become
+      known. `[0,0,["n"]]` reads field `n` of this call's first argument.
+      A `peek` samples a value. It does not subscribe to the source.
+      A later selection can still read a live getter. A repeated nonempty
+      argument in a deferred call may use the zero-based index of an
+      earlier value in that argument list. References must point directly
+      to a value. This keeps `g(a, a)` from doubling the summary for `a`.
+    - `lists(["return",0])` proves that every answer of the fn makes a
+      fresh list and that the first argument can be given without losing
+      exclusive ownership of its list. Either proof can stand alone.
+      An action can only carry parameter positions. A call whose work
+      can outlive the caller's next statement still needs an `await` for
+      the parameter proof to apply (02 W-1b).
+    - `records([["()"],["()","queue"]])` proves that the fn's answer
+      and its `queue` are records. `[]` denotes the value itself, `"()"`
+      a result and `"*"` a list item. Every alternative must establish a
+      path. These facts and mutation paths apply to the W-1 checks above.
+    - A JS-declared error carries its declaration's origin and original
+      name. A shared type package can describe several JS installations.
+      When resolving a separate declaration, use the installed JS target
+      to distinguish them. Re-exports preserve origin through `rx-link`.
+      A local error class also has its own origin, even when private.
+    - A target can record `identities` in its `.rx.json`. Each group of
+      dependency paths resolved to one installation at build time. When
+      separate dependency branches meet, verify that the same paths still
+      agree and that different groups still resolve separately. A split
+      can invalidate a catch already checked inside a package. A merge can
+      turn a write into feedback. Either is `STALE_PACKAGE` even when the
+      text of every imported declaration matches. Paths are relative to
+      the installing package. Each dependency checks its own groups.
+    Rebuild older packages with the current compiler, dependencies first.
+  - An action's `awaits` says that launching it holds the caller's writes
+    until its work ends (06 AC-1h). The action awaits, or it launches one
+    that does. An instance's action carries the same fact in its value
+    signature as `"awaits":true`. An action's `nowait([0])` lists the
+    parameters it calls in a run whose writes a read-modify-write overlaps.
+    A component's `nowait([["","onBump"]])` lists such inputs by path, with
+    paths written as in `calls`. What is given there may not be an action
+    that awaits. Both words are inferred and printed last on the line: for
+    an action after `relays`, and for a component after `calls`. A path
+    that names a context (`nowait([["./ctx.rx#bump","go"]])`) is a member
+    of a context a reader in the component calls there, with no provision
+    of it above the reader in the component; it is checked at each
+    application, against the provision above it there, in whatever module
+    that is. [extended 2026-12-13]
+  - A component's `awaits([["./ctx.rx#bump","go"]])` lists the members of
+    the contexts it provides (key first, as in `calls`) that are actions
+    that await. Its `forwards([[["./ctx.rx#bump","go"],["","onGo"]]])`
+    lists provided members that are what the component was given: a prop
+    (`""` first) or a member of a context it reads (key first). A reader's
+    `nowait` path under such a provider becomes an obligation on that prop
+    at the provider's application, or on that context above it. Both are
+    inferred and printed after `calls`, before `nowait` (06 AC-1h).
+    [taken by default 2026-12-13]
+  - A component's `pends([["id","user"]])` lists the props a pending
+    equation reads (06 AC-1h *Pending readers*), each with that equation
+    (`"U's user"` when it is in a component it applies from another
+    module). It is inferred, including through the components it applies,
+    and printed last, after `nowait`. Each entry begins with the prop and
+    equation names. Any remaining strings give the static path below the prop.
+    For example, `pends([["form","user","a"],["form","user","c"]])` covers
+    reads of `form.a` and `form.c`. A two-part entry covers the whole prop,
+    including in previously generated declarations. A run that writes an
+    overlapping path holds all its writes (S-infer-14). [taken by default 2026-12-13]
+  - A component prop marked `syncResult` supplies a callback whose result
+    the view reads directly, as in `<b>{props.label(1)}</b>`, or uses in
+    a template, operator or conditional expression. The compiler
+    follows direct prop forwarding and includes the mark in generated
+    declarations. Supplying a known pending function here is
+    `LATER_NOT_LIFTED` (07 §3, S-infer-14). An explicit `await` around the
+    call consumes the promise and does not impose this requirement.
+    This rule covers direct reads and ordinary callback props. It does
+    not infer how arbitrary JS components consume callbacks.
+  - A component's `drops(["click"])` lists the props it calls where what
+    the call answers is dropped (a handler, a statement, a local never
+    awaited, a component it gives the prop to that drops it), so an
+    application that gives such a prop an action declaring `rejects(…)` is
+    `REJECTION_DROPPED` (04 R-f-6, G7). It is inferred, through the
+    components it applies too, and printed last, after `pends`. `"*"`
+    stands for every prop (a computed key the checker cannot read) and
+    `"on*"` for every handler prop (props spread on an element). An entry
+    is a path of steps joined by `.` — `"h.click"` is the field click of
+    the prop h, `"h.*"` any field of it — and a pattern step may list
+    exceptions after `!`: `"on*!onClick"` is every handler but onClick
+    (one given after the spread). A reader that predates paths reads an
+    entry as one prop name, so it misses a path rather than refusing a
+    program; entries without `.` or `!` read as before.
   - A component's `calls([[["","run"]],[]])`
     gives two lists of paths, those it calls reactively and those it provides
     as actions. An optional third list gives provided io functions.
@@ -551,7 +1085,13 @@ export component Search(props: { start: boolean, q: string }) {
   => void]`), so it is written only for a primitive with none of these —
   one that registers a listener. A call is an
   instantiation (RG-6): once, in the caller's region, never re-evaluated; the
-  primitive's owner is that region, so its cleanups run with it. Value
+  primitive's owner is that region, so its cleanups run with it.
+  `rx-verify` runs that claim for a `pure` fn whose answer holds no cleanup
+  function or promise (2026-12-13): two calls under a Solid owner must add
+  nothing to the global object, and every timer, interval, animation frame
+  and event listener they start must be released once the owner is
+  disposed. Two calls may share their answer (a loop counted by reference);
+  what the answer's methods do later is not run. Value
   arguments are snapshots (E-10); a `ref` argument is passed as an accessor,
   `() => e` (RG-6b), which is Solid's `Accessor<T>` argument. It must be bound
   (`INSTANTIATION_NOT_BOUND`). A primitive is declared `pure fn`, as a
@@ -559,6 +1099,14 @@ export component Search(props: { start: boolean, q: string }) {
   instantiates`): making it writes no reactive state but its own, so it is
   called where its value is bound; what it hands back is MO-10b's. `.rx` has no accessor type: `ref` is the one
   word for an accessor at the boundary, in either direction.
+
+  When a module binds a JS primitive during hydration, the primitive can
+  initialize its own new signals from transferred server state. Readers in
+  that pass see the initialized values. The runtime suspends Solid's snapshot
+  capture for the synchronous constructor call, including nested calls.
+  It restores capture on return or throw from the outermost call. Arguments
+  are evaluated before this suspension. Component setup and later writes
+  keep Solid's normal hydration behavior. See `compiler/test/ssr-module-host.mjs`.
 - **MO-10b (What the result is).** The return says what `.rx` sees:
   - `ref T` is a *reader*. Bound by destructuring or projection, it is an
     equation of `T`, read without a call (`isOn`, not `isOn()`): the name is
@@ -582,11 +1130,67 @@ export component Search(props: { start: boolean, q: string }) {
     type answers (2026-11-22): one that answers nothing, `nextPage: ()
     => void`, is called for what it does, so `table.nextPage()` in
     reactive scope is `IO_IN_REACTIVE`; one that answers a value
-    (`getRowModel: () => { … }`) is a read, called anywhere. Void-returning
+    (`getRowModel: () => { … }`) is a read, called anywhere. One that answers
+    a promise of nothing, `navigate: (to) => Promise<void>`, is a command too
+    (2026-12-14, found porting TanStack Router: navigating while rendering
+    was accepted). A union with a `void` or `Promise<void>` alternative
+    also counts as a command, in either order. Any promise alternative
+    retains the possibility of rejection when awaited (S-module-66). One
+    that answers what undoes it, `subscribe: (event, fn) => () => void`
+    (or `VoidFunction`), is a command too (2026-12-14, R-g): the call did
+    something to undo, a listener added or a blocker set, so it is called
+    from an effect that keeps the answer for its cleanup (S-module-68).
+    One that answers a value but changes something is marked `io` before
+    its function type (2026-12-14, R-g: TanStack Router's `preloadRoute`
+    runs loaders, `startTransition` runs its function and
+    `startViewTransition` starts the document's, and each answers a value,
+    so each was a read): `preloadRoute: io (opts) => Promise<Match[]>`, an
+    alias `type Preload = io (…) => T`, a fn's result, or a member written
+    as a method, `io startViewTransition(fn): any`. Calling it is a
+    command whatever it answers; awaited, its promise still rejects. The
+    word is a declaration's (`.d.rx`), carried by the value summary as a
+    void answer's effect is, and erased for TypeScript (TY-1; a field named
+    `io` and `io` in a string literal type are TypeScript's). S-module-69.
+    Void-returning
     methods, including `VoidFunction`, retain their effect in the result's
     value signature (MO-3a). A native wrapper may rename the method, pass
     it to another function or return the whole record across a package
     boundary without making the command a read (S-module-41).
+
+    A method signature such as `close(id: number): void` has the same
+    effect as `close: (id: number) => void`. Members may be separated by
+    line breaks alone, as TypeScript allows (2026-12-14, found porting
+    TanStack Router's instance, README R-g: such a type was one member the
+    checker could not read, so its commands were lost and
+    `router.invalidate()` while rendering was accepted). A top-level break
+    separates members unless the type goes on across it: the line ends
+    with an operator or an opening bracket, or the next begins with `|`,
+    `&`, `=>`, `?`, `.` or a closing bracket (S-module-68). A command so
+    declared under an Array mutator's name (`history.push`) is the
+    declaration's, not the Array's (02 W-1a). The checker follows explicit
+    type aliases and interfaces in the same declaration file. It substitutes
+    supplied arguments and defaults, including defaults that refer to earlier
+    parameters. Function type parameters shadow declarations of the same
+    name. An explicit constraint supplies structure for a callback or
+    result. A default alone does not constrain the caller.
+
+    A repeated instantiation along a field, tuple position, array item or
+    method result can lead back to the same contract (S-module-56).
+    The value signature records these paths in `cycles`. A callback
+    selector can likewise repeat the declared field and item paths. Only
+    those paths contribute callbacks, even when the value passes through a
+    native wrapper or a published package. Selecting a recursive field does
+    not consume a fixed number of allowed selections.
+
+    Expansion is bounded to 32 active names and 256 visits per parameter
+    or result. Opaque imports do not supply structure. The checker does
+    not evaluate arbitrary conditional or mapped types. Spell out the
+    relevant fields in the declaration when the type is outside this subset.
+
+    Awaiting a `Promise<T>` or `PromiseLike<T>` removes the asynchronous
+    boundary and keeps the commands on `T`. The same holds for an
+    asynchronous method on a result. Passing that method to a synchronous
+    callback position still requires a synchronous answer (R-io-5).
   - Anything else, a store or a plain value, is a value. A store's fields
     track at run time as Solid's do. A store passed *in* is likewise passed as
     itself; an `.rx` structured source is a store behind a signal slot (11), so
@@ -618,7 +1222,9 @@ export component Search(props: { start: boolean, q: string }) {
   longest part before the `*`, then the longest key, whatever the keys'
   order (S-module-26). A package whose
   conditions resolve to more than one file ships the declaration beside
-  each; the rows of one export are the same in every build.
+  each; the rows of one export are the same in every build. Or it ships
+  one, beside the export's `types` file, for every build: looked for after
+  the one beside the resolved file (S-module-64).
   A package that ships none is declared by the project in
   `rx-types/<spec>.d.rx`, a shared `@rx-types` package or a generated draft
   (MO-8k); a local module that re-exports it (`./media.js` with
@@ -744,7 +1350,8 @@ export component Search(props: { start: boolean, q: string }) {
   before the type (MO-8i), on a parameter, a field of a record parameter,
   or a declared JS component's prop. A closure passed there literally, in
   the call's arguments, is checked as a handler's is: its body is
-  imperative scope (W-1, IO-2), so it may write sources and call io. It is
+  imperative scope (W-1, IO-2), so it may write sources and call io.
+  This applies equally to expression and statement bodies (S-module-61). It is
   not part of the call's value (it runs later, not now). Everywhere else a
   closure made in reactive scope is still pure (SC-3), and a
   statement-bodied one is `REACTIVE_WRITE_IN_OWNED_SCOPE`. On a declared JS
@@ -773,12 +1380,28 @@ export component Search(props: { start: boolean, q: string }) {
   is safe however the library calls it. `rx-declare` suggests `handler`
   (a `// TODO`) for a function-typed parameter or field named `on…`.
 
+  A named action or IO function has the same restriction as a writing
+  closure. In reactive scope the checker rejects it at an unmarked or
+  tracked callback position (IO-2). A foreign function's summary records
+  these positions as calls, including direct callable generic bounds,
+  `Function`, `VoidFunction` and fields of explicit records. A component
+  records the corresponding paths through its props. These obligations
+  travel through aliases, wrappers and exported signatures. A declared
+  `handler` position does not introduce a reactive call. An unconstrained
+  type parameter alone does not imply invocation. If the foreign contract
+  accepts a Promise-returning callback, the host consumes that promise
+  and its own rows describe failures visible to RX.
+
   `rx-verify` checks the word by running (2026-11-20): it calls the fn
   with its probe's arguments, each function-typed parameter wrapped in a
   spy, and asks Solid (`getObserver()`) whether the library called it
   inside a computation. A `handler` called outside tracking holds; called
   inside one, it is a mismatch (a closure there would have its reads
-  tracked and its writes refused). An unmarked one is pure, which holds
+  tracked and its writes refused). Called synchronously during the call
+  that hands it over, it is a mismatch too (2026-12-13, 06 AC-1h): its
+  writes would join the caller's change, which may be held; a host that
+  reports a first value calls it after it returns (the ports' bridges
+  `watchOptions`, `observePreference` and `initialize` do). An unmarked one is pure, which holds
   either way; called outside tracking, the report says `handler` would let
   it write. Never called under the probe, it is unverified.
   Executable: S-module-12.
@@ -818,7 +1441,11 @@ export component Search(props: { start: boolean, q: string }) {
   write is the library's, inside its setter. A declaration marks such a
   callback parameter `draft`: `(update: (draft state: T) => T | void) =>
   void`, on a fn's parameter or on a function part of its result (the
-  setter of `[store, setStore] = makeStore(…)`). In a closure literal passed
+  setter of `[store, setStore] = makeStore(…)`). A `readonly` tuple carries the same
+  draft positions as a mutable tuple. An overlay can bind the
+  type on the updater itself, `(update: <T>(draft state: T) => T | void) => void`.
+  The setter can use the returned value to replace the store, so its updater
+  must keep that result (EF-7c). In a closure literal passed
   there, a path of that parameter is written with `:=`, as an equation
   writes its own draft (ST-3): `setTodos((d) => { d.done := d.done + 1;
   d.items[len(d.items)] := text })`, compiled as a plain assignment
@@ -936,6 +1563,15 @@ export component Search(props: { start: boolean, q: string }) {
     `pure` (a parse error in the declaration). TY-6 checks the type with
     `draft` removed; `rx-verify` runs the fn on a draft and checks that
     the change is in the draft when it returns.
+
+    MO-3 signatures carry the zero-based positions of these parameters
+    in the callable value's `mutates` array. A consumer checks the same
+    arguments through an alias, record field or installed RX package.
+    The positions are combined when a call can select several functions.
+    Pass a live draft through the helper's direct import (a renamed
+    import is fine). Indirect calls copy draft reads, so a known mutating
+    argument in that position reports `DRAFT_ESCAPES` to prevent a lost
+    update. A fresh, locally owned value can be changed via either form.
   - *The fn only reads it: the parameter is not marked.* It is lent a
     copy (`__rt.lend(d.items, "show")`): the fn may keep it, as before,
     and nothing it holds is the library's. In a development build (the
@@ -1052,7 +1688,16 @@ export component Search(props: { start: boolean, q: string }) {
 
   The declared result type is read as text, a step at a time
   (`ty_step`): a field of a record type, what a function type answers,
-  an element of an array type; a type the text does not spell out
+  an element of an array type. An index signature (`[key: string]: T`)
+  or a mapped key (`[K in …]: T`) is the field `*`, every key the record
+  does not name: a step to such a key is `T`, and a value under it is run
+  as `T` says (ruled 2026-12-14, S-module-71; it was read as a field named
+  `[key`, which no key matched). A quoted key (`["a-b"]: T`) is that key;
+  another computed key (`[Symbol.iterator](): …`) is no field.
+  `Record<K, T>` is the mapped type `{ [P in K]: T }`: a union of quoted
+  keys names those keys, any other key type is the field `*` (ruled
+  2026-12-14, Astra P1, S-module-70; it was read as no record, so the
+  callbacks under it were no call positions). A type the text does not spell out
   (`any`, a named type, a union of several shapes) says nothing, so the
   strict reading stands. `rx-tsc` checks the text against the library's
   own types (13 TY-6), so the evidence is the declaration's, checked as
@@ -1131,6 +1776,117 @@ export default component App() {
 }
 ```
 
+- **Host retention (03 O-4a).** A JS declaration may add
+  `keeps(read)` after its return type, as in
+  `export fn register(read: () => number): void keeps(read)`.
+  Each name in the comma-separated list must refer to a distinct fixed
+  parameter. A retained argument can outlive the calling component, so
+  a closure over that component's state is rejected. The host author
+  supplies this information. The checker cannot infer it from TypeScript.
+  A callback's effect and whether it is retained are independent.
+  Generated native module signatures use positional indices instead
+  (S-region-10, S-region-12).
+- **MO-10l (Keyed work) — 2026-12-12.** Some libraries cache what a
+  callback computes under a key the program passes beside it, and answer
+  later calls with the same key from the cache: a query's function under
+  its query key, a memoizing helper's loader under its id. If the callback
+  reads an input the key does not, the cache answers what was computed for
+  one value of that input for another (the pre-application audit's A4,
+  eval/results/pre-application-2026-12-12). A JS declaration says so with
+  two value words (MO-8i): `key T` on the arguments that identify the work
+  (a parameter, or a field of a record parameter: `queryKey: key
+  unknown[]`), and `keyed` before the function type of the work cached
+  under them (`queryFn: keyed tracked () => Promise<any>`). `keyed`
+  without a `key` beside it is refused when the declaration is read.
+  At each call, every reactive input the keyed callback reads — a source or prop,
+  a directly accessed field of either, a context, a value the checker cannot see
+  into (a parameter, a `for` row, a JS result) — must be read by some
+  `key` argument; an equation, a local, a closure and a local fn are seen
+  through to what they read. Parameters bound by the callback or its local
+  helpers are excluded. A named options record is read in its defining scope. One that is not is `KEY_MISSES_INPUT`, naming it. A key that
+  reads more than the work does is allowed (it only caches less). The
+  words are the declaration's, not a library's name: any host can say
+  them (S-module-59 has a declared memo helper; `bench/tasks/query-mutation`
+  TanStack Query). They are stripped from the TypeScript the declaration
+  is checked against (TY-6), and change nothing at run time. So are they
+  in a declared type's text, `export type R = { on: (e: string, fn:
+  handler () => void) => () => void }` (2026-12-14, R-g: the text was
+  projected verbatim, `TS1005`), and in an `.rx` module's `type`; a word
+  inside a string literal type and a field named `handler` are
+  TypeScript's (S-module-68). A record type's method that takes a
+  callback is read as a declared fn is (2026-12-14, R-g follow-up,
+  S-module-70): each function-typed parameter, or field of a record
+  parameter, is a call position, in the value summary the method's call
+  carries (through an alias of the method's type, a destructured method,
+  an `.rx` hook's signature); an action or io function given to one in
+  reactive scope is IO-2's (`w = r.watch2(bump)` was accepted). A
+  parameter marked `handler`, written on it, on a field of it, or on the
+  alias it names (`type Listener = handler () => void`), is not one: the
+  host calls it later. A rejecting action given to a parameter (or field)
+  whose callback answers nothing is `REJECTION_DROPPED` (R-f-6, EF-7b), as
+  at a declared fn's. A declared command given an action while rendering
+  stays the command's `IO_IN_REACTIVE`. A closure at a method parameter
+  (or field) whose declared type says `handler` is a handler's, as at a
+  declared fn's. The drops and the closures are read from the same value
+  summary as the call positions (2026-12-14, S-module-70 follow-up): the
+  callee's call carries where it hands the host a callback that answers
+  nothing (`voids`) and where one it calls later (`handlers`), each an
+  argument and a field path, read through the aliases the types name. So
+  a parameter typed by an alias (`fn: Listener`), a method typed by one
+  (`watchAlias: Watch`), a receiver an `.rx` hook answers (here or
+  installed, by its printed value) and a top-level declared fn's aliased
+  parameter are read as the written type is: a rejecting action there is
+  `REJECTION_DROPPED`, a writing closure at a `handler` alias a handler's.
+  A union of two function types is not read as one that answers nothing.
+  A callback position under the field `*` (an index signature, a mapped
+  key, `Record<string, T>`, an array's element) is every field of a
+  record literal the type does not name, and every item of a list
+  literal, given there (2026-12-14, Astra P1, S-module-70): read as the
+  key `*`, it matched no field, so with `take(opts: { [k: string]:
+  Listener })` a rejecting action under `loader` escaped and a writing
+  closure there was refused, where naming `loader` read both right.
+- **MO-10m (Words on a native signature) — 2026-12-13.** A `fn` written in
+  ReactiveScript may carry MO-10g/j/l's words on a parameter's type, or on
+  a field of a record parameter, also a record member of an intersection
+  (`ref options: Extra<T> & { queryKey: key K; queryFn?: keyed tracked F;
+  onDone?: handler H }`): a run of `key`, `keyed`, `tracked`, `handler`
+  right after the `:`, before the type they mark. The TypeScript projection
+  leaves the words out (TY-1; a word inside a string literal type, a field
+  named `key` or `handler`, or a type name that is not followed by a type
+  are TypeScript's). The printed signature (MO-9) keeps them, so an
+  importer, a barrel and an installed package's generated `.d.rx` read the
+  same words. What each means:
+  - `key`/`keyed` restrict callers only (MO-10l's check at every call), so
+    they hold as written. `keyed` with no `key` beside it is
+    `KEYED_WITHOUT_KEY`.
+  - `handler` lets a caller's closure write (MO-10g), so it is a claim the
+    fn's own summary (MO-3) must bear out: a mark whose parameter, or field
+    (or every field, where the whole record is passed on), is run, answered
+    or adapted by the summary — called in the fn's computation, through a
+    local helper, or forwarded to a host position whose row runs it
+    (`tracked`, or any function type without `handler`) — is
+    `HANDLER_NOT_PROVEN` and dropped. An importer applies the same test to
+    the printed summary, so an edited or refused signature admits no write.
+    A handler the summary returns inside a getter is proven; calling that
+    getter in a computation is still refused where it is called (the
+    getter's summary runs the caller's closure).
+  - `tracked` is documentation on a native fn: its summary already says
+    where it calls the callback.
+  Words elsewhere (a field of a nested record, a function type's
+  parameter, a type argument, a union member) would be stripped for
+  TypeScript and grant or restrict nothing, so they are refused:
+  `CONTRACT_WORD_UNREAD` (2026-12-13), naming the words and the parameter.
+  Move the word to the parameter or top-level field it describes, or give
+  the nested callback a field of its own.
+  A host position whose type shows no callback and could still hold one
+  (`any`, `unknown`, a bare type parameter, `object`, `{}`, a name the
+  walk cannot open) may call what it is given at a time its row does not
+  say: a marked value handed there in the fn's computation — directly,
+  aliased, inside a record, array or function answer, whole as the options
+  record, or through a helper of any module — is `HANDLER_NOT_PROVEN`
+  (2026-12-13). From an action, or to a host position marked `handler`, it
+  is proven. Such a position restricts nothing else: it is inert at every
+  call, and only this proof reads it. S-module-61.
 - **MO-11a (Declared components).** A JS module's `.d.rx` may declare a
   component: `export component Link(props: { href: string; children?: View })`.
   Each field is a TypeScript type (TY-4b): `View` for a view (07 §6),
@@ -1458,9 +2214,12 @@ export default component App() {
   `Shell` (the same continuation a component's `children` take, by
   the prop's name instead). A component that gives the prop on to
   another such component forwards in turn. It is read from what is
-  written: `props.x` given, as it is, to such a prop in the component's
-  own view; a prop that reaches one any other way (through a local, a
-  record, a call) cannot be named and is `RENDERS_ESCAPES` as before,
+  written. The checker follows `props.x` passed directly in the component's
+  own view and the same field forwarded by `{...props}`. At each application
+  the checker follows rendered fields through spread records, their equation
+  bindings and conditional branches. A definite later field overrides earlier
+  ones. If a spread might omit the field, both possible values are checked.
+  An opaque value whose components cannot be named is `RENDERS_ESCAPES`,
   and what the frame is given must still be a value whose components the
   checker can name. S-module-22; `bench/tasks/router-provider`. *Guarantee:*
   every component an `.rx` program hands a `renders(later)` fn is checked
@@ -1494,7 +2253,14 @@ export default component App() {
   that comes back to a value (a cycle), leaves the value side by side
   under the provider (MO-11o's strict default). For TanStack Router:
   `createRoute(…): any renders(later) nests(component under getParentRoute)` and
-  `component Outlet(props: {}) uses(router) outlet`. S-module-23.
+  `component Outlet(props: {}) uses(router) outlet`. S-module-23. An .rx
+  component whose view applies an outlet (`<Outlet />`, or a component
+  that is one) is an outlet itself, and an exported one's signature says
+  `outlet`. It renders, where it is applied, the children of the component
+  that applies it, and they take its own `errored`, `loading` and `provide`
+  around the outlet it applies. A JS outlet places them at its
+  application. A component a route tree applies has the tree's children,
+  not its caller's. S-module-65.
 - **MO-11q (Compound components: a JS object's member components) —
   proposed 2026-11-19.** UI kits export a component's parts on one object
   (Kobalte's `<Dialog>` with `<Dialog.Trigger>`, `<Dialog.Content>`; Ark's
@@ -1607,6 +2373,57 @@ export default component App() {
   than a `Component` still refuses one (MO-11c); a component carried by
   `renders(later)` that nothing renders is still `COMPONENT_AS_VALUE`
   (MO-11o), since the declaration said where and nothing did. S-module-27.
+- **MO-11t (Controlled props) — 2026-12-14.** A declared JS component that
+  keeps a value of its own takes it controlled or uncontrolled, and its
+  declaration may say which props are which: `controls(open by
+  onOpenChange default defaultOpen)` after the props (several pairs,
+  comma-separated; `default …` optional). Given the value (`open`) as
+  something that can change — it reads a source, an equation, a prop —
+  and no change callback (`onOpenChange`), the component no longer
+  changes the value itself and has nowhere to send its change (its close
+  button, Escape, a click on a switch do nothing): `CONTROLLED_WITHOUT_CHANGE`
+  (bin S). Given the default (`defaultOpen`) a value that changes, the
+  component reads the first as it mounts and ignores the rest (the E-4
+  shape at an element): `DEFAULT_PROP_CHANGES` (bin S); a snapshot named as
+  one (`source first := peek(x)`) is meant. A constant is neither (an
+  always-open dialog is meant), and an application with a spread may give
+  either prop, so it is not read. Both are checked once every write of the
+  module is known. The words are the declaration's, not the checker's: no
+  library is named, and a declaration that does not say `controls(…)`
+  makes no claim. The drafter suggests them (a `// TODO`) where a
+  component's props show the convention (`x`, `defaultX` and `onXChange`
+  or `onChange`), and never writes them. Found by the package misuse
+  benchmark's Kobalte cases (k13–k17). S-module-74.
+  **Revised 2026-12-14 after review.** Which prop is given is read as
+  Solid reads it: an explicit `onChange={undefined}` (or any constant
+  `undefined`) gives no callback; among spreads and attributes the last
+  that sets a prop wins (`<C {...rest} onChange={undefined}/>` gives none,
+  `<C onChange={undefined} {...{ onChange: f }}/>` gives `f`), and a spread
+  of a record literal is read field by field; a spread whose fields are
+  not known may give either, so it is not read. A wrapper that forwards
+  its own prop (`defaultChecked={props.on}`) gives a value that changes
+  when the prop can, checked per module and over the whole program at
+  each application of the wrapper (S-module-75). `controls(…)` is a claim
+  about the library, so it is an obligation like any other word: under
+  strict declarations (MO-8j) a component row with `controls` needs its
+  probe (`probes.<Component>.controls.<value> = { given, other, act(root),
+  read(root) }`) or `trusted`. `rx-verify` mounts the component three
+  ways — given the value with a change callback that does not write it
+  back (the act calls the callback and the shown value stays as given),
+  with one that writes it back (it shows what the callback got), and given
+  only the default (it starts from it, ignores a later default, and the
+  act changes it) — and a row whose run disagrees is a mismatch (TY-7).
+  **Revised 2026-12-15 after review.** Spreads and attributes are read in
+  one order, last first, by the same reader for the value and for the
+  callback: a spread of a record literal is read field by field, last
+  field first, nested spreads included (`{...{ onChange: f, ...{
+  onChange: undefined } }}` gives none); a constant `undefined`, `null`
+  or a spread of one gives nothing; a computed field or a spread whose
+  fields are not known may give either, so the prop is not read. The
+  probe of a `controls(…)` row needs the act to ask for a value other
+  than the one given, and the callback to be called with it: a toggle
+  that calls back with the value it was given (`onChange?.(false)` when
+  given `false`) asks for no change, and the row is not shown.
 - **MO-11m (A made component's properties) — proposed 2026-11-18.** A
   factory's component may carry properties (`@solidjs/router`'s `paths`, its
   typed path builder). `Router.paths` is a value read in the module that
@@ -1710,6 +2527,43 @@ export component RouterProvider(props: { children?: View }) provides(router)
   the instance is bound, so two calls can read different providers.
   Action fields read from the provider keep their call restrictions
   across these boundaries (S-module-51, S-module-53).
+- **MO-12e (Uses, unless given).** [taken by default 2026-12-14]
+  `uses(c unless p)` on a fn says a call reads `c` only when it leaves its
+  parameter `p` out (a data library's hook takes an optional client and
+  reads the provider's only without one). A call that gives `p` a value
+  reads nothing; one that passes nothing at `p`, `undefined`, `null`, an
+  optional chain (`a?.b`), a conditional or `&&` that may answer nothing,
+  `x ?? y`/`x || y` whose `y` may be nothing, a props field the
+  component's caller may leave out, a closure's parameter, or any
+  argument after a spread, reads `c` there (MO-12b). A local equation
+  keeps the condition of its right-hand side through aliases, and
+  `peek(x)` gives what `x` gives. A call to a declared fn, a declared
+  value, or a required parameter whose declared type admits nothing (an
+  `undefined`, `null` or `void` member: `maybeClient(): Client |
+  undefined`) gives nothing. Any other argument is trusted to its type.
+  `uses(c unless p.f)` (a field path) conditions the read on a field of
+  a parameter, which may be required (a router's `useRouterState(opts?)`
+  says `uses(router unless opts.router)`). A record literal gives the
+  field when its last write of it gives a value: a field left out is
+  nothing, a spread after it may override it, and a computed key may be
+  it. A string-literal index such as `props["client"]` follows the same
+  path as `props.client`. For an options object selected with `??` or
+  `||`, both alternatives must supply the field. A local alias of a factory
+  retains the possible absence of its declared result.
+  A dynamic index cannot prove that an instance
+  is present. A props field gives a value when the component's props type
+  requires every step of the path and types it as never nothing (no
+  `undefined`, `null`, `void`, `any` or `unknown` member, through the
+  module's named types): an optional prop may be left out, and one typed
+  `any` may be given `undefined`. Other values give a field nothing.
+  An `.rx` fn that passes its own parameter at `p` (or its field at
+  `p.f`) carries the same condition in its signature
+  (`uses(./q.d.rx#client unless queryClient)`, `uses(./api.d.rx#router
+  unless opts.router)`), so its callers are checked the same way, across
+  modules, re-exports and installed packages; one that passes a value
+  drops the need. `unless` must name one of the fn's optional
+  parameters, or a field of one of its parameters (`PARSE`). Executable:
+  S-module-67.
 - **MO-12c (Provides).** `provides(c)` on a declared JS component provides
   `c` to everything it renders: its children and every prop. On a fn that
   hands back a `Component` (MO-11f), it is the made component that provides

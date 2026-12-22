@@ -1,0 +1,8 @@
+export pure fn absolute(value: number): number
+export pure fn getStyle(node: Element): CSSStyleDeclaration
+export pure fn root(): Element
+export pure fn hostOf(node: HTMLElement): HTMLElement | null
+export pure fn windowTarget(target: import("./scroll-platform.js").Target): boolean
+export pure fn listenPosition(target: import("./scroll-platform.js").Target, read: handler () => void, throttle: boolean): () => void instantiates
+export pure fn scrollState(target: import("./scroll-platform.js").Target | (() => import("./scroll-platform.js").Target | undefined) | undefined, throttle: boolean, shared: boolean, measure: (target: import("./scroll-platform.js").Target | undefined) => import("./scroll.js").Position): Readonly<import("./scroll.js").Position> instantiates
+export pure fn lock(direction: Function, blocked: Function): { active: () => boolean; push: () => VoidFunction; hide: (options: object) => VoidFunction; prevent: (wrapper: HTMLElement | undefined, zoom: boolean) => VoidFunction } instantiates

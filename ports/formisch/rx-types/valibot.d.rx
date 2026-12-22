@@ -1,0 +1,12 @@
+//@ for valibot 1.x
+// What the adapter and the test consumer call. Schema builders and actions
+// make plain descriptions from their arguments; safeParseAsync parses a value
+// against a schema and answers a promise of the result. None writes anything.
+export pure fn safeParseAsync(schema: any, input: unknown): Promise<any>
+export pure fn object(entries: any, message?: string): any
+export pure fn array(item: any, message?: string): any
+export pure fn string(message?: string): any
+export pure fn pipe(...items: any[]): any
+export pure fn email(message?: string): any
+export pure fn nonEmpty(message?: string): any
+export pure fn minLength(requirement: number, message?: string): any

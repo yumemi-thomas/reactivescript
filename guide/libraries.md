@@ -1,13 +1,23 @@
 # Using Solid libraries from .rx
 
-A Solid library (solid-primitives, a design system's hooks, your own `create*` helpers) is plain JavaScript. To use
-one from .rx, declare what it exports once, in a `.d.rx` file, and then use it like .rx. The declaration is checked
-at every use; the JavaScript itself is not checked (it's the library's).
+For a typed JavaScript package, start with an ordinary import. The tooling [drafts a declaration](#generated-declarations)
+when the package has none. Commands run in handlers or actions. For a reviewed read with no side effects, use a
+separate `import pure` for that binding. [A complete example](app.md) uses both with no handwritten file.
+
+Run `npx rx-tsc --noEmit`, then `npx rx-audit src/main.rx` to see the declarations and trust decisions in use.
+To share those decisions across the app, describe the package once in `rx-types/<package>.d.rx`.
+
+To listen once at mount, put `effect () { return listen(accept) }` in the component.
+When the SDK returns an unsubscribe function, returning it from the effect gives it a lifetime.
+The [complete example](app.md#listen-until-unmount) uses the package's own TypeScript types.
 
 ## Declare it
 
-To start from a draft, run `npx rx-declare <package> --out <name>.d.rx` (the language server's package): it writes
-what the package's TypeScript types show and leaves a `// TODO` line for each row only you can decide.
+To start from a draft, run `npx rx-declare <package> --out rx-types/<package>.d.rx` (the language server's package): it writes
+what the package's TypeScript types show for the names your `.rx` files import (`--all` for every export), adds what
+reading the package's installed code shows (a context a component reads and fails without, reactive state a function
+creates), and leaves a `// TODO` line for each decision only you can make, with the evidence it found beside it. It runs
+none of the package's code unless you add `--run`.
 
 ```rx
 // media.d.rx, beside media.js — or shipped by the package beside the file its import resolves to
@@ -37,7 +47,7 @@ Where the file goes:
   drafts it. Your import stays as written; nothing re-exports it.
 - **A shared declaration:** an `@rx-types/<scope>__<name>` package (like `@types`), with `index.d.rx` (and
   `<subpath>.d.rx`).
-- **Nothing written:** the Vite plugin and the editor draft one from the package's types into
+- **Nothing written:** the tools draft one from the package's types into
   `node_modules/.rx-types/` (see [Generated declarations](#generated-declarations)).
 
 The first of these that exists is the declaration, in this order: `rx-types/`, the package's own, `@rx-types`,
@@ -51,7 +61,7 @@ When a library already ships types, start with an overlay. This example assumes 
 `lib.js` with a generic `Box<T>`, two overloads of `convert` and a helper that takes and returns an accessor.
 
 ```sh
-npx rx-declare ./lib.js --overlay --out lib.d.rx
+npx rx-declare ./lib.js --all --out lib.d.rx
 ```
 
 Review the draft. A function starts as IO. Add `pure` only when you know the call is safe during computation.
@@ -72,8 +82,73 @@ TypeScript still infers the actual result at the call.
 Keep the parameter positions that change how an argument is passed or how its callbacks run. Name any earlier
 arguments to preserve order. For example, `export fn subscribe(key, run: handler () => void, ...): () => void`
 identifies the second parameter as a handler and keeps the cleanup obligation. A record parameter can list just
-the callback fields you need to annotate. Keep `Promise<unknown>` for an asynchronous result, plus `rejects(...)`
+the callback fields you need to annotate. For an asynchronous result, keep the promise and add `rejects(...)`
 when you know the error classes. Review context, draft, ownership, pending and failure annotations by hand.
+
+A store setter can accept an updater that either mutates a draft or returns a replacement.
+Declare both results. If you write only `void`, the compiler can discard the replacement.
+This example keeps Solid's overloads and tells RX which argument can be mutated.
+
+```rx
+export pure fn createStore(...): [unknown, (update: <T>(draft state: T) => T | void) => void]
+```
+
+`rx-declare` preserves the replacement type. Add `draft` only after confirming the setter
+allows mutation during the callback.
+
+`draft` is read in two places only: on a parameter of a callback the function takes
+(`update: (draft s: T) => void`), and on a parameter of a callback that a function part of the result
+takes, where that part is a tuple element or a record field (`[T, (u: (draft s: T) => void) => void]`,
+`{ set: … }`, named, `readonly` or in parentheses). Anywhere else the declaration is refused (MO-10i)
+rather than the marker silently dropped: a whole result in a union, optional or intersection
+(`[T, …] | undefined`), a callback nested inside another callback's parameter, a record field of a
+parameter, or a `type`/`interface` (`type Store<T> = [T, …]`). Write the tuple or record in the
+function's own result instead.
+
+Use `Promise<unknown>` when no special behavior needs to survive the await. If the result contains
+commands, include them in the declaration. For example, this overlay lets TypeScript infer the
+panel's data while telling ReactiveScript that closing the panel is an effect.
+
+```rx
+export pure fn loadPanel(...): Promise<{ close: () => void }>
+```
+
+After `panel = await loadPanel(id)`, call `panel.close()` in a handler or action. Extracting the method
+or exporting the loader from another package keeps the same restriction. A declaration can also use
+`close(): void` or refer to an explicit interface in the same file.
+
+For a recursive API, declare the shared shape once and supply its callback type.
+
+```rx
+export interface Panel<T> { close: T; current(): number; parent: Panel<T> }
+export pure fn activePanel(): Panel<() => void>
+```
+
+Given `panel = activePanel()`, a reactive expression can read `panel.parent.current()`.
+Calling `panel.parent.parent.close()` still requires a handler or action.
+
+A record type may put one member on each line without `;` or `,`, as TypeScript allows. A router's instance is
+typically declared this way, with fields to read and methods to call:
+
+```rx
+export type Router = {
+  basepath: string
+  buildLocation: (opts: any) => any
+  navigate: (opts: any) => Promise<void>
+  invalidate(opts?: { sync?: boolean }): Promise<void>
+  history: { push: (path: string) => void; back(): void }
+}
+export pure fn currentRouter(): Router
+```
+
+Given `router = currentRouter()`, `router.basepath` and `router.buildLocation(…)` are reads. `router.navigate(…)`, `router.invalidate()` and
+`router.history.push(…)` are commands. They stay commands when taken off the record or handed on through an `.rx`
+hook. A method that the declaration gives, such as `history.push`, is not treated as an Array mutator. A method that
+answers what undoes it (`subscribe: (event: string, fn: handler () => void) => () => void`) is a command too: call it
+in an effect and call what it answers in the effect's cleanup. Do not declare such an instance as `any`: none of its
+methods would be checked. The checker also
+follows callback types in arguments, including nested records, arrays and tuples.
+Give a generic parameter an explicit `extends` constraint if the host invokes it.
 
 Every overload must support the same reactive markers. If only one overload takes an accessor, give that overload
 its own JS wrapper. A module with an overlay needs its own TypeScript types. For an untyped library, write full
@@ -92,19 +167,45 @@ The first command checks installed types and version pins without importing the 
 when you want to execute the library and its probes. Supply sample arguments in `lib.probe.mjs` for
 overlay functions whose arguments the verifier cannot infer. A type check alone never writes a runtime record.
 
-`rx-audit` follows imports or accepts declaration files directly. It shows runtime rows, their verification
+`rx-audit` follows imports or accepts declaration files directly. It shows the resolved text of each runtime declaration, its verification
 status, and separate flags for generated drafts, overlays and explicit `trusted` assertions. Use `--json`
 for a report with the individual obligations. `--strict` exits with status 1 for any explicit trust or missing,
 stale, mismatched or inconclusive evidence. `rx-tsc --rx-strict` continues to allow explicit `trusted` rows.
 
+A callback behind a type alias still needs a probe. For example, if a parameter
+`options` contains `listeners.ready` and `listeners.close`, exercise both.
+The audit lists each path separately. See [callback evidence](../tooling/rx-language-server/README.md#callback-evidence)
+for ref arguments and limits on recursive paths.
+
+For an adjacent JavaScript module, run `npx rx-verify --static lib.d.rx` to
+inspect its exports and simple pure functions without running the library.
+Use `npx rx-audit --static --json src/main.rx` to see the remaining obligations
+and why each proof stopped. `npx rx-tsc --rx-static` combines strict checking
+with fresh static evidence. Keep runtime probes for callbacks, ownership and
+cleanup. See [static verification](../tooling/rx-language-server/README.md#checking-javascript-without-executing-it)
+for the supported expressions and dependency tracking limits.
+
 ### Generated declarations
 
-A package you import with no declaration anywhere gets one drafted for you. Before a build (and in the editor), the
-plugin reads the package's TypeScript types and writes `node_modules/.rx-types/<package>.d.rx`: its components with
+The editor, `rx-tsc`, Vite, `rx-build` and file-based `rxc` commands share the generator in
+`@reactivescript/language-server`. For direct CLI builds, install it in the project or set up the checkout's
+language server and put Node on PATH. Standalone compilers without the generator read existing declarations.
+For an undeclared package, the generator reads its TypeScript types and writes
+`node_modules/.rx-types/<package>.d.rx` beside that installation. It drafts components with
 their props, its functions as io, accessors as `ref`. A draft never guesses that a function is `pure` (a name like
 `useX` is a convention, not a fact), so calling one where a component computes is refused until you say it is, and the
-error says where. It's redrafted when you upgrade
-the package. So `import { Badge } from "some-solid-kit"` just works.
+error says where. It holds what your program imports from the package, and is redrafted when you upgrade the
+package, change its types or import another name. This includes types reached through re-exports in
+other packages, even at the same version. When those types change, rerun any Node or browser probes
+that verified an overlay. Clients of one installation share coverage.
+Adding an import does not require running the checker first. If `NOT_EXPORTED` remains, check the installed
+types and any higher-priority declarations. A handwritten `rx-types/` file replaces the entire draft.
+
+If you know a read is safe during computation, `import pure { lookup } from "catalog"` supplies the
+purity decision for that import. It works before and after the draft is written or refreshed. Other imports
+still default to IO. The checker still enforces the draft's types and other contracts, and rejects a conflict
+with an authored, reviewed or shipped IO declaration. Both `rx-tsc --rx-strict` and `rx-audit --strict`
+flag the unverified assertion until a declaration establishes purity.
 
 A draft says only what types show:
 
@@ -114,9 +215,21 @@ A draft says only what types show:
 - a function is io until a person writes `pure` for it.
 
 To say those, write `rx-types/<package>.d.rx` (it wins over the draft): `npx rx-declare <package> --out
-rx-types/<package>.d.rx` starts from the same draft, with a `// TODO` for each guess to confirm (`pure`, `handler`);
-`--run` also runs the package to find which hooks need a provider (it executes the package's code).
+rx-types/<package>.d.rx` starts from the same rows and reads the package's code for evidence: a component that throws
+or warns without its provider gets `uses(…)`, one that creates reactive state gets `instantiates`, each with the file
+and line that shows it. What would make a row accept more (`pure`, `handler`, `provides`, a narrower `rejects`) stays a
+`// TODO` with what the code showed (a callback called from a click listener; a context rendered around the children),
+because reading code is not proof. `--run` also runs the package (it executes the package's code) and confirms a
+provider by rendering a reader under it; a reader that runs fine without one keeps its `uses`.
 Turn drafting off with `RX_GENERATE=0` or `rx({ generate: false })`.
+
+A refusal that rests only on what a draft leaves undecided (`IO_IN_REACTIVE` for a drafted hook called in a component,
+say) is an error, as it would be for the same row written by you; its message names the question and the file to
+decide it in. To run an app before deciding them, say so in its `package.json`: `"reactivescript": { "drafts": "advice" }`
+(or `rxc check --drafts=advice`). Each such refusal is then `DRAFT_UNDECIDED` advice, printed by the plugin and counted
+by `rxc check`; a refusal with any ground the draft cannot change stays an error. `rx-tsc --rx-strict` refuses every row
+of a generated draft (`UNDECIDED_ROW`), whatever a record or `trusted` says: delete its `//@ generated` line and its
+`// TODO` lines once you have decided them.
 
 ## Use it
 
@@ -156,8 +269,42 @@ What the compiler catches:
 | `<p>{createMediaQuery(q)}</p>` | `INSTANTIATION_NOT_BOUND`: bind it, `wide = createMediaQuery(q)` |
 | `<List query={todos} />` for a result with a `pending` or `fails` field | `RESULT_AS_VALUE`: pass the field, `items={todos.data}`, or type the prop with the fields' rows |
 | `onClick={setOn(true)}`, `onNext={table.nextPage()}` | `IO_IN_REACTIVE`: a handler is passed, not called: `onClick={() => { setOn(true) }}` |
-| `rows.push(x)` on a source, `props.items.sort()` | `MUTATION_IN_PLACE`: write it (`rows := rs => [...rs, x]`), or take a copy (`toSorted()`) |
+| `rows.push(x)` on a source, `props.items.sort()` | `MUTATION_IN_PLACE`: write it (`rows := rs => [...rs, x]`), or take a copy (`[...props.items].sort()`) |
+| `xs.sort()` on a parameter, or on a list you already handed over | `LIST_NOT_OWN`: sort a copy with `[...xs].sort()`. A queue or a log belongs to a JS module that exports `enqueue(job)` |
+| `[save]`, `go = save`, `host(save)` when `save` declares `rejects(…)` | `REJECTING_FUNCTION_VALUE`, `REJECTION_DROPPED`: pass an action that catches, or declare the parameter `() => Promise<T>` if the library awaits it |
+| `f.bind(null, a)`, `f.call(…)`, `f.apply(…)` | `FUNCTION_ADAPTER`: `x => f(a, x)`, `f(x)`, `f(...args)` |
 | `listen(…)` as a statement, when `listen` is declared `(): () => void` | `DISPOSER_DROPPED`: keep what it answers and call it in the effect's cleanup |
+| `stop := listen(…)` when `listen` answers a release | `RELEASE_AS_UPDATER`: `let release = listen(…); stop := () => release` |
+| `on(f: () => void): Promise<cleanup () => void>`, `{ off: cleanup () => void }` | `CONTRACT_WORD_UNREAD`: `cleanup` goes on a function's result |
+
+### Releases the runtime keeps for you
+
+Declare a result `cleanup () => void` (or `cleanup VoidFunction`) when the call sets something up and answers what
+undoes it. Use `(cleanup () => void) | undefined` when it may set up nothing. Then you don't write the cleanup:
+
+- **In an effect** every such call that runs while the effect applies is released before its next run and when the
+  component goes. That covers direct calls and calls in `names.forEach(n => bus.on(n, f))`, `items.map(…)`, `ok &&
+  start()`, a ternary or a helper. If the effect fails part-way, what it had set up is released at once.
+- **In a component's or factory's setup** a release created by setup belongs to the instance.
+  A factory that returns the release hands it to its caller. The setup block takes declarations.
+  Put calls made for their side effects in an effect, as above.
+- **In an action, an async handler, or an `onFlush` or `onSettled` callback** nothing is released for you. That work
+  goes on after the effect that started it, and after the component has closed. Keep the release and call it, for
+  example in `finally`. Dropping it is `DISPOSER_DROPPED`, and so is a call the effect only schedules for later,
+  `setTimeout(() => start())`.
+- **Each release runs once**, however often it is called, early or twice. If an effect throws and a release throws
+  too, you get both errors (`AggregateError`).
+
+What is not covered: a release inside a promise, a record or a tuple the library answers. RX can't see it, so call
+it yourself. The checker also doesn't prove that a release you stored is called on every path.
+
+### Trusting a package
+
+A built `.rx` package records which exports of each dependency it uses and a digest of what each one promised. A
+dependency that only adds exports, or changes ones you don't use, loads as before. A changed contract you rely on is
+`STALE_PACKAGE`, with the export it names: rebuild in dependency order. The digests prove the pieces agree with
+each other. They don't prove the JavaScript behind a declaration does what the declaration says. `rx-audit` lists
+that JavaScript trust separately.
 
 ## What stays the library's
 
@@ -218,6 +365,16 @@ What the compiler catches:
 - **A store has one identity.** An `.rx` source of records is a Solid store: a write changes what it holds, not which
   object it is. A library that sees a change by identity (TanStack Table's `data`) is given a fresh list,
   `data: [...rows]`.
+- **A value made at a module's top level is made in the mount.** `router = createRouter(…)` or `cache =
+  createCache("k")` outside any component runs once per app, under the app's owner: it is disposed with the app, and
+  two server renders each have their own. While the page hydrates, the call runs with Solid's snapshot capture off,
+  as at a JS module's top level (before `hydrate()`), so a library that makes a signal and then primes it, in the same
+  call, from what the server transferred is read at the primed value: no second load, no mismatch. A write after the
+  call is held while the page hydrates, as any other. Two things stay the library's. The owner is the app's, so a
+  write during the call is a write in an owned scope, which Solid's development build refuses: the library makes that
+  signal with `ownedWrite: true`, or makes it at the transferred value (`createSignal(taken ?? initial)`). And in a
+  component body the call runs under Solid's capture, as it would in Solid: a library called there makes its signals at
+  the transferred value instead of writing them after (`compiler/test/ssr-module-host.mjs` shows both).
 - **Without a declaration,** an import is io unless you import it `pure`, and `import pure` of a primitive is
   unchecked: the call is then an equation, re-run (and the primitive rebuilt) whenever an argument changes. Declare
   primitives instead.
@@ -274,12 +431,43 @@ export default component App() {
   the app's own frame can take the router as a prop and give it on: `component Shell(props: { router: AnyRouter })
   { <header>…</header> <RouterProvider router={props.router} /> }`. The pages are checked where `Shell` is applied,
   under what `Shell` puts around the provider; pass the prop on as it is (`props.router`).
+- **A layout of your own that wraps the outlet is an outlet too.** `component Shell() { <header>…</header>
+  <main><Outlet /></main> }`, given as a route's component, renders the nested routes where it applies `<Outlet />`:
+  they are checked there, under the `errored`, `loading` and `provide` around that `<Outlet />` (and under whatever is
+  around `<Shell />` in turn). It works across modules: the signature carries the word `outlet` (MO-11p). So a nested
+  page's failure needs an `errored` around the outlet or inside the page; one around a sibling of the outlet does not
+  count.
 - **Say which context a hook needs.** `export context router` names the library's context; `uses(router)` on a hook
   makes a call with no router above it `CONTEXT_NOT_FOUND`, instead of a run-time throw, and `provides(router)` on
   `createRouter` (or on a provider component) says where it comes from. A hook that uses a context is called once, where
   it is bound, so `instantiates` is implied.
+- **A hook that reads the context only without an argument.** A data library's hook often takes an optional client
+  and reads the provider's only when none is given. Say so with `uses(client unless queryClient)`: a call that passes a
+  client is accepted outside the provider, and one that passes none (or `undefined`, an optional chain, a conditional
+  that may answer nothing, a props field) needs the provider above it. An `.rx` hook that passes its own optional
+  parameter on carries the same condition in its signature, so its callers are checked the same way (MO-12e).
+  `unless` names one of the hook's optional parameters, or a field of one of its parameters: a router's
+  `useRouterState(opts?)` reads the context only without `opts.router`, so it says `uses(router unless opts.router)`.
+  A call gives the field with a record literal that writes it last (`{ router }`, `{ ...base, router }`, not
+  `{ router, ...rest }`), an equation naming one, or a props field the component's type requires and types as never
+  nothing; an `.rx` hook that passes its own options, or their field, on carries the condition. A value whose
+  declared type admits `undefined` (`maybeClient(): Client | undefined`) gives nothing.
+  `props["router"]` follows the same rule as `props.router`. A dynamic key still requires a provider.
+- **A promise that settles when the screen commits.** If a function's promise settles only when a transition
+  commits (a router's `navigate`: it settles from an effect once the new page is in), mark it:
+  `p[Symbol.for("rx.settlesAtCommit")] = true`. An action that awaits it then commits the writes it holds at that
+  `await`, instead of holding them while the navigation, joined to its transition by a `<Link>` one of them mounts,
+  waits for the action to end (AC-1m). RX actions waiting on other RX actions inherit this commit point.
+  When wrapping a marked promise in JavaScript, return it directly or mark the new promise you return.
+  An `async` wrapper creates a fresh promise even when it simply returns the original.
 - **A JS import you apply must be declared.** Without `export component X(…)` in its `.d.rx`, `<X />` is
   `UNKNOWN_COMPONENT`.
+
+A host provider may declare a prop such as `router: renders any` when it renders the components
+carried by that value. An RX wrapper can pass `router={props.router}` or forward its props with
+one `{...props}` spread. Its generated signature preserves where the components render and which
+contexts the provider supplies. The caller still needs to handle failures from the routed pages.
+If several spreads can supply the router, pass it explicitly.
 
 ### Render props
 

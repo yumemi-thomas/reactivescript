@@ -1,0 +1,1107 @@
+
+> ssr
+> node --experimental-strip-types ssr/run.ts
+
+PASS S-action-1
+  ✓ Frames: '2 items / / 0'
+  ✓ Frames [hydrated late]: '2 items / / 0' → '0 items / / 0' → '2 items / failed: declined / 100'
+  ✓ Variant: a panic ends the body — the held writes still commit: '2 items /'
+  ✓ Variant: a panic ends the body — the held writes still commit [hydrated late]: '2 items /' → '0 items /' → '2 items / placing'
+  ✓ Variant: throw caught in a plain handler [hydrated, base rows driven]: '' → 'boom'
+PASS S-action-10
+  ✓ Frames: 'waitingopen'
+  ✓ Frames [hydrated late]: 'waitingopen' → 'waiting' → 'saved' → 'savedopen' → 'saved' → 'failed'
+PASS S-action-11
+  ✓ Frames: 'a 0'
+  ✓ Frames [hydrated late]: 'a 0' → 'ab 0' → 'ab 1' → 'abc 1' → 'abc 2' → 'abcd 2' → 'abcd 3'
+PASS S-action-12
+  ✓ Frames: 'a 0 0'
+  ✓ Frames [hydrated late]: 'a 0 0' → 'ab 0 0' → 'ab 0 1' → 'ab 1 1'
+PASS S-action-2
+  ✓ Frames: 'Ann'
+  ✓ Frames [hydrated late]: 'Ann' → 'Bob' → 'Bob confirmed'
+  ✓ Variant: the condition already holds: 'Ann'
+  ✓ Variant: the condition already holds [hydrated late]: 'Ann' → 'Ann confirmed'
+PASS S-action-3
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '1' → '2'
+PASS S-action-4
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '5'
+PASS S-action-5
+  ✓ Frames: '2 items /'
+  ✓ Frames [hydrated late]: '2 items /' → '0 items /' → '2 items / failed: declined 402' → '2 items / remote: 7'
+PASS S-action-6
+  ✓ Frames: 'armsaveotheridle'
+  ✓ Frames [hydrated late]: 'armsaveotheridle' → 'armsaveotherfailed'
+PASS S-action-7
+  ✓ Frames: 'b ax!addsort'
+  ✓ Frames [hydrated late]: 'b ax!addsort' → 'a b c ccx!addsort' → 'cc c b ax!addsort'
+PASS S-action-8
+  ✓ Frames: 'open'
+  ✓ Frames [hydrated late]: 'open' → 'shut' → 'open offline' → 'shut' → 'open B'
+PASS S-action-9
+  ✓ Frames: 'open 0form'
+  ✓ Frames [hydrated late]: 'open 0form' → 'shut 0form' → 'open 0form' → 'shut 0form' → 'shut 1form'
+PASS S-affects-keyed
+  ✓ Frames: 'loading' → '03 none'
+  ✓ Frames [hydrated late]: '03 none' → '53saving none' → '53 none'
+  ✓ Frames [hydrated early]: 'loading' → '03 none' → '53saving none' → '53 none'
+PASS S-ai-feed
+  ✓ Frames: 'rooms…send' → 'general * random - send'  (stream open)
+  ✓ Frames [hydrated late] instant 8: the question was never asked on the client  — SV-3b hydration window
+  ✓ Frames [hydrated late]: 'general * random - ann: hello bob: hey send' → 'general * random - ann: hello bob: hey hityping…send' → 'general * random - ann: hello bob: hey me: hi sending…' → 'general * random - ann: hello bob: hey me: hi send' → 'general - random * loading…send'
+  ✓ Frames [hydrated early] instant 8: the question was never asked on the client  — SV-3b hydration window
+  ✓ Frames [hydrated early]: 'rooms…send' → 'general * random - send' → 'general * random - ann: hello bob: hey send' → 'general * random - ann: hello bob: hey hityping…send' → 'general * random - ann: hello bob: hey me: hi sending…' → 'general * random - ann: hello bob: hey me: hi send' → 'general - random * loading…send'
+  ✓ Variant: the send rejects — the guesses revert, the catch reports: 'rooms…send' → 'general * random - send'  (stream open)
+  ✓ Variant: the send rejects — the guesses revert, the catch reports [hydrated late]: 'general * random - ann: hello bob: hey send' → 'general * random - ann: hello bob: hey hityping…send' → 'general * random - ann: hello bob: hey me: hi sending…' → 'general * random - ann: hello bob: hey hityping…sendboom'
+  ✓ Variant: the send rejects — the guesses revert, the catch reports [hydrated early]: 'rooms…send' → 'general * random - send' → 'general * random - ann: hello bob: hey send' → 'general * random - ann: hello bob: hey hityping…send' → 'general * random - ann: hello bob: hey me: hi sending…' → 'general * random - ann: hello bob: hey hityping…sendboom'
+PASS S-ai-grid
+  ✓ Frames: '0 selectedname*ageLoading page 1…prevnext' → '0 selectedname*ageready[ ] ann (30)[ ] bob (25)Page 1 of 3 (5 rows)prevnext'
+  ✓ Frames [hydrated late]: '0 selectedname*ageready[ ] ann (30)[ ] bob (25)Page 1 of 3 (5 rows)prevnext' → '0 selectedname*ageready[ ] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectedname*ageready[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectedname*ageready[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*updating[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*ready[x] bob (25)[ ] ann (30)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*Loading page 2…prevnext' → '1 selectednameage*ready[ ] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext' → '2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext' → '2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 2 (5 rows)prevnext'
+  ✓ Frames [hydrated early]: '0 selectedname*ageLoading page 1…prevnext' → '0 selectedname*ageready[ ] ann (30)[ ] bob (25)Page 1 of 3 (5 rows)prevnext' → '0 selectedname*ageready[ ] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectedname*ageready[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectedname*ageready[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*updating[ ] ann (30)[x] bob (25)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*ready[x] bob (25)[ ] ann (30)Page 1 of 3 (5 rows)prevnext' → '1 selectednameage*Loading page 2…prevnext' → '1 selectednameage*ready[ ] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext' → '2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 3 (5 rows)prevnext' → '2 selectednameage*ready[x] cat (40)[ ] dan (35)Page 2 of 2 (5 rows)prevnext'
+PASS S-ai-wizard
+  ✓ Frames: 'Step 1 of 3 (reached 1)next'
+  ✓ Frames [hydrated late]: 'Step 1 of 3 (reached 1)next' → 'Step 1 of 3 (reached 1)name requirednext' → 'Step 1 of 3 (reached 1)next' → 'Step 2 of 3 (reached 2)email: (invalid)backnext' → 'Step 2 of 3 (reached 2)email: ann@x.io backnext' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / no planproagreebacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit' → 'Step 2 of 3 (reached 3)email: ann@x.io backnext' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreebacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitsubmitting' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitfailed: boom'
+  ✓ Variant: the submit resolves: 'Step 1 of 3 (reached 1)next'
+  ✓ Variant: the submit resolves [hydrated late]: 'Step 1 of 3 (reached 1)next' → 'Step 1 of 3 (reached 1)name requirednext' → 'Step 1 of 3 (reached 1)next' → 'Step 2 of 3 (reached 2)email: (invalid)backnext' → 'Step 2 of 3 (reached 2)email: ann@x.io backnext' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / no planproagreebacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit' → 'Step 2 of 3 (reached 3)email: ann@x.io backnext' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreebacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmit' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitsubmitting' → 'Step 3 of 3 (reached 3)Ann / ann@x.io / proproagreedbacksubmitdone #42'
+PASS S-ai2-search
+  ✓ Frames: 'pick a result'
+  ✓ Frames [hydrated late]: 'pick a result' → 'too short: a pick a result' → 'searching… too short: a pick a result' → '2 results for ap apple apricot pick a result' → 'searching… 2 results for app apple apricot pick a result' → '3 results for app apple applesauce apple pie pick a result' → '3 results for app apple applesauce > apple pie loading…' → '3 results for app apple applesauce > apple pie item 4 not found' → '3 results for app apple > applesauce apple pie loading…' → '3 results for app apple > applesauce apple pie failed: timeout retry' → '3 results for app apple > applesauce apple pie applesauce stewed apples'
+PASS S-ai2-settings
+  ✓ Frames: 'Settings [comfortable] Loading settings…' → 'Settings [comfortable] Could not load settings: Internal Server Error Retry'
+  ✓ Frames [hydrated late]: 'Settings [comfortable] Could not load settings: Internal Server Error Retry' → 'Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 0/20 Display name is required Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 27/20 Display name must be at most 20 characters, not 27 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Bea · dark · compact (saving…) Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Ann · light · compact Save failed: quota exceeded Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Ann · light · compact Save failed: quota exceeded Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save' → 'Saved: Bea · dark · comfortable (saving…) Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save' → 'Saved: Bea · dark · comfortable Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save'
+  ✓ Frames [hydrated early]: 'Settings [comfortable] Loading settings…' → 'Settings [comfortable] Could not load settings: Internal Server Error Retry' → 'Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 0/20 Display name is required Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 27/20 Display name must be at most 20 characters, not 27 Appearance [compact] Theme: light light dark Toggle density Preview: light / compact Save' → 'Saved: Ann · light · compact Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Bea · dark · compact (saving…) Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Ann · light · compact Save failed: quota exceeded Profile [compact] Display name 3/20 Appearance [compact] Theme: dark light dark Toggle density Preview: dark / compact Save' → 'Saved: Ann · light · compact Save failed: quota exceeded Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save' → 'Saved: Bea · dark · comfortable (saving…) Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save' → 'Saved: Bea · dark · comfortable Profile [comfortable] Display name 3/20 Appearance [comfortable] Theme: dark light dark Toggle density Preview: dark / comfortable Save'
+PASS S-ai2-tracker
+  ✓ Frames: 'open closed loading open issues / select an issue' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / select an issue'
+  ✓ Frames [hydrated late]: 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / select an issue' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / loading #3 retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / detail error: issue #3 not found retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann' → 'open closed #1 Login fails (unassigned) #3 Crash on save (ann) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed loading closed issues / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed list error: timeout / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed list error: timeout / loading #1 retry assign to ann'
+  ✓ Frames [hydrated early]: 'open closed loading open issues / select an issue' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / select an issue' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / loading #3 retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / detail error: issue #3 not found retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to guest' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann' → 'open closed #1 Login fails (unassigned) #3 Crash on save (ann) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann' → 'open closed #1 Login fails (unassigned) #3 Crash on save (unassigned) #4 Typo in footer (dana) / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed loading closed issues / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed list error: timeout / #3 Crash on save stack trace attached retry assign to ann declined' → 'open closed list error: timeout / loading #1 retry assign to ann'
+PASS S-app-cart
+  ✓ Frames: 'Cart (0)Coupon Subtotal 0Total 0Checkout'
+  ✓ Frames [hydrated late]: 'Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout' → 'Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined' → 'Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed'
+  ✓ Frames [hydrated early]: 'Cart (0)Coupon Subtotal 0Total 0Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout' → 'Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined' → 'Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed'
+PASS S-app-factories
+  ✓ Frames: 'Search (0)Previous1NextReload'
+  ✓ Frames [hydrated late]: 'Search (0)Previous1NextReloadAnn' → 'Search (0)Previous1NextReloadAnnAnnClose' → 'Search (0)Previous1NextReloadAnn' → 'Search (0)Previous2NextReloadBob' → 'Search (1)Previous1NextReloadCy'
+  ✓ Frames [hydrated early]: 'Search (0)Previous1NextReload' → 'Search (0)Previous1NextReloadAnn' → 'Search (0)Previous1NextReloadAnnAnnClose' → 'Search (0)Previous1NextReloadAnn' → 'Search (0)Previous2NextReloadBob' → 'Search (1)Previous1NextReloadCy'
+PASS S-app-notes
+  ✓ Frames: 'widesearching…' → 'wideGroceries10-01Ideas10-20'
+  ✓ Frames [hydrated late]: 'wideGroceries10-01Ideas10-20' → 'widesearching…' → 'wideIdeas10-20' → 'backwideopening…' → 'backwidesave' → 'backwidea note needs a titlesave' → 'backwidesave' → 'backwidesomeone else saved first: rev 7save' → 'wideIdeas10-20' → 'narrowIdeas10-20'  (3 server function requests)
+  ✓ Frames [hydrated early]: 'widesearching…' → 'wideGroceries10-01Ideas10-20' → 'widesearching…' → 'wideIdeas10-20' → 'backwideopening…' → 'backwidesave' → 'backwidea note needs a titlesave' → 'backwidesave' → 'backwidesomeone else saved first: rev 7save' → 'wideIdeas10-20' → 'narrowIdeas10-20'  (3 server function requests)
+PASS S-app-shop
+  ✓ Frames: 'Cart (0)Coupon Subtotal 0Total 0Checkout'
+  ✓ Frames [hydrated late]: 'Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout' → 'Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined' → 'Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed'
+  ✓ Frames [hydrated early]: 'Cart (0)Coupon Subtotal 0Total 0Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon Subtotal 0Total 0Checkout' → 'Cart (2)Tea4-2+Mug10-0+Coupon Subtotal 8Total 8Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon checking…Subtotal 18Total 18Checkout' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2Checkout' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (3)Tea4-2+Mug10-1+Coupon -10%Subtotal 18Total 16.2CheckoutFailed: declined' → 'Cart (2)Tea4-2+Mug10-0+Coupon -10%Subtotal 8Total 7.2CheckoutFailed: declined' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutPlacing order…' → 'Cart (0)Tea4-0+Mug10-0+Coupon -10%Subtotal 0Total 0CheckoutOrder #77 placed'
+PASS S-app-signup
+  ✓ Frames: 'UsernameEmailPasswordSign up'
+  ✓ Frames [hydrated late]: 'UsernameEmailPasswordSign up' → 'UsernamerequiredEmailnot an emailPasswordat least 8 charactersSign up' → 'Usernameat least 3 charactersEmailnot an emailPasswordat least 8 charactersSign up' → 'Usernamechecking…Emailnot an emailPasswordat least 8 charactersSign up' → 'Usernamealready takenEmailnot an emailPasswordat least 8 charactersSign up' → 'Usernamechecking…already takenEmailnot an emailPasswordat least 8 charactersSign up' → 'UsernameEmailnot an emailPasswordat least 8 charactersSign up' → 'UsernameEmailPasswordat least 8 charactersSign up' → 'UsernameEmailPasswordSign up' → 'UsernameEmailPasswordSign upwelcome'
+PASS S-app-todo
+  ✓ Frames: 'Add0 leftallopendone'
+  ✓ Frames [hydrated late]: 'Add0 leftallopendone' → 'Addwrite spec×1 leftallopendone' → 'Addwrite spec×lex×2 leftallopendone' → 'Addwrite spec×lex×1 leftallopendone' → 'Addlex×1 leftallopendone' → 'Add0 leftallopendone' → 'Addwrite spec×0 leftallopendone'
+PASS S-app-todos
+  ✓ Frames: 'loading…' → 'milk×1 leftallactivedone'
+  ✓ Frames [hydrated late]: 'milk×1 leftallactivedone' → 'milk×eggs…×2 leftallactivedone' → 'milk…×eggs…×1 leftallactivedoneclear done' → 'milkretry toggle×eggs×2 leftallactivedone' → 'milkretry toggle×1 leftallactivedone' → 'milkretry toggle×eggsretry remove×2 leftallactivedone' → '2 leftallactivedone'
+  ✓ Frames [hydrated early]: 'loading…' → 'milk×1 leftallactivedone' → 'milk×eggs…×2 leftallactivedone' → 'milk…×eggs…×1 leftallactivedoneclear done' → 'milkretry toggle×eggs×2 leftallactivedone' → 'milkretry toggle×1 leftallactivedone' → 'milkretry toggle×eggsretry remove×2 leftallactivedone' → '2 leftallactivedone'
+PASS S-app-users
+  ✓ Frames: '0 usersNext page (1)'
+  ✓ Frames [hydrated late]: '2 users1Anna@x2Bobb@xNext page (1)' → '2 users1a@x2Bobb@xNext page (1)' → '2 users1Annea@x2Bobb@xNext page (1)' → 'loading…1Annea@x2Bobb@xNext page (2)' → '1 users3Cyc@xNext page (2)' → 'loading…Searching…Next page (1)' → '1 users3Cyc@xNext page (1)'
+  ✓ Frames [hydrated early]: '0 usersNext page (1)' → '2 users1Anna@x2Bobb@xNext page (1)' → '2 users1a@x2Bobb@xNext page (1)' → '2 users1Annea@x2Bobb@xNext page (1)' → 'loading…1Annea@x2Bobb@xNext page (2)' → '1 users3Cyc@xNext page (2)' → 'loading…Searching…Next page (1)' → '1 users3Cyc@xNext page (1)'
+PASS S-await-1
+  ✓ Frames: '…' → 'a b -'
+  ✓ Frames [hydrated late]: 'a b -' → 'a b - got none' → 'a b c got none'
+  ✓ Frames [hydrated early]: '…' → 'a b -' → 'a b - got none' → 'a b c got none'
+  ✓ Variant: a typed catch passes other classes to the `try` around it: ''
+  ✓ Variant: a typed catch passes other classes to the `try` around it [hydrated late]: '' → 'failed: no'
+PASS S-callback-1
+  ✓ Frames: '4/0'
+  ✓ Frames [hydrated late]: '4/0' → '6/4' → '6/6'
+PASS S-callback-2
+  ✓ Frames: '4,6/10'
+  ✓ Frames [hydrated late]: '4,6/10' → '4,6,8/18'
+PASS S-callback-3
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '5'
+PASS S-callback-4
+  ✓ Frames: '' → '7'
+  ✓ Frames [hydrated late]: '7' → '0'
+  ✓ Frames [hydrated early]: '7' → '0'
+PASS S-callback-5
+  ✓ Frames: '' → '7'
+  ✓ Frames [hydrated late]: '7' → '0'
+  ✓ Frames [hydrated early]: '7' → '0'
+PASS S-callback-6
+  ✓ Frames: '1'
+  ✓ Frames [hydrated late]: '1'
+PASS S-catch-snapshot
+  ✓ Frames: '0 seen 0'
+  ✓ Frames [hydrated late]: '2 seen 0' → '2 seen 2' → '2 seen 3' → 'err seen 3' → 'err seen -1'
+  ✓ Frames [hydrated early]: '0 seen 0' → '2 seen 0' → '2 seen 2' → '2 seen 3' → 'err seen 3' → 'err seen -1'
+PASS S-check-1
+  ✓ Frames: 'P41:02:01 2 0'
+  ✓ Frames [hydrated late]: 'P41:02:01 2 0' → 'P41:02:01 2 1'
+PASS S-check-2
+  ✓ Frames: '0 0'
+  ✓ Frames [hydrated late]: '0 0' → '5 1'
+PASS S-check-3
+PASS S-context-1
+  ✓ Frames: 'light/blue dark/blue'
+  ✓ Frames [hydrated late]: 'light/blue dark/blue' → 'light/blue dim/blue'
+PASS S-context-2
+  ✓ Frames: 'lockedfree'
+  ✓ Frames [hydrated late]: 'lockedfree' → 'busyfree'
+PASS S-context-3
+  ✓ Frames: 'blue'
+  ✓ Frames [hydrated late]: 'blue'
+PASS S-core-1
+  ✓ Frames: '0 prev 0'
+  ✓ Frames [hydrated late]: '0 prev 0' → '2 prev 0' → '14 prev 2' → '- prev 2' → '- prev 14'
+  ✓ Variant: no effect (`double` undemanded while `show` is false) [hydrated, base rows driven]: '0 prev 0' → '- prev 2' → '- prev 14'
+PASS S-destructuring
+  ✓ Frames: 'T m Ann 1 2 x z 01 2 X 1'
+  ✓ Frames [hydrated late]: 'T m Ann 1 2 x z 01 2 X 1' → 'T m Ann 3 1 x z 03 1 X 1' → 'T m Ann 3 1 p r 13 1 P 3'
+PASS S-effect-changes-1
+  ✓ Frames: '0x'
+  ✓ Frames [hydrated late]: '0x' → '1x' → '2x' → '3x' → '3y' → 'closed' → '3y' → '0y'
+PASS S-effect-changes-2
+  ✓ Frames: 'offline'
+  ✓ Frames [hydrated late]: 'offline' → '0' → '1' → 'offline' → '1'
+PASS S-effect-cleanup-1
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '1' → '2' → '3' → 'closed'
+PASS S-effect-cleanup-2
+  ✓ Frames: 'ready'
+  ✓ Frames [hydrated late]: 'ready' → 'offline' → 'ready'
+PASS S-effect-receiver
+PASS S-effect-store-1
+  ✓ Frames: 'loading' → 'AC'
+  ✓ Frames [hydrated late]: 'AC' → 'xC' → 'BC'
+  ✓ Frames [hydrated early]: 'loading' → 'AC' → 'xC' → 'BC'
+PASS S-effect-store-2
+  ✓ Frames: 'loading' → '3'
+  ✓ Frames [hydrated late]: '3' → 'error' → '2'
+  ✓ Frames [hydrated early]: 'loading' → '3' → 'error' → '2'
+  ✓ Variant: the first answer fails: 'loading' → 'error'
+  ✓ Variant: the first answer fails [hydrated late]: 'error' → '2'
+  ✓ Variant: the first answer fails [hydrated early]: 'loading' → 'error' → '2'
+PASS S-factory-1
+  ✓ Frames: '1:2 10:20 1'
+  ✓ Frames [hydrated late]: '1:2 10:20 1' → '2:4 10:20 2' → '2:4 11:22 2'
+PASS S-factory-2
+  ✓ Frames: 'apple 1'
+  ✓ Frames [hydrated late]: 'apple 1' → 'pear 2' → 'apple 2'
+PASS S-factory-3
+  ✓ Frames: 'A closed'
+  ✓ Frames [hydrated late]: 'A closed' → 'A open' → 'B open' → 'gone' → 'B closed'
+PASS S-factory-4
+  ✓ Frames: 'Load 7loading' → 'Load 7Ann'
+  ✓ Frames [hydrated late]: 'Load 7Ann'
+  ✓ Frames [hydrated early]: 'Load 7loading' → 'Load 7Ann'
+  ✓ Server frames: a concurrent request kept its own shell (SV-4)
+  ✓ Server frames instant 0: Load 7loading
+  ✓ Server frames instant 1: Load 7Ann
+PASS S-fail-1
+  ✓ Frames: '' → '#1 Ann'
+  ✓ Frames [hydrated late]: '#1 Ann' → '#2 (nobody)' → '#0 bad id 0' → '#3 bad id 0' → 'down: offline' → '#4 Dee'
+  ✓ Frames [hydrated early]: '#1 Ann' → '#2 (nobody)' → '#0 bad id 0' → '#3 bad id 0' → 'down: offline' → '#4 Dee'
+  ✓ Variant: a boundary that lists `Error` takes everything: '' → 'Ann'
+  ✓ Variant: a boundary that lists `Error` takes everything [hydrated late]: 'Ann' → 'down: bad id 0'
+  ✓ Variant: a boundary that lists `Error` takes everything [hydrated early]: 'Ann' → 'down: bad id 0'
+PASS S-fail-2
+  ✓ Frames: '' → 'xxxy'
+  ✓ Frames [hydrated late]: 'xxxy' → 'unavailable-missing none' → 'zzzq'
+  ✓ Frames [hydrated early]: 'xxxy' → 'unavailable-missing none' → 'zzzq'
+PASS S-fail-3
+  ✓ Frames: '' → 'ok detail failed: Internal Server Error'
+  ✓ Frames [hydrated late]: 'ok detail failed: Internal Server Error' → 'crashed: corrupt input' → 'fine detail failed: Internal Server Error'
+  ✓ Frames [hydrated early]: 'ok detail failed: Internal Server Error' → 'crashed: corrupt input' → 'fine detail failed: Internal Server Error'
+PASS S-fail-4
+  ✓ Frames: '' → 'list failed: Internal Server ErrorLoginb'
+  ✓ Frames [hydrated late]: 'list failed: Internal Server ErrorLoginb'
+  ✓ Frames [hydrated early]: 'list failed: Internal Server ErrorLoginb'
+PASS S-fail-5
+  ✓ Frames: '' → '1:Ann:-'
+  ✓ Frames [hydrated late]: '1:Ann:-' → '1:Ann:kept' → '2:Bo:kept' → 'failed offline' → '4:Dee:kept' → 'failed offline' → '5:Eve:-'
+  ✓ Frames [hydrated early]: '1:Ann:-' → '1:Ann:kept' → '2:Bo:kept' → 'failed offline' → '4:Dee:kept' → 'failed offline' → '5:Eve:-'
+  ✓ Variant: remount on its key only while the fallback shows: '' → '1:Ann:-'
+  ✓ Variant: remount on its key only while the fallback shows [hydrated late]: '1:Ann:-' → '1:Ann:kept' → '2:Bo:kept' → 'failed offline' → '4:Dee:-'
+  ✓ Variant: remount on its key only while the fallback shows [hydrated early]: '1:Ann:-' → '1:Ann:kept' → '2:Bo:kept' → 'failed offline' → '4:Dee:-'
+  ✓ Variant: a row per identity also resets healthy content: '' → '1:Ann:-'
+  ✓ Variant: a row per identity also resets healthy content [hydrated late]: '1:Ann:-' → '1:Ann:kept' → '2:Bo:-' → 'failed offline' → '4:Dee:-'
+  ✓ Variant: a row per identity also resets healthy content [hydrated early]: '1:Ann:-' → '1:Ann:kept' → '2:Bo:-' → 'failed offline' → '4:Dee:-'
+PASS S-fail-6
+  ✓ Frames: 'ok 1'
+  ✓ Frames [hydrated late]: 'ok 1' → 'ok 2' → 'failed 0' → 'failed 4' → 'ok 3' → 'failed 0'
+PASS S-flush-1
+  ✓ Frames: 'menu:loading' → 'menu:A'
+  ✓ Frames [hydrated late]: 'menu:A' → 'closed:A' → 'closed:B'
+  ✓ Frames [hydrated early]: 'menu:loading' → 'menu:A' → 'closed:A' → 'closed:B'
+  ✓ Variant: one run, one hold: 'menu:loading' → 'menu:A'
+  ✓ Variant: one run, one hold [hydrated late]: 'menu:A' → 'closed:B'
+  ✓ Variant: one run, one hold [hydrated early]: 'menu:loading' → 'menu:A' → 'closed:B'
+PASS S-flush-2
+  ✓ Frames: 'a::'
+  ✓ Frames [hydrated late]: 'a::' → 'a:empty:' → 'b::' → 'a:taken:'
+PASS S-guard-snapshot
+  ✓ Frames: 'loading' → '2probe'
+  ✓ Frames [hydrated late]: '2probe' → 'failed'
+  ✓ Frames [hydrated early]: 'loading' → '2probe' → 'failed'
+PASS S-guess-equation-store
+  ✓ Frames: 'loading' → 'AB2'
+  ✓ Frames [hydrated late]: 'AB2' → '…B2' → 'A2B2'
+  ✓ Frames [hydrated early]: 'loading' → 'AB2' → '…B2' → 'A2B2'
+  ✓ Variant: the save fails: 'loading' → 'AB2'
+  ✓ Variant: the save fails [hydrated late]: 'AB2' → '…B2' → 'AB2'
+  ✓ Variant: the save fails [hydrated early]: 'loading' → 'AB2' → '…B2' → 'AB2'
+PASS S-guess-equation
+  ✓ Frames: 'AnnrenameAnn ANNshout'
+  ✓ Frames [hydrated late]: 'AnnrenameAnn ANNshout' → 'BobrenameAnn ANNshout' → 'BobrenameBob BOBshout' → 'BobrenameBob ANN!shout' → 'BobrenameBob BOBshout'
+  ✓ Variant: the rename fails: 'AnnrenameAnn ANNshout'
+  ✓ Variant: the rename fails [hydrated late]: 'AnnrenameAnn ANNshout' → 'BobrenameAnn ANNshout' → 'AnnrenameAnn ANNshout'
+PASS S-guess-reask-refresh
+  ✓ Frames: 'loading' → 'Old'
+  ✓ Frames [hydrated late]: 'Old' → 'New'
+  ✓ Frames [hydrated early]: 'loading' → 'Old' → 'New'
+  ✓ Variant: read by an effect alone: 'x'
+  ✓ Variant: read by an effect alone [hydrated late]: 'x'
+  ✓ Variant: read by an effect alone [hydrated early]: 'x'
+PASS S-guess-writable-1
+  ✓ Frames: 'Ann'
+  ✓ Frames [hydrated late]: 'Ann' → 'Bob …' → 'BOB'
+  ✓ Variant: the save fails — the guesses revert: 'Ann'
+  ✓ Variant: the save fails — the guesses revert [hydrated late]: 'Ann' → 'Bob …' → 'Ann'
+PASS S-guess-writable-2
+  ✓ Frames: 'AB'
+  ✓ Frames [hydrated late]: 'AB' → 'XB' → 'YB' → 'B'
+  ✓ Variant: the save fails — the path guess reverts: 'AB'
+  ✓ Variant: the save fails — the path guess reverts [hydrated late]: 'AB' → 'XB' → 'AB'
+  ✓ Variant: the delete fails — the row comes back: 'AB'
+  ✓ Variant: the delete fails — the row comes back [hydrated late]: 'AB' → 'XB' → 'YB' → 'B' → 'YB'
+PASS S-guess-writable-3
+  ✓ Frames: 'loading' → 'AB.'
+  ✓ Frames [hydrated late]: 'AB.' → 'XB.' → 'YB.' → 'ZB.'
+  ✓ Frames [hydrated early]: 'loading' → 'AB.' → 'XB.' → 'YB.' → 'ZB.'
+  ✓ Variant: the save fails — the guess reverts to the answer: 'loading' → 'AB.'
+  ✓ Variant: the save fails — the guess reverts to the answer [hydrated late]: 'AB.' → 'XB.' → 'AB.'
+  ✓ Variant: the save fails — the guess reverts to the answer [hydrated early]: 'loading' → 'AB.' → 'XB.' → 'AB.'
+PASS S-hold-1
+  ✓ Frames: 'sel:aloading' → 'sel:aA false'
+  ✓ Frames [hydrated late]: 'sel:aA false' → 'sel:bA true' → 'sel:bB false'
+  ✓ Frames [hydrated early]: 'sel:aloading' → 'sel:aA false' → 'sel:bA true' → 'sel:bB false'
+PASS S-hold-2
+  ✓ Frames: 'q1skel' → 'q11 2 3'
+  ✓ Frames [hydrated late]: 'q11 2 3' → 'q21 2 3' → 'q210 20 30'
+  ✓ Frames [hydrated early]: 'q1skel' → 'q11 2 3' → 'q21 2 3' → 'q210 20 30'
+  ✓ Variant: the audit panel takes its own skeleton with `on`: 'q1skelaskel' → 'q11 2askel' → 'q11 23'
+  ✓ Variant: the audit panel takes its own skeleton with `on` [hydrated late]: 'q11 23' → 'q21 23' → 'q210 20askel' → 'q210 2030'
+  ✓ Variant: the audit panel takes its own skeleton with `on` [hydrated early]: 'q1skelaskel' → 'q11 2askel' → 'q11 23' → 'q21 23' → 'q210 20askel' → 'q210 2030'
+  ✓ Variant: audit lands first — its skeleton is never seen: 'q1skelaskel' → 'q11 2askel' → 'q11 23'
+  ✓ Variant: audit lands first — its skeleton is never seen [hydrated late]: 'q11 23' → 'q21 23' → 'q210 2030'
+  ✓ Variant: audit lands first — its skeleton is never seen [hydrated early]: 'q1skelaskel' → 'q11 2askel' → 'q11 23' → 'q21 23' → 'q210 2030'
+PASS S-hold-3
+  ✓ Frames: '' → 'A 0'
+  ✓ Frames [hydrated late]: 'A 0' → 'A 1' → 'B 1'
+  ✓ Frames [hydrated early]: 'A 0' → 'A 1' → 'B 1'
+  ✓ Variant: superseded flight: '' → 'A'
+  ✓ Variant: superseded flight [hydrated late]: 'A' → 'C'
+  ✓ Variant: superseded flight [hydrated early]: 'A' → 'C'
+PASS S-hold-4
+  ✓ Frames: '' → 'A pa'
+  ✓ Frames [hydrated late]: 'A pa' → 'A pb' → 'B pb'
+  ✓ Frames [hydrated early]: 'A pa' → 'A pb' → 'B pb'
+PASS S-hold-5
+  ✓ Frames: 'loading' → 'failed'
+  ✓ Frames [hydrated late]: 'failed' → 'B'
+  ✓ Frames [hydrated early]: 'loading' → 'failed' → 'B'
+PASS S-hold-6
+  ✓ Frames: 'loading…' → 'item 4 not found'
+  ✓ Frames [hydrated late]: 'item 4 not found' → 'loading…' → 'pear'
+  ✓ Frames [hydrated early]: 'loading…' → 'item 4 not found' → 'loading…' → 'pear'
+PASS S-infer-1
+  ✓ Frames: 'no'
+  ✓ Frames [hydrated late]: 'no' → 'yes'
+  ✓ Variant: the server declines: 'no'
+  ✓ Variant: the server declines [hydrated late]: 'no' → 'yes' → 'no offline'
+PASS S-infer-10
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0'
+PASS S-infer-11
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0'
+PASS S-infer-12
+PASS S-infer-13
+  ✓ Frames: '… 1 0' → 'a 1 0'
+  ✓ Frames [hydrated late]: 'a 1 0' → 'c 3 0' → 'c 3 1' → 'c 3 2'
+  ✓ Frames [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0' → 'c 3 1' → 'c 3 2'
+  ✓ Variant a callback whose result the component awaits: '…' → 'a'
+  ✓ Variant a callback whose result the component awaits [hydrated late]: 'a'
+  ✓ Variant a callback whose result the component awaits [hydrated early]: '…' → 'a'
+  ✓ Variant view read: '… 1 0' → 'a 1 0'
+  ✓ Variant view read [hydrated late]: 'a 1 0' → 'c 3 0' → 'c 3 1' → 'c 3 2'
+  ✓ Variant view read [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0' → 'c 3 1' → 'c 3 2'
+  ✓ Variant fn call: '… 1 0' → 'a 1 0'
+  ✓ Variant fn call [hydrated late]: 'a 1 0' → 'c 3 0' → 'c 3 1'
+  ✓ Variant fn call [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0' → 'c 3 1'
+  ✓ Variant fn call in the view: '… 1 0' → 'a 1 0'
+  ✓ Variant fn call in the view [hydrated late]: 'a 1 0' → 'c 3 0' → 'c 3 1'
+  ✓ Variant fn call in the view [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0' → 'c 3 1'
+  ✓ Variant fn call in a provision: '… 1 0' → 'a 1 0'
+  ✓ Variant fn call in a provision [hydrated late]: 'a 1 0' → 'c 3 0' → 'c 3 1'
+  ✓ Variant fn call in a provision [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0' → 'c 3 1'
+  ✓ Variant fn call in the view, stale rejection: '… 1 0' → 'a 1 0'
+  ✓ Variant fn call in the view, stale rejection [hydrated late]: 'a 1 0' → 'err 3 0'
+  ✓ Variant fn call in the view, stale rejection [hydrated early]: '… 1 0' → 'a 1 0' → 'err 3 0'
+  ✓ Variant fn call in the view, failure under errored: '… 1 0' → 'a 1 0'
+  ✓ Variant fn call in the view, failure under errored [hydrated late]: 'a 1 0' → 'err 3 0'
+  ✓ Variant fn call in the view, failure under errored [hydrated early]: '… 1 0' → 'a 1 0' → 'err 3 0'
+  ✓ Variant fn call in the view, nested beside a direct read: '… 1 0' → '1:a! 1 0'
+  ✓ Variant fn call in the view, nested beside a direct read [hydrated late]: '1:a! 1 0' → '1:a! 1 1' → '3:c! 3 1'
+  ✓ Variant fn call in the view, nested beside a direct read [hydrated early]: '… 1 0' → '1:a! 1 0' → '1:a! 1 1' → '3:c! 3 1'
+  ✓ Variant fn call in the view, nested in another: '… 1 0' → 'A 1 0'
+  ✓ Variant fn call in the view, nested in another [hydrated late]: 'A 1 0' → 'B 2 0' → 'B 2 1'
+  ✓ Variant fn call in the view, nested in another [hydrated early]: '… 1 0' → 'A 1 0' → 'B 2 0' → 'B 2 1'
+  ✓ Variant fn call in an attribute: '… 1' → '0 1'
+  ✓ Variant fn call in an attribute [hydrated late]: '0 1' → '0 3' → '1 3'
+  ✓ Variant fn call in an attribute [hydrated early]: '… 1' → '0 1' → '0 3' → '1 3'
+  ✓ Variant fn call in an if head, guarded: 'N 1 0'
+  ✓ Variant fn call in an if head, guarded [hydrated late]: 'N 1 0' → 'A 1 0' → 'A 1 1' → 'N 2 1'
+  ✓ Variant equation, call not its result: '… 1 0' → 'a! 1 0'
+  ✓ Variant equation, call not its result [hydrated late]: 'a! 1 0' → 'c! 3 0'
+  ✓ Variant equation, call not its result [hydrated early]: '… 1 0' → 'a! 1 0' → 'c! 3 0'
+  ✓ Variant sync fn call in the view: '2 1'
+  ✓ Variant sync fn call in the view [hydrated late]: '2 1' → '4 2' → '6 3'
+  ✓ Variant view read, stale rejection: '… 1 0' → 'a 1 0'
+  ✓ Variant view read, stale rejection [hydrated late]: 'a 1 0' → 'c 3 0'
+  ✓ Variant view read, stale rejection [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0'
+  ✓ Variant view read, current failure: '… 1 0' → 'a 1 0'
+  ✓ Variant view read, current failure [hydrated late]: 'a 1 0' → 'err 3 0'
+  ✓ Variant view read, current failure [hydrated early]: '… 1 0' → 'a 1 0' → 'err 3 0'
+  ✓ Variant view read, answers out of order: '… 1 0' → 'a 1 0'
+  ✓ Variant view read, answers out of order [hydrated late]: 'a 1 0' → 'c 3 0'
+  ✓ Variant view read, answers out of order [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0'
+  ✓ Variant view read, independent work: '… 1 0' → 'a 1 0'
+  ✓ Variant view read, independent work [hydrated late]: 'a 1 0' → 'a 1 1' → 'a 1 2' → 'c 3 2'
+  ✓ Variant view read, independent work [hydrated early]: '… 1 0' → 'a 1 0' → 'a 1 1' → 'a 1 2' → 'c 3 2'
+  ✓ Variant view read, later update: '… 1 0' → 'a 1 0'
+  ✓ Variant view read, later update [hydrated late]: 'a 1 0' → 'c 3 0' → 'd 4 0' → 'd 4 1'
+  ✓ Variant view read, later update [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0' → 'd 4 0' → 'd 4 1'
+  ✓ Variant view read beside a direct read: '… 1 0' → '1:a 1 0'
+  ✓ Variant view read beside a direct read [hydrated late]: '1:a 1 0' → '3:c 3 0'
+  ✓ Variant view read beside a direct read [hydrated early]: '… 1 0' → '1:a 1 0' → '3:c 3 0'
+  ✓ Variant view read in an attribute: '… 1' → '0 1'
+  ✓ Variant view read in an attribute [hydrated late]: '0 1' → '0 3' → '1 3'
+  ✓ Variant view read in an attribute [hydrated early]: '… 1' → '0 1' → '0 3' → '1 3'
+  ✓ Variant view read in an if head: '… 1 0' → 'A 1 0'
+  ✓ Variant view read in an if head [hydrated late]: 'A 1 0' → 'A 1 1' → 'N 3 1'
+  ✓ Variant view read in an if head [hydrated early]: '… 1 0' → 'A 1 0' → 'A 1 1' → 'N 3 1'
+  ✓ Variant view read through a prop: '… 1 0' → 'a 1 0'
+  ✓ Variant view read through a prop [hydrated late]: 'a 1 0' → 'c 3 0'
+  ✓ Variant view read through a prop [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0'
+  ✓ Variant equation, answers out of order: '… 1 0' → 'a 1 0'
+  ✓ Variant equation, answers out of order [hydrated late]: 'a 1 0' → 'c 3 0'
+  ✓ Variant equation, answers out of order [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0'
+  ✓ Variant equation, independent work: '… 1 0' → 'a 1 0'
+  ✓ Variant equation, independent work [hydrated late]: 'a 1 0' → 'a 1 1' → 'err 3 1'
+  ✓ Variant equation, independent work [hydrated early]: '… 1 0' → 'a 1 0' → 'a 1 1' → 'err 3 1'
+PASS S-infer-14
+  ✓ Frames: '… 1 0' → 'a 1 0'
+  ✓ Frames [hydrated late]: 'a 1 0' → 'c 3 0' → 'c 3 1' → 'c 3 2'
+  ✓ Frames [hydrated early]: '… 1 0' → 'a 1 0' → 'c 3 0' → 'c 3 1' → 'c 3 2'
+  ✓ Variant imported fn call in the view: '… 1 0' → 'a 1 0'
+  ✓ Variant imported fn call in the view [hydrated late]: 'a 1 0' → 'err 3 0' → 'err 3 1'
+  ✓ Variant imported fn call in the view [hydrated early]: '… 1 0' → 'a 1 0' → 'err 3 0' → 'err 3 1'
+PASS S-infer-15
+  ✓ Frames: '0:'
+  ✓ Frames [hydrated late]: '0:a' → '0:a/1' → '0:a/1/2' → '2:a/1/2'
+  ✓ Frames [hydrated early]: '0:' → '0:a' → '0:a/1' → '0:a/1/2' → '2:a/1/2'
+PASS S-infer-2
+  ✓ Frames: 'status:'
+  ✓ Frames [hydrated late]: 'status:' → 'status: saving' → 'status: ok'
+  ✓ Variant: held on purpose: 'status:'
+  ✓ Variant: held on purpose [hydrated late]: 'status:' → 'status: ok'
+PASS S-infer-3
+  ✓ Frames: 'no'
+  ✓ Frames [hydrated late]: 'no' → 'yes'
+  ✓ Variant: the server declines: 'no'
+  ✓ Variant: the server declines [hydrated late]: 'no' → 'yes' → 'no'
+PASS S-infer-4
+  ✓ Frames: '…' → 'Ann'
+  ✓ Frames [hydrated late]: 'Ann' → 'Ann updating' → 'Ann2'
+  ✓ Frames [hydrated early]: '…' → 'Ann' → 'Ann updating' → 'Ann2'
+PASS S-infer-5
+  ✓ Frames: '0 0'
+  ✓ Frames [hydrated late]: '0 0' → '1 1'
+PASS S-infer-6
+  ✓ Frames: 'log:'
+  ✓ Frames [hydrated late]: 'log:' → 'log: b' → 'log: ba'
+PASS S-infer-7
+  ✓ Frames: ''
+  ✓ Frames [hydrated late]: 'a' → 'a/b…' → 'a/B'
+  ✓ Frames [hydrated early]: '' → 'a' → 'a/b…' → 'a/B'
+PASS S-infer-8
+  ✓ Frames: 'likes: 0 seq: 0 total: 0'
+  ✓ Frames [hydrated late]: 'likes: 0 seq: 0 total: 0' → 'likes: 2 seq: 0 total: 0' → 'likes: 3 seq: 1 total: 0' → 'likes: 3 seq: 1 total: 10'
+PASS S-infer-9
+  ✓ Frames: 'likes: 0 items: 0'
+  ✓ Frames [hydrated late]: 'likes: 0 items: 0' → 'likes: 2 items: 0'
+PASS S-keyed-refresh
+  ✓ Frames: 'loading' → 'A'
+  ✓ Frames [hydrated late]: 'A' → 'A*' → 'B'
+  ✓ Frames [hydrated early]: 'loading' → 'A' → 'A*' → 'B'
+PASS S-latest-reask
+  ✓ Frames: 'loading' → '3 / 3'
+  ✓ Frames [hydrated late]: '3 / 3' → '2 / 2'
+  ✓ Frames [hydrated early]: 'loading' → '3 / 3' → '2 / 2'
+  ✓ Variant: the outside answer changes the truth: 'loading' → '3 / 3'
+  ✓ Variant: the outside answer changes the truth [hydrated late]: '3 / 3' → '2 / 2' → '3 / 3'
+  ✓ Variant: the outside answer changes the truth [hydrated early]: 'loading' → '3 / 3' → '2 / 2' → '3 / 3'
+PASS S-module-1
+  ✓ Frames: '' → '#1 Ann Z'
+  ✓ Frames [hydrated late]: '#1 Ann Z' → '#0 nobody Z' → '#2 nobody Z' → '#2 ? Z'
+  ✓ Frames [hydrated early]: '#1 Ann Z' → '#0 nobody Z' → '#2 nobody Z' → '#2 ? Z'
+PASS S-module-10
+PASS S-module-11
+PASS S-module-12
+PASS S-module-13
+PASS S-module-14
+PASS S-module-15
+PASS S-module-16
+PASS S-module-17
+PASS S-module-18
+PASS S-module-19
+PASS S-module-2
+  ✓ Frames: '' → 'Ann'
+  ✓ Frames [hydrated late]: 'Ann' → 'Ann offline' → 'no such user offline' → 'offline: no network'
+  ✓ Frames [hydrated early]: 'Ann' → 'Ann offline' → 'no such user offline' → 'offline: no network'
+PASS S-module-20
+PASS S-module-21
+PASS S-module-22
+PASS S-module-23
+PASS S-module-24
+PASS S-module-25
+PASS S-module-26
+PASS S-module-27
+PASS S-module-28
+PASS S-module-29
+PASS S-module-3
+PASS S-module-30
+PASS S-module-31
+PASS S-module-32
+PASS S-module-33
+PASS S-module-34
+  ✓ Frames: 'tea 0/0/0'
+  ✓ Frames [hydrated late]: 'tea 0/0/0' → 'coffee 1/1/1'
+PASS S-module-35
+  ✓ Frames: 'Draft tea'
+  ✓ Frames [hydrated late]: 'Draft tea'
+PASS S-module-36
+  ✓ Frames: 'Ada:missing'
+  ✓ Frames [hydrated late]: 'Ada:missing'
+PASS S-module-37
+PASS S-module-38
+  ✓ Frames: '2:12'
+  ✓ Frames [hydrated late]: '2:12' → '4:24'
+PASS S-module-39
+  ✓ Frames: 'Save'
+  ✓ Frames [hydrated late]: 'Save'
+PASS S-module-4
+  ✓ Frames: 'off'
+  ✓ Frames [hydrated late]: 'off' → 'ann!' → 'bo!' → 'off'
+PASS S-module-40
+  ✓ Frames: 'xok group item 0 small'
+  ✓ Frames [hydrated late]: 'xok group item 0 small' → 'xok group item 1 small'
+PASS S-module-41
+PASS S-module-42
+  ✓ Frames: 'one'
+  ✓ Frames [hydrated late]: 'one' → 'two'
+PASS S-module-43
+PASS S-module-44
+  ✓ Frames: 'items:innerouter-RED-innerempty'
+  ✓ Frames [hydrated late]: 'items:innerouter-RED-innerempty' → 'items:innerouter-BLUE-innerempty'
+PASS S-module-45
+  ✓ Frames: '4LEAF'
+  ✓ Frames [hydrated late]: '4LEAF'
+PASS S-module-46
+  ✓ Frames: 'nothing'
+  ✓ Frames [hydrated late]: 'nothing' → 'saved/polite/100' → 'updated/assertive/250' → 'nothing'
+PASS S-module-47
+  ✓ Frames: 'OK'
+  ✓ Frames [hydrated late]: 'OK'
+PASS S-module-48
+  ✓ Frames: 'map!-ap'
+  ✓ Frames [hydrated late]: 'map!-ap' → 'leaf!-eaf'
+PASS S-module-49
+  ✓ Frames: ':a/b:ax/y:a:done'
+  ✓ Frames [hydrated late]: ':a/b:ax/y:a:done' → ':c/b:cx/y:c:done'
+PASS S-module-5
+PASS S-module-50
+  ✓ Frames: 'Nexta'
+  ✓ Frames [hydrated late]: 'Nexta' → 'Nextb'
+PASS S-module-51
+  ✓ Frames: 'item/plainchild/darkitem/plain'
+  ✓ Frames [hydrated late]: 'item/plainchild/darkitem/plain' → 'next/plainchild/darknext/plain'
+PASS S-module-52
+  ✓ Frames: '11/12/23/20'
+  ✓ Frames [hydrated late]: '11/12/23/20' → '12/12/24/20' → '13/12/25/20'
+PASS S-module-53
+  ✓ Frames: 'outerinner'
+  ✓ Frames [hydrated late]: 'outerinner' → 'savedinner'
+PASS S-module-54
+  ✓ Frames: '3:13:20/1/2/3:ok'
+  ✓ Frames [hydrated late]: '3:13:20/1/2/3:ok' → '6:16:50/1/2/3:ok'
+PASS S-module-55
+  ✓ Frames: 'a3'
+  ✓ Frames [hydrated late]: 'a3'
+PASS S-module-56
+PASS S-module-57
+PASS S-module-58
+PASS S-module-59
+PASS S-module-6
+PASS S-module-60
+  ✓ Frames: 'a1 a2 b3 !4 n'
+  ✓ Frames [hydrated late]: 'a1 a2 b3 !4 n'
+PASS S-module-61
+PASS S-module-62
+  ✓ Frames: '10/3/10'
+  ✓ Frames [hydrated late]: '10/3/10' → '20/3/20'
+PASS S-module-63
+PASS S-module-64
+PASS S-module-65
+PASS S-module-66
+PASS S-module-67
+PASS S-module-68
+PASS S-module-69
+PASS S-module-7
+PASS S-module-70
+PASS S-module-71
+PASS S-module-72
+PASS S-module-73
+PASS S-module-74
+PASS S-module-75
+PASS S-module-76
+PASS S-module-77
+PASS S-module-8
+PASS S-module-9
+PASS S-parse-hints
+  ✓ Frames: '0 0'
+  ✓ Frames [hydrated late]: '0 0' → '2 4'
+PASS S-refresh-catch
+  ✓ Frames: 'againloading' → 'againone'
+  ✓ Frames [hydrated late]: 'againone' → 'againtwo' → 'againfailed' → 'againfailed…' → 'againfailed'
+  ✓ Frames [hydrated early]: 'againloading' → 'againone' → 'againtwo' → 'againfailed' → 'againfailed…' → 'againfailed'
+PASS S-region-1
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '3' → 'closed' → '0'
+PASS S-region-10
+  ✓ Frames: 'localchildchild0 0'
+  ✓ Frames [hydrated late]: 'localchildchild0 0' → 'localchildchild1 5'
+PASS S-region-11
+  ✓ Frames: 'run0'
+  ✓ Frames [hydrated late]: 'run0'
+PASS S-region-12
+PASS S-region-13
+PASS S-region-14
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0'
+PASS S-region-15
+  ✓ Frames: '10,20'
+  ✓ Frames [hydrated late]: '10,20' → '10,21' → '21,30' → '30,21' → '10,30,21'
+  ✓ Variant: rows that wait — the list waits for its rows: '…' → 'ann,bob'
+  ✓ Variant: rows that wait — the list waits for its rows [hydrated late]: 'ann,bob' → 'bob,cy'
+  ✓ Variant: rows that wait — the list waits for its rows [hydrated early]: '…' → 'ann,bob' → 'bob,cy'
+PASS S-region-16
+  ✓ Frames: '1 10/ 10'
+  ✓ Frames [hydrated late]: '1 10/ 10' → '2 20/ 20'
+PASS S-region-17
+  ✓ Frames: '1:10:0t1'
+  ✓ Frames [hydrated late]: '1:10:0t1' → '1:15:0t1' → '2:20:0t2' → '2:25:0t2' → '2:25:1t2' → '1:10:0t1' → 'gone'
+  ✓ Variant: without the row — state carries over: '1:10:0t1'
+  ✓ Variant: without the row — state carries over [hydrated late]: '1:10:0t1' → '1:15:0t1' → '2:15:0t1' → '2:15:1t1'
+  ✓ Variant: a guess held when the identity changes: '1:0'
+  ✓ Variant: a guess held when the identity changes [hydrated late]: '1:0' → '1:100' → '2:0' → '2:100' → '2:1'
+PASS S-region-18
+  ✓ Frames: '1:10:0t10'
+  ✓ Frames [hydrated late]: '1:10:0t10' → '1:15:0t10' → '2:20:0t20' → '2:25:0t20' → '2:25:0t21' → '2:25:1t21' → '1:10:0t11' → 'gone1'
+  ✓ Variant: a page that loads its own data: '…' → 'one'
+  ✓ Variant: a page that loads its own data [hydrated late]: 'one' → '…' → 'two'
+  ✓ Variant: a page that loads its own data [hydrated early]: '…' → 'one' → '…' → 'two'
+  ✓ Variant: the key is compared, not read: 'Ann0'
+  ✓ Variant: the key is compared, not read [hydrated late]: 'Ann0' → 'Ann5' → 'Anna5' → 'Anne5' → 'Bob0'
+PASS S-region-19
+  ✓ Frames: '…' → 'a A0'
+  ✓ Frames [hydrated late]: 'a A0' → 'a typed' → '…' → 'b B0' → 'b more' → '…'
+  ✓ Frames [hydrated early]: '…' → 'a A0' → 'a typed' → '…' → 'b B0' → 'b more' → '…'
+  ✓ Variant: a key of unknown type, refused when it is read: '…' → 'Ann 0'
+  ✓ Variant: a key of unknown type, refused when it is read [hydrated late]: 'Ann 0' → 'Ann 1' → 'bad key' → 'Cy 0'
+  ✓ Variant: a key of unknown type, refused when it is read [hydrated early]: '…' → 'Ann 0' → 'Ann 1' → 'bad key' → 'Cy 0'
+PASS S-region-2
+  ✓ Frames: 'a'
+  ✓ Frames [hydrated late]: 'a' → 'b' → 'c' → 'none' → 'd'
+PASS S-region-3
+  ✓ Frames: ''
+  ✓ Frames [hydrated late]: '' → 'a:0b:0c:0' → 'c:0a:0b:0' → 'c:0b:0' → 'c:0b:0a:0' → 'a:0a:0' → 'A:0A:0'
+PASS S-region-4
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '1' → 'closed' → '1'
+PASS S-region-5
+  ✓ Frames: 'a! hi'
+  ✓ Frames [hydrated late]: 'a! hi' → 'b! hi' → '' → 'b! hi'
+PASS S-region-6
+  ✓ Frames: '2 11'
+  ✓ Frames [hydrated late]: '2 11' → '4 12' → '4 17' → '6 18'
+PASS S-region-7
+  ✓ Frames: '0 valid'
+  ✓ Frames [hydrated late]: '2 invalid' → 'a 2 invalid' → 'ae 2 valid' → 'a 1 valid' → 'ae 2 valid'
+PASS S-region-8
+  ✓ Frames: 'count 0'
+  ✓ Frames [hydrated late]: 'count 0' → 'count 0 » loud dialog 0close' → 'count 1 » loud dialog 1close' → 'count 1'
+PASS S-region-9
+  ✓ Frames: '//nextok'
+  ✓ Frames [hydrated late]: '//nextok'
+PASS S-remount-refresh
+  ✓ Frames: 'loading' → 'A'
+  ✓ Frames [hydrated late]: 'A' → 'x' → 'help' → 'loading' → 'B' → 'x' → 'C'
+  ✓ Frames [hydrated early]: 'loading' → 'A' → 'x' → 'help' → 'loading' → 'B' → 'x' → 'C'
+PASS S-seed-peek-setup-2
+  ✓ Frames: 'loading' → 'AnnAnnAnn'
+  ✓ Frames [hydrated late]: 'AnnAnnAnn' → 'AnnAnnBo'
+  ✓ Frames [hydrated early]: 'loading' → 'AnnAnnAnn' → 'AnnAnnBo'
+PASS S-seed-peek-setup-3
+  ✓ Frames: 'loading' → 'AnnAnnAnnAnnAnn'
+  ✓ Frames [hydrated late]: 'AnnAnnAnnAnnAnn' → 'AnnAnnAnnAnnBo'
+  ✓ Frames [hydrated early]: 'loading' → 'AnnAnnAnnAnnAnn' → 'AnnAnnAnnAnnBo'
+  ✓ Variant: the awaited value fails: 'loading' → 'failed'
+  ✓ Variant: the awaited value fails [hydrated late]: 'failed'
+  ✓ Variant: the awaited value fails [hydrated early]: 'loading' → 'failed'
+  ✓ Variant: the component goes before the value answers: 'loading'  (stream open)
+  ✓ Variant: the component goes before the value answers [hydrated late]: 'loading' → 'gone'
+  ✓ Variant: closures that read nothing pending when called: 'loading' → 'BoAnn'
+  ✓ Variant: closures that read nothing pending when called [hydrated late]: 'BoAnn'
+  ✓ Variant: closures that read nothing pending when called [hydrated early]: 'loading' → 'BoAnn'
+PASS S-seed-peek-setup-4
+  ✓ Frames: 'loading' → 'safe/true/Ann/Ann/Ann/AnnAnn'
+  ✓ Frames [hydrated late]: 'safe/true/Ann/Ann/Ann/AnnAnn' → 'safe/true/Ann/Ann/Ann/AnnBo'
+  ✓ Frames [hydrated early]: 'loading' → 'safe/true/Ann/Ann/Ann/AnnAnn' → 'safe/true/Ann/Ann/Ann/AnnBo'
+  ✓ Variant: the live arm runs once its value is there: 'loading' → 'Internal Server Error'
+  ✓ Variant: the live arm runs once its value is there [hydrated late]: 'Internal Server Error'
+  ✓ Variant: the live arm runs once its value is there [hydrated early]: 'loading' → 'ran Ann'
+  ✓ Variant: a closure that reads nothing pending, through the same shapes: 'loading' → 'fixedAnn'
+  ✓ Variant: a closure that reads nothing pending, through the same shapes [hydrated late]: 'fixedAnn'
+  ✓ Variant: a closure that reads nothing pending, through the same shapes [hydrated early]: 'loading' → 'fixedAnn'
+PASS S-seed-peek-setup
+  ✓ Frames: 'loading' → 'AnnAnn'
+  ✓ Frames [hydrated late]: 'AnnAnn' → 'AnnBo'
+  ✓ Frames [hydrated early]: 'loading' → 'AnnAnn' → 'AnnBo'
+PASS S-seed-peek
+  ✓ Frames: 'loading' → 'AnnAnn'
+  ✓ Frames [hydrated late]: 'AnnAnn' → 'AnnBo'
+  ✓ Frames [hydrated early]: 'loading' → 'AnnAnn' → 'AnnBo'
+  ✓ Variant: the same component awaits: 'loading' → 'Ann'
+  ✓ Variant: the same component awaits [hydrated late]: 'Ann'
+  ✓ Variant: the same component awaits [hydrated early]: 'loading' → 'Ann'
+PASS S-server-1
+  ✓ Frames: 'Profile loading user loading posts' → 'Profile no user 7 loading posts' → 'Profile no user 7 error: Internal Server Error'
+  ✓ Frames [hydrated late]: 'Profile no user 7 error: Internal Server Error'
+  ✓ Frames [hydrated early]: 'Profile loading user loading posts' → 'Profile no user 7 loading posts' → 'Profile no user 7 error: db password is hunter2'
+  ✓ Server frames: a concurrent request kept its own shell (SV-4)
+  ✓ Server frames instant 0: Profile loading user loading posts
+  ✓ Server frames instant 1: Profile no user 7 loading posts
+  ✓ Server frames instant 2: Profile no user 7 error: Internal Server Error
+PASS S-server-2
+  ✓ Frames: '0 +'
+  ✓ Frames [hydrated late]: '0 +' → '1 +'
+  ✓ Before hydration instant 0: 0 +
+  ✓ Before hydration instant 1: 0 +
+  ✓ Before hydration instant 2: 0 +
+  ✓ Before hydration instant 3: 0 +
+  ✓ Before hydration instant 4: 2 hi +
+  ✓ Before hydration instant 5: 3 hi +
+PASS S-server-3
+  ✓ Frames: 'zone UTC measuring'
+  ✓ Frames [hydrated late]: 'zone UTC measuring' → 'zone UTC wide' → 'zone Europe/Paris wide'
+PASS S-server-4
+  ✓ Frames: 'AnnBo hi'
+  ✓ Frames [hydrated late]: 'AnnBo hi' → 'AnnBoCy hi'
+PASS S-settled-1
+  ✓ Frames: 'idle'
+  ✓ Frames [hydrated late]: 'idle' → 'saved'
+  ✓ Variant: nothing held: 'idle'
+  ✓ Variant: nothing held [hydrated late]: 'idle' → 'x'
+PASS S-settled-2
+  ✓ Frames: '0'
+  ✓ Frames [hydrated late]: '0' → '1' → '2' → '3' → '4'
+PASS S-sf-1
+  ✓ Frames: 'loading' → 'Ann: 0 notes'
+  ✓ Frames [hydrated late]: 'Ann: 0 notes' → 'Ann: 0 notes saved 2' → 'Ann: 0 notes too long: 7' → 'Ann: 0 notes Internal Server Error' → 'error: no user 2'  (4 server function requests)
+  ✓ Frames [hydrated early]: 'loading' → 'Ann: 0 notes' → 'Ann: 0 notes saved 2' → 'Ann: 0 notes too long: 7' → 'Ann: 0 notes Internal Server Error' → 'error: no user 2'  (4 server function requests)
+PASS S-sf-2
+  ✓ Frames: '…' → 'Ann'
+  ✓ Frames [hydrated late]: 'Ann' → 'Bo'  (1 server function request)
+  ✓ Frames [hydrated early]: '…' → 'Ann' → 'Bo'  (1 server function request)
+PASS S-snapshot-1
+  ✓ Frames: 'onetwo'
+  ✓ Frames [hydrated late]: 'onetwo' → 'ONEtwo' → 'ONEtwo Sone/a/1'
+  ✓ Variant: a list and a row in locals: 'onetwo'
+  ✓ Variant: a list and a row in locals [hydrated late]: 'onetwo' → 'ONEtwo' → 'ONE' → 'ONE Aone/a/1,two/b/2;one/a/1;2'
+  ✓ Variant: a loop's row: 'onetwo'
+  ✓ Variant: a loop's row [hydrated late]: 'onetwo' → 'oneTWO' → 'oneTWO aone/a/1 btwo/b/2'
+  ✓ Variant: closures, records and an inner action: 'one two'
+  ✓ Variant: closures, records and an inner action [hydrated late]: 'one two' → 'one TWO' → 'one! TWO!' → 'one! TWO! itwo otwo;one,two'
+PASS S-snapshot-2
+  ✓ Frames: 'one two'
+  ✓ Frames [hydrated late]: 'one two' → 'ONE two' → 'ONE two aone' → '1 two aone' → '1 two aone bONE'
+  ✓ Variant: an inline action in the callback: 'one two'
+  ✓ Variant: an inline action in the callback [hydrated late]: 'one two' → 'ONE two' → 'ONE two aone'
+  ✓ Variant: closures a callback makes: 'one two'
+  ✓ Variant: closures a callback makes [hydrated late]: 'one two' → 'ONE two' → 'ONE TWO' → 'ONE TWO aoneonetwoonetwo'
+  ✓ Variant: closures in a functional write, and one called where it stands: 'one two'
+  ✓ Variant: closures in a functional write, and one called where it stands [hydrated late]: 'one two' → 'ONE two' → 'ONE two .a.one.one.'
+  ✓ Variant: a callback that reads now reads in place: 'one two'
+  ✓ Variant: a callback that reads now reads in place [hydrated late]: 'one two' → 'one TWO' → 'one TWO a11one,TWO*'
+PASS S-snapshot-3
+  ✓ Frames: 'one two three'
+  ✓ Frames [hydrated late]: 'one two three' → 'one TWO three' → 'one three' → 'three'
+  ✓ Variant: by identity, no row is found: 'one two three'
+  ✓ Variant: by identity, no row is found [hydrated late]: 'one two three' → 'one TWO three'
+  ✓ Variant: before the `await`, edited or not: ''
+  ✓ Variant: before the `await`, edited or not [hydrated late]: '' → 'a -1 false false 0 one' → 'b -1 false false 0 ONE'
+  ✓ Variant: a kept record, written to a source: 'one two'
+  ✓ Variant: a kept record, written to a source [hydrated late]: 'one two' → 'one two#'
+  ✓ Variant: held whole, compared within: ''
+  ✓ Variant: held whole, compared within [hydrated late]: '' → '1 1'
+PASS S-solid-1
+  ✓ Frames: '' → 'A spinner false' → 'A comments-A false'
+  ✓ Frames [hydrated late]: 'A comments-A false' → 'A comments-A true' → 'B comments-B false'
+  ✓ Frames [hydrated early]: 'A spinner false' → 'A comments-A false' → 'A comments-A true' → 'B comments-B false'
+PASS S-solid-10
+  ✓ Frames: '' → '0 Count 0'
+  ✓ Frames [hydrated late]: '0 Count 0' → 'hidden Count 1'
+  ✓ Frames [hydrated early]: '0 Count 0' → 'hidden Count 1'
+PASS S-solid-11
+  ✓ Frames: '' → 'A 0 B 0 Sum 0'
+  ✓ Frames [hydrated late]: 'A 0 B 0 Sum 0' → 'A 1 B 1 Sum 2'
+  ✓ Frames [hydrated early]: 'A 0 B 0 Sum 0' → 'A 1 B 1 Sum 2'
+  ✓ Variant: without `Sum` the two are independent: '' → 'A 0 B 0'
+  ✓ Variant: without `Sum` the two are independent [hydrated late]: 'A 0 B 0' → 'A 1 B 0' → 'A 1 B 1'
+  ✓ Variant: without `Sum` the two are independent [hydrated early]: 'A 0 B 0' → 'A 1 B 0' → 'A 1 B 1'
+PASS S-solid-12
+  ✓ Frames: '' → 'Fixed false / Count 0 / Selected 0 / Slow false'
+  ✓ Frames [hydrated late]: 'Fixed false / Count 0 / Selected 0 / Slow false' → 'Fixed true / Count 1 / Selected 2 / Slow true'
+  ✓ Frames [hydrated early]: 'Fixed false / Count 0 / Selected 0 / Slow false' → 'Fixed true / Count 1 / Selected 2 / Slow true'
+PASS S-solid-13
+  ✓ Frames: '' → 'Count 0 0'
+  ✓ Frames [hydrated late]: 'Count 0 0' → 'Count 1'
+  ✓ Frames [hydrated early]: 'Count 0 0' → 'Count 1'
+PASS S-solid-14
+  ✓ Frames: '' → 'Count 0 Slow 0'
+  ✓ Frames [hydrated late]: 'Count 0 Slow 0' → 'Count 0 Slow 0 fallback' → 'Count 1 Slow 1 count 1'
+  ✓ Frames [hydrated early]: 'Count 0 Slow 0' → 'Count 0 Slow 0 fallback' → 'Count 1 Slow 1 count 1'
+  ✓ Variant: a plain read beside the boundary holds the mount (2b) [hydrated, base rows driven]: 'Count 0 Slow 0' → 'Count 1 Slow 1 1count 1'
+PASS S-solid-15
+  ✓ Frames: '' → 'Slow false'
+  ✓ Frames [hydrated late]: 'Slow false' → 'Slow true fallback' → 'Slow true ready'
+  ✓ Frames [hydrated early]: 'Slow false' → 'Slow true fallback' → 'Slow true ready'
+PASS S-solid-16
+  ✓ Frames: 'Loading... Sum 0' → 'Details d(0,0) Sum 0'
+  ✓ Frames [hydrated late]: 'Details d(0,0) Sum 0' → 'Loading... Sum 2' → 'Details d(1,1) Sum 2'
+  ✓ Frames [hydrated early]: 'Loading... Sum 0' → 'Details d(0,0) Sum 0' → 'Loading... Sum 2' → 'Details d(1,1) Sum 2'
+PASS S-solid-17
+  ✓ Frames: 'B 0 Loading' → 'B 0 Fast 0Slow 0'
+  ✓ Frames [hydrated late]: 'B 0 Fast 0Slow 0' → 'B 1 Loading' → 'B 1 Fast 1Slow 1'
+  ✓ Frames [hydrated early]: 'B 0 Loading' → 'B 0 Fast 0Slow 0' → 'B 1 Loading' → 'B 1 Fast 1Slow 1'
+PASS S-solid-18
+  ✓ Frames: '' → 'A spinner' → 'A comments-A'
+  ✓ Frames [hydrated late]: 'A comments-A' → 'B spinner' → 'B comments-B'
+  ✓ Frames [hydrated early]: 'A spinner' → 'A comments-A' → 'B spinner' → 'B comments-B'
+  ✓ Variant: comments land first — no spinner ever [hydrated, base rows driven]: 'A comments-A' → 'B comments-B'
+  ✓ Variant: nothing outside holds: 'spinner' → 'comments-A'
+  ✓ Variant: nothing outside holds [hydrated late]: 'comments-A' → 'spinner' → 'comments-B'
+  ✓ Variant: nothing outside holds [hydrated early]: 'spinner' → 'comments-A' → 'spinner' → 'comments-B'
+PASS S-solid-19
+  ✓ Frames: 'spinner spinner' → 'A A'
+  ✓ Frames [hydrated late]: 'A A' → 'spinner spinner' → 'B B'
+  ✓ Frames [hydrated early]: 'spinner spinner' → 'A A' → 'spinner spinner' → 'B B'
+PASS S-solid-2
+  ✓ Frames: '' → 'Count 0 Details 0 Panel hidden'
+  ✓ Frames [hydrated late]: 'Count 0 Details 0 Panel hidden' → 'Count 1 Details 1 Panel 1'
+  ✓ Frames [hydrated early]: 'Count 0 Details 0 Panel hidden' → 'Count 1 Details 1 Panel 1'
+PASS S-solid-20
+  ✓ Frames: 'A spinner' → 'A comments-A'
+  ✓ Frames [hydrated late]: 'A comments-A' → 'B comments-B'
+  ✓ Frames [hydrated early]: 'A spinner' → 'A comments-A' → 'B comments-B'
+  ✓ Variant: the action ends before the data lands: 'A spinner' → 'A comments-A'
+  ✓ Variant: the action ends before the data lands [hydrated late]: 'A comments-A' → 'B spinner' → 'B comments-B'
+  ✓ Variant: the action ends before the data lands [hydrated early]: 'A spinner' → 'A comments-A' → 'B spinner' → 'B comments-B'
+PASS S-solid-21
+  ✓ Frames: '' → 'A spinner' → 'A comments-A'
+  ✓ Frames [hydrated late]: 'A comments-A' → 'A spinner' → 'B spinner' → 'B comments-B'
+  ✓ Frames [hydrated early]: 'A spinner' → 'A comments-A' → 'A spinner' → 'B spinner' → 'B comments-B'
+PASS S-solid-22
+  ✓ Frames: 'outer' → 'Meta 1' → 'c1'
+  ✓ Frames [hydrated late]: 'c1' → 'Meta 2' → 'c2'
+  ✓ Frames [hydrated early]: 'outer' → 'Meta 1' → 'c1' → 'Meta 2' → 'c2'
+  ✓ Variant: content lands first — the fallback is never seen [hydrated, base rows driven]: 'c1' → 'c2'
+PASS S-solid-23
+  ✓ Frames: '…' → 'd'
+  ✓ Frames [hydrated late]: 'd » dialog for d'
+  ✓ Frames [hydrated early]: '…' → 'd » dialog for d'
+PASS S-solid-24
+  ✓ Frames: '0 loading'  (stream open)
+  ✓ Frames [hydrated late] instant 2: 1 loading  — SV-3b hydration window
+  ✓ Frames [hydrated late]: '0 loading' → '1 loading'
+  ✓ Variant: once the boundary has shown content, the lane holds on `details`: '0 loading' → '0 0'
+  ✓ Variant: once the boundary has shown content, the lane holds on `details` [hydrated late]: '0 0' → '1 1'
+  ✓ Variant: once the boundary has shown content, the lane holds on `details` [hydrated early]: '0 loading' → '0 0' → '1 1'
+PASS S-solid-25
+  ✓ Frames: '' → '20 20 40 false 20'
+  ✓ Frames [hydrated late]: '20 20 40 false 20' → '20 30 60 true 20' → '30 30 60 false 30'
+  ✓ Frames [hydrated early]: '20 20 40 false 20' → '20 30 60 true 20' → '30 30 60 false 30'
+PASS S-solid-26
+  ✓ Frames: '…' → 'Ann'
+  ✓ Frames [hydrated late]: 'Ann' → 'Ann updating' → 'Bob' → 'Bob2' → 'Bob2 updating' → 'Bob3'
+  ✓ Frames [hydrated early]: '…' → 'Ann' → 'Ann updating' → 'Bob' → 'Bob2' → 'Bob2 updating' → 'Bob3'
+  ✓ Variant: a guess over `user` is verdict-inert (row 7): '…' → 'Ann'
+  ✓ Variant: a guess over `user` is verdict-inert (row 7) [hydrated late]: 'Ann' → 'Annie' → 'Ann'
+  ✓ Variant: a guess over `user` is verdict-inert (row 7) [hydrated early]: '…' → 'Ann' → 'Annie' → 'Ann'
+PASS S-solid-27
+  ✓ Frames: '' → 'false,x0 false,x0 y0'
+  ✓ Frames [hydrated late]: 'false,x0 false,x0 y0' → 'true,x0 true,x0 y0' → 'true,x0 false,x1 y0' → 'false,x1 false,x1 y1'
+  ✓ Frames [hydrated early]: 'false,x0 false,x0 y0' → 'true,x0 true,x0 y0' → 'true,x0 false,x1 y0' → 'false,x1 false,x1 y1'
+  ✓ Variant: an equation probes `n` and reads it plainly: 'x 1'
+  ✓ Variant: an equation probes `n` and reads it plainly [hydrated late]: 'x 1' → 'x 2' → 'x 6'
+  ✓ Variant: an equation probes `n` and reads another held value plainly: 'x 1'
+  ✓ Variant: an equation probes `n` and reads another held value plainly [hydrated late]: 'x 1' → 'x 2'
+PASS S-solid-28
+  ✓ Frames: 'loading'  (stream open)
+  ✓ Frames [hydrated late]: 'loading' → 'not pending loading' → 'not ready loading' → 'not ready Ann -' → 'Ann Ann -' → 'Ann Ann p' → 'pending Ann p'
+PASS S-solid-29
+  ✓ Frames: '' → 'Fast 0 / Slow 0 / Pending false'
+  ✓ Frames [hydrated late]: 'Fast 0 / Slow 0 / Pending false' → 'Fast 0 / Slow 0 / Pending true' → 'Fast 1 / Slow 1 / Pending false'
+  ✓ Frames [hydrated early]: 'Fast 0 / Slow 0 / Pending false' → 'Fast 0 / Slow 0 / Pending true' → 'Fast 1 / Slow 1 / Pending false'
+PASS S-solid-3
+  ✓ Frames: '' → '0 0'
+  ✓ Frames [hydrated late]: '0 0' → '0 0 t' → '1 1 t 10 1'
+  ✓ Frames [hydrated early]: '0 0' → '0 0 t' → '1 1 t 10 1'
+PASS S-solid-30
+  ✓ Frames: '' → 'Details 0 / Value 0 g'
+  ✓ Frames [hydrated late]: 'Details 0 / Value 0 g' → 'Details 0 / Value 0 Late 0 g' → 'Details 1 / Value 0 Late 1 g' → 'Details 1 / Value 1 Late 1 g2'
+  ✓ Frames [hydrated early]: 'Details 0 / Value 0 g' → 'Details 0 / Value 0 Late 0 g' → 'Details 1 / Value 0 Late 1 g' → 'Details 1 / Value 1 Late 1 g2'
+PASS S-solid-31
+  ✓ Frames: '' → '0 g'
+  ✓ Frames [hydrated late]: '0 g' → '0 fallback g' → '1 content 1 g2'
+  ✓ Frames [hydrated early]: '0 g' → '0 fallback g' → '1 content 1 g2'
+PASS S-solid-32
+  ✓ Frames: 'Ann / unsaved / - -'
+  ✓ Frames [hydrated late]: 'Ann / unsaved / - -' → 'Bob / unsaved / - p' → 'Bob / saved / - -'
+  ✓ Variant: the save rejects — the guess reverts, the held write commits: 'Ann / unsaved / - -'
+  ✓ Variant: the save rejects — the guess reverts, the held write commits [hydrated late]: 'Ann / unsaved / - -' → 'Bob / unsaved / - p' → 'Ann / saved / - -'
+  ✓ Variant: a guess in a handler, with nothing to hold it: 'Ann / unsaved / - -'
+  ✓ Variant: a guess in a handler, with nothing to hold it [hydrated late]: 'Ann / unsaved / - -'
+PASS S-solid-33
+  ✓ Frames: 'loading' → 'double=0 async=0'
+  ✓ Frames [hydrated late]: 'double=0 async=0' → 'double=2 async=2'
+  ✓ Frames [hydrated early]: 'loading' → 'double=0 async=0' → 'double=2 async=2'
+PASS S-solid-34
+  ✓ Frames: '' → 'home / home -'
+  ✓ Frames [hydrated late]: 'home / home -' → 'news / news p' → 'finance / finance p' → 'finance / finance -'
+  ✓ Frames [hydrated early]: 'home / home -' → 'news / news p' → 'finance / finance p' → 'finance / finance -'
+PASS S-solid-35
+  ✓ Frames: '1 / 1 -'
+  ✓ Frames [hydrated late]: '1 / 1 -' → '5 / 5 -' → '1 / 1 -'
+  ✓ Variant: a derived flight keeps the hold open: '' → '1 x1 / 1 -'
+  ✓ Variant: a derived flight keeps the hold open [hydrated late]: '1 x1 / 1 -' → '1 x1 / 5 -' → '1 x1 / 1 -'
+  ✓ Variant: a derived flight keeps the hold open [hydrated early]: '1 x1 / 1 -' → '1 x1 / 5 -' → '1 x1 / 1 -'
+  ✓ Variant: the guess's own question re-asked holds the change: '' → 'a'
+  ✓ Variant: the guess's own question re-asked holds the change [hydrated late]: 'a' → 'a+mine' → 'a,mine'
+  ✓ Variant: the guess's own question re-asked holds the change [hydrated early]: 'a' → 'a+mine' → 'a,mine'
+PASS S-solid-36
+  ✓ Frames: 'placeholder false'
+  ✓ Frames [hydrated late]: 'rows1 false' → 'rows1 true' → 'rows2 false'
+  ✓ Frames [hydrated early]: 'placeholder false' → 'rows1 false' → 'rows1 true' → 'rows2 false'
+PASS S-solid-37
+  ✓ Frames: 'loading' → '1 1 - -'
+  ✓ Frames [hydrated late]: '1 1 - -' → '1 1 a! b!' → '2 2 - -' → '3 3 - -'
+  ✓ Frames [hydrated early]: 'loading' → '1 1 - -' → '1 1 a! b!' → '2 2 - -' → '3 3 - -'
+  ✓ Variant: a held path write pends exactly its key (row 2′): 'loading' → '1 1 - -'
+  ✓ Variant: a held path write pends exactly its key (row 2′) [hydrated late]: '1 1 - -' → '1 1 a! -' → '5 1 - -'
+  ✓ Variant: a held path write pends exactly its key (row 2′) [hydrated early]: 'loading' → '1 1 - -' → '1 1 a! -' → '5 1 - -'
+PASS S-solid-38
+  ✓ Frames: '0 loading' → '0 Fetch error'
+  ✓ Frames [hydrated late]: '0 Fetch error' → '1 Fetch error'
+  ✓ Frames [hydrated early]: '0 loading' → '0 Fetch error' → '1 Fetch error'
+PASS S-solid-39
+  ✓ Frames: 'off'  (stream open)
+  ✓ Frames [hydrated late]: 'off' → 'on [1, 1]'
+  ✓ Variant: the other order: 'off'  (stream open)
+  ✓ Variant: the other order [hydrated late]: 'off' → 'on [1, 1]'
+  ✓ Variant: inside a fresh `loading` the throw is caught (row 1′): 'off'  (stream open)
+  ✓ Variant: inside a fresh `loading` the throw is caught (row 1′) [hydrated late]: 'off' → 'on loading' → 'on [1, 1]'
+PASS S-solid-4
+  ✓ Frames: '' → '0:0'
+  ✓ Frames [hydrated late]: '0:0' → '1:0' → '1:1'
+  ✓ Frames [hydrated early]: '0:0' → '1:0' → '1:1'
+  ✓ Variant: through a shared derivation the write waits: '' → '0:0 sum 0'
+  ✓ Variant: through a shared derivation the write waits [hydrated late]: '0:0 sum 0' → '1:1 sum 2'
+  ✓ Variant: through a shared derivation the write waits [hydrated early]: '0:0 sum 0' → '1:1 sum 2'
+PASS S-solid-40
+  ✓ Frames: '' → '0 0'
+  ✓ Frames [hydrated late]: '0 0' → '0 1' → '1 1'
+  ✓ Frames [hydrated early]: '0 0' → '0 1' → '1 1'
+PASS S-solid-41
+  ✓ Frames: '' → 'Period 1 fast 1 false slow 1 false'
+  ✓ Frames [hydrated late]: 'Period 1 fast 1 false slow 1 false' → 'Period 2 fast 1 true slow 1 true' → 'Period 2 fast 2 false slow 1 true' → 'Period 2 fast 2 false slow 2 false'
+  ✓ Frames [hydrated early]: 'Period 1 fast 1 false slow 1 false' → 'Period 2 fast 1 true slow 1 true' → 'Period 2 fast 2 false slow 1 true' → 'Period 2 fast 2 false slow 2 false'
+  ✓ Variant: plain async equations — one hold, gated on the slowest [hydrated, base rows driven]: 'Period 1 fast 1 false slow 1 false' → 'Period 1 fast 1 true slow 1 true' → 'Period 2 fast 2 false slow 2 false'
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold: '' → 'Period 1 fast 1 g'
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold [hydrated late]: 'Period 1 fast 1 g' → 'Period 2 fast 2 g2'
+  ✓ Variant: `period` is held by another reader — a re-ask lands into that hold [hydrated early]: 'Period 1 fast 1 g' → 'Period 2 fast 2 g2'
+PASS S-solid-42
+  ✓ Frames: '' → '1 1 1'
+  ✓ Frames [hydrated late]: '1 1 1' → '2 Error 2' → '3 1 3'
+  ✓ Frames [hydrated early]: '1 1 1' → '2 Error 2' → '3 1 3'
+PASS S-solid-44
+  ✓ Frames: '' → '3 4 4 false'
+  ✓ Frames [hydrated late]: '3 4 4 false' → '3 9 9 false' → '3 9 9 true' → '1 2 2 false'
+  ✓ Frames [hydrated early]: '3 4 4 false' → '3 9 9 false' → '3 9 9 true' → '1 2 2 false'
+PASS S-solid-46
+  ✓ Frames: '' → '0 d0 [none]'
+  ✓ Frames [hydrated late]: '0 d0 [none]' → '1 d1 1'
+  ✓ Frames [hydrated early]: '0 d0 [none]' → '1 d1 1'
+  ✓ Variant: the content reads `latest id`: '' → '0 d0 [none]'
+  ✓ Variant: the content reads `latest id` [hydrated late]: '0 d0 [none]' → '0 d0 1' → '1 d1 1'
+  ✓ Variant: the content reads `latest id` [hydrated early]: '0 d0 [none]' → '0 d0 1' → '1 d1 1'
+  ✓ Variant: the content is inside a `loading`: '' → '0 d0 [none]'
+  ✓ Variant: the content is inside a `loading` [hydrated late]: '0 d0 [none]' → '0 d0 [fallback]' → '1 d1 1'
+  ✓ Variant: the content is inside a `loading` [hydrated early]: '0 d0 [none]' → '0 d0 [fallback]' → '1 d1 1'
+PASS S-solid-48
+  ✓ Frames: '' → 'p1 [fallback]' → 'p1 c1'
+  ✓ Frames [hydrated late]: 'p1 c1' → 'p2 [fallback]' → 'p2 c2'
+  ✓ Frames [hydrated early]: 'p1 [fallback]' → 'p1 c1' → 'p2 [fallback]' → 'p2 c2'
+PASS S-solid-49
+  ✓ Frames: '' → 'p1 [fallback]' → 'p1 c1'
+  ✓ Frames [hydrated late]: 'p1 c1' → 'p1 [fallback]' → 'p2 [fallback]' → 'p2 c2'
+  ✓ Frames [hydrated early]: 'p1 [fallback]' → 'p1 c1' → 'p1 [fallback]' → 'p2 [fallback]' → 'p2 c2'
+PASS S-solid-5
+  ✓ Frames: '' → 'x/y'
+  ✓ Frames [hydrated late]: 'x/y' → 'x1/y1pA 1pB 1'
+  ✓ Frames [hydrated early]: 'x/y' → 'x1/y1pA 1pB 1'
+  ✓ Variant: two instants, two independent holds (rows 1′–3′): '' → 'x/y'
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) [hydrated late]: 'x/y' → 'x1/ypA 1' → 'x1/y1pA 1pB 1'
+  ✓ Variant: two instants, two independent holds (rows 1′–3′) [hydrated early]: 'x/y' → 'x1/ypA 1' → 'x1/y1pA 1pB 1'
+  ✓ Variant: both branches under one `errored` boundary: '' → 'x/y'
+  ✓ Variant: both branches under one `errored` boundary [hydrated late]: 'x/y' → 'x1/ypA 1' → 'x1/y1pA 1pB 1'
+  ✓ Variant: both branches under one `errored` boundary [hydrated early]: 'x/y' → 'x1/ypA 1' → 'x1/y1pA 1pB 1'
+PASS S-solid-50
+  ✓ Frames: 'm 1 k 0'
+  ✓ Frames [hydrated late]: 'm 1 k 0' → 'm 2 k 0' → 'm 2 k 1' → 'm 3 k 1'
+PASS S-solid-6
+  ✓ Frames: '' → 'parent 1 1'
+  ✓ Frames [hydrated late]: 'parent 1 1' → 'parent 2 2 child 2'
+  ✓ Frames [hydrated early]: 'parent 1 1' → 'parent 2 2 child 2'
+  ✓ Variant: `fast` slower than `slow` [hydrated, base rows driven]: 'parent 1 1' → 'parent 2 2 child 2'
+PASS S-solid-7
+  ✓ Frames: '' → 'Profile'
+  ✓ Frames [hydrated late]: 'Profile'
+  ✓ Frames [hydrated early]: 'Profile'
+  ✓ Variant: with a boundary: 'Spinner' → 'Profile'
+  ✓ Variant: with a boundary [hydrated late]: 'Profile'
+  ✓ Variant: with a boundary [hydrated early]: 'Spinner' → 'Profile'
+PASS S-solid-8
+  ✓ Frames: '0 latest 0 idle'
+  ✓ Frames [hydrated late]: '0 latest 0 idle' → '0 latest 1 saving' → '1 latest 1 idle'
+  ✓ Variant: the body rejects — the held writes still commit: '0 latest 0 idle'
+  ✓ Variant: the body rejects — the held writes still commit [hydrated late]: '0 latest 0 idle' → '0 latest 1 saving' → '1 latest 1 idle'
+PASS S-solid-9
+  ✓ Frames: '0 0 0'
+  ✓ Frames [hydrated late]: '0 0 0' → '1 1 1'
+PASS S-store-1
+  ✓ Frames: 'Ann light 12'
+  ✓ Frames [hydrated late]: 'Ann light 12' → 'Ann dark 12' → 'Bo dark 14' → 'Bo dim 14'
+PASS S-store-2
+  ✓ Frames: '1 -'
+  ✓ Frames [hydrated late]: '1 -' → '- 2' → '- -'
+PASS S-store-3
+  ✓ Frames: 'a!b!'
+  ✓ Frames [hydrated late]: 'a!b!' → 'a!B!' → 'B!a!' → 'B!c!'
+PASS S-store-4
+  ✓ Frames: '10'
+  ✓ Frames [hydrated late]: '10' → '7' → '20' → '7' → '20'
+  ✓ Variant: an async question, re-asked quietly: '' → 'A -'
+  ✓ Variant: an async question, re-asked quietly [hydrated late]: 'A -' → 'A* -' → 'A2 -' → 'A2 p' → 'B -'
+  ✓ Variant: an async question, re-asked quietly [hydrated early]: 'A -' → 'A* -' → 'A2 -' → 'A2 p' → 'B -'
+PASS S-store-5
+  ✓ Frames: '' → 'a1 -'  (stream open)
+  ✓ Frames [hydrated late] instant 4: a3 -  — SV-3b hydration window
+  ✓ Frames [hydrated late]: 'a2 -' → 'a2 p'
+  ✓ Frames [hydrated early] instant 4: a3 -  — SV-3b hydration window
+  ✓ Frames [hydrated early]: 'a1 -' → 'a2 -' → 'a2 p'
+PASS S-store-6
+  ✓ Frames: 'loading' → 'A-B-.'
+  ✓ Frames [hydrated late]: 'A-B-.' → 'A+B-.' → 'A+B+.'
+  ✓ Frames [hydrated early]: 'loading' → 'A-B-.' → 'A+B-.' → 'A+B+.'
+  ✓ Variant: the truth disagrees — the guess is corrected at the commit: 'loading' → 'A-B-.'
+  ✓ Variant: the truth disagrees — the guess is corrected at the commit [hydrated late]: 'A-B-.' → 'A+B-.' → 'A-B-.'
+  ✓ Variant: the truth disagrees — the guess is corrected at the commit [hydrated early]: 'loading' → 'A-B-.' → 'A+B-.' → 'A-B-.'
+  ✓ Variant: the save fails — the guess reverts to the truth at hand: 'loading' → 'A-B-.'
+  ✓ Variant: the save fails — the guess reverts to the truth at hand [hydrated late]: 'A-B-.' → 'A+B-.' → 'A-B-.'
+  ✓ Variant: the save fails — the guess reverts to the truth at hand [hydrated early]: 'loading' → 'A-B-.' → 'A+B-.' → 'A-B-.'
+  ✓ Variant: a path guess on a record: 'loading' → '1 1 - -'
+  ✓ Variant: a path guess on a record [hydrated late]: '1 1 - -' → '5 1 - -' → '1 1 - -'
+  ✓ Variant: a path guess on a record [hydrated early]: 'loading' → '1 1 - -' → '5 1 - -' → '1 1 - -'
+PASS S-store-7
+  ✓ Frames: '' → '1A'
+  ✓ Frames [hydrated late]: '1A' → '1loading' → '1B'
+  ✓ Frames [hydrated early]: '1A' → '1loading' → '1B'
+PASS S-store-8
+  ✓ Frames: 'loading' → 'A-B-'
+  ✓ Frames [hydrated late]: 'A-B-' → 'A+B-' → 'Z+B-' → 'Z-B-'
+  ✓ Frames [hydrated early]: 'loading' → 'A-B-' → 'A+B-' → 'Z+B-' → 'Z-B-'
+  ✓ Variant: two guesses on one key: 'loading' → 'A-B-'
+  ✓ Variant: two guesses on one key [hydrated late]: 'A-B-' → 'X-B-' → 'Y-B-' → 'A-B-'
+  ✓ Variant: two guesses on one key [hydrated early]: 'loading' → 'A-B-' → 'X-B-' → 'Y-B-' → 'A-B-'
+PASS S-store-9
+  ✓ Frames: '10'
+  ✓ Frames [hydrated late]: '10' → '15'
+PASS S-store-keyed-reorder
+  ✓ Frames: 'a/ab/b'
+  ✓ Frames [hydrated late]: 'a/ab/b' → 'b/Ba/A' → 'c/ca/A' → 'd/dc/ca/A'
+PASS S-surface-1
+  ✓ Frames: '1 of 1specall'
+  ✓ Frames [hydrated late]: '1 of 1specall' → '0 of 1open' → '1 of 2lexopen'
+PASS S-surface-10
+  ✓ Frames: '0 /'
+  ✓ Frames [hydrated late]: '0 /' → '6 /' → '6 / a,b,end' → '6 / a,b,end,c' → '36 / a,b,end,c' → '36 / a,b,end,c,one,two'
+PASS S-surface-11
+  ✓ Frames: 'none / 3 / number / 0'
+  ✓ Frames [hydrated late]: 'none / 3 / number / 0' → 'none / 3 / number / 2'
+PASS S-surface-12
+  ✓ Frames: 'i{}xswap'
+  ✓ Frames [hydrated late]: 'i{}xswap' → 'b{}xswap'
+PASS S-surface-2
+  ✓ Frames: 'Hi'
+  ✓ Frames [hydrated late]: 'Hi' → 'Hithere'
+PASS S-surface-3
+  ✓ Frames: 'open warnfinish'
+  ✓ Frames [hydrated late]: 'open warnfinish' → 'done donefinish'
+PASS S-surface-4
+  ✓ Frames: 'many3+-'
+  ✓ Frames [hydrated late]: 'many3+-' → 'someother-' → 'someone-' → 'noneother-'
+PASS S-surface-5
+  ✓ Frames: 'x:warn:1:fixedopeny:warn:1:aopen'
+  ✓ Frames [hydrated late]: 'x:warn:1:fixedopeny:warn:1:aopen' → 'x:info:2:fixedopeny:calm:2:bopen'
+PASS S-surface-6
+  ✓ Frames: 'n=1 3 n1+'
+  ✓ Frames [hydrated late]: 'n=1 3 n1+' → 'n=2 6 n1+'
+PASS S-surface-7
+  ✓ Frames: 'both cw v'
+  ✓ Frames [hydrated late]: 'both cw v' → 'not both nonew v' → 'not both noneno w no v'
+PASS S-surface-8
+PASS S-surface-9
+PASS S-types-1
+  ✓ Frames: '…' → 'ANN no emailadd'
+  ✓ Frames [hydrated late]: 'ANN no emailadd' → 'ANN no emailred 3add'
+  ✓ Frames [hydrated early]: '…' → 'ANN no emailadd' → 'ANN no emailred 3add'
+PASS S-types-2
+  ✓ Frames: 'first/ready/open'
+  ✓ Frames [hydrated late]: 'first/ready/open' → 'later/done/closed'
+
+278 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)

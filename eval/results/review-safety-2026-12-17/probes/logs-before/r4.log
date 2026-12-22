@@ -1,0 +1,7 @@
+[deve] D preventDefault after: ["/elsewhere?q=a","no"]  
+[deve] D preventDefault before: ["/","ok"]  
+[deve] D3 dataTransfer after await: "101"  
+[deve] H autosave nowrite effect changes: ["ab|","ab|","ab|",["ask ab"],"abcd|"]  
+[deve] H autosave nowrite effect (draft): ["a|","a|","a|",["ask a"],"abcd|"]  
+[deve] H autosave writes effect changes: ["ab|","ab|","ab|",["ask ab"],"abcd|ab"]  
+[deve] H autosave writes effect (draft): ["a|","a|","a|",["ask a"],"abcd|a"]  

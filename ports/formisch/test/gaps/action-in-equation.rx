@@ -1,0 +1,9 @@
+import { createForm, useField, useFieldArray, Form, Field, insert, reset, getInput } from "@rx-ports/formisch"
+import { object, string, array } from "valibot"
+// A field's onInput is an action: calling it while computing a value writes.
+export default component App() {
+  form = createForm({ schema: object({ email: string(), tags: array(string()) }), initialInput: { email: "", tags: [] } })
+  field = useField(form, { path: ["email"] })
+  echo = field.onInput("x")
+  <p>{field.input}</p>
+}

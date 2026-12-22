@@ -1,0 +1,134 @@
+//@ for @tanstack/router-core 1.171.39
+// api.js: what the RX modules take from JavaScript. The router lives in a Solid context its provider sets; every
+// hook and component that reads it says so (`uses(router)`), so an RX app that reads one outside <RouterProvider> is
+// refused (CONTEXT_NOT_FOUND) where upstream warns and then fails on `undefined`. A route carries the components its
+// options name (MO-11o): <RouterProvider> renders what its `router` carries, a child route at its parent's <Outlet />.
+export context router
+
+// The router instance (R-g): router-core's RouterCore (router.d.ts at 1.171.39) and its `history`, @tanstack/history's
+// RouterHistory (1.162.5), as upstream declares their members, with route-tree generics as `any`. What a method answers
+// says what calling it is (spec/09 MO-10b): one that answers nothing or a promise of nothing (`navigate`, `invalidate`,
+// `load`, `clearCache`, `history.push`, …) is a command, called from a handler, an action or an effect, never while
+// rendering; so is one that answers what undoes it (`subscribe`, `history.block`), called from an effect that keeps
+// that for its cleanup. One that answers a value (`buildLocation`, `matchRoute`, `isShell`) is a read, unless it is
+// marked `io`: `preloadRoute` runs the matched loaders and fills the router's cache, `startTransition` runs its
+// function (which writes the router's stores), `startViewTransition` clears the router's pending view transition and
+// starts the document's; each answers a value and is still a command (R-g, 2026-12-14). A listener the router calls
+// later is a `handler`. The fields read as values.
+export type RouterHistory = {
+  location: { href: string; pathname: string; search: string; hash: string; state: any }
+  length: number
+  subscribe: (cb: handler (opts: any) => void) => () => void
+  push: (path: string, state?: any, navigateOpts?: any) => void
+  replace: (path: string, state?: any, navigateOpts?: any) => void
+  go: (index: number, navigateOpts?: any) => void
+  back: (navigateOpts?: any) => void
+  forward: (navigateOpts?: any) => void
+  canGoBack: () => boolean
+  createHref: (href: string) => string
+  block: (blocker: any) => () => void
+  flush: () => void
+  destroy: () => void
+  notify: (action: any) => void
+}
+export type AnyRouter = {
+  options: any
+  history: RouterHistory
+  state: any
+  stores: any
+  latestLocation: any
+  basepath: string
+  origin: string
+  isServer: boolean
+  routeTree: any
+  routesById: any
+  routesByPath: any
+  isShell(): boolean
+  update: (newOptions: any) => void
+  subscribe: (eventType: "onBeforeNavigate" | "onBeforeLoad" | "onLoad" | "onResolved" | "onBeforeRouteMount" | "onRendered", fn: handler (event: any) => void) => () => void
+  emit: (routerEvent: any) => void
+  batch: (fn: () => void) => void
+  startTransition: io (fn: () => void, expected: any[]) => Promise<boolean>
+  startViewTransition: io (fn: () => Promise<void>) => any
+  updateLatestLocation: () => void
+  parseLocation: (locationToParse: any, previousLocation?: any) => any
+  matchRoutes: (pathname: any, locationSearch?: any, opts?: { throwOnError?: boolean }) => any[]
+  getMatchedRoutes: (pathname: string) => [any, any, any]
+  buildLocation: (opts: any) => any
+  commitLocation: (location: any) => Promise<void>
+  buildAndCommitLocation: (opts?: any) => Promise<void>
+  navigate: (opts: any) => Promise<void>
+  load: (opts?: { sync?: boolean; action?: { type: "PUSH" | "REPLACE" | "FORWARD" | "BACK" | "GO" } }) => Promise<void>   // action.type is the HistoryAction of @tanstack/history
+  invalidate: (opts?: { filter?: (d: any) => boolean; sync?: boolean; forcePending?: boolean }) => Promise<void>
+  resolveRedirect: (redirect: any) => any
+  clearCache: (opts?: { filter?: (d: any) => boolean }) => void
+  loadRouteChunk: (route: any, componentType?: any) => Promise<void> | undefined
+  preloadRoute: io (opts: any) => Promise<any[] | undefined>
+  matchRoute: (location: any, opts?: any) => any
+}
+
+// The router from its context (a development build warns where `warn` is set and none is provided).
+export pure fn contextRouter(warn: boolean): AnyRouter uses(router)
+// The router from its context, read for useRouterState's `opts.router`: a call that gives a router reads no provider,
+// so it needs none (spec/09 MO-12e); one that gives none warns in a development build where none is provided.
+export pure fn contextRouterUnless(given?: any): AnyRouter uses(router unless given)
+// The nearest match's route id and match, from the match context (whose default is no match).
+export pure fn nearestRouteId(): string | undefined
+export pure fn nearestMatch(): any
+// A router store's value: a tracked Solid read.
+export pure fn read<T>(store: { get(): T }): T
+// The router navigates (its history and stores change): io, so an RX caller navigates from a handler or an effect,
+// never while rendering (IO_IN_VIEW). The RX hooks and components call this one.
+export fn navigate(router: any, options: any): Promise<void>
+// useNavigate's function, made once where it is bound: it answers a promise of nothing, so calling it is a command
+// (io, spec/09 MO-10b)
+export pure fn navigator(router: any, opts?: { from?: string }): (options: any) => Promise<void> instantiates
+// Throws router-core's invariant failure.
+export fn invariantFailed(message: string): void
+
+// The kept upstream modules (src/upstream/, build.mjs).
+export pure fn createRouter(options: any): AnyRouter instantiates
+export const Router: typeof import("./upstream/router.js").Router
+export pure fn createRootRoute(options?: { component?: Component; [key: string]: any }): any renders(later) methods(addChildren)
+export pure fn createRoute(options: { getParentRoute: () => any; component?: Component; [key: string]: any }, ...): any renders(later) methods(addChildren) nests(component under getParentRoute)
+export pure fn createRootRouteWithContext(): (options?: any) => any
+export const rootRouteWithContext: typeof import("./upstream/route.js").rootRouteWithContext
+export pure fn getRouteApi(id: string): any
+export pure fn createRouteMask(options: any): any
+export const RouteApi: typeof import("./upstream/route.js").RouteApi
+export const Route: typeof import("./upstream/route.js").Route
+export const RootRoute: typeof import("./upstream/route.js").RootRoute
+export const NotFoundRoute: typeof import("./upstream/route.js").NotFoundRoute
+export pure fn createFileRoute(...)
+export pure fn createLazyRoute(id: string): (options: any) => any
+export pure fn createLazyFileRoute(...)
+export const FileRoute: typeof import("./upstream/fileRoute.js").FileRoute
+export const FileRouteLoader: typeof import("./upstream/fileRoute.js").FileRouteLoader
+export const LazyRoute: typeof import("./upstream/fileRoute.js").LazyRoute
+export pure fn lazyRouteComponent(importer: () => Promise<any>, exportName?: string): Component
+export pure fn useAwaited(options: { promise: Promise<any> }): any instantiates
+export component Await(props: { promise: Promise<any>; fallback?: View; children: (result: any) => View })
+export component CatchBoundary(props: { getResetKey: () => unknown; children?: View; errorComponent?: Component; onCatch?: (error: Error) => void })
+// A link's element props from its options (a Solid props object, read live: the RX caller passes an accessor of it).
+export pure fn useLinkProps(ref options: any): any instantiates uses(router)
+export pure fn createLink(comp: Component): Component
+export pure fn linkOptions(options: any): any
+export component Matches(props: {}) uses(router)
+export pure fn useMatchRoute(): (options: any) => any uses(router)
+export component MatchRoute(props: { to?: string; from?: string; params?: any; search?: any; pending?: boolean; caseSensitive?: boolean; fuzzy?: boolean; includeSearch?: boolean; children?: View }) uses(router)
+export component Match(props: { routeId: string }) uses(router)
+export component Outlet(props: {}) uses(router) outlet
+export component RouterProvider(props: { router: renders any; context?: any }) provides(router)
+export component RouterContextProvider(props: { router: renders any; context?: any; children: () => View }) provides(router)
+export pure fn useElementScrollRestoration(options: any): any uses(router)
+export component ScrollRestoration(props: { getKey?: (location: any) => string; scrollBehavior?: any })
+export pure fn useBlocker(options?: any, condition?: any): any instantiates uses(router)
+export component Block(props: { shouldBlockFn?: (args: any) => boolean | Promise<boolean>; enableBeforeUnload?: boolean | (() => boolean); disabled?: boolean; withResolver?: boolean; children?: View }) uses(router)
+export component CatchNotFound(props: { fallback?: (error: any) => View; onCatch?: (error: any) => void; children: View }) uses(router)
+export component HeadContent(props: { assetCrossOrigin?: any }) uses(router)
+export pure fn useTags(assetCrossOrigin?: any): any instantiates uses(router)
+export component Scripts(props: {}) uses(router)
+// ssr/server's and ssr/client's providers (upstream's ssr/RouterServer, ssr/RouterClient): each renders the router's
+// matches under its context, as <RouterProvider> does; <RouterClient> first hydrates the router from the server's state.
+export component RouterServer(props: { router: renders any }) provides(router)
+export component RouterClient(props: { router: renders any }) provides(router)

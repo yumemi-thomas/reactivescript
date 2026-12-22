@@ -9,13 +9,15 @@ import { parseScenario, moduleSet, type Scenario } from "../src/scenario.ts";
 import { parseProgram, parseStmts } from "../src/parse.ts";
 import { checkModules } from "../src/check.ts";
 import { compileDynamic, compileDynamicExpr, CompileError } from "./emit.ts";
-import { createApp, flush } from "./rt.ts";
+import { createApp, Flight, flush } from "./rt.ts";
+import { flightsInAll } from "./flights-all.ts";
 import { build } from "./lowered.ts";
 import { resetErrorHalt } from "@solidjs/signals";
 
 process.on("unhandledRejection", () => {});
 const settle = async () => { await new Promise(r => setTimeout(r, 0)); flush(); await new Promise(r => setTimeout(r, 0)); flush(); };
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+flightsInAll(Flight);
 const outDir = fileURLToPath(new URL("./.out/", import.meta.url)); mkdirSync(outDir, { recursive: true });
 let seq = 0, divergent = 0;
 
@@ -46,11 +48,11 @@ async function runTable(sc: Scenario, t: Scenario["tables"][number], base: Scena
       const logBefore = r.action === "mount" ? 0 : app.log.length;
       try {
         if (r.action === "mount") { flush(); await settle(); }
-        else if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); new Function("__rt", "__B", body)(app, app.B); flush(); await settle(); }
+        else if (r.action.startsWith("handler")) { const body = compileDynamic(parseStmts(r.action.slice(7))); new Function("__rt", "__B", body)(app, app.b); flush(); await settle(); }
         else if (/^(resolve|reject)\s/.test(r.action)) {
           const m = /^(resolve|reject)\s+(\S+)\s+([\s\S]*)$/.exec(r.action)!;
           const v = parseStmts(m[3])[0];
-          const value = v.k === "expr" ? new Function("__rt", "__B", `return ${compileDynamicExpr(v.e)};`)(app, app.B) : undefined;
+          const value = v.k === "expr" ? new Function("__rt", "__B", `return ${compileDynamicExpr(v.e)};`)(app, app.b) : undefined;
           const key = /^".*"$/.test(m[2]) ? m[2].slice(1, -1) : app.lastKey.get(m[2]);
           if (key === undefined) throw new Error(`${m[2]} has no flight`);
           const f = app.flights.get(key); if (!f) throw new Error(`no flight ${key}`);

@@ -1,0 +1,114 @@
+$ tree-sitter test
+  cleanup:
+      1. ✓ [32mCleanup result on a function and method[0m[33m -- Warning: Slow parse rate (67.274 bytes/ms)[0m
+      2. ✓ [32mArray of host import types[0m
+  declarations:
+      3. ✓ [32mSource with a seed[0m
+      4. ✓ [32mSource with a type and a question[0m
+      5. ✓ [32mSource with a key[0m
+      6. ✓ [32mEquations[0m
+      7. ✓ [32mEquation named like a contextual keyword[0m
+      8. ✓ [32mKeyed and deferred equations[0m
+      9. ✓ [32mDestructuring equations[0m
+     10. ✓ [32mArrow fn[0m
+     11. ✓ [32mBlock fn with ref parameter[0m
+     12. ✓ [32mServer fn[0m
+     13. ✓ [32mAction[0m
+     14. ✓ [32mEffect[0m
+     15. ✓ [32mError classes[0m
+     16. ✓ [32mContext and provide[0m
+     17. ✓ [32mComponent with props[0m
+     18. ✓ [32mComponent with destructured props[0m
+     19. ✓ [32mComponent body: declarations then markup[0m
+     20. ✓ [32mDeclarations back to back on one line[0m
+     21. ✓ [32mA fn body on the next line[0m
+     22. ✓ [32mGeneric factory with a record result[0m
+  expressions:
+     23. ✓ [32mAwait with a first paint[0m
+     24. ✓ [32mStream[0m
+     25. ✓ [32mPending and latest are unary[0m
+     26. ✓ [32mPending in a conditional[0m
+     27. ✓ [32mPeek[0m
+     28. ✓ [32mPre[0m
+     29. ✓ [32mUse[0m
+     30. ✓ [32mThrow expression[0m
+     31. ✓ [32mCatch expression[0m
+     32. ✓ [32mCatch on the next line[0m
+     33. ✓ [32mDraft[0m
+     34. ✓ [32mFn expression[0m
+     35. ✓ [32mServer fn expression[0m
+     36. ✓ [32mStyle class map[0m
+     37. ✓ [32mA chain of catches folds left[0m
+  markup:
+     38. ✓ [32mBraced if inside an element[0m
+     39. ✓ [32mBare if with else if[0m
+     40. ✓ [32mFor with declarations in its body[0m
+     41. ✓ [32mLoading with on[0m
+     42. ✓ [32mErrored with a parameter and classes[0m
+     43. ✓ [32mPortal[0m
+     44. ✓ [32mReads and spreads[0m
+     45. ✓ [32mScoped style[0m
+     46. ✓ [32mMarkup after an equation[0m
+     47. ✓ [32mText with > and a bare &[0m
+     48. ✓ [32mA style inside an element[0m
+     49. ✓ [32mAn attribute value without braces[0m
+     50. ✓ [32mRender props: view blocks[0m
+  modules:
+     51. ✓ [32mImport, io[0m
+     52. ✓ [32mImport pure with alias[0m
+     53. ✓ [32mImport server and client sides[0m
+     54. ✓ [32mImport with a fails row[0m
+     55. ✓ [32mDefault import[0m
+     56. ✓ [32mExport default component[0m
+     57. ✓ [32mExported declarations[0m
+     58. ✓ [32mDeclaration file rows[0m
+     59. ✓ [32mA default import named server or client[0m
+     60. ✓ [32mA signature that returns an accessor[0m
+     61. ✓ [32mDeclaration file rows: contexts, placement and type parameters[0m
+     62. ✓ [32mDeclaration file rows: callbacks and field rows[0m
+     63. ✓ [32mDeclaration file components[0m
+     64. ✓ [32mFeature barrel and types[0m
+     65. ✓ [32mJS host retention[0m
+     66. ✓ [32mJS host relay[0m
+  statements:
+     67. ✓ [32mWrites[0m
+     68. ✓ [32mWrite through a context[0m
+     69. ✓ [32mGuess[0m
+     70. ✓ [32mRefresh and affects[0m
+     71. ✓ [32mInline action[0m
+     72. ✓ [32mLet with await and catch[0m
+     73. ✓ [32mTry, catch with classes, finally[0m
+     74. ✓ [32mIf statement with a bare return[0m
+     75. ✓ [32mStatements back to back on one line[0m
+     76. ✓ [32mKeywords, use targets and calls back to back on one line[0m
+     77. ✓ [32mBrackets in a comment on one line[0m
+     78. ✓ [32mA loop of imperative scope[0m
+
+Total parses: 78; successful parses: 78; failed parses: 0; success percentage: 100.00%; average speed: 1379 bytes/ms
+
+$ git ls-files ':(top)*.rx' > .rx-files && tree-sitter parse -q -s --paths .rx-files
+[33mWarning:[0m You have not configured any parser directories!
+Please run `tree-sitter init-config` and edit the resulting
+configuration file to indicate where we should look for
+language grammars.
+
+../../bench/tasks/formisch-field-array/src/rx-types/valibot.d.rx                        	Parse:    0.05 ms	  3332 bytes/ms	(ERROR [1, 22] - [1, 25])
+../../bench/tasks/formisch-field-path/src/rx-types/valibot.d.rx                         	Parse:    0.04 ms	  3127 bytes/ms	(ERROR [0, 22] - [0, 25])
+../../bench/tasks/primitives-virtual/src/rx-types/@solid-primitives/event-listener.d.rx 	Parse:    0.06 ms	  7994 bytes/ms	(ERROR [3, 100] - [3, 103])
+../../bench/tasks/primitives-virtual/src/virtual.d.rx                                   	Parse:    0.04 ms	  7542 bytes/ms	(ERROR [1, 120] - [1, 123])
+../../bench/tasks/query-forward/src/api.d.rx                                            	Parse:    0.03 ms	  2800 bytes/ms	(ERROR [0, 7] - [1, 6])
+../../bench/tasks/query-forward/src/rx-types/@tanstack/solid-query.d.rx                 	Parse:    0.05 ms	 10763 bytes/ms	(ERROR [5, 78] - [5, 81])
+../../bench/tasks/query-mutation/src/api.d.rx                                           	Parse:    0.04 ms	  4047 bytes/ms	(ERROR [0, 7] - [1, 6])
+../../bench/tasks/query-mutation/src/rx-types/@tanstack/solid-query.d.rx                	Parse:    0.11 ms	  9451 bytes/ms	(ERROR [7, 30] - [7, 33])
+../../bench/tasks/router-data/src/people.d.rx                                           	Parse:    0.03 ms	  4792 bytes/ms	(ERROR [0, 7] - [1, 6])
+../../bench/tasks/router-data/src/rx-types/@solidjs/router.d.rx                         	Parse:    0.05 ms	  9157 bytes/ms	(ERROR [3, 7] - [5, 6])
+../../bench/tasks/router-provider/src/people.d.rx                                       	Parse:    0.02 ms	  5774 bytes/ms	(ERROR [0, 7] - [1, 6])
+../../bench/tasks/router-provider/src/rx-types/@tanstack/solid-router.d.rx              	Parse:    0.09 ms	  8715 bytes/ms	(ERROR [4, 7] - [5, 6])
+../../bench/tasks/store-helper/src/array.d.rx                                           	Parse:    0.04 ms	  3225 bytes/ms	(ERROR [0, 31] - [0, 34])
+../../bench/tasks/store-helper/src/rx-types/solid-js.d.rx                               	Parse:    0.03 ms	  9122 bytes/ms	(ERROR [3, 27] - [3, 30])
+../../bench/tasks/store-updater/src/rx-types/solid-js.d.rx                              	Parse:    0.02 ms	 13220 bytes/ms	(ERROR [3, 27] - [3, 30])
+../../bench/tasks/table-pagination/src/table.d.rx                                       	Parse:    0.09 ms	  7215 bytes/ms	(ERROR [2, 7] - [4, 6])
+
+Total parses: 455; successful parses: 439; failed parses: 16; success percentage: 96.48%; average speed: 14544 bytes/ms
+
+[ELIFECYCLE] Command failed with exit code 1.

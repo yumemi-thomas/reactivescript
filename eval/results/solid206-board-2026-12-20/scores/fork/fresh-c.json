@@ -1,0 +1,42 @@
+{
+  "stack": "fork",
+  "id": "fresh-c",
+  "check": {
+    "ok": true,
+    "out": "src/main.rx: ok\n",
+    "ms": 58
+  },
+  "visible": [],
+  "hidden": [
+    {
+      "name": "the new-card input starts empty when the board opens again",
+      "error": "locator.inputValue: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "add-card with an empty input adds nothing",
+      "error": "locator.click: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "rename with an empty title-input asks nothing",
+      "error": "locator.click: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "add-item with an empty input adds nothing",
+      "error": "locator.click: Timeout 30000ms exceeded."
+    }
+  ],
+  "hidden-overlap": [],
+  "hidden-limit": [],
+  "holds": [
+    "the new-card input starts empty when the board opens again"
+  ],
+  "kept": [
+    "add-card with an empty input adds nothing",
+    "rename with an empty title-input asks nothing",
+    "add-item with an empty input adds nothing"
+  ],
+  "fuzz": [],
+  "limit": [],
+  "defects": 3,
+  "gradeMs": 696298
+}

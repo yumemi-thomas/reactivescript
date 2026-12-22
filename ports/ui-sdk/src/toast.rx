@@ -1,0 +1,91 @@
+// Adapted from packages/solid/src/toast-parts.tsx.
+import { toastRegion, sdkToastProgress, sdkToast, sdkCreateToaster } from "./core.js"
+import { Owner, uniqueId, childrenView, withFeature } from "./host.js"
+import { liveItem, regionAttrs } from "./overlay-host.js"
+import { PopupLocation } from "./popup.rx"
+import type { Native } from "./part.rx"
+import { usePrimitive, usePart, SectionElement, OrderedList, ListElement, Block, ButtonElement, Link } from "./part.rx"
+import type { ToastRegionProps, ToastView, ToastTextView, ToastProgressView, ToastActionView, ToastCloseView } from "./parts.js"
+
+type Data = import("@ui-sdk/core/toast").Toast<View>
+type Item = import("@ui-sdk/core/toast").ToastItem<View>
+context region: Owner
+context current: Data
+export toast: import("@ui-sdk/core/toast").Toaster<View> = sdkToast
+export createToaster: <T = View>(options?: Parameters<typeof import("@ui-sdk/core/toast").createToaster>[0]) => import("@ui-sdk/core/toast").Toaster<T> = sdkCreateToaster
+
+export component ToastRegion(props: ToastRegionProps) {
+  <Region {...props} placed />
+}
+fn keyed(items: readonly Item[]) => items.map(item => { id: item.toast.id, item })
+export component Region(props: ToastRegionProps & { placed?: boolean }) {
+  { toaster, side, align, maxVisible, expanded, shortcut, pendingAnnouncement, debug, placed, container, children, ...rest } = props
+  owner = usePrimitive(toastRegion, { toaster, side, align, maxVisible, expanded, shortcut, pendingAnnouncement,
+    debug, placed, label: props["aria-label"] || undefined })
+  list = usePart(owner, "list", {}, {})
+  item = usePart(owner, "region", {}, regionAttrs(rest))
+  rows key id = keyed(item.state.toasts)
+  provide region = owner
+  <PopupLocation container={container}>
+    <SectionElement slot={item}>
+      <OrderedList slot={list}>
+        {for row in rows {
+          live = liveItem(row.item)
+          provide current = live.toast
+          {if children != undefined { {children(live.toast, live)} } else { <DataToast /> }}
+        }}
+      </OrderedList>
+    </SectionElement>
+  </PopupLocation>
+}
+component DataToast() {
+  data = use current
+  <Toast>
+    <div>
+      {if data.title != null { <ToastTitle /> }}
+      {if data.description != null { <ToastDescription /> }}
+    </div>
+    {if data.action != undefined { <ToastAction /> }}
+    {if data.cancel != undefined { <ToastClose action={data.cancel.onCancel}>{data.cancel.label}</ToastClose> }}
+  </Toast>
+}
+export component Toast(props: Native<ToastView>) {
+  item = usePart(use region, "root", { id: (use current).id }, props)
+  <ListElement slot={item} children={childrenView(props.children, item.state)} />
+}
+export component ToastTitle(props: Native<ToastTextView>) {
+  data = use current
+  {if props.children != undefined || data.title != null {
+    item = usePart(use region, "title", { id: data.id }, props)
+    <Block slot={item} children={childrenView(props.children, item.state) ?? data.title} />
+  }}
+}
+export component ToastDescription(props: Native<ToastTextView>) {
+  data = use current
+  {if props.children != undefined || data.description != null {
+    item = usePart(use region, "description", { id: data.id }, props)
+    <Block slot={item} children={childrenView(props.children, item.state) ?? data.description} />
+  }}
+}
+export component ToastProgress(props: Native<ToastProgressView>) {
+  owner = withFeature(peek(use region), sdkToastProgress)
+  item = usePart(owner, "progress", { id: (use current).id }, props)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component ToastAction(props: Native<ToastActionView>) {
+  { onAction, dismiss, ...rest } = props
+  data = use current
+  id = uniqueId()
+  href = data.action?.href
+  {if data.action || onAction {
+    item = usePart(use region, "action", { id, toast: data.id, onAction, dismiss }, { href, type: href ? undefined : "button", ...rest })
+    content = childrenView(props.children, item.state) ?? data.action?.label
+    {if href { <Link slot={item} children={content} /> } else { <ButtonElement slot={item} children={content} /> }}
+  }}
+}
+export component ToastClose(props: Native<ToastCloseView>) {
+  { action: run, ...rest } = props
+  id = uniqueId()
+  item = usePart(use region, "close", { id, toast: (use current).id, action: run }, { type: "button", ...rest })
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}

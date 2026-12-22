@@ -1,0 +1,18 @@
+scen.json
+conform  1660 programs | old min 759 median 761 ms | new min 756 median 763 ms
+project  1660 programs | old min 118 median 127 ms | new min 117 median 148 ms
+lower    1660 programs | old min 685 median 704 ms | new min 685 median 690 ms
+nodes.json
+conform  8838 programs | old min 3397 median 3540 ms | new min 3353 median 3606 ms
+project  8838 programs | old min 1032 median 1366 ms | new min 905 median 1121 ms
+lower    8838 programs | old min 2947 median 3304 ms | new min 3028 median 3326 ms
+types.json
+conform  11896 programs | old min 1134 median 1145 ms | new min 1136 median 1144 ms
+project  11896 programs | old min 301 median 304 ms | new min 302 median 304 ms
+lower    11896 programs | old min 1021 median 1106 ms | new min 1027 median 1134 ms
+11499776 bin/base
+11427232 bin/final
+10774224 base/compiler/compiler.darwin-arm64.node
+10679840 work/compiler/compiler.darwin-arm64.node
+5325536 base/compiler/target/wasm32-unknown-unknown/release/reactivescript.wasm
+5262880 work/compiler/target/wasm32-unknown-unknown/release/reactivescript.wasm

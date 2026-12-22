@@ -1,0 +1,16 @@
+import { createServer } from "vite";
+import { chromium } from "playwright";
+const server = await createServer({ configFile: "vite.config.mjs", server: { port: 0 } }); await server.listen();
+const url = server.resolvedUrls.local[0];
+const browser = await chromium.launch(); const page = await browser.newPage();
+const problems = []; page.on("console", m => { if (m.type() === "warning" || m.type() === "error") problems.push(`${m.type()}: ${m.text().slice(0, 300)}`); }); page.on("pageerror", e => problems.push("pageerror: " + e.message));
+await page.goto(url); await page.waitForSelector(".trigger");
+const opts = async () => (await page.locator("[role=option]").allTextContents()).join(",");
+await page.click(".trigger"); await page.waitForTimeout(300); const o1 = await opts();
+await page.click("[role=option] >> text=Apple"); await page.waitForTimeout(300);
+const p1 = await page.textContent(".picked");
+const before = problems.length;
+await page.click(".grow"); await page.click(".trigger"); await page.waitForTimeout(400); const o2 = await opts();
+await page.click("[role=option] >> text=Cherry"); await page.waitForTimeout(300);
+console.log(JSON.stringify({ o1, p1, o2, p2: await page.textContent(".picked"), beforeGrow: problems.slice(0, before), afterGrow: problems.slice(before) }, null, 1));
+await browser.close(); await server.close();

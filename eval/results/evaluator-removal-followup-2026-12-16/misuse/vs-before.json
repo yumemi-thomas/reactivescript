@@ -1,0 +1,40 @@
+{
+ "before": "eval/results/evaluator-removal-2026-12-16/misuse/results.json",
+ "after": "eval/results/evaluator-removal-followup-2026-12-16/misuse/results.json",
+ "rows": 870,
+ "differences": [],
+ "runtime": {
+  "reviewed cases": {
+   "not-compiled": 122,
+   "runtime-error": 7,
+   "silent-wrong": 68,
+   "invalid": 1,
+   "dev-warning+wrong": 3,
+   "no-observed-effect": 29
+  },
+  "generated cases": {
+   "control-not-compiled": 228,
+   "invalid": 2
+  },
+  "permissive cases": {
+   "runtime-error": 21,
+   "not-compiled": 68,
+   "silent-wrong": 84,
+   "invalid": 2,
+   "dev-warning+wrong": 8,
+   "no-observed-effect": 43,
+   "dev-warning": 4
+  },
+  "reviewed controls": {
+   "no-observed-effect": 59,
+   "silent-wrong": 1
+  },
+  "generated controls": {
+   "control-not-compiled": 60
+  },
+  "permissive controls": {
+   "no-observed-effect": 59,
+   "silent-wrong": 1
+  }
+ }
+}

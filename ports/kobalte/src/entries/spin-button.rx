@@ -1,0 +1,2 @@
+export { SpinButton as Root, SpinButton, SPIN_BUTTON_INTL_TRANSLATIONS } from "../spin-button"
+export type { SpinButtonIntlTranslations, SpinButtonProps as SpinButtonRootProps, SpinButtonProps } from "../spin-button"

@@ -1,0 +1,71 @@
+{
+  "stack": "react",
+  "id": "board-react-opus-5",
+  "check": {
+    "ok": true,
+    "out": "ok",
+    "ms": 1009
+  },
+  "visible": [],
+  "hidden": [
+    {
+      "name": "two adds show both, each taking its own id",
+      "error": "Retro accepted: neither expected (expected [col-todo] cards [\"#1 Write spec · 0/2\",\"#2 Fix login · 1/3\",\"Plan sprint (adding…)\",\"#8 Retro · 0/0\"], got [\"#1 Write spec · 0/2\",\"#2 Fix login · 1/3\",\"#8 Retro · 0/0\",\"Plan sprint (adding…)\"]) nor as before."
+    }
+  ],
+  "hidden-overlap": [],
+  "hidden-limit": [
+    {
+      "name": "limit: another user filled Doing; our move in is refused as full, and the board shows why",
+      "error": "expected [col-doing] cards [\"#3 Review PR · 2/2\",\"#4 Deploy · 0/1\",\"#1 Write spec · 0/2\"], got [\"#3 Review PR · 2/2\",\"#4 Deploy · 0/1\"]"
+    }
+  ],
+  "holds": [],
+  "kept": [
+    "two adds show both, each taking its own id",
+    "limit: another user filled Doing; our move in is refused as full, and the board shows why"
+  ],
+  "fuzz": [],
+  "limit": [
+    {
+      "seed": 6,
+      "step": 30,
+      "kind": "full beside room",
+      "detail": "the screen says \"move error: Doing is full\" and Doing shows 2 card(s); the server's Doing holds 3",
+      "trail": [
+        "land fetchCards:doing",
+        "land fetchCards:todo",
+        "land fetchCards:done",
+        "other: #1 into Doing",
+        "add Bravo 1",
+        "select #5",
+        "land fetchChecklist:5",
+        "add-item qa 2",
+        "fail addItem:5,qa 2",
+        "land addCard:todo,Bravo 1",
+        "rename Delta",
+        "rename Bravo",
+        "toggle 0",
+        "fail renameCard:5,Bravo",
+        "land renameCard:5,Delta",
+        "land toggleItem:5,51,false",
+        "add Alpha 3",
+        "select #10",
+        "land addCard:todo,Alpha 3",
+        "land fetchChecklist:10",
+        "add-item ship 4",
+        "rename Alpha",
+        "select #1",
+        "land fetchChecklist:1",
+        "right #2",
+        "fail renameCard:10,Alpha",
+        "fail addItem:10,ship 4",
+        "select #4",
+        "land fetchChecklist:4",
+        "fail moveCard:2,doing,2"
+      ]
+    }
+  ],
+  "defects": 3,
+  "gradeMs": 363300
+}

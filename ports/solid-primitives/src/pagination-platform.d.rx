@@ -1,0 +1,10 @@
+export type Controls
+export type Page
+export pure fn access<T>(value: T | (() => T)): T
+export pure fn show(value: boolean | ((page: number, count: number) => boolean) | undefined, page: number, count: number): boolean | undefined
+export pure fn numeric(value: string | number): boolean
+export pure fn range(size: number): number[]
+export pure fn half(size: number): number
+export pure fn buttons<T extends { pages: number }>(initial: number, options: () => T, clamp: (page: number, count: number) => number, describe: (token: string | number, page: number, options: T) => object, command: (key: string, page: number, target: number, pages: number) => number | undefined): import("./pagination-platform.js").Controls instantiates
+export const defaultCount: number
+export pure fn scrolling<T>(fetcher: handler (page: number) => Promise<T[]>, initial: number, keys: (count: number, revision: number) => string[], settled: (page: number, length: number, count: number) => string, advance: (intersecting: boolean, end: boolean, last: import("./pagination-platform.js").Page<T> | undefined) => boolean): [() => Page<T>[], (element: Element) => void, { pageCount: () => number; setPageCount: (n: number) => void; end: () => boolean; reset: () => void }] instantiates

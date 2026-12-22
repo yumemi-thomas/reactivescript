@@ -1,0 +1,49 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "types": "31af211fff92",
+    "module media-platform.js": "c31272ae3cb593dc",
+    "probe": "none",
+    "fixture": "37265e6dd1233e39",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6",
+    "dependency singleton-owner.js": "9c3834eb10852235",
+    "dependency rootless-platform.js": "7050696b7f296808",
+    "dependency fields.js": "a2a916ab039305e7"
+  },
+  "rows": {
+    "af16b7695afce8f1": {
+      "line": 7,
+      "status": "ok",
+      "what": "listen: delivery outside tracking, cancellation and disposal including owner cleanup"
+    },
+    "1140e840d419012e": {
+      "line": 4,
+      "status": "unverified",
+      "what": "pairs: the export not checked by running; pairs: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "6399f2b38e3cdd41": {
+      "line": 5,
+      "status": "unverified",
+      "what": "record: the export not checked by running; record: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "b3de9dcc51ebdb72": {
+      "line": 6,
+      "status": "unverified",
+      "what": "width: the export not checked by running; width: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "8b1a21237ae58b8e": {
+      "line": 8,
+      "status": "unverified",
+      "what": "match: the export not checked by running; match: its result's fields (ref, pending, fails) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "6b4a19b53a150e81": {
+      "line": 9,
+      "status": "unverified",
+      "what": "matchAll: the export not checked by running; matchAll: callback select (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

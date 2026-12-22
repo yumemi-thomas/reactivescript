@@ -1,0 +1,47 @@
+import type { Query } from "./media-platform.js"
+import { listen, match, matchAll, pairs, record, width } from "./media-platform.js"
+
+export fn makeMediaQueryListener(query: string | MediaQueryList, callback: (e: MediaQueryListEvent) => void) {
+  clear = listen(query, callback)
+  clear
+}
+
+export fn createMediaQuery(query: string, serverFallback?: boolean) {
+  value = match(query, serverFallback ?? false, false)
+  value
+}
+
+fn dark(): string => "(prefers-color-scheme: dark)"
+export fn createPrefersDark(serverFallback?: boolean) {
+  value = createMediaQuery(dark(), serverFallback)
+  value
+}
+export fn usePrefersDark() {
+  value = match(dark(), false, true)
+  value
+}
+
+export type Breakpoints = Record<string, string>
+export type Matches<T extends Breakpoints> = {
+  readonly [K in keyof T]: K extends "key" ? never : boolean
+} & { readonly key: keyof T | undefined }
+export type BreakpointOptions<T extends Breakpoints> = {
+  watchChange?: boolean
+  fallbackState?: { [K in keyof T]: boolean }
+  mediaFeature?: string
+}
+
+fn makeQueries(points: Breakpoints, feature: string): Query[] =>
+  pairs(points).map(pair => ({ token: pair[0], query: "(" + feature + ": " + pair[1] + ")" }))
+fn preferred(queries: Query[], state: Record<string, boolean>, available: boolean, last: string | undefined): string | undefined =>
+  available ? queries.filter(q => state[q.token]).at(-1)?.token : last
+
+export fn createBreakpoints<T extends Breakpoints>(points: T, options?: BreakpointOptions<T>) {
+  queries = makeQueries(points, options?.mediaFeature ?? "min-width")
+  matches = matchAll(points, peek(queries), options?.fallbackState, options?.watchChange !== false,
+    (state, available, last) => preferred(queries, state, available, last))
+  matches
+}
+
+export fn sortBreakpoints(points: Breakpoints): Breakpoints =>
+  record([...pairs(points)].sort((a, b) => width(a[1]) - width(b[1])))

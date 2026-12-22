@@ -1,0 +1,32 @@
+// @tanstack/solid-router/ssr/server (ssr/server.ts at the pin), as RX: upstream's kept server modules given on by name,
+// as index.rx does (09 MO-6c); each is the declared value itself (server-api.d.rx), io as upstream's is. <RouterServer> is the router's provider on the server (../api.d.rx).
+import { RouterServer as JsRouterServer } from "../api.js"
+import { renderRouterToString as jsRenderRouterToString, renderRouterToStream as jsRenderRouterToStream, defaultRenderHandler as jsDefaultRenderHandler, defaultStreamHandler as jsDefaultStreamHandler, loadFlightTarget as jsLoadFlightTarget, attachRouterServerSsrUtils as jsAttachRouterServerSsrUtils, bindSsrResponseToRequest as jsBindSsrResponseToRequest, createRawStreamRPCPlugin as jsCreateRawStreamRPCPlugin, createRequestHandler as jsCreateRequestHandler, createSsrStreamResponse as jsCreateSsrStreamResponse, defaultSerovalDeserializerPlugins as jsDefaultSerovalDeserializerPlugins, defineHandlerCallback as jsDefineHandlerCallback, disposeSsrResponse as jsDisposeSsrResponse, getNormalizedURL as jsGetNormalizedURL, getOrigin as jsGetOrigin, getSsrStatus as jsGetSsrStatus, isSsrResponse as jsIsSsrResponse, makeSsrSerovalPlugin as jsMakeSsrSerovalPlugin, normalizeSsrResponse as jsNormalizeSsrResponse, renderSsrHtmlResponse as jsRenderSsrHtmlResponse, replaceSsrResponse as jsReplaceSsrResponse, stripSsrResponseBody as jsStripSsrResponseBody, transformHtmlStringWithRouter as jsTransformHtmlStringWithRouter, transformPipeableStreamWithRouter as jsTransformPipeableStreamWithRouter, transformReadableStreamWithRouter as jsTransformReadableStreamWithRouter, waitForRequest as jsWaitForRequest } from "./server-api.js"
+
+export component RouterServer(props: { router: any }) { <JsRouterServer router={props.router} /> }
+export renderRouterToString = jsRenderRouterToString
+export renderRouterToStream = jsRenderRouterToStream
+export defaultRenderHandler = jsDefaultRenderHandler
+export defaultStreamHandler = jsDefaultStreamHandler
+export loadFlightTarget = jsLoadFlightTarget
+export attachRouterServerSsrUtils = jsAttachRouterServerSsrUtils
+export bindSsrResponseToRequest = jsBindSsrResponseToRequest
+export createRawStreamRPCPlugin = jsCreateRawStreamRPCPlugin
+export createRequestHandler = jsCreateRequestHandler
+export createSsrStreamResponse = jsCreateSsrStreamResponse
+export defaultSerovalDeserializerPlugins = jsDefaultSerovalDeserializerPlugins
+export defineHandlerCallback = jsDefineHandlerCallback
+export disposeSsrResponse = jsDisposeSsrResponse
+export getNormalizedURL = jsGetNormalizedURL
+export getOrigin = jsGetOrigin
+export getSsrStatus = jsGetSsrStatus
+export isSsrResponse = jsIsSsrResponse
+export makeSsrSerovalPlugin = jsMakeSsrSerovalPlugin
+export normalizeSsrResponse = jsNormalizeSsrResponse
+export renderSsrHtmlResponse = jsRenderSsrHtmlResponse
+export replaceSsrResponse = jsReplaceSsrResponse
+export stripSsrResponseBody = jsStripSsrResponseBody
+export transformHtmlStringWithRouter = jsTransformHtmlStringWithRouter
+export transformPipeableStreamWithRouter = jsTransformPipeableStreamWithRouter
+export transformReadableStreamWithRouter = jsTransformReadableStreamWithRouter
+export waitForRequest = jsWaitForRequest

@@ -1,0 +1,61 @@
+import pure { fetchArchived } from "./api"
+import { restoreCard } from "./api"
+import type { Archived } from "./api"
+
+export component ArchivePage() {
+  source answer: Archived[] | null := null
+  source failure: string | null := null
+  source restored: number[] := []          // off the list: restored, or the server has not answered yet
+  source restoreError: string | null := null
+  rows key id = (answer ?? []).filter(c => !restored.includes(c.id))
+
+  action load() {
+    onFlush(() => { failure := null })
+    try {
+      let list = await fetchArchived()
+      onFlush(() => { answer := list })
+    } catch (e) {
+      let message = e.message
+      onFlush(() => { failure := message })
+    }
+  }
+
+  action restore(id: number) {
+    onFlush(() => {
+      restored := ids => [...ids, id]
+      restoreError := null
+    })
+    try {
+      await restoreCard(id)
+    } catch (e) {
+      let message = e.message
+      onFlush(() => {
+        restored := ids => ids.filter(x => x !== id)
+        restoreError := message
+      })
+    }
+  }
+
+  effect () { load() }
+
+  <main>
+    <div data-testid="archived">
+      {if failure != null {
+        <p>{`archive error: ${failure}`}</p>
+        <button type="button" data-testid="retry-archive" onClick={() => { load() }}>retry</button>
+      } else if answer == null {
+        <p>loading archive</p>
+      } else {
+        <ul>
+          {for card in rows {
+            <li>
+              <span data-testid="archived-card">{`#${card.id} ${card.title}`}</span>{" "}
+              <button type="button" data-testid="restore" onClick={() => { restore(card.id) }}>restore</button>
+            </li>
+          }}
+        </ul>
+      }}
+    </div>
+    {if restoreError != null { <p role="alert" data-testid="restore-error">{`restore error: ${restoreError}`}</p> }}
+  </main>
+}

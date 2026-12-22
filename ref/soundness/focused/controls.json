@@ -1,0 +1,13 @@
+[
+  ["SYNTAX","./lib.rx (maybe?.bind(null) ?? quiet)(\"a\")","FUNCTION_ADAPTER"],
+  ["SYNTAX","./lib.rx let xs = [quiet]; host((a, b, c) => { xs.push(c ? quiet : quiet) }); xs[1](\"a\")","LIST_NOT_OWN"],
+  ["SYNTAX","./lib.rx [[[roles.slice()]]].flat(2)[0].reverse()","LIST_NOT_OWN"],
+  ["SYNTAX","./lib.rx let xs = [quiet]; keep(xs, save)","REJECTION_DROPPED:R-f-6a"],
+  ["SYNTAX","./barrel.rx let xs = [quiet]; keep(xs, save)","REJECTION_DROPPED:R-f-6a"],
+  ["SYNTAX","kit let xs = [quiet]; keep(xs, save)","REJECTION_DROPPED:R-f-6a"],
+  ["OTHER","./lib.rx let go = (fs) => { for (const f of fs) { f(\"a\") } }; go([save])","ASYNC_CALLBACK"],
+  ["OTHER","./lib.rx ({ __proto__: { go: save } }).go(\"a\")","REJECTING_FUNCTION_VALUE"],
+  ["OTHER","./lib.rx [save].forEach(f => { f(\"a\") })","ASYNC_CALLBACK"],
+  ["OTHER","./lib.rx let xs = [quiet]; [save].forEach(xs.push.bind(xs)); xs[1](\"a\")","FUNCTION_ADAPTER,REJECTING_FUNCTION_VALUE"],
+  ["OTHER","./lib.rx id(roles).reverse()","LIST_NOT_OWN"]
+]

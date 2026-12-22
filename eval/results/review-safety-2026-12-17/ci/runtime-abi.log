@@ -1,0 +1,23 @@
+  ✓ the crate's number is the runtime's
+  ✓ the runtime from before the number has none, and no `keep`
+a module on another runtime, in a page
+  ✓ development: the runtime it was compiled for
+  ✓ development: a newer runtime
+  ✗ development: a runtime from before the number, where a click would have done nothing
+      ["keep$gone is not defined"]
+  ✓ development: a module compiled before the number
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+page.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('.plain')
+
+    at Object.click (/Users/thomas/dev/reactivescript/compiler/test/runtime-abi.mjs:100:71)
+    at /Users/thomas/dev/reactivescript/compiler/test/runtime-abi.mjs:117:55 {
+  log: [ "  - waiting for locator('.plain')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.15.0

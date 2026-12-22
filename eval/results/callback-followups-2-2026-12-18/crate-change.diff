@@ -1,0 +1,1089 @@
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/blocks.rs compiler/src/check/blocks.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/blocks.rs	2026-12-18 14:52:29
++++ compiler/src/check/blocks.rs	2026-12-18 15:47:54
+@@ -489,6 +489,11 @@
+                         }
+                         if !changed { break; }
+                     }
++                    // C-3, O-4b (2026-12-18, follow-ups 2): and what it may hold, as far as calling it goes (`held_value`): a
++                    // value given from elsewhere that its writes name (`f := () => h`, `h` an exported action's parameter) is
++                    // opaque there
++                    let held = self.held_value(s, &mut Inference { busy: HashSet::from([s]), ..Inference::default() });
++                    if !held.empty() { value.join(held.public()); }
+                     self.sharing.freeze(true);
+                     // what is local about it goes (a place its value is, `Value::localized` from a helper's answer), as ref/ does
+                     ExportSig::Source { value: Box::new(value.public()), question: self.syms[s].question, rows: arr(rows), fails: arr(fails) }
+@@ -520,7 +525,12 @@
+                     let tparams = match d { Decl::Fn { tparams, .. } => tparams.clone(), _ => None };
+                     ExportSig::Fn { tparams, needs: self.syms[s].needs.clone(), borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.shared(&|w, m| self.syms.origin_text(w, m).is_some()).public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects), keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), mutates: self.exported_mutates(s), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d) }
+                 }
+-                SymKind::Action => ExportSig::Action { value: Box::new(self.released(d)), writes: self.syms[s].sig_writes.clone(), params: match d {
++                SymKind::Action => ExportSig::Action { value: Box::new({
++                    // C-3, O-4b (2026-12-18, follow-ups 2): and what it answers, as far as calling that goes
++                    let mut v = self.released(d);
++                    if let Some(a) = self.action_answer(s, &mut Inference::default()) { v.join(a); }
++                    v.public()
++                }), writes: self.syms[s].sig_writes.clone(), params: match d {
+                     Decl::Action { params, optional_from, .. } => Some(params.iter().enumerate().map(|(i, n)| {
+                         if optional_from.is_some_and(|first| i >= first) { format!("{n}?") } else { n.clone() }
+                     }).collect()),
+@@ -552,7 +562,7 @@
+             };
+             // (2026-12-15, soundness round) a signature's values are bounded there, not where the module reads them
+             let mut x = x;
+-            if let ExportSig::Source { value, .. } | ExportSig::Eq { value, .. } | ExportSig::Fn { value, .. } | ExportSig::Context { value, .. } = &mut x {
++            if let ExportSig::Source { value, .. } | ExportSig::Eq { value, .. } | ExportSig::Fn { value, .. } | ExportSig::Context { value, .. } | ExportSig::Action { value, .. } = &mut x {
+                 **value = std::mem::take(&mut **value).exported();
+             }
+             exports.insert(name.to_string(), x);
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/confine.rs compiler/src/check/confine.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/confine.rs	2026-12-18 14:52:29
++++ compiler/src/check/confine.rs	2026-12-18 14:57:21
+@@ -186,6 +186,10 @@
+         };
+         if let Some(paths) = imported(comp) { return paths.clone(); }
+         let mut out = vec![];
++        // CP-9b (2026-12-18, cost): a reading cut at the limit claims nothing (its importers are refused at the import), so
++        // no forward chain is followed: each exported fn of a chain of n forwarding to the next followed the rest of it,
++        // n²/2 steps — 6.4 s for a 10,000-fn chain already refused
++        if self.depth.cut_at().is_some() { return out; }
+         let Some(fields) = self.confined.operations.get(&comp) else { return out };
+         'field: for field in fields.keys() {
+             let mut queue = IndexSet::from([(comp, field.clone())]);
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/held.rs compiler/src/check/held.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/held.rs	1970-01-01 09:00:00
++++ compiler/src/check/held.rs	2026-12-18 17:36:10
+@@ -0,0 +1,416 @@
++//! C-3, O-4b (2026-12-18, callback follow-ups 2): what a source may hold, as far as calling it goes — its first value and
++//! every value written to it, each at the path written, a function written being an updater (W-6) — and what an effect's
++//! `$n` holds (its input's). A source was read as holding nothing a call could run: `f := { k: bump }` then `$1.k()` in an
++//! effect that reads what `bump` writes was accepted, and so was `$1(() => n)` with a keeper there.
++
++use super::*;
++
++/// One value a source may hold: its first, or one written to it, at the path written (`*` a key not read).
++pub(super) struct Part<'a> {
++    e: &'a Expr,
++    env: EId,
++    path: Vec<String>,
++    /// its first value: a function there is stored as it is (E-4); a function written later is applied (W-6)
++    init: bool,
++}
++
++/// What the module's sources may hold and what its `$n` are, found once the walk has bound every name (`collect_held`).
++#[derive(Default)]
++pub(super) struct Held<'a> {
++    parts: HashMap<SId, Vec<Part<'a>>>,
++    /// `$n` → its effect's n-th input
++    inputs: HashMap<SId, (&'a Expr, EId)>,
++    /// a named callable of this module (an action, a fn, a closure bound to a name): the arguments of each call written
++    /// here, and whether anything else may call it (it is exported, or named other than as what a call calls)
++    calls: HashMap<SId, (Vec<(&'a [Expr], EId)>, bool)>,
++    /// a closure bound to a name (`let set = h => …`, an equation): that name
++    closures: HashMap<*const Expr, SId>,
++    collected: bool,
++    /// (2026-12-18, follow-ups 2) a source of this module declared as data (`data_type`): it holds no function
++    data: HashSet<SId>,
++}
++
++/// The write key of a function the checker cannot follow (C-3): it may write any source (`launch_one`).
++pub(super) const ANY_WRITE: &str = "*";
++
++/// Words of a declared type that name plain data (`data_type`).
++const DATA_WORDS: [&str; 20] = ["string", "number", "boolean", "null", "undefined", "true", "false", "bigint", "symbol", "never", "void",
++    "readonly", "Array", "ReadonlyArray", "Record", "Date", "Map", "Set", "ReadonlyMap", "ReadonlySet"];
++
++impl<'a> Checker<'a> {
++    /// Whether a declared type is data, so that a value of it holds no function: each name in it is a key (`id:`), a
++    /// word of plain data (`DATA_WORDS`) or a type this module declares that is data, and nothing in it is or may be a
++    /// function (`=>`, a method `k()`, `Function`, `{}`, `any`, `unknown`, `object`). None written is not data. A name
++    /// this module does not declare (a type parameter, a type from elsewhere) is not data when `strict` — what skips
++    /// reading a value (a source, a call's argument) — and is data otherwise, as names were before: what a parameter
++    /// given from elsewhere may be (opaque or not). The reference's `dataType`.
++    pub(super) fn data_type(&self, t: Option<&str>, strict: bool) -> bool {
++        self.data_type_at(t, strict, 0)
++    }
++    fn data_type_at(&self, t: Option<&str>, strict: bool, depth: usize) -> bool {
++        let Some(t) = t.map(str::trim).filter(|t| !t.is_empty()) else { return false };
++        if depth > 8 { return !strict; }
++        // a literal says nothing (`"a" | "b"`)
++        let mut text = String::new();
++        let mut quote: Option<char> = None;
++        for c in t.chars() {
++            match quote {
++                Some(q) => { if c == q { quote = None; } }
++                None if matches!(c, '"' | '\'' | '`') => { quote = Some(c); text.push('0'); }
++                None => text.push(c),
++            }
++        }
++        if text.contains("=>") || text.contains('(') || text.contains("Function") || text.split_whitespace().collect::<String>().contains("{}") { return false; }
++        let b = text.as_bytes();
++        let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$';
++        let mut i = 0;
++        while i < b.len() {
++            if b[i].is_ascii_digit() {
++                while i < b.len() && (word(b[i]) || b[i] == b'.') { i += 1; }
++            } else if word(b[i]) {
++                let start = i;
++                while i < b.len() && word(b[i]) { i += 1; }
++                let w = &text[start..i];
++                let mut j = i;
++                while j < b.len() && b[j].is_ascii_whitespace() { j += 1; }
++                if j < b.len() && b[j] == b'?' { j += 1; while j < b.len() && b[j].is_ascii_whitespace() { j += 1; } }
++                if j < b.len() && b[j] == b':' { continue; }
++                if DATA_WORDS.contains(&w) { continue; }
++                if matches!(w, "any" | "unknown" | "object" | "Object") { return false; }
++                match self.syms.declared_type(w) {
++                    Some(a) => if !self.data_type_at(Some(a), strict, depth + 1) { return false; },
++                    None => if strict { return false; },
++                }
++            } else {
++                i += 1;
++            }
++        }
++        true
++    }
++
++    /// Once the walk has bound every name: each source's parts, each `$n`'s input, and each named callable's calls.
++    pub(super) fn collect_held(&mut self, p: &'a Program, root: EId) {
++        let mut parts: HashMap<SId, Vec<Part<'a>>> = HashMap::new();
++        let mut inputs = HashMap::new();
++        for s in 0..self.syms.len() {
++            let sy = &self.syms[s];
++            if sy.kind == SymKind::Value && sy.srcs.len() == 1 && is_effect_param(&sy.name) && sy.iter_of.is_none() {
++                inputs.insert(s, sy.srcs[0]);
++                continue;
++            }
++            if sy.kind != SymKind::Source || sy.from_module.is_some() || sy.imported.is_some() { continue; }
++            let first = match (&sy.fails_t, sy.expr) {
++                (_, Some((e, _))) if sy.question => Some(e as *const Expr),
++                (Some(FailsT::Expr { e, .. }), _) => Some(*e as *const Expr),
++                _ => None,
++            };
++            let mut ps: Vec<Part<'a>> = vec![];
++            if sy.question {
++                if let Some((e, env)) = sy.expr { ps.push(Part { e, env, path: vec![], init: true }); }
++            }
++            for &(e, env, ref wp) in &sy.writes {
++                let init = wp.is_empty() && first == Some(e as *const Expr);
++                ps.push(Part { e, env, path: wp.iter().map(|k| k.clone().unwrap_or_else(|| "*".into())).collect(), init });
++            }
++            parts.insert(s, ps);
++        }
++        // the named callables: every call of each, and whether it may be called from elsewhere
++        let mut named: HashMap<SId, (usize, usize)> = HashMap::new();
++        let mut calls: HashMap<SId, (Vec<(&'a [Expr], EId)>, bool)> = HashMap::new();
++        let callable = |c: &Self, s: SId| {
++            let sy = &c.syms[s];
++            sy.from_module.is_none() && sy.imported.is_none() && (matches!(sy.kind, SymKind::Action | SymKind::Fn)
++                || matches!(sy.kind, SymKind::Eq | SymKind::Value) && sy.val.is_some_and(|(v, _)| matches!(v.k, ExprKind::Fn { .. })))
++        };
++        for &(e, env, _) in self.walk.nodes() {
++            match &e.k {
++                ExprKind::Id(n) => if let Some(s) = self.lookup(env, n).filter(|&s| callable(self, s)) { named.entry(s).or_default().0 += 1; },
++                ExprKind::Call { f, args, .. } => if let ExprKind::Id(n) = &f.k {
++                    let fenv = self.walk.own_env(f, env);
++                    if let Some(s) = self.lookup(fenv, n).filter(|&s| callable(self, s)) {
++                        named.entry(s).or_default().1 += 1;
++                        calls.entry(s).or_insert_with(|| (vec![], false)).0.push((args.as_slice(), env));
++                    }
++                },
++                _ => {}
++            }
++        }
++        let mut closures = HashMap::new();
++        for s in 0..self.syms.len() {
++            if !callable(self, s) { continue; }
++            if let Some((v @ Expr { k: ExprKind::Fn { .. }, .. }, _)) = self.syms[s].val { closures.insert(v as *const Expr, s); }
++        }
++        for (s, (all, called)) in named {
++            let entry = calls.entry(s).or_insert_with(|| (vec![], false));
++            entry.1 |= all > called;
++        }
++        for d in &p.decls {
++            if !d.exported() { continue; }
++            let Some(n) = d.name() else { continue };
++            if let Some(s) = self.syms.here(root, n) { calls.entry(s).or_insert_with(|| (vec![], false)).1 = true; }
++        }
++        // a source declared as data holds no function: what it holds is not read (todos.rx read its four sources 3,191
++        // times through each other's writes and their callers, 0.28 s where it was 0.01 s)
++        let mut data = HashSet::new();
++        for d in &p.decls {
++            let Decl::Source { name, ty: Some(t), .. } = d else { continue };
++            if let Some(s) = self.syms.here(root, name).filter(|_| self.data_type(Some(t), true)) { data.insert(s); }
++        }
++        self.held = Held { parts, inputs, calls, closures, collected: true, data };
++    }
++
++    /// `$n`: its input, when the name is one
++    pub(super) fn effect_input(&self, s: SId) -> Option<(&'a Expr, EId)> {
++        self.held.inputs.get(&s).copied()
++    }
++
++    /// What the source `s` may hold, as far as calling it goes (`Value::callable_part`): its first value, and each value
++    /// written, at the path written. A function written whole is an updater (W-6): what it answers, given the value
++    /// before, is stored — the value before being all the source may hold, to a fixpoint (a value the updaters keep
++    /// growing past 8 rounds is opaque). Anything else written is stored as it is, and, should it be a function the
++    /// runtime applies, what it answers too. Before the walk has bound every name, nothing (as before 2026-12-18).
++    pub(super) fn held_value(&self, s: SId, busy: &mut Inference) -> Value {
++        if !self.held.collected { return Value::default(); }
++        let Some(parts) = self.held.parts.get(&s).filter(|_| !self.held.data.contains(&s)) else { return Value::default() };
++        // while nothing inference reads can change, one that no recursive reference cut is what any other gives: each
++        // inference below is fresh, and every cut by what is busy counts in `cycles`
++        if let Some(v) = self.sharing.held(s) { return v; }
++        // within one inference, the same source read with the same names busy gives the same (cut where it was)
++        let mut key: Vec<SId> = busy.busy.iter().copied().collect();
++        key.sort_unstable();
++        let key = (s, key);
++        if let Some((v, cut)) = busy.held_memo.borrow().get(&key).cloned() {
++            if cut { busy.cycles += 1; }
++            return v;
++        }
++        let cycles = busy.cycles;
++        let v = self.held_uncached(parts, busy);
++        let cut = busy.cycles != cycles;
++        if !cut { self.sharing.keep_held(s, &v); }
++        busy.held_memo.borrow_mut().insert(key, (v.clone(), cut));
++        v
++    }
++
++    fn held_uncached(&self, parts: &[Part<'a>], busy: &mut Inference) -> Value {
++        let mut plain = Value::default();
++        // (the function written, its path, whether it is applied only)
++        let mut applied: Vec<(Value, &[String], bool)> = vec![];
++        for part in parts {
++            let v = self.part_value(part, busy);
++            if part.init { join_written(&mut plain, &part.path, v); continue; }
++            let only = updater_syntax(self, part.e, part.env);
++            if !only { join_written(&mut plain, &part.path, v.clone()); }
++            if only || v.result.is_some() { applied.push((v, &part.path, only)); }
++        }
++        let mut held = plain.callable_part();
++        let mut settled = applied.is_empty();
++        for _ in 0..8 {
++            if settled { break; }
++            let before = held.clone();
++            for (f, path, _) in &applied {
++                let prev = held.select_path(path);
++                let (answer, _) = f.clone().invoke(vec![prev], Mode::Return);
++                join_written(&mut held, path, answer.callable_part());
++            }
++            held = std::mem::take(&mut held).bounded().callable_part();
++            settled = held == before;
++        }
++        if !settled { held.opaque = true; }
++        held.callable_part()
++    }
++
++    /// One part's value: its expression's, the parameters it names (of the action, fn or named closure it is written in)
++    /// given what every call of that callable in this module passes there; a parameter of one that may be called from
++    /// elsewhere (exported, or handed on as a value), declared as possibly a function, is opaque — what is given there is
++    /// not known. A parameter of an unnamed closure gives nothing, as before (spec/02 C-3, limits).
++    fn part_value(&self, part: &Part<'a>, busy: &mut Inference) -> Value {
++        let mut owners: BTreeSet<SId> = BTreeSet::new();
++        self.param_owners(part.e, part.env, &mut HashSet::new(), &mut owners);
++        // the part as a function of its callable's parameters (when it names those of one only: several are each
++        // numbered from their own first), then given what each call passes there; any other parameter is what it may be
++        // given (`held_param`)
++        let owner = match owners.into_iter().collect::<Vec<_>>()[..] { [o] => Some(o), _ => None };
++        let mut own = Inference { busy: busy.busy.clone(), held: true, params: owner, held_memo: busy.held_memo.clone(), ..Inference::default() };
++        let raw = self.infer_value(part.e, part.env, &mut own, &[]);
++        busy.cycles += own.cycles;
++        let Some(owner) = owner else { return opaque_args(raw, 0) };
++        let types = self.param_types(owner);
++        let (sites, elsewhere) = self.held.calls.get(&owner).cloned().unwrap_or_default();
++        let mut actual: Vec<Value> = vec![Value::default(); types.len()];
++        let mut given = Inference { busy: busy.busy.clone(), held: true, held_memo: busy.held_memo.clone(), ..Inference::default() };
++        for &(args, env) in &sites {
++            for (i, a) in args.iter().enumerate() {
++                if matches!(a.k, ExprKind::Spread(_)) {
++                    for x in actual.iter_mut().skip(i) { x.opaque = true; }
++                    break;
++                }
++                // a parameter declared as data gives no function, whatever is passed there (`data_type`, as below): its
++                // arguments are not read (todos.rx's `add(f.id, f.title)` read every source through `live`)
++                if let Some(x) = actual.get_mut(i).filter(|_| !self.data_type(types[i].as_deref(), true)) { x.join(self.infer_value(a, env, &mut given, &[])); }
++            }
++        }
++        busy.cycles += given.cycles;
++        if elsewhere {
++            for (x, t) in actual.iter_mut().zip(&types) { if !self.data_type(t.as_deref(), false) { x.opaque = true; } }
++        }
++        let (v, _) = Value { result: Some(Box::new(raw)), ..Value::default() }.invoke(actual, Mode::Return);
++        opaque_args(v, 0)
++    }
++
++    /// What a parameter may be given, read as part of what a source holds: one of a closure bound to no name, what the
++    /// call it is given to passes beside it, and what that holds (MO-10k, by mention); one of another named callable
++    /// (not the one the part is written in), anything, as far as calling it goes, unless its declared type is data.
++    pub(super) fn held_param(&self, p: SId, busy: &mut Inference) -> Value {
++        let sy = &self.syms[p];
++        if sy.of_fn.is_some_and(|f| !self.held.closures.contains_key(&f)) {
++            let mut flat = Value::default();
++            for &(x, xenv) in &sy.srcs {
++                let v = self.infer_value(x, xenv, busy, &[]);
++                flat.join(v.held().callable_part());
++                flat.join(v.callable_part());
++            }
++            return everywhere(flat);
++        }
++        let owner = sy.param_of.or_else(|| sy.of_fn.and_then(|f| self.held.closures.get(&f).copied()));
++        let ty = owner.and_then(|o| self.param_index(o, p).and_then(|i| self.param_types(o).get(i).cloned().flatten()));
++        Value { opaque: !self.data_type(ty.as_deref(), false), ..Value::default() }
++    }
++
++    /// C-3, O-4b (2026-12-18, follow-ups 2): what an action of this module answers, as far as calling that goes: what each
++    /// `return` gives (not one in a closure), as a function of its parameters, as a fn's summary is (`args` at depth 0).
++    /// A callback it returns from part of its parameter (`return o.k`) is then followed where its caller calls it. An
++    /// action that reaches itself on the way answers nothing further there (as a fn's summary). Before the walk has bound
++    /// every name, nothing (as before).
++    pub(super) fn action_answer(&self, a: SId, busy: &mut Inference) -> Option<Value> {
++        if !self.held.collected || self.syms[a].from_module.is_some() || self.syms[a].imported.is_some() { return None; }
++        let Some(Decl::Action { body, .. }) = self.syms[a].act_decl else { return None };
++        if let Some(v) = busy.functions.get(&a) { return Some(v.clone()); }
++        if busy.busy.contains(&a) { busy.cycles += 1; return None; }
++        // its `return`s, in the blocks of its body (not a closure's)
++        fn returns<'e>(ss: &'e [Stmt], out: &mut Vec<&'e Expr>) {
++            for s in ss {
++                match &s.k {
++                    StmtKind::Return(Some(e)) => out.push(e),
++                    StmtKind::Sif { t, f, .. } => { returns(t, out); returns(f, out); }
++                    StmtKind::For { body, .. } | StmtKind::Action(body) => returns(body, out),
++                    StmtKind::Try { body, handler, fin, .. } => {
++                        returns(body, out);
++                        returns(handler.as_deref().unwrap_or_default(), out);
++                        returns(fin.as_deref().unwrap_or_default(), out);
++                    }
++                    _ => {}
++                }
++            }
++        }
++        let mut returned: Vec<&Expr> = vec![];
++        returns(body, &mut returned);
++        if returned.is_empty() { return None; }
++        let mut own = Inference { busy: busy.busy.clone(), held: true, params: Some(a), held_memo: busy.held_memo.clone(), ..Inference::default() };
++        own.busy.insert(a);
++        let mut out = Value::default();
++        for e in returned {
++            let Some(&(_, env, _)) = self.walk.node(e) else { continue };
++            out.join(self.infer_value(e, env, &mut own, &[]).callable_part());
++        }
++        let out = opaque_args(Value { result: Some(Box::new(out)), ..Value::default() }, 0).result.map_or_else(Value::default, |r| *r);
++        busy.cycles += own.cycles;
++        if own.cycles == 0 { busy.functions.insert(a, out.clone()); }
++        Some(out)
++    }
++
++    /// The index of `p` among the parameters of the named callable `o` (an action's, a fn's, a named closure's).
++    pub(super) fn param_index(&self, o: SId, p: SId) -> Option<usize> {
++        let sy = &self.syms[o];
++        let n = self.syms[p].name.as_str();
++        if let Some(Decl::Action { params, .. }) = sy.act_decl { return (self.syms[p].param_of == Some(o)).then(|| params.iter().position(|q| q == n)).flatten(); }
++        if let Some(ps) = &sy.params { return (self.syms[p].param_of == Some(o)).then(|| ps.iter().position(|q| q.name == n)).flatten(); }
++        match sy.val.map(|(v, _)| v) {
++            Some(f @ Expr { k: ExprKind::Fn { params, .. }, .. }) if self.syms[p].of_fn == Some(f as *const Expr) => params.iter().position(|q| q == n),
++            _ => None,
++        }
++    }
++
++    /// The named callables (actions, fns, closures bound to a name) whose parameters `e` names, through the names of
++    /// `let`s and equations it reads.
++    fn param_owners(&self, e: &'a Expr, env: EId, seen: &mut HashSet<SId>, out: &mut BTreeSet<SId>) {
++        for n in names_of(e) {
++            let Some(s) = self.lookup(env, strip_pre(&n)) else { continue };
++            if !seen.insert(s) { continue; }
++            let sy = &self.syms[s];
++            if let Some(o) = sy.param_of.or_else(|| sy.of_fn.and_then(|f| self.held.closures.get(&f).copied())) { out.insert(o); continue; }
++            if matches!(sy.kind, SymKind::Eq | SymKind::Value) {
++                if let Some((x, xenv)) = sy.val.or(sy.expr) { self.param_owners(x, xenv, seen, out); }
++            }
++        }
++    }
++
++    /// The declared type of each parameter of a named callable (`None`: not declared).
++    fn param_types(&self, s: SId) -> Vec<Option<String>> {
++        let sy = &self.syms[s];
++        if let Some(Decl::Action { params, ptypes, .. }) = sy.act_decl { return (0..params.len()).map(|i| ptypes.get(i).cloned().flatten()).collect(); }
++        if let Some(ps) = &sy.params { return ps.iter().map(|p| p.ty.clone()).collect(); }
++        match sy.val.map(|(v, _)| &v.k) {
++            Some(ExprKind::Fn { ptypes, params, .. }) => (0..params.len()).map(|i| ptypes.get(i).cloned().flatten()).collect(),
++            _ => vec![],
++        }
++    }
++
++    /// C-3: whether a read source may change after its first value: one of this module written here, or an import (its
++    /// module may write it).
++    pub(super) fn may_change(&self, s: SId) -> bool {
++        match self.held.parts.get(&s) {
++            Some(ps) => ps.iter().any(|p| !p.init),
++            None => self.syms[s].kind == SymKind::Source,
++        }
++    }
++}
++
++/// Whether a write is of a function the runtime applies (W-6), as `written_results` reads it: a closure written there, a
++/// name of one, or a named fn.
++fn updater_syntax(c: &Checker, e: &Expr, env: EId) -> bool {
++    let (mut f, mut scope) = (e, env);
++    let mut seen = HashSet::new();
++    loop {
++        match &f.k {
++            ExprKind::Fn { .. } => return true,
++            ExprKind::Id(n) => {
++                let Some(s) = c.lookup(scope, n) else { return false };
++                let sym = &c.syms[s];
++                if !seen.insert(s) { return false; }
++                if sym.kind == SymKind::Fn && sym.fn_tail.is_some() { return true; }
++                if !matches!(sym.kind, SymKind::Eq | SymKind::Value) { return false; }
++                let Some(alias) = sym.expr.or(sym.val) else { return false };
++                (f, scope) = alias;
++            }
++            _ => return false,
++        }
++    }
++}
++
++/// What a parameter may hold, by mention: `flat`, whole and at every path, to the depth a call's path is read (an item
++/// of a list given, a field of it).
++fn everywhere(flat: Value) -> Value {
++    if flat.empty() { return flat; }
++    let flat = Value { fields: vec![], ..flat };
++    let mut out = flat.clone();
++    for _ in 0..crate::value::At::DEEPEST {
++        let mut next = flat.clone();
++        next.fields.push(("*".into(), out));
++        out = next;
++    }
++    out
++}
++
++/// A value whose parameter places are not given here (a callable's that is not the part's, past the substitution): each
++/// is opaque where it stands (a field, an answer), and nothing else is. `depth`: how many closures in the value stands (a
++/// place `depth` or more levels out is the part's; one nearer is a closure's own, given when it is called).
++fn opaque_args(mut v: Value, depth: usize) -> Value {
++    let before = v.args.len();
++    v.args.retain(|a| a.0 < depth);
++    if v.args.len() < before { v.opaque = true; }
++    v.runs = std::mem::take(&mut v.runs).into_iter().map(|(t, a, m)| (opaque_args(t, depth), a.into_iter().map(|x| opaque_args(x, depth)).collect(), m)).collect();
++    v.answers = std::mem::take(&mut v.answers).into_iter().map(|(t, a, p, w)| (opaque_args(t, depth), a.into_iter().map(|x| opaque_args(x, depth)).collect(), p, w)).collect();
++    v.fields = std::mem::take(&mut v.fields).into_iter().map(|(k, f)| (k, opaque_args(f, depth))).collect();
++    v.result = v.result.take().map(|r| Box::new(opaque_args(*r, depth + 1)));
++    v
++}
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/mutations.rs compiler/src/check/mutations.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/mutations.rs	2026-12-18 14:52:29
++++ compiler/src/check/mutations.rs	2026-12-18 15:01:42
+@@ -8,7 +8,10 @@
+     /// W-1a (2026-12-15): the functions the walk is in, outermost first (a fn's, a closure's), and the calls in each
+     /// one's body; what each changes of its parameters is read from them on demand (`frame_mutates`)
+     open: Vec<Frame<'a>>,
+-    sites: HashMap<(usize, usize), Vec<FrameSite<'a>>>,
++    /// (2026-12-18) in the order the walk met them, as the reference's `frameSites`: the fixpoint below visits them in that
++    /// order, so where a reading first passes the depth limit (CP-9b), and the line it is refused at, is the same in both
++    /// checkers and from run to run (a hash order made it vary: a 200-fn chain was refused at line 174, or 133)
++    sites: IndexMap<(usize, usize), Vec<FrameSite<'a>>>,
+     seen: HashSet<*const Expr>,
+     changes: RefCell<HashMap<(usize, usize), Vec<usize>>>,
+     busy: RefCell<HashSet<(usize, usize)>>,
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/releases.rs compiler/src/check/releases.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/releases.rs	2026-12-18 14:52:29
++++ compiler/src/check/releases.rs	2026-12-18 14:55:47
+@@ -63,6 +63,24 @@
+     }
+ }
+ 
++/// For each `let` of a block, whether the statements after it read its name, a chain of dead copies not counting (`let b =
++/// a` with `b` never read does not read `a`): one backward pass for the whole block, each statement's names read once.
++/// The state after the statements past `i` is what a pass from the block's end reaches there, so every `let` shares it.
++/// (2026-12-18, CP-9 cost) each `let` made that pass over the rest of its block anew: n²/2 statements read.
++pub(super) fn copies_used(ss: &[Stmt]) -> Vec<bool> {
++    let mut used: IndexSet<String> = IndexSet::new();
++    let mut out = vec![false; ss.len()];
++    for (i, next) in ss.iter().enumerate().rev() {
++        if let StmtKind::Let { name, e, .. } = &next.k {
++            out[i] = used.contains(name);
++            if matches!(e.k, ExprKind::Id(_)) && !used.contains(name) { continue; }
++            used.shift_remove(name);
++        }
++        free_names_stmts(std::slice::from_ref(next), &HashSet::new(), &mut used);
++    }
++    out
++}
++
+ /// What of `v` undoes something, and where in it.
+ fn undoes(v: &Value) -> Value {
+     Value { disposer: v.disposer, fields: v.fields.iter().filter(|(_, f)| loose(f, false)).map(|(k, f)| (k.clone(), undoes(f))).collect(), ..Value::default() }
+@@ -70,22 +88,15 @@
+ 
+ impl<'a> Checker<'a> {
+     /// A statement that drops what `e` answers, a local the rest of its block (`rest`) never names, or a write of it.
+-    pub(super) fn release_stmt(&mut self, s: &'a Stmt, rest: &'a [Stmt], env: EId, ctx: Ctx) {
++    /// `used_later`: for a `let`, whether the rest of its block reads its name (`copies_used`).
++    pub(super) fn release_stmt(&mut self, s: &'a Stmt, rest: &'a [Stmt], env: EId, ctx: Ctx, used_later: bool) {
+         let (e, how) = match &s.k {
+             StmtKind::Expr(e) => (e, How::Value(None)),
+             StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => (e, How::Written(target.path.iter().fold(target.name.clone(), |s, p| match p { PathSeg::Name(n) => format!("{s}.{n}"), PathSeg::Expr(e) => format!("{s}[{}]", show(e)) }))),
+             StmtKind::Let { name, e, .. } => {
+                 if ctx.apply && rest.iter().all(|x| only_called(Node::S(x), name)) { self.releases.runs_now(e); }
+-                let mut used = IndexSet::new();
+-                // A chain of dead copies is still a dropped handle.
+-                for next in rest.iter().rev() {
+-                    if let StmtKind::Let { name, e, .. } = &next.k {
+-                        if matches!(e.k, ExprKind::Id(_)) && !used.contains(name) { continue; }
+-                        used.shift_remove(name);
+-                    }
+-                    free_names_stmts(std::slice::from_ref(next), &HashSet::new(), &mut used);
+-                }
+-                if used.contains(name) || matches!(e.k, ExprKind::Id(_)) { return; }
++                // A chain of dead copies is still a dropped handle (`copies_used`, read once for the block).
++                if used_later || matches!(e.k, ExprKind::Id(_)) { return; }
+                 (e, How::Value(Some(name.clone())))
+             }
+             _ => return,
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/runs.rs compiler/src/check/runs.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/runs.rs	2026-12-18 14:52:29
++++ compiler/src/check/runs.rs	2026-12-18 16:00:16
+@@ -892,7 +892,7 @@
+                 // what is called: the arguments at the positions the callee calls, and (2026-12-18) those that the function
+                 // the callee is the answer of calls (`defer(f)()`); each such argument that is itself an answer, in turn
+                 let mut called: Vec<(&'a Expr, EId, Vec<String>)> = vec![];
+-                for (a, aenv) in self.returned_args(f, env) { self.parts(a, aenv, &mut |x, xenv| called.push((x, xenv, vec![]))); }
++                for (a, aenv, path) in self.returned_args(f, env) { self.parts_at(a, aenv, &path, &mut |x, xenv, rest| called.push((x, xenv, rest.to_vec()))); }
+                 for j in self.invoked_positions(f, env) {
+                     let Some(a) = args.get(j.0) else { continue };
+                     let a = match &a.k { ExprKind::Spread(x) => &**x, _ => a };
+@@ -904,7 +904,7 @@
+                     out.extend(mine(self, x, xenv, &rest));
+                     if !rest.is_empty() {
+                         // a part of it is called: what a call answers, at the rest of the path, is not narrowed further
+-                        for (a, aenv) in self.returned_args(x, xenv) { self.parts(a, aenv, &mut |y, yenv| called.push((y, yenv, vec![]))); }
++                        for (a, aenv, path) in self.returned_args(x, xenv) { self.parts_at(a, aenv, &path, &mut |y, yenv, rest| called.push((y, yenv, rest.to_vec()))); }
+                         continue;
+                     }
+                     if let Some((g, genv)) = self.syms.closure_of(x, xenv) {
+@@ -914,7 +914,7 @@
+                         }
+                         continue;
+                     }
+-                    for (a, aenv) in self.returned_args(x, xenv) { self.parts(a, aenv, &mut |y, yenv| called.push((y, yenv, vec![]))); }
++                    for (a, aenv, path) in self.returned_args(x, xenv) { self.parts_at(a, aenv, &path, &mut |y, yenv, rest| called.push((y, yenv, rest.to_vec()))); }
+                 }
+                 // a list method's callback that calls its item (or the list) calls each item
+                 if let Some((o, _)) = method_callee(f).filter(|(_, k)| DRAFT_CALLBACKS.contains(&k.as_str())) {
+@@ -966,6 +966,8 @@
+                     }
+                     ExprKind::Member { o, p, .. } => work.push((o, yenv, step(p.clone()))),
+                     ExprKind::Index { o, i, .. } => work.push((o, yenv, step(lit_key(i).unwrap_or_else(|| "*".into())))),
++                    // (2026-12-18, follow-ups 2) what an awaited call answers (`let c = await pick(o); c()`)
++                    ExprKind::Await { e: x, .. } => work.push((x, yenv, rest.clone())),
+                     ExprKind::Call { f, .. } => {
+                         // a function that answers a parameter's part: what it is given there, at that part's path
+                         if let Some((g, genv, chain)) = self.syms.call_chain(y, yenv) {
+@@ -1017,7 +1019,7 @@
+     /// through every function it hands them to (`wrap(f) => () => apply(f)`). An argument given at a position such an
+     /// argument calls is called too (`defer2(f, g) => () => f(g)`, `defer2(invoke, bump)()`). A returned function was not
+     /// followed: `defer(bump)()` in an effect that reads what `bump` writes was accepted.
+-    fn returned_args(&self, f: &'a Expr, at: EId) -> Vec<(&'a Expr, EId)> {
++    fn returned_args(&self, f: &'a Expr, at: EId) -> Vec<(&'a Expr, EId, Vec<String>)> {
+         let Some((g, genv, chain)) = self.syms.call_chain(f, at) else { return vec![] };
+         let mut v = self.value(g, genv);
+         for _ in 0..chain.len() {
+@@ -1026,10 +1028,10 @@
+         let k = chain.len();
+         let mut pending: Vec<(Value, Vec<Value>)> = vec![];
+         if let Some(r) = v.result { pending.extend(r.runs.into_iter().filter(|(_, _, m)| *m != Mode::Opaque).map(|(t, a, _)| (t, a))); }
+-        let mut out: Vec<(&'a Expr, EId)> = vec![];
+-        let mut seen: HashSet<*const Expr> = HashSet::new();
++        let mut out: Vec<(&'a Expr, EId, Vec<String>)> = vec![];
++        let mut seen: HashSet<(*const Expr, Vec<String>)> = HashSet::new();
+         while let Some((t, actual)) = pending.pop() {
+-            for (d, arg, _) in &t.args {
++            for (d, arg, path) in &t.args {
+                 if *d == 0 || *d > k { continue; }
+                 let (args, aenv) = chain[k - d];
+                 let picked: Vec<&'a Expr> = match arg {
+@@ -1037,10 +1039,12 @@
+                     Argument::Tail { rest } => args.iter().skip(*rest).collect(),
+                     Argument::Context { .. } => vec![],
+                 };
++                // (2026-12-18, follow-ups 2) at the path the answer calls (`return o.k`): only that part of the argument
++                let path = At(0, path.clone()).bounded().1;
+                 for a in picked {
+-                    let a = match &a.k { ExprKind::Spread(x) => &**x, _ => a };
+-                    if !seen.insert(a as *const Expr) { continue; }
+-                    out.push((a, aenv));
++                    let (a, path) = match &a.k { ExprKind::Spread(x) => (&**x, vec![]), _ => (a, path.clone()) };
++                    if !seen.insert((a as *const Expr, path.clone())) { continue; }
++                    out.push((a, aenv, path));
+                     for j in self.invoked_positions(a, aenv) {
+                         if let Some(x) = actual.get(j.0) { pending.push((x.select_path(&j.1), vec![])); }
+                     }
+@@ -1264,35 +1268,42 @@
+             if rest.is_empty() {
+                 self.launch_one(y, yenv, cx, keys, calls, work);
+                 let held = self.value(y, yenv).held();
++                if held.opaque { keys.insert(super::held::ANY_WRITE.into()); }
+                 keys.extend(held.writes.iter().cloned());
+                 calls.extend(held.local.iter().filter_map(|a| match a { Keeper::S(id) => cx.actions.get(id), Keeper::L(id) => cx.arrows.get(id) }));
+                 return;
+             }
+             let v = self.value(y, yenv).select_path(rest);
+             for part in [&v, &v.held()] {
++                if part.opaque { keys.insert(super::held::ANY_WRITE.into()); }
+                 keys.extend(part.writes.iter().cloned());
+                 calls.extend(part.local.iter().filter_map(|a| match a { Keeper::S(id) => cx.actions.get(id), Keeper::L(id) => cx.arrows.get(id) }));
+             }
+             v.ran(&mut |t| {
++                if t.opaque { keys.insert(super::held::ANY_WRITE.into()); }
+                 keys.extend(t.writes.iter().cloned());
+                 calls.extend(t.local.iter().filter_map(|a| match a { Keeper::S(id) => cx.actions.get(id), Keeper::L(id) => cx.arrows.get(id) }));
+             });
+             // a function a call answers, with a part of it called: the arguments it calls, whole
+-            for (a, aenv) in self.returned_args(y, yenv) { work.push(Launch::Parts(a, aenv, vec![])); }
++            for (a, aenv, path) in self.returned_args(y, yenv) { work.push(Launch::Parts(a, aenv, path)); }
+         });
+     }
+     /// A function that is called. A closure of one expression has no run of its own: what that expression calls runs.
+     fn launch_one(&self, x: &'a Expr, at: EId, cx: &Called, keys: &mut BTreeSet<String>, calls: &mut Vec<usize>, work: &mut Vec<Launch<'a>>) {
+         let v = self.value(x, at);
++        // C-3 (2026-12-18, follow-ups 2): a function the checker cannot follow (what a source holds that is given from
++        // elsewhere, or a value past a bound) may write any source
++        if v.opaque { keys.insert(super::held::ANY_WRITE.into()); }
+         keys.extend(v.writes.iter().cloned());
+         calls.extend(v.local.iter().filter_map(|a| match a { Keeper::S(id) => cx.actions.get(id), Keeper::L(id) => cx.arrows.get(id) }));
+         // C-3 (2026-12-18): what calling it runs, as its value says: a returned function (`defer(bump)`, the closure that
+         // calls `bump`), wherever it is held (`({ k: defer(bump) }).k()`), and the arguments of the calls it answers
+         v.ran(&mut |t| {
++            if t.opaque { keys.insert(super::held::ANY_WRITE.into()); }
+             keys.extend(t.writes.iter().cloned());
+             calls.extend(t.local.iter().filter_map(|a| match a { Keeper::S(id) => cx.actions.get(id), Keeper::L(id) => cx.arrows.get(id) }));
+         });
+-        for (a, aenv) in self.returned_args(x, at) { work.push(Launch::Parts(a, aenv, vec![])); }
++        for (a, aenv, path) in self.returned_args(x, at) { work.push(Launch::Parts(a, aenv, path)); }
+         if let ExprKind::Fn { stmts: None, body, .. } = &x.k { work.push(Launch::Body(body, at)); }
+     }
+     pub(super) fn lost_updates(&mut self, published: &HashMap<SId, String>) {
+@@ -1350,7 +1361,8 @@
+                     wrote.extend(runs[j].0.writes.iter().filter_map(|w| src(self, runs[j].1, &w.name)));
+                     stack.extend(&edges[j]);
+                 }
+-                let mut ids: Vec<SId> = read.iter().copied().filter(|t| wrote.contains(t) || self.syms[*t].export_key.as_ref().is_some_and(|k| keys.contains(k))).collect();
++                let any = keys.contains(super::held::ANY_WRITE);
++                let mut ids: Vec<SId> = read.iter().copied().filter(|t| wrote.contains(t) || self.syms[*t].export_key.as_ref().is_some_and(|k| keys.contains(k)) || any && self.may_change(*t)).collect();
+                 ids.sort_by(|a, b| self.syms[*a].name.cmp(&self.syms[*b].name));
+                 for t in ids {
+                     if let Some(&(_, _, l)) = self.walk.node(e) { self.line = l; }
+@@ -1359,6 +1371,7 @@
+                 }
+             }
+             let mut seen = HashSet::new();
++            let mut unknown: HashSet<SId> = HashSet::new();
+             let mut stack = vec![i];
+             while let Some(j) = stack.pop() {
+                 if !seen.insert(j) { continue; }
+@@ -1389,10 +1402,19 @@
+                         }
+                     }
+                 }
+-                for &id in &read {
++                // by name, then line: one order in both checkers (a set has none)
++                let mut ordered: Vec<SId> = read.iter().copied().collect();
++                ordered.sort_by(|a, b| (&self.syms[*a].name, self.syms[*a].line).cmp(&(&self.syms[*b].name, self.syms[*b].line)));
++                for id in ordered {
+                     if self.syms[id].export_key.as_ref().is_some_and(|key| effects[j].contains(key)) {
+                         self.line = self.syms[id].line;
+                         self.err("EFFECT_WRITES_OWN_SOURCE", "C-3", format!("the apply block calls an action which writes {} read by its compute half", self.syms[id].name));
++                    } else if effects[j].contains(super::held::ANY_WRITE) && !unknown.contains(&id) && self.may_change(id) {
++                        // reported once per source, not once per run that reaches the call
++                        unknown.insert(id);
++                        self.line = self.syms[id].line;
++                        let n = &self.syms[id].name;
++                        self.err("EFFECT_WRITES_OWN_SOURCE", "C-3", format!("the apply block calls a function the checker cannot follow (one given from elsewhere, or past an analysis bound), which may write {n} read by its compute half — call it from the event that changes {n}, or give it a function written in this module"));
+                     }
+                 }
+                 stack.extend(&edges[j]);
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/sharing.rs compiler/src/check/sharing.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/sharing.rs	2026-12-18 14:52:29
++++ compiler/src/check/sharing.rs	2026-12-18 17:02:17
+@@ -13,6 +13,10 @@
+ struct Frozen {
+     values: HashMap<(*const Expr, EId), Value>,
+     summaries: HashMap<SId, Value>,
++    /// (2026-12-18, follow-ups 2) what each source of this module may hold (`held_value`), when no recursive reference
++    /// cut it: every read of a source asked for it afresh, each a new inference of every part and call site
++    /// (`examples/todos.rx` took 0.28 s, 0.01 s before)
++    held: HashMap<SId, Value>,
+ }
+ 
+ #[derive(Default)]
+@@ -51,5 +55,11 @@
+     }
+     pub(super) fn keep_summary(&self, id: SId, v: &Value) {
+         if let Some(f) = self.frozen.borrow_mut().as_mut() { f.summaries.insert(id, v.clone()); }
++    }
++    pub(super) fn held(&self, id: SId) -> Option<Value> {
++        self.frozen.borrow().as_ref().and_then(|f| f.held.get(&id).cloned())
++    }
++    pub(super) fn keep_held(&self, id: SId, v: &Value) {
++        if let Some(f) = self.frozen.borrow_mut().as_mut() { f.held.insert(id, v.clone()); }
+     }
+ }
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/stmts.rs compiler/src/check/stmts.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/stmts.rs	2026-12-18 14:52:29
++++ compiler/src/check/stmts.rs	2026-12-18 14:55:47
+@@ -45,6 +45,10 @@
+         let mut guessed = HashSet::new();
+         // a statement's diagnostics are placed on its own line; what follows the block, where it was
+         let line0 = self.line;
++        // whether each `let`'s name is read after it (`flow_why`), read once for the block
++        let used_after = std::cell::OnceCell::new();
++        // and whether it is read, a chain of dead copies not counting (`release_stmt`)
++        let copies: std::cell::OnceCell<Vec<bool>> = std::cell::OnceCell::new();
+         for (at, s) in ss.iter().enumerate() {
+             self.line = s.line as i64;
+             if let StmtKind::Let { e, .. } | StmtKind::Expr(e) = &s.k {
+@@ -83,21 +87,16 @@
+                     }
+                 }
+             }
+-            self.release_stmt(s, &ss[at + 1..], env, ctx);
++            let used_later = matches!(s.k, StmtKind::Let { .. }) && copies.get_or_init(|| super::releases::copies_used(ss))[at];
++            self.release_stmt(s, &ss[at + 1..], env, ctx, used_later);
+             // G7: a local holding a rejecting promise must handle it on every path before another suspension or exit.
+             if let StmtKind::Let { e, .. } | StmtKind::Expr(e) | StmtKind::Return(Some(e)) = &s.k {
+                 if let StmtKind::Let { name, .. } = &s.k {
+                     let flow_why = || {
+-                        let mut used = IndexSet::new();
+-                        free_names_stmts(&ss[at + 1..], &HashSet::new(), &mut used);
++                        let used: &Vec<bool> = used_after.get_or_init(|| bound_used_after(ss));
++                        if !used[at] { return Some("is never used after it is bound"); }
+                         let (fall, drop) = promise_flow(&ss[at + 1..], name);
+-                        if !used.contains(name) {
+-                            Some("is never used after it is bound")
+-                        } else if fall == Some(true) || drop {
+-                            Some("is not handled on every path before another await or exit")
+-                        } else {
+-                            None
+-                        }
++                        (fall == Some(true) || drop).then_some("is not handled on every path before another await or exit")
+                     };
+                     // judged in `resolve_drops`, once every write is known (a later `h.click := c => save`)
+                     if let Some(why) = flow_why() { self.drops.local(e, env, self.line, name.clone(), why); }
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/types.rs compiler/src/check/types.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check/types.rs	2026-12-18 14:52:29
++++ compiler/src/check/types.rs	2026-12-18 15:32:52
+@@ -231,7 +231,11 @@
+                 let s = &self.syms[id];
+                 if s.kind == SymKind::Action {
+                     let (keeps, escapes) = self.kept.kept_value(Keeper::S(id), self.regions[s.region].depth, &s.sig_keeps);
+-                    return Value { writes: s.sig_writes.clone(), local: vec![Keeper::S(id)], owned: self.regions[s.region].depth > 0, keeps, escapes, relays: self.exported_relays(id), invokes: s.sig_invokes.clone(), awaits: s.awaits, rejects: s.rejects.iter().flatten().cloned().collect(), result: s.value.clone(), ..Value::action() };
++                    // C-3, O-4b (2026-12-18, follow-ups 2): what calling it answers, as far as calling that goes
++                    let mut result = s.value.as_deref().cloned();
++                    if let Some(a) = self.action_answer(id, busy).filter(|a| !a.empty()) { result.get_or_insert_with(Value::default).join(a); }
++                    let s = &self.syms[id];
++                    return Value { writes: s.sig_writes.clone(), local: vec![Keeper::S(id)], owned: self.regions[s.region].depth > 0, keeps, escapes, relays: self.exported_relays(id), invokes: s.sig_invokes.clone(), awaits: s.awaits, rejects: s.rejects.iter().flatten().cloned().collect(), result: result.map(Box::new), ..Value::action() };
+                 }
+                 if s.kind == SymKind::Props {
+                     out.inputs.push((s.region, vec![String::new()]));
+@@ -249,13 +253,28 @@
+                         }
+                     }
+                 }
++                if busy.held && (s.param_of.is_some() || s.of_fn.is_some()) {
++                    if let Some(i) = busy.params.and_then(|o| self.param_index(o, id)) {
++                        out.args.push((arrows.len(), Argument::One(i), vec![]));
++                        return out;
++                    }
++                    if !busy.busy.insert(id) { busy.cycles += 1; return out; }
++                    out = self.held_param(id, busy);
++                    busy.busy.remove(&id);
++                    return out;
++                }
+                 if let Some((i, p)) = s.param_of.and_then(|f| self.syms[f].params.as_ref()).and_then(|ps| ps.iter().enumerate().find(|(_, p)| p.name == *n)) {
+                     let arg = if p.rest { Argument::Tail { rest: i } } else { Argument::One(i) };
+                     out.args.push((arrows.len(), arg, vec![]));
+                     return out;
+                 }
+                 if !busy.busy.insert(id) { busy.cycles += 1; return out; }
++                // C-3, O-4b (2026-12-18): what a source of this module may hold, and an effect's `$n` (its input), as far
++                // as calling it goes
++                let held = if s.kind == SymKind::Source && s.from_module.is_none() && s.imported.is_none() { Some(self.held_value(id, busy)) }
++                    else { self.effect_input(id).map(|(x, xenv)| self.infer_value(x, xenv, busy, arrows).callable_part()) };
+                 if let Some(v) = &s.value { out = v.as_ref().clone().localized(id); }
++                if let Some(h) = held { out.join(h); }
+                 if let Some((xs, scope)) = s.iter_of { out = self.infer_value(xs, scope, busy, arrows).select("*"); }
+                 if matches!(s.kind, SymKind::Eq | SymKind::Value) {
+                     if let Some((v, scope)) = s.val { out = self.infer_value(v, scope, busy, arrows); }
+@@ -268,7 +287,10 @@
+                                 out.join(summary);
+                             } else {
+                                 let cycles = busy.cycles;
++                                // a fn's own parameters are its summary's places, whatever part is being read
++                                let held = (std::mem::take(&mut busy.held), busy.params.take());
+                                 let summary = self.summary(v, scope, busy, &[], s.fn_decl);
++                                (busy.held, busy.params) = held;
+                                 if cycles == busy.cycles {
+                                     busy.functions.insert(id, summary.clone());
+                                     if busy.cycles == 0 { self.sharing.keep_summary(id, &summary); }
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check.rs compiler/src/check.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/check.rs	2026-12-18 14:52:29
++++ compiler/src/check.rs	2026-12-18 17:04:57
+@@ -26,7 +26,7 @@
+ use crate::signature::{Catch, CompSig, ExportSig, ModSig, Own, PropSig, RenderProp, SigParam, TypeViews, FIRST, HOLD};
+ use indexmap::{IndexMap, IndexSet};
+ use regex::Regex;
+-use crate::visit::{children, free_names, free_names_stmts, under, Node, Sub};
++use crate::visit::{bound_used_after, children, free_names, free_names_stmts, under, Node, Sub};
+ use std::cell::{Cell, RefCell};
+ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+ use std::sync::LazyLock;
+@@ -42,6 +42,7 @@
+ mod expr;
+ mod failures;
+ mod given;
++mod held;
+ mod imports;
+ mod mutations;
+ mod names;
+@@ -273,6 +274,16 @@
+     // A summary cut short by a recursive reference is caller-dependent.
+     functions: HashMap<SId, Value>,
+     cycles: usize,
++    /// C-3 (2026-12-18, follow-ups 2): reading what a source holds (`held_value`): a parameter of `params`, the callable
++    /// a part is written in, is a place (`args`), whatever its kind; one of another callable is what it may be given
++    /// (`held_param`). A fn's summary read on the way is read as anywhere else.
++    held: bool,
++    params: Option<SId>,
++    /// (2026-12-18, follow-ups 2) what each source holds (`held_value`) by what was busy when it was read, and whether a
++    /// recursive reference cut it, shared by every inference one inference opens to read a source's parts: within one,
++    /// nothing inference reads can change, and what is busy is all a cut depends on. `examples/todos.rx` read its four
++    /// sources 3,191 times through each other's call sites (0.28 s, 0.01 s before), 59 of them distinct.
++    held_memo: std::rc::Rc<std::cell::RefCell<HashMap<(SId, Vec<SId>), (Value, bool)>>>,
+ }
+ 
+ struct Sink<'a> {
+@@ -975,6 +986,8 @@
+     tree: Tree<'a>,
+     regions: Regions,
+     syms: Names<'a>,
++    /// C-3, O-4b (2026-12-18): what sources and `$n` may hold
++    held: held::Held<'a>,
+ }
+ 
+ /// EF-7b/7c (2026-12-14): arguments handed where the host discards the callback's answer (`callback_positions`): an
+@@ -1126,6 +1139,7 @@
+             tree: Default::default(),
+             regions: Regions::default(),
+             syms: Names::default(),
++            held: Default::default(),
+         }
+     }
+ 
+@@ -1255,6 +1269,8 @@
+     }
+     /// What `run` checks once the walk has bound every name, pass by pass; a pass that reaches the depth limit ends it.
+     fn after_walk(&mut self, p: &'a Program, root: EId) {
++        // C-3, O-4b (2026-12-18): every write is known now: what each source may hold
++        self.collect_held(p, root);
+         // RG-6d: read the rows of a live record at each field, not at
+         // instantiation. Preserve any prop requirements on the call.
+         for id in 0..self.syms.len() {
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/packages.rs compiler/src/packages.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/packages.rs	2026-12-18 14:52:29
++++ compiler/src/packages.rs	2026-12-18 15:43:37
+@@ -447,7 +447,7 @@
+         let r = ContractRows::new("/p/dist/index.d.rx", &sig, &read);
+         r.used(&names.iter().map(|s| s.to_string()).collect())
+     }
+-    const SIG: &str = "// x rx-signature=7\nexport type Opts\nexport pure fn f(o: Opts)\nexport component Card(props: { title })\n";
++    const SIG: &str = "// x rx-signature=8\nexport type Opts\nexport pure fn f(o: Opts)\nexport component Card(props: { title })\n";
+     #[test]
+     fn declarations_are_part_of_a_used_row() {
+         let base = "/** doc */\nexport type Opts = {\n    a: number;\n};\nexport declare function f(o: Opts): number;\nexport declare function Card(props: { title: string }): Element;\nexport type Unused = { z: number };\ndeclare const __rx_module: (rt: unknown) => { readonly \"f\": number };\nexport default __rx_module;\n";
+@@ -463,7 +463,7 @@
+     }
+     #[test]
+     fn relative_declaration_files_are_followed() {
+-        let sig = "// x rx-signature=7\nexport pure fn f(o: Opts)\n";
++        let sig = "// x rx-signature=8\nexport pure fn f(o: Opts)\n";
+         let index = "export { f } from \"./f.js\";\nexport * from \"./more.js\";\n";
+         let f = |body: &str| format!("import type {{ Opts }} from \"./types.js\";\nexport declare function f(o: Opts): number;\n// {body}\n");
+         let files = |t: &str, more: &str| vec![("/p/dist/index.d.rx".to_string(), sig.to_string()), ("/p/dist/index.d.ts".into(), index.into()), ("/p/dist/f.d.ts".into(), f("x")),
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/scan.rs compiler/src/scan.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/scan.rs	2026-12-18 14:52:29
++++ compiler/src/scan.rs	2026-12-18 14:58:20
+@@ -69,13 +69,16 @@
+     pub row_fn: Option<Decl>,
+     /// (2026-12-18) how many brackets, operators, blocks and markup levels the parse is inside (`enter`)
+     pub depth: usize,
++    /// (2026-12-18, CP-9 cost) the line `line()` last answered, and where: the next is counted from there, not from the
++    /// file's start (n declarations were n²/2 characters counted: 10,000 fns, 1 s)
++    line_at: std::cell::Cell<(usize, usize)>,
+ }
+ /// (2026-12-18, CP-9a) the deepest a parse may nest: the checkers walk what it builds by recursion, and their cost
+ /// grows with it. Real modules stay under a third of it (eval/results/callback-followups-2026-12-18). The reference's.
+ pub const NEST_LIMIT: usize = 256;
+ impl<'a> Cursor<'a> {
+     pub fn new(src: &'a str) -> Self {
+-        Cursor { src, i: 0, recover: false, errors: vec![], pending: vec![], trusted: vec![], temps: 0, imported: std::collections::HashSet::new(), row_fn: None, depth: 0 }
++        Cursor { src, i: 0, recover: false, errors: vec![], pending: vec![], trusted: vec![], temps: 0, imported: std::collections::HashSet::new(), row_fn: None, depth: 0, line_at: std::cell::Cell::new((0, 1)) }
+     }
+     /// What `fail` would return, recorded instead (`recover`).
+     pub(crate) fn note(&mut self, msg: &str) {
+@@ -92,7 +95,12 @@
+         self.ident_or("member")
+     }
+     pub fn line(&self) -> usize {
+-        self.src[..self.i].bytes().filter(|b| *b == b'\n').count() + 1
++        let newlines = |s: &str| s.bytes().filter(|b| *b == b'\n').count();
++        let (at, line) = self.line_at.get();
++        let i = self.i.min(self.src.len());
++        let n = if i >= at { line + newlines(&self.src[at..i]) } else { line - newlines(&self.src[i..at]) };
++        self.line_at.set((i, n));
++        n
+     }
+     pub fn eof(&self) -> bool {
+         self.i >= self.src.len()
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/signature.rs compiler/src/signature.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/signature.rs	2026-12-18 14:52:29
++++ compiler/src/signature.rs	2026-12-18 15:43:37
+@@ -444,8 +444,10 @@
+ /// (2026-12-18) `invokes` on a closure in a value row (`export apply = (f) => f()`, a record's field, a fn's result): a
+ /// version 5 signature is silent on it, and would read as calling nothing; 7 (2026-12-18) the field path a parameter is
+ /// called at (`invokes([[0,["k"]]])`, a relay's `[r,p,a,["send"]]`); a version 6 signature, which calls the whole
+-/// parameter there, is rebuilt (STALE_PACKAGE) like any other version.
+-pub(crate) const VERSION: &str = "7";
++/// parameter there, is rebuilt (STALE_PACKAGE) like any other version; 8 (2026-12-18, follow-ups 2) what an action
++/// answers, as far as calling it goes (`value({"result":…})`, `return o.k`), and what an exported source may hold there
++/// (its writes' callables, opaque where given from elsewhere): a version 7 signature is silent on both.
++pub(crate) const VERSION: &str = "8";
+ 
+ fn print_with(sig: &ModSig, relative: &dyn Fn(&str) -> String) -> String {
+     let mut out = vec![format!("// {} — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature={VERSION}", sig.file.split('/').last().unwrap_or(""))];
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/spans.rs compiler/src/spans.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/spans.rs	2026-12-18 14:52:29
++++ compiler/src/spans.rs	2026-12-18 14:59:16
+@@ -9,11 +9,18 @@
+ struct Spans<'a> {
+     src: &'a str,
+     out: Vec<String>,
++    /// (2026-12-18, CP-9 cost) where each line break is: a span's line is found there, not counted from the file's start
++    /// at each declaration (10,000 of them were 2 s)
++    breaks: Vec<usize>,
+ }
+ 
+ impl Spans<'_> {
++    /// `Span::line`, from the line breaks found once
++    fn line(&self, at: Span) -> usize {
++        self.breaks.partition_point(|&b| b < (at.start as usize).min(self.src.len())) + 1
++    }
+     fn bad(&mut self, at: Span, what: String) {
+-        self.out.push(format!("{}..{} (line {}): {}", at.start, at.end, at.line(self.src), what));
++        self.out.push(format!("{}..{} (line {}): {}", at.start, at.end, self.line(at), what));
+     }
+     /// `at` is a real span, inside the source and inside `parent`.
+     fn inside(&mut self, at: Span, parent: Span, what: &str) -> bool {
+@@ -75,8 +82,8 @@
+     }
+     fn decl(&mut self, d: &Decl) {
+         let at = d.span();
+-        if at.line(self.src) != d.line() {
+-            self.bad(at, format!("declaration on line {}, its span starts on line {}", d.line(), at.line(self.src)));
++        if self.line(at) != d.line() {
++            self.bad(at, format!("declaration on line {}, its span starts on line {}", d.line(), self.line(at)));
+         }
+         if let Some(n) = d.name() { self.word_in(at, n, "the declared name"); }
+         let Decl::Import { names, .. } = d else { return };
+@@ -110,8 +117,8 @@
+     }
+     fn markup(&mut self, m: &Markup) {
+         let (at, text) = (m.span, m.span.text(self.src));
+-        if let Some(l) = m.line.filter(|l| at.line(self.src) != *l) {
+-            self.bad(at, format!("markup on line {l}, its span starts on line {}", at.line(self.src)));
++        if let Some(l) = m.line.filter(|l| self.line(at) != *l) {
++            self.bad(at, format!("markup on line {l}, its span starts on line {}", self.line(at)));
+         }
+         match &m.kind {
+             MarkupKind::El { tag, attrs, .. } => {
+@@ -139,7 +146,7 @@
+ 
+ /// Every way `p`'s spans break their promise, against `src`, the text it was parsed from; empty when they keep it.
+ pub fn check_spans(src: &str, p: &Program) -> Vec<String> {
+-    let mut s = Spans { src, out: vec![] };
++    let mut s = Spans { src, out: vec![], breaks: src.bytes().enumerate().filter(|(_, b)| *b == b'\n').map(|(i, _)| i).collect() };
+     p.parts().into_iter().for_each(|part| part.nodes(&mut |n| s.node(n, Span::NONE)));
+     s.out
+ }
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/value.rs compiler/src/value.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/value.rs	2026-12-18 14:52:29
++++ compiler/src/value.rs	2026-12-18 15:07:49
+@@ -781,6 +781,38 @@
+         }
+     }
+ 
++    /// C-3, O-4b (2026-12-18, follow-ups 2): only what calling this value, or a part of it, runs, writes, calls of what it
++    /// is given, keeps and relays — what a source may hold (`held_value`), an effect's `$n`, an action's answer. What it
++    /// waits for, fails with or rejects, where it is shared, what it renders or needs, and the kind of call it is (an
++    /// action, io) are left out: those rules read the source, the input or the action as before.
++    pub fn callable_part(&self) -> Self {
++        let mut out = Self {
++            opaque: self.opaque,
++            writes: self.writes.clone(),
++            keeps: self.keeps.clone(),
++            escapes: self.escapes.clone(),
++            relays: self.relays.clone(),
++            invokes: self.invokes.clone(),
++            args: self.args.clone(),
++            cycles: self.cycles.clone(),
++            local: self.local.clone(),
++            adapters: self.adapters.iter().map(|(f, a, k)| (f.callable_part(), a.iter().map(Self::callable_part).collect(), *k)).collect(),
++            runs: self.runs.iter().map(|(f, a, m)| (f.callable_part(), a.iter().map(Self::callable_part).collect(), m.clone())).collect(),
++            answers: self.answers.iter().map(|(f, a, p, w)| (f.callable_part(), a.iter().map(Self::callable_part).collect(), p.clone(), *w)).collect(),
++            ..Self::default()
++        };
++        for (k, f) in &self.fields {
++            let f = f.callable_part();
++            if !f.empty() { out.fields.push((k.clone(), f)); }
++        }
++        if let Some(r) = &self.result {
++            let r = r.callable_part();
++            if !r.empty() { out.result = Some(Box::new(r)); }
++        }
++        if out.fields.is_empty() && out.result.is_none() && out.adapters.is_empty() && out.runs.is_empty() && out.answers.is_empty() { out.cycles.clear(); }
++        out
++    }
++
+     pub fn public(mut self) -> Self {
+         for (f, args) in self.calls_mut() {
+             *f = std::mem::take(f).public();
+diff -ruN /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/visit.rs compiler/src/visit.rs
+--- /private/tmp/claude-501/-Users-thomas-dev-reactivescript/baa77d9a-8035-4d2a-9fae-b2291c0a40ee/scratchpad/base/crate-src/visit.rs	2026-12-18 14:52:29
++++ compiler/src/visit.rs	2026-12-18 14:54:34
+@@ -295,6 +295,27 @@
+     });
+ }
+ 
++/// For each statement of a block, whether the name it binds is free in the statements after it, as `free_names_stmts` of
++/// the rest reads it — for every statement at once, one backward pass: a name is used after `i` if a later statement names
++/// it before one binds it anew (a `let` binds after itself). Each statement's names are read once, with nothing bound
++/// around it (`bound` only filters, so that reading is the same). (2026-12-18, CP-9 cost) each `let` read the rest of its
++/// block anew: a block of n `let`s was n²/2 statements read, each closure there copying the n names bound — 1,000 named
++/// closures took 5.4 s to refuse.
++pub fn bound_used_after(ss: &[Stmt]) -> Vec<bool> {
++    let mut live: HashSet<String> = HashSet::new();
++    let mut out = vec![false; ss.len()];
++    for (i, s) in ss.iter().enumerate().rev() {
++        if let Some(n) = s.binds() {
++            out[i] = live.contains(n);
++            live.remove(n);
++        }
++        let mut own = IndexSet::new();
++        free_names_stmts(std::slice::from_ref(s), &HashSet::new(), &mut own);
++        live.extend(own);
++    }
++    out
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;

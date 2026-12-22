@@ -1,0 +1,5 @@
+{
+  "why": "Type errors each tree is expected to have. None: the port declares upstream's useQuery/useInfiniteQuery overloads (OV-1); before that, 9 results annotated DefinedUseQueryResult failed in the rx tree.",
+  "original": [],
+  "rx": []
+}

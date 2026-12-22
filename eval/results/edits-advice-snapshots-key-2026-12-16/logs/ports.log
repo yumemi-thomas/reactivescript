@@ -1,0 +1,15 @@
+ok  ports integration  18s  integration ok
+ok  ports ui-sdk  93s  ✓ viewport, SSR and hydration and cleanup match @ui-sdk/solid
+ok  ports kobalte  18s  hydrate passed
+ok  ports formisch  14s     Duration  437ms (transform 181ms, setup 30ms, import 214ms, tests 6ms, environment 126ms)
+ok  ports tanstack-solid-query  18s  ✓ JS adapter returns the explicit and provided client by identity
+ok  ports tanstack-solid-router  154s  catch-boundary: 4 groups pass (upstream CatchBoundary on Solid at the pin)
+FAIL  ports ui-sdk upstream  71s  Node.js v26.15.0
+ok  ports kobalte upstream  21s  JSON report written to /Users/thomas/dev/reactivescript/ports/kobalte/.upstream/report.json
+ok  ports solid-primitives  104s  ✓ solid-primitives installed consumer, SSR, hydration, client render, actions and cleanup
+ok  ports solid-primitives upstream  49s  ✓ Checked 101 of 101 packages in the pinned workspace
+ok  ports tracker  56s  tracker: all checks pass
+FAIL  ports audit  26s  Node.js v26.15.0
+done
+ok  vscode extension packaged, its bundled server: 41 pass, 0 fail
+ok  ports ui-sdk upstream after its adapter knew signature v3: 79 files, 1427 passed, 1 expected fail, 15 skipped

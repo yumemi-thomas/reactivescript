@@ -1,0 +1,66 @@
+419c672a11403ea3ebbb593efe1b35ea1368cee547ec9e58118938bdb9adf058  compiler/target/release/rxc
+== misuse exit 0
+[tracker/permissive] t49: rx - proj - ts TS2769,TS2339,TS2339,TS2769,TS2339,TS2769,TS2339,TS2339,TS2769,TS2339 run not-compiled
+[tracker/permissive] t50: rx NAMED_NOT_CALLED proj - ts - run not-compiled
+done; now: node bench/misuse/report.mjs
+== typecheck exit 0 1s
+> tsc -p tsconfig.src.json
+
+== test exit 0 10s
+PASS unit copy_provenance_stays_one_entry_per_origin
+PASS unit copy_steps_and_shares_survive_substitution
+== crate-spa exit 0 3s
+
+1578/1578 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+== crate-whole-program exit 0 3s
+
+1578/1578 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+== crate-lower exit 0 3s
+
+406/406 programs lowered alike (349 compiled, 488 modules × universal, dom, ssr; 1464 source maps onto .rx checked)
+== crate-project exit 0 2s
+
+577/577 accepted programs: the crate's projection is types/project.ts's (1091 files, 27086 mappings onto .rx, all holding)
+== crate-editor exit 0 2s
+
+1578/1578 programs: incremental editor results agree with fresh editor and compiler runs
+== oracle exit 0 4s
+
+265 pass, 0 fail, 0 skip; 5 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+== compiled exit 0 5s
+
+265 pass, 0 fail, 0 skip; 5 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+== rejections exit 0 3s
+✓ installed, printed by rxc, checked by rxc: the installed hook's instance drops an action under any key of a `handler` index field; a writing closure there is a handler's
+✓ installed, printed by rxc, checked by rxc: the installed hook's instance calls an action under a key of `Record<string, () => void>` while rendering
+== ssr exit 0 291s
+
+265 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)
+== types exit 0 3s
+
+388 pass, 0 fail (TypeScript 6.0.3, 571 projected modules, 1571 ms)
+== equiv exit 0 1s
+
+219/219 rewrites: the verdict each rule expects, the same from the crate and ref/ (78 valid ones refused for how they are written)
+== bounds exit 0 1s
+ok   read in place, keys reordered: the list: MUTATION_IN_PLACE, largest signature 0.3 KB, crate 4 ms, ref 1 ms
+8/8 bounds cases
+== handlers exit 0 2s
+seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for their form; 0 parity differences, 0 crashes; 64 that throw on their own left out
+== handlers-s2 exit 0 14s
+seed 2: 10000 handlers, 4929 unsafe, 0 missed (1401 refused by a restriction alone); 5071 safe, 417 wrongly refused, 1772 refused for their form; 0 parity differences, 0 crashes; 402 that throw on their own left out
+== handlers-s3m exit 0 13s
+seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a restriction alone); 5129 safe, 401 wrongly refused, 2235 refused for their form; 0 parity differences, 0 crashes; 369 that throw on their own left out
+== props exit 0 1s
+
+427/469 generated programs (seed 20261215, 400 cases + 25 probes + 44 regressions, crate rxc-run alone): 0 with a refusal missed, 42 with a valid program refused wrongly, 156 refused for how it is written (restrictions.ts), 0 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== props-x2 exit 0 11s
+
+9747/10010 generated programs (seed 2, 10000 extended cases + 10 regressions, crate rxc-run alone): 0 with a refusal missed, 263 with a valid program refused wrongly, 3989 refused for how it is written (restrictions.ts), 1316 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== props-x3 exit 0 11s
+
+9725/10010 generated programs (seed 3, 10000 extended cases + 10 regressions, crate rxc-run alone): 0 with a refusal missed, 285 with a valid program refused wrongly, 4056 refused for how it is written (restrictions.ts), 1302 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+== props-x2027 exit 0 12s
+
+9738/10010 generated programs (seed 2027, 10000 extended cases + 10 regressions, crate rxc-run alone): 0 with a refusal missed, 272 with a valid program refused wrongly, 4141 refused for how it is written (restrictions.ts), 1252 unsafe ones refused by such a rule alone, 0 invalid or crashed, 0 parity differences
+LAST DONE

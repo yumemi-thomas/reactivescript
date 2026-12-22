@@ -1,0 +1,51 @@
+build-rxc exit 0 1s |     Finished `release` profile [optimized] target(s) in 0.16s
+build-node exit 0 1s |     Finished `release` profile [optimized] target(s) in 0.10s
+build-wasm exit 0 0s |     Finished `release` profile [optimized] target(s) in 0.10s
+build-runtime exit 0 1s | > node build.mjs
+cargo-test exit 0 3s | test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+packages exit 0 14s | ✓ rx-tsc checks the published generic declarations
+build-lib exit 0 10s | 32 passed, 0 failed
+abi exit 0 13s | 34 passed, 0 failed
+ref-typecheck exit 0 2s | > tsc -p tsconfig.src.json
+ref-test exit 0 20s | PASS unit only_values_read_later_are_kept
+ref-oracle exit 0 5s | 274 pass, 0 fail, 0 skip; 5 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+ref-compiled exit 0 5s | 274 pass, 0 fail, 0 skip; 5 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+ref-test-rejections exit 0 3s | ✓ installed, printed by rxc, checked by rxc: the installed hook's instance calls an action under a key of `Record<string, () => void>` while rendering
+ref-ssr exit 0 297s | 274 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)
+ref-types exit 0 3s | 408 pass, 0 fail (TypeScript 6.0.3, 593 projected modules, 1635 ms)
+ref-crate exit 0 4s | 1660/1660 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+ref-equiv exit 0 1s | 219/219 rewrites: the verdict each rule expects, the same from the crate and ref/ (78 valid ones refused for how they are written)
+ref-props exit 0 1s | fewer valid programs refused than the ceiling ({"refused":43,"written":156}): lower it
+ref-bounds exit 0 1s | 8/8 bounds cases
+ref-soundness exit 0 10s | 852/852 soundness controls: no refusal missed, the crate and ref/ alike (634 unsafe programs refused, 118 of them by a restriction alone; valid programs refused as known-refusals.json lists: 64
+ref-focused exit 0 4s | 121 JavaScript controls plus legacy and unknown-version rebuild checks passed
+ref-handlers exit 0 4s | seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for their form; 0 parity differences, 0 crashes; 64 that throw o
+ref-units exit 0 0s | 
+crate-spa exit 0 3s | 1660/1660 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+crate-whole-program exit 0 3s | 1660/1660 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+crate-lower exit 0 4s | 431/431 programs lowered alike (372 compiled, 512 modules × universal, dom, ssr; 1536 source maps onto .rx checked)
+crate-project exit 0 3s | 643/643 accepted programs: the crate's projection is types/project.ts's (1164 files, 29869 mappings onto .rx, all holding)
+crate-editor exit 0 2s | 1660/1660 programs: incremental editor results agree with fresh editor and compiler runs
+crate-nodes exit 0 11s | 8839/8839 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+crate-types exit 0 5s | 11909/11909 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+crate-signatures exit 0 1s | 9493/9493 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+signatures exit 0 0s | 148 rows, 10033 changed ones (7086 refused, the rest read whole), 8 modules by their signature: all as said
+crate-nodes-lower exit 0 26s | 8839/8839 programs lowered alike (3797 compiled, 3797 modules × universal, dom, ssr; 11391 source maps onto .rx checked)
+crate-nodes-project exit 0 8s | 4123/4123 accepted programs: the crate's projection is types/project.ts's (8245 files, 179526 mappings onto .rx, all holding)
+crate-nodes-editor exit 0 13s | 8839/8839 programs: incremental editor results agree with fresh editor and compiler runs
+crate-types-lower exit 0 18s | 11909/11909 programs lowered alike (3758 compiled, 6829 modules × universal, dom, ssr; 20487 source maps onto .rx checked)
+crate-types-project exit 0 4s | 9395/9395 accepted programs: the crate's projection is types/project.ts's (18160 files, 140864 mappings onto .rx, all holding)
+crate-types-editor exit 0 4s | 11909/11909 programs: incremental editor results agree with fresh editor and compiler runs
+props-extended exit 0 49s | 9738/10010 generated programs (seed 2027, 10000 extended cases + 10 regressions): 0 with a refusal missed, 272 with a valid program refused wrongly, 4141 refused for how it is written (restric
+handlers-seeds exit 0 50s | seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a restriction alone); 5129 safe, 401 wrongly refused, 2235 refused for their form; 0 parity differences, 0 c
+types-crate exit 0 5s | 408 pass, 0 fail (TypeScript 6.0.3, 593 projected modules from the crate, 2402 ms)
+compiled-crate exit 0 7s | 274 pass, 0 fail, 0 skip; 5 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+ssr-crate exit 0 306s | 274 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)
+literals exit 0 1s | 1008 literals placed, 424 names of exports (16 refused by the parser), 595 signatures read back: none changes a result
+cuts exit 0 10s | 54182 cut programs from 306: the compiler answers each
+ls-browser exit 0 4s | ✓ the record: verified and mismatched rows as run; stale once the module changes
+ls-run exit 0 2s | 41 pass, 0 fail
+ls-run-rxc exit 0 2s | 41 pass, 0 fail
+ls-incremental exit 0 0s | ✓ standalone files retain diagnostics with no writable project cache
+ls-tsc exit 0 26s | 50 passed, 0 failed
+done

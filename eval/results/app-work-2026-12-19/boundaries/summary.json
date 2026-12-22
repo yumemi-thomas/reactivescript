@@ -1,0 +1,1427 @@
+{
+  "cases": "39f6dd105c3e406a4e7d78ddd006e3e44e41f655693d7dac8093e5fff3cba7ab",
+  "compiler": "92bb672572066582fe05157eb24773bf9e18c268b63fe6818ab907eb9189b15e",
+  "results": [
+    {
+      "group": "branches",
+      "n": 264,
+      "before": {
+        "controls": 189,
+        "rejected": 93,
+        "negatives": 75,
+        "accepted": 36,
+        "differentDiagnostics": 0,
+        "placements": 88,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 189,
+        "rejected": 0,
+        "negatives": 75,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 88,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "calc-effects",
+      "n": 123,
+      "before": {
+        "controls": 42,
+        "rejected": 36,
+        "negatives": 81,
+        "accepted": 9,
+        "differentDiagnostics": 69,
+        "placements": 41,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 42,
+        "rejected": 0,
+        "negatives": 81,
+        "accepted": 3,
+        "differentDiagnostics": 9,
+        "placements": 41,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "derived",
+      "n": 90,
+      "before": {
+        "controls": 45,
+        "rejected": 3,
+        "negatives": 45,
+        "accepted": 31,
+        "differentDiagnostics": 0,
+        "placements": 30,
+        "mixed": 11
+      },
+      "after": {
+        "controls": 45,
+        "rejected": 0,
+        "negatives": 45,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 30,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "dynamic",
+      "n": 243,
+      "before": {
+        "controls": 168,
+        "rejected": 6,
+        "negatives": 75,
+        "accepted": 69,
+        "differentDiagnostics": 3,
+        "placements": 81,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 168,
+        "rejected": 6,
+        "negatives": 75,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 81,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "eff-cases",
+      "n": 48,
+      "before": {
+        "controls": 18,
+        "rejected": 0,
+        "negatives": 30,
+        "accepted": 30,
+        "differentDiagnostics": 0,
+        "placements": 16,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 18,
+        "rejected": 0,
+        "negatives": 30,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 16,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "failure",
+      "n": 78,
+      "before": {
+        "controls": 26,
+        "rejected": 13,
+        "negatives": 52,
+        "accepted": 39,
+        "differentDiagnostics": 0,
+        "placements": 24,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 26,
+        "rejected": 0,
+        "negatives": 52,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 24,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "fixed-records",
+      "n": 66,
+      "before": {
+        "controls": 66,
+        "rejected": 36,
+        "negatives": 0,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 22,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 66,
+        "rejected": 12,
+        "negatives": 0,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 22,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "fixed",
+      "n": 240,
+      "before": {
+        "controls": 177,
+        "rejected": 54,
+        "negatives": 63,
+        "accepted": 15,
+        "differentDiagnostics": 3,
+        "placements": 80,
+        "mixed": 12
+      },
+      "after": {
+        "controls": 177,
+        "rejected": 6,
+        "negatives": 63,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 80,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "getters",
+      "n": 2190,
+      "before": {
+        "controls": 1764,
+        "rejected": 856,
+        "negatives": 426,
+        "accepted": 171,
+        "differentDiagnostics": 0,
+        "placements": 730,
+        "mixed": 86
+      },
+      "after": {
+        "controls": 1764,
+        "rejected": 0,
+        "negatives": 426,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 730,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "host-queue",
+      "n": 60,
+      "before": {
+        "controls": 36,
+        "rejected": 3,
+        "negatives": 24,
+        "accepted": 21,
+        "differentDiagnostics": 0,
+        "placements": 20,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 36,
+        "rejected": 0,
+        "negatives": 24,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 20,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "identity",
+      "n": 72,
+      "before": {
+        "controls": 36,
+        "rejected": 28,
+        "negatives": 36,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 24,
+        "mixed": 2
+      },
+      "after": {
+        "controls": 36,
+        "rejected": 0,
+        "negatives": 36,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 24,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "later-helpers",
+      "n": 54,
+      "before": {
+        "controls": 18,
+        "rejected": 18,
+        "negatives": 36,
+        "accepted": 0,
+        "differentDiagnostics": 36,
+        "placements": 18,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 18,
+        "rejected": 0,
+        "negatives": 36,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 18,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "lists",
+      "n": 141,
+      "before": {
+        "controls": 63,
+        "rejected": 35,
+        "negatives": 78,
+        "accepted": 37,
+        "differentDiagnostics": 6,
+        "placements": 47,
+        "mixed": 17
+      },
+      "after": {
+        "controls": 63,
+        "rejected": 0,
+        "negatives": 78,
+        "accepted": 3,
+        "differentDiagnostics": 6,
+        "placements": 47,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "loans",
+      "n": 246,
+      "before": {
+        "controls": 90,
+        "rejected": 62,
+        "negatives": 156,
+        "accepted": 9,
+        "differentDiagnostics": 22,
+        "placements": 82,
+        "mixed": 37
+      },
+      "after": {
+        "controls": 90,
+        "rejected": 6,
+        "negatives": 156,
+        "accepted": 0,
+        "differentDiagnostics": 21,
+        "placements": 82,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "mutations",
+      "n": 231,
+      "before": {
+        "controls": 93,
+        "rejected": 14,
+        "negatives": 138,
+        "accepted": 102,
+        "differentDiagnostics": 3,
+        "placements": 77,
+        "mixed": 1
+      },
+      "after": {
+        "controls": 93,
+        "rejected": 0,
+        "negatives": 138,
+        "accepted": 0,
+        "differentDiagnostics": 6,
+        "placements": 77,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "precise",
+      "n": 56,
+      "before": {
+        "controls": 36,
+        "rejected": 22,
+        "negatives": 20,
+        "accepted": 2,
+        "differentDiagnostics": 0,
+        "placements": 0,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 36,
+        "rejected": 0,
+        "negatives": 20,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 0,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "props-seeds",
+      "n": 120,
+      "before": {
+        "controls": 84,
+        "rejected": 84,
+        "negatives": 36,
+        "accepted": 0,
+        "differentDiagnostics": 36,
+        "placements": 40,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 84,
+        "rejected": 0,
+        "negatives": 36,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 40,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "queue",
+      "n": 144,
+      "before": {
+        "controls": 117,
+        "rejected": 78,
+        "negatives": 27,
+        "accepted": 6,
+        "differentDiagnostics": 9,
+        "placements": 48,
+        "mixed": 3
+      },
+      "after": {
+        "controls": 117,
+        "rejected": 18,
+        "negatives": 27,
+        "accepted": 0,
+        "differentDiagnostics": 9,
+        "placements": 48,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "records",
+      "n": 57,
+      "before": {
+        "controls": 57,
+        "rejected": 3,
+        "negatives": 0,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 19,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 57,
+        "rejected": 3,
+        "negatives": 0,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 19,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "ref-seeds",
+      "n": 72,
+      "before": {
+        "controls": 48,
+        "rejected": 48,
+        "negatives": 24,
+        "accepted": 0,
+        "differentDiagnostics": 24,
+        "placements": 24,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 48,
+        "rejected": 0,
+        "negatives": 24,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 24,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "sampled",
+      "n": 255,
+      "before": {
+        "controls": 111,
+        "rejected": 0,
+        "negatives": 144,
+        "accepted": 144,
+        "differentDiagnostics": 0,
+        "placements": 85,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 111,
+        "rejected": 0,
+        "negatives": 144,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 85,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "seeds",
+      "n": 252,
+      "before": {
+        "controls": 174,
+        "rejected": 174,
+        "negatives": 78,
+        "accepted": 0,
+        "differentDiagnostics": 78,
+        "placements": 84,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 174,
+        "rejected": 0,
+        "negatives": 78,
+        "accepted": 6,
+        "differentDiagnostics": 0,
+        "placements": 84,
+        "mixed": 0
+      }
+    },
+    {
+      "group": "stdlib",
+      "n": 96,
+      "before": {
+        "controls": 54,
+        "rejected": 45,
+        "negatives": 42,
+        "accepted": 0,
+        "differentDiagnostics": 9,
+        "placements": 32,
+        "mixed": 0
+      },
+      "after": {
+        "controls": 54,
+        "rejected": 0,
+        "negatives": 42,
+        "accepted": 0,
+        "differentDiagnostics": 0,
+        "placements": 32,
+        "mixed": 0
+      }
+    }
+  ],
+  "changed": 2672,
+  "exceptions": [
+    {
+      "group": "calc-effects",
+      "example": "rec",
+      "layout": "local",
+      "want": "SNAPSHOT_ARGUMENT",
+      "before": "SNAPSHOT_ARGUMENT,UNBOUND",
+      "got": "-"
+    },
+    {
+      "group": "calc-effects",
+      "example": "rec",
+      "layout": "source",
+      "want": "SNAPSHOT_ARGUMENT",
+      "before": "SNAPSHOT_ARGUMENT,UNBOUND",
+      "got": "-"
+    },
+    {
+      "group": "calc-effects",
+      "example": "rec",
+      "layout": "barrel",
+      "want": "SNAPSHOT_ARGUMENT",
+      "before": "SNAPSHOT_ARGUMENT,UNBOUND",
+      "got": "-"
+    },
+    {
+      "group": "calc-effects",
+      "example": "setupNested",
+      "layout": "local",
+      "want": "SNAPSHOT_ARGUMENT",
+      "before": "INSTANTIATION_NOT_BOUND,SNAPSHOT_ARGUMENT,UNBOUND",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "calc-effects",
+      "example": "setupNested",
+      "layout": "source",
+      "want": "SNAPSHOT_ARGUMENT",
+      "before": "INSTANTIATION_NOT_BOUND,SNAPSHOT_ARGUMENT,UNBOUND",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "calc-effects",
+      "example": "setupNested",
+      "layout": "barrel",
+      "want": "SNAPSHOT_ARGUMENT",
+      "before": "INSTANTIATION_NOT_BOUND,SNAPSHOT_ARGUMENT,UNBOUND",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "calc-effects",
+      "example": "writes",
+      "layout": "local",
+      "want": "IO_IN_REACTIVE",
+      "before": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "got": "ACTION_CALLED_IN_OWNED_SCOPE"
+    },
+    {
+      "group": "calc-effects",
+      "example": "writes",
+      "layout": "source",
+      "want": "IO_IN_REACTIVE",
+      "before": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "got": "ACTION_CALLED_IN_OWNED_SCOPE"
+    },
+    {
+      "group": "calc-effects",
+      "example": "writes",
+      "layout": "barrel",
+      "want": "IO_IN_REACTIVE",
+      "before": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "got": "ACTION_CALLED_IN_OWNED_SCOPE"
+    },
+    {
+      "group": "calc-effects",
+      "example": "publish",
+      "layout": "local",
+      "want": "INSTANTIATION_NOT_BOUND",
+      "before": "INSTANTIATION_NOT_BOUND",
+      "got": "INSTANTIATION_NOT_BOUND,SNAPSHOT_INITIALIZER"
+    },
+    {
+      "group": "calc-effects",
+      "example": "publish",
+      "layout": "source",
+      "want": "INSTANTIATION_NOT_BOUND",
+      "before": "INSTANTIATION_NOT_BOUND",
+      "got": "INSTANTIATION_NOT_BOUND,SNAPSHOT_INITIALIZER"
+    },
+    {
+      "group": "calc-effects",
+      "example": "publish",
+      "layout": "barrel",
+      "want": "INSTANTIATION_NOT_BOUND",
+      "before": "INSTANTIATION_NOT_BOUND",
+      "got": "INSTANTIATION_NOT_BOUND,SNAPSHOT_INITIALIZER"
+    },
+    {
+      "group": "dynamic",
+      "example": "let-copy",
+      "layout": "local",
+      "want": "-",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN"
+    },
+    {
+      "group": "dynamic",
+      "example": "let-copy",
+      "layout": "source",
+      "want": "-",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN"
+    },
+    {
+      "group": "dynamic",
+      "example": "let-copy",
+      "layout": "barrel",
+      "want": "-",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN"
+    },
+    {
+      "group": "dynamic",
+      "example": "unary",
+      "layout": "local",
+      "want": "-",
+      "before": "main.rx: line 9: expected '}' near '[+flag]()}}>{rows[0]'",
+      "got": "PARSE"
+    },
+    {
+      "group": "dynamic",
+      "example": "unary",
+      "layout": "source",
+      "want": "-",
+      "before": "main.rx: line 8: expected '}' near '[+flag]()}}>{rows[0]'",
+      "got": "PARSE"
+    },
+    {
+      "group": "dynamic",
+      "example": "unary",
+      "layout": "barrel",
+      "want": "-",
+      "before": "main.rx: line 8: expected '}' near '[+flag]()}}>{rows[0]'",
+      "got": "PARSE"
+    },
+    {
+      "group": "fixed-records",
+      "example": "checked-risk n",
+      "layout": "local",
+      "want": "-",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "checked-risk n",
+      "layout": "source",
+      "want": "-",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "checked-risk n",
+      "layout": "barrel",
+      "want": "-",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "caught-risk 3",
+      "layout": "local",
+      "want": "-",
+      "before": "CATCH_NOT_ON_AWAIT",
+      "got": "CATCH_NOT_ON_AWAIT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "caught-risk 3",
+      "layout": "source",
+      "want": "-",
+      "before": "CATCH_NOT_ON_AWAIT",
+      "got": "CATCH_NOT_ON_AWAIT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "caught-risk 3",
+      "layout": "barrel",
+      "want": "-",
+      "before": "CATCH_NOT_ON_AWAIT",
+      "got": "CATCH_NOT_ON_AWAIT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "caught-risk n",
+      "layout": "local",
+      "want": "-",
+      "before": "CATCH_NOT_ON_AWAIT,SNAPSHOT_ARGUMENT",
+      "got": "CATCH_NOT_ON_AWAIT,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "caught-risk n",
+      "layout": "source",
+      "want": "-",
+      "before": "CATCH_NOT_ON_AWAIT,SNAPSHOT_ARGUMENT",
+      "got": "CATCH_NOT_ON_AWAIT,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "caught-risk n",
+      "layout": "barrel",
+      "want": "-",
+      "before": "CATCH_NOT_ON_AWAIT,SNAPSHOT_ARGUMENT",
+      "got": "CATCH_NOT_ON_AWAIT,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "argument-closure n",
+      "layout": "local",
+      "want": "-",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "argument-closure n",
+      "layout": "source",
+      "want": "-",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed-records",
+      "example": "argument-closure n",
+      "layout": "barrel",
+      "want": "-",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed",
+      "example": "peek seed",
+      "layout": "local",
+      "want": "-",
+      "before": "SNAPSHOT_INITIALIZER",
+      "got": "SNAPSHOT_INITIALIZER"
+    },
+    {
+      "group": "fixed",
+      "example": "peek seed",
+      "layout": "source",
+      "want": "-",
+      "before": "SNAPSHOT_INITIALIZER",
+      "got": "SNAPSHOT_INITIALIZER"
+    },
+    {
+      "group": "fixed",
+      "example": "peek seed",
+      "layout": "barrel",
+      "want": "-",
+      "before": "SNAPSHOT_INITIALIZER",
+      "got": "SNAPSHOT_INITIALIZER"
+    },
+    {
+      "group": "fixed",
+      "example": "peek call",
+      "layout": "local",
+      "want": "-",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed",
+      "example": "peek call",
+      "layout": "source",
+      "want": "-",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "fixed",
+      "example": "peek call",
+      "layout": "barrel",
+      "want": "-",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "lists",
+      "example": "fake map",
+      "layout": "local",
+      "want": "LIST_NOT_OWN",
+      "before": "MUTATION_IN_PLACE",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "lists",
+      "example": "fake map",
+      "layout": "source",
+      "want": "LIST_NOT_OWN",
+      "before": "MUTATION_IN_PLACE",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "lists",
+      "example": "fake map",
+      "layout": "barrel",
+      "want": "LIST_NOT_OWN",
+      "before": "MUTATION_IN_PLACE",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "lists",
+      "example": "captured",
+      "layout": "local",
+      "want": "LIST_NOT_OWN",
+      "before": "-",
+      "got": "-"
+    },
+    {
+      "group": "lists",
+      "example": "captured",
+      "layout": "source",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN",
+      "got": "-"
+    },
+    {
+      "group": "lists",
+      "example": "captured",
+      "layout": "barrel",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN",
+      "got": "-"
+    },
+    {
+      "group": "lists",
+      "example": "action-via-map",
+      "layout": "local",
+      "want": "MUTATION_IN_PLACE",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN,MUTATION_IN_PLACE"
+    },
+    {
+      "group": "lists",
+      "example": "action-via-map",
+      "layout": "source",
+      "want": "MUTATION_IN_PLACE",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN,MUTATION_IN_PLACE"
+    },
+    {
+      "group": "lists",
+      "example": "action-via-map",
+      "layout": "barrel",
+      "want": "MUTATION_IN_PLACE",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN,MUTATION_IN_PLACE"
+    },
+    {
+      "group": "loans",
+      "example": "spread-arg",
+      "layout": "local",
+      "want": "LIST_NOT_OWN",
+      "before": "INVALID_ARGUMENT_SPREAD,LIST_NOT_OWN",
+      "got": "INVALID_ARGUMENT_SPREAD,LIST_NOT_OWN"
+    },
+    {
+      "group": "loans",
+      "example": "spread-arg",
+      "layout": "source",
+      "want": "LIST_NOT_OWN",
+      "before": "INVALID_ARGUMENT_SPREAD,LIST_NOT_OWN",
+      "got": "INVALID_ARGUMENT_SPREAD,LIST_NOT_OWN"
+    },
+    {
+      "group": "loans",
+      "example": "spread-arg",
+      "layout": "barrel",
+      "want": "LIST_NOT_OWN",
+      "before": "INVALID_ARGUMENT_SPREAD,LIST_NOT_OWN",
+      "got": "INVALID_ARGUMENT_SPREAD,LIST_NOT_OWN"
+    },
+    {
+      "group": "loans",
+      "example": "throw",
+      "layout": "local",
+      "want": "LIST_NOT_OWN",
+      "before": "CATCH_NOT_ON_AWAIT,LIST_NOT_OWN",
+      "got": "CATCH_NOT_ON_AWAIT,LIST_NOT_OWN"
+    },
+    {
+      "group": "loans",
+      "example": "throw",
+      "layout": "source",
+      "want": "LIST_NOT_OWN",
+      "before": "CATCH_NOT_ON_AWAIT,LIST_NOT_OWN",
+      "got": "CATCH_NOT_ON_AWAIT,LIST_NOT_OWN"
+    },
+    {
+      "group": "loans",
+      "example": "throw",
+      "layout": "barrel",
+      "want": "LIST_NOT_OWN",
+      "before": "CATCH_NOT_ON_AWAIT,LIST_NOT_OWN",
+      "got": "CATCH_NOT_ON_AWAIT,LIST_NOT_OWN"
+    },
+    {
+      "group": "loans",
+      "example": "timeout",
+      "layout": "local",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "timeout",
+      "layout": "source",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "timeout",
+      "layout": "barrel",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending",
+      "layout": "local",
+      "want": "LIST_NOT_OWN",
+      "before": "UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending",
+      "layout": "source",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending",
+      "layout": "barrel",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending-awaited",
+      "layout": "local",
+      "want": "-",
+      "before": "UNBOUND",
+      "got": "UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending-awaited",
+      "layout": "source",
+      "want": "-",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending-awaited",
+      "layout": "barrel",
+      "want": "-",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending-inner",
+      "layout": "local",
+      "want": "LIST_NOT_OWN",
+      "before": "UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending-inner",
+      "layout": "source",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending-inner",
+      "layout": "barrel",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending-reaches",
+      "layout": "local",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending-reaches",
+      "layout": "source",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "pending-reaches",
+      "layout": "barrel",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "forwards closure",
+      "layout": "local",
+      "want": "-",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN"
+    },
+    {
+      "group": "loans",
+      "example": "forwards closure",
+      "layout": "source",
+      "want": "-",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN"
+    },
+    {
+      "group": "loans",
+      "example": "forwards closure",
+      "layout": "barrel",
+      "want": "-",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN"
+    },
+    {
+      "group": "loans",
+      "example": "callback escaped",
+      "layout": "local",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "callback escaped",
+      "layout": "source",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "loans",
+      "example": "callback escaped",
+      "layout": "barrel",
+      "want": "LIST_NOT_OWN",
+      "before": "LIST_NOT_OWN,UNBOUND",
+      "got": "LIST_NOT_OWN,UNBOUND"
+    },
+    {
+      "group": "mutations",
+      "example": "immediate",
+      "layout": "local",
+      "want": "MUTATION_IN_PLACE",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN,MUTATION_IN_PLACE"
+    },
+    {
+      "group": "mutations",
+      "example": "immediate",
+      "layout": "source",
+      "want": "MUTATION_IN_PLACE",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN,MUTATION_IN_PLACE"
+    },
+    {
+      "group": "mutations",
+      "example": "immediate",
+      "layout": "barrel",
+      "want": "MUTATION_IN_PLACE",
+      "before": "LIST_NOT_OWN",
+      "got": "LIST_NOT_OWN,MUTATION_IN_PLACE"
+    },
+    {
+      "group": "mutations",
+      "example": "bind",
+      "layout": "local",
+      "want": "FUNCTION_ADAPTER",
+      "before": "FUNCTION_ADAPTER",
+      "got": "FUNCTION_ADAPTER,MUTATION_IN_PLACE"
+    },
+    {
+      "group": "mutations",
+      "example": "bind",
+      "layout": "source",
+      "want": "FUNCTION_ADAPTER",
+      "before": "FUNCTION_ADAPTER",
+      "got": "FUNCTION_ADAPTER,MUTATION_IN_PLACE"
+    },
+    {
+      "group": "mutations",
+      "example": "bind",
+      "layout": "barrel",
+      "want": "FUNCTION_ADAPTER",
+      "before": "FUNCTION_ADAPTER",
+      "got": "FUNCTION_ADAPTER,MUTATION_IN_PLACE"
+    },
+    {
+      "group": "queue",
+      "example": "model-mixed direct",
+      "layout": "local",
+      "want": "MUTATION_IN_PLACE",
+      "before": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT",
+      "got": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "queue",
+      "example": "model-mixed direct",
+      "layout": "source",
+      "want": "MUTATION_IN_PLACE",
+      "before": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT",
+      "got": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "queue",
+      "example": "model-mixed direct",
+      "layout": "barrel",
+      "want": "MUTATION_IN_PLACE",
+      "before": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT",
+      "got": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "queue",
+      "example": "model-mixed fn",
+      "layout": "local",
+      "want": "MUTATION_IN_PLACE",
+      "before": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT",
+      "got": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "queue",
+      "example": "model-mixed fn",
+      "layout": "source",
+      "want": "MUTATION_IN_PLACE",
+      "before": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT",
+      "got": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "queue",
+      "example": "model-mixed fn",
+      "layout": "barrel",
+      "want": "MUTATION_IN_PLACE",
+      "before": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT",
+      "got": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "queue",
+      "example": "model-mixed action",
+      "layout": "local",
+      "want": "MUTATION_IN_PLACE",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "queue",
+      "example": "model-mixed action",
+      "layout": "source",
+      "want": "MUTATION_IN_PLACE",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "queue",
+      "example": "model-mixed action",
+      "layout": "barrel",
+      "want": "MUTATION_IN_PLACE",
+      "before": "SNAPSHOT_ARGUMENT",
+      "got": "MUTATION_IN_PLACE,SNAPSHOT_ARGUMENT"
+    },
+    {
+      "group": "queue",
+      "example": "row2 direct",
+      "layout": "local",
+      "want": "-",
+      "before": "INSTANTIATION_NOT_BOUND,MUTATION_IN_PLACE",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "queue",
+      "example": "row2 direct",
+      "layout": "source",
+      "want": "-",
+      "before": "INSTANTIATION_NOT_BOUND,MUTATION_IN_PLACE",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "queue",
+      "example": "row2 direct",
+      "layout": "barrel",
+      "want": "-",
+      "before": "INSTANTIATION_NOT_BOUND,MUTATION_IN_PLACE",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "queue",
+      "example": "row2 fn",
+      "layout": "local",
+      "want": "-",
+      "before": "INSTANTIATION_NOT_BOUND,MUTATION_IN_PLACE",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "queue",
+      "example": "row2 fn",
+      "layout": "source",
+      "want": "-",
+      "before": "INSTANTIATION_NOT_BOUND,MUTATION_IN_PLACE",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "queue",
+      "example": "row2 fn",
+      "layout": "barrel",
+      "want": "-",
+      "before": "INSTANTIATION_NOT_BOUND,MUTATION_IN_PLACE",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "queue",
+      "example": "row2 action",
+      "layout": "local",
+      "want": "-",
+      "before": "INSTANTIATION_NOT_BOUND",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "queue",
+      "example": "row2 action",
+      "layout": "source",
+      "want": "-",
+      "before": "INSTANTIATION_NOT_BOUND",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "queue",
+      "example": "row2 action",
+      "layout": "barrel",
+      "want": "-",
+      "before": "INSTANTIATION_NOT_BOUND",
+      "got": "INSTANTIATION_NOT_BOUND"
+    },
+    {
+      "group": "queue",
+      "example": "substitution direct",
+      "layout": "local",
+      "want": "-",
+      "before": "MUTATION_IN_PLACE",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "queue",
+      "example": "substitution direct",
+      "layout": "source",
+      "want": "-",
+      "before": "MUTATION_IN_PLACE",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "queue",
+      "example": "substitution direct",
+      "layout": "barrel",
+      "want": "-",
+      "before": "MUTATION_IN_PLACE",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "queue",
+      "example": "substitution fn",
+      "layout": "local",
+      "want": "-",
+      "before": "MUTATION_IN_PLACE",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "queue",
+      "example": "substitution fn",
+      "layout": "source",
+      "want": "-",
+      "before": "MUTATION_IN_PLACE",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "queue",
+      "example": "substitution fn",
+      "layout": "barrel",
+      "want": "-",
+      "before": "MUTATION_IN_PLACE",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "queue",
+      "example": "substitution action",
+      "layout": "local",
+      "want": "-",
+      "before": "-",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "queue",
+      "example": "substitution action",
+      "layout": "source",
+      "want": "-",
+      "before": "-",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "queue",
+      "example": "substitution action",
+      "layout": "barrel",
+      "want": "-",
+      "before": "-",
+      "got": "MUTATION_IN_PLACE"
+    },
+    {
+      "group": "records",
+      "example": "action",
+      "layout": "local",
+      "want": "-",
+      "before": "ACTION_CALLED_IN_OWNED_SCOPE,REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "got": "ACTION_CALLED_IN_OWNED_SCOPE,REACTIVE_WRITE_IN_OWNED_SCOPE"
+    },
+    {
+      "group": "records",
+      "example": "action",
+      "layout": "source",
+      "want": "-",
+      "before": "ACTION_CALLED_IN_OWNED_SCOPE,REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "got": "ACTION_CALLED_IN_OWNED_SCOPE,REACTIVE_WRITE_IN_OWNED_SCOPE"
+    },
+    {
+      "group": "records",
+      "example": "action",
+      "layout": "barrel",
+      "want": "-",
+      "before": "ACTION_CALLED_IN_OWNED_SCOPE,REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "got": "ACTION_CALLED_IN_OWNED_SCOPE,REACTIVE_WRITE_IN_OWNED_SCOPE"
+    },
+    {
+      "group": "seeds",
+      "example": "partial seed",
+      "layout": "local",
+      "want": "SNAPSHOT_INITIALIZER",
+      "before": "UNBOUND",
+      "got": "-"
+    },
+    {
+      "group": "seeds",
+      "example": "partial seed",
+      "layout": "source",
+      "want": "SNAPSHOT_INITIALIZER",
+      "before": "UNBOUND",
+      "got": "-"
+    },
+    {
+      "group": "seeds",
+      "example": "partial seed",
+      "layout": "barrel",
+      "want": "SNAPSHOT_INITIALIZER",
+      "before": "UNBOUND",
+      "got": "-"
+    },
+    {
+      "group": "seeds",
+      "example": "partial value",
+      "layout": "local",
+      "want": "SNAPSHOT_ARGUMENT",
+      "before": "UNBOUND",
+      "got": "-"
+    },
+    {
+      "group": "seeds",
+      "example": "partial value",
+      "layout": "source",
+      "want": "SNAPSHOT_ARGUMENT",
+      "before": "UNBOUND",
+      "got": "-"
+    },
+    {
+      "group": "seeds",
+      "example": "partial value",
+      "layout": "barrel",
+      "want": "SNAPSHOT_ARGUMENT",
+      "before": "UNBOUND",
+      "got": "-"
+    }
+  ]
+}

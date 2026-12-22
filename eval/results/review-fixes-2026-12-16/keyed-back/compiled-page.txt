@@ -1,0 +1,55 @@
+== key.rx
+first                              | ABABA loading
+typed                              | ABABA draftA rowA s
+   notes ["open A"] 0:row("A")
+B then A in one handler: keeps     | ABABA draftA rowA s
+   notes ["open A"] 0:row("A")
+to B (row B out)                   | ABABB draftA rowA s
+   notes ["open A","close A"] 0:row("A") 1:send("draftA")* 2:row("B")*
+typed during                       | ABABB draftA rowA s
+back to A before B loads           | ABABA draftA rowA s
+   notes ["open A","close A"] 0:row("A") 1:send("draftA")* 2:row("B")* 3:row("A")*
+rows answered                      | ABABA A rowA' s
+   notes ["open A","close A","open A"] 0:row("A") 1:send("draftA")* 2:row("B") 3:row("A")
+save answered                      | ABABA A rowA' s
+B shown                            | ABABB B rowB s
+A again: fresh draft               | ABABA A rowA3 s
+   notes ["open A","close A","open A","close A","open B","close B","open A"] 0:row("A") 1:send("draftA") 2:row("B") 3:row("A") 4:row("B") 5:row("A")
+   notes ["open A","close A","open A","close A","open B","close B","open A","close A"] 0:row("A") 1:send("draftA") 2:row("B") 3:row("A") 4:row("B") 5:row("A")
+== keyl.rx
+first                              | ABABA loading
+typed                              | ABABA draftA rowA s
+   notes ["open A"] 0:row("A")
+B then A in one handler: keeps     | ABABA draftA rowA s
+   notes ["open A"] 0:row("A")
+to B (row B out)                   | ABABB draftA rowA s
+   notes ["open A","close A"] 0:row("A") 1:send("draftA")* 2:row("B")*
+typed during                       | ABABB draftA rowA s
+back to A before B loads           | ABABA draftA rowA s
+   notes ["open A","close A"] 0:row("A") 1:send("draftA")* 2:row("B")* 3:row("A")*
+rows answered                      | ABABA A rowA' s
+   notes ["open A","close A","open A"] 0:row("A") 1:send("draftA")* 2:row("B") 3:row("A")
+save answered                      | ABABA A rowA' s
+B shown                            | ABABB B rowB s
+A again: fresh draft               | ABABA A rowA3 s
+   notes ["open A","close A","open A","close A","open B","close B","open A"] 0:row("A") 1:send("draftA") 2:row("B") 3:row("A") 4:row("B") 5:row("A")
+   notes ["open A","close A","open A","close A","open B","close B","open A","close A"] 0:row("A") 1:send("draftA") 2:row("B") 3:row("A") 4:row("B") 5:row("A")
+== keyon.rx
+first                              | ABABA loading
+typed                              | ABABA draftA rowA s
+   notes ["open A"] 0:row("A")
+B then A in one handler: keeps     | ABABA draftA rowA s
+   notes ["open A"] 0:row("A")
+to B (row B out)                   | ABABB loading
+   notes ["open A","close A"] 0:row("A") 1:send("draftA")* 2:row("B")*
+   no input
+typed during                       | ABABB loading
+back to A before B loads           | ABABA loading
+   notes ["open A","close A"] 0:row("A") 1:send("draftA")* 2:row("B")* 3:row("A")*
+rows answered                      | ABABA A rowA' s
+   notes ["open A","close A","open A"] 0:row("A") 1:send("draftA")* 2:row("B") 3:row("A")
+save answered                      | ABABA A rowA' s
+B shown                            | ABABB B rowB s
+A again: fresh draft               | ABABA A rowA3 s
+   notes ["open A","close A","open A","close A","open B","close B","open A"] 0:row("A") 1:send("draftA") 2:row("B") 3:row("A") 4:row("B") 5:row("A")
+   notes ["open A","close A","open A","close A","open B","close B","open A","close A"] 0:row("A") 1:send("draftA") 2:row("B") 3:row("A") 4:row("B") 5:row("A")

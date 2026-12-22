@@ -32,7 +32,8 @@
 // kept `peek` of a prop or provision is decided by every application and provision; a module some JS file under the
 // root imports with `?rx-lib` counts as applied from outside; `rx({ hostRoots: ["../site"] })` names the folders or files
 // beyond the root that hold such hosts (another app's, a server's). Off by default: the editor checks per module.
-import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -52,7 +53,37 @@ const report = ds => [
   "",
   ...[...new Set(ds.map(d => d.code))].map(c => `${c}: why, and the fix — ${GUIDE}#${c.toLowerCase()}`),
 ].join("\n");
-const mtime = file => { try { return statSync(file).mtimeMs; } catch { return -1; } };
+/** What a file is now, for a cache that must not outlive an edit (A2, 2026-12-12): its stat signature — the target's
+ *  times, size and identity, and the link's own, so a retargeted link differs — and a digest of its content. A file that
+ *  is not there is stamped so, and appearing changes it. */
+const signature = file => {
+  try {
+    const st = statSync(file), own = lstatSync(file);
+    return [st.mtimeMs, st.ctimeMs, st.size, st.ino, st.dev, own.ino, own.mtimeMs].join(":");
+  } catch { return "missing"; }
+};
+const digest = file => { try { return createHash("sha256").update(readFileSync(file)).digest("hex"); } catch { return "missing"; } };
+const stampOf = file => ({ sig: signature(file), real: real(file), hash: digest(file), at: Date.now() });
+/** Whether a file is as it was stamped. A changed signature is compared by content (a `touch` changes nothing), and so
+ *  is an unchanged one whose times fall within the clock's resolution of the stamp (an edit in the same tick, or one that
+ *  set its times back, keeps a signature a coarse clock cannot tell apart): racy, as git calls it. */
+const RACY_MS = 3000;
+function unchanged(file, s) {
+  const sig = signature(file);
+  if (sig !== s.sig) {
+    // A formerly absent lookup directory can now hold a closer package.
+    if (sig === "missing" || s.sig === "missing") return false;
+    // Identical entry text at another location can resolve different imports.
+    if (real(file) !== s.real || digest(file) !== s.hash) return false;
+    s.at = Date.now();
+    s.sig = sig;
+    return true;
+  }
+  if (sig === "missing") return true;
+  const [m, c] = sig.split(":").map(Number);
+  if (s.at - Math.max(m, c) < RACY_MS) return digest(file) === s.hash;
+  return true;
+}
 const isDep = moduleId => new URLSearchParams(moduleId.split("?")[1] ?? "").has(DEP);
 // `import __m0 from "./catalog.rx";` → `"./catalog.rx?rx-dep"` (one line each: the module's map is by line, CP-1c)
 const tagDeps = code => code.replace(/^(import \w+ from ")(\.{1,2}\/[^"?]*\.rx)(";?)$/gm, `$1$2?${DEP}$3`);
@@ -67,7 +98,7 @@ function projectOf(entry) {
 /** E-5a: `whole`, the build checks its programs as the whole program, with `hosts` the modules JS hosts import with
  *  ?rx-lib: rx-tsc then reads the crate's rows the same way (`--rx-whole-program`, `--rx-hosts`), so the gate and the
  *  build agree on what a kept `peek` is; TypeScript's check is the same either way. */
-function typecheck(entry, { whole = false, hosts = [] } = {}) {
+function typecheck(entry, { whole = false, hosts = [], generate } = {}) {
   const dir = projectOf(entry);
   if (!dir) return { missing: "tsconfig" };
   let bin;
@@ -83,7 +114,8 @@ function typecheck(entry, { whole = false, hosts = [] } = {}) {
     args.push("--rx-hosts", hostsFile);
   }
   try {
-    const r = spawnSync(process.execPath, args, { cwd: dir, encoding: "utf8" });
+    const env = generate === false ? { ...process.env, RX_GENERATE: "0" } : process.env;
+    const r = spawnSync(process.execPath, args, { cwd: dir, encoding: "utf8", env });
     let inputs = null; try { inputs = JSON.parse(readFileSync(inputsFile, "utf8")); } catch {}
     let stale = () => true; try { stale = createRequire(bin)("../src/inputs.js").stale; } catch {}
     return { report: r.status === 0 ? null : (r.stdout + r.stderr).trim() || `rx-tsc exited with ${r.status}`, inputs, stale };
@@ -96,15 +128,7 @@ function projectKey(entry) {
   return dir ? real(path.join(dir, "tsconfig.json")) : `none:${real(path.dirname(entry))}`;
 }
 
-/** MO-8l: draft a declaration for each package the program imports that nothing declares (into node_modules/.rx-types),
- *  with the language server's generator — the project's, else this checkout's. Undefined when there is none to run. */
-function generator(entry) {
-  for (const from of [path.join(path.dirname(entry), "package.json"), fileURLToPath(import.meta.url)]) {
-    try { return createRequire(from)("@reactivescript/language-server/src/generate.js"); } catch {}
-  }
-  const local = path.join(path.dirname(fileURLToPath(import.meta.url)), "../tooling/rx-language-server/src/generate.js");
-  return existsSync(local) ? createRequire(import.meta.url)(local) : undefined;
-}
+const drafts = createRequire(import.meta.url)("./src/drafts.cjs");
 
 const RX_IMPORT = /^\s*(?:import\b|export\s+(?=(?:type\s*)?\{))[^"']*?\bfrom\s+(["'])(\.{1,2}(?:\/[^"'?]*)?)\1/gm;
 /** The `.rx` files under `root` from which `file` is reached by imports: first those no other `.rx` file imports. */
@@ -180,9 +204,9 @@ function resolveHost(spec, importer, aliases, tsPaths) {
   return undefined;
 }
 const unresolved = new Set();   // ?rx-lib imports already reported as naming no file
-const scans = new Map();   // a JS file → { t: its mtime, specs: the ?rx-lib imports it was read with } (the file's text: shared)
+const scans = new Map();   // a JS file → { t: its stamp, specs: the ?rx-lib imports it was read with } (the file's text: shared)
 /** Every `?rx-lib` import of the JS files under `roots` (folders, or single files), linked folders followed:
- *  `{ p, spec, s }`, `s` the file's scan (kept while its mtime stands). */
+ *  `{ p, spec, s }`, `s` the file's scan (kept while the file is unchanged). */
 function hostImports(roots) {
   const out = []; const seen = new Set();   // the real folders walked: a link back up the tree is walked once
   const walk = dir => {
@@ -197,8 +221,8 @@ function hostImports(roots) {
     }
   };
   const read = p => {
-    const t = mtime(p); let s = scans.get(p);
-    if (!s || s.t !== t) { let text = ""; try { text = readFileSync(p, "utf8"); } catch {} s = { t, specs: [...text.matchAll(RX_LIB_IMPORT)].map(m => m[2]) }; scans.set(p, s); }
+    let s = scans.get(p);
+    if (!s || !unchanged(p, s.t)) { const t = stampOf(p); let text = ""; try { text = readFileSync(p, "utf8"); } catch {} s = { t, specs: [...text.matchAll(RX_LIB_IMPORT)].map(m => m[2]) }; scans.set(p, s); }
     for (const spec of s.specs) out.push({ p, spec, s });
   };
   for (const root of roots) { let file = false; try { file = statSync(root).isFile(); } catch {} if (file) { if (!seen.has(real(root))) { seen.add(real(root)); read(root); } } else walk(root); }
@@ -235,7 +259,7 @@ function hostsUnder(root, alias, more) {
 }
 /** The hosts, resolved by Vite itself (`resolve`, the front-end context's, which runs every plugin's `resolveId`), so an
  *  alias only another plugin knows is seen too; an import Vite does not resolve falls back to `hostsUnder`'s reading.
- *  `via` keeps Vite's answers for one plugin instance, by file, its mtime and the import: another Vite configuration in
+ *  `via` keeps Vite's answers for one plugin instance, by file, its content and the import: another Vite configuration in
  *  the same process (another instance) may resolve the same import elsewhere, and asks again. */
 async function hostsVia(root, resolve, alias, via, more) {
   const out = new Set(); const aliases = aliasesOf(alias); const paths = new Map();
@@ -243,7 +267,7 @@ async function hostsVia(root, resolve, alias, via, more) {
     // a host beyond the root (hostRoots) is another project's file: its own tsconfig's `paths` name its imports before
     // this build's resolver does, whose aliases are this project's
     const own = path.relative(root, p).startsWith("..") ? resolveHost(spec, p, [], tsPathsFor(p, root, paths)) : undefined;
-    const key = `${p}\0${s.t}\0${spec}`;
+    const key = `${p}\0${s.t.hash}\0${spec}`;
     if (!(own && existsSync(own)) && !via.has(key)) {
       let id = null; try { id = await resolve(spec, real(p)); } catch {}   // the importer as Vite names it, by its real path
       via.set(key, id && !id.startsWith("\0") ? posix(id.split("?")[0]) : null);
@@ -264,7 +288,7 @@ export default function rx(options = {}) {
   const typedProjects = new Map();   // projectKey → { outcome, entry, hosts, inputs, stale }
   const typed = () => flag !== "0" && (flag === "1" || process.env.NODE_ENV === "production");
   function check(file, hosts = []) {
-    const r = typecheck(file, { whole: !!options.wholeProgram, hosts });
+    const r = typecheck(file, { whole: !!options.wholeProgram, hosts, generate: options.generate });
     const t = r?.missing ? r : r.report;
     // TY-1d: a check that was asked for (RX_TYPECHECK=1), or a TypeScript project's production build, fails when it
     // cannot run; a production build with no tsconfig.json is not a TypeScript project, and only says so
@@ -284,18 +308,23 @@ export default function rx(options = {}) {
   // E-5a: the hosts a whole-program check counted are part of what it was checked against: a JS file that starts or stops
   // importing a module with ?rx-lib makes the check stale, as an edit of one of its modules does
   const hostsNow = () => options.wholeProgram ? hostsUnder(lastRoot ?? process.cwd(), options.alias, options.hostRoots) : [];
-  const fresh = (b, hosts = hostsNow()) => [...b.stamps].every(([f, t]) => mtime(f) === t) && b.hosts.join("\0") === hosts.join("\0");
+  const fresh = (b, hosts = hostsNow()) => [...b.stamps].every(([f, t]) => unchanged(f, t)) && b.hosts.join("\0") === hosts.join("\0");
   function build(entry, target, moduleName, spa, lib = false, hosts = hostsNow()) {
     const key = `${entry}\0${target}\0${moduleName}\0${spa}\0${lib}`;
     const prior = builds.get(key);
-    if (prior && fresh(prior, hosts)) return prior;
+    // Keep failed attempts for watch inputs, but retry them even if the
+    // reported files are unchanged. A missing export may name only its importer.
+    if (prior?.out.modules && fresh(prior, hosts)) return prior;
+    const draftInputs = new Set();
     if (options.generate !== false && process.env.RX_GENERATE !== "0") {   // MO-8l, before the program is read
       let drafted = [];
-      try { drafted = generator(entry)?.ensureDeclarations(entry) ?? []; }
+      try { drafted = drafts(entry, { inputs: draftInputs }); }
       catch (e) { console.warn(`[reactivescript] drafting declarations failed, the program is read without them (MO-8l): ${e?.message ?? e}`); }
-      for (const r of drafted) if (r.removed) console.warn(`[reactivescript] removed an outdated drafted declaration for ${r.spec} that could not be redone (${r.reason}): it is undeclared until it is declared or can be drafted again (MO-8l)`);
       for (const r of drafted) if (r.status === "written") console.info(`[reactivescript] drafted a declaration for ${r.spec} from its types: ${path.relative(process.cwd(), r.file)} (MO-8l)`);
     }
+    // stamped before the compiler reads them, so an edit while it reads makes the build stale rather than stamping the
+    // new text over output made from the old; a file only this compile names is stamped after it
+    const before = new Map([entry, ...(prior ? prior.stamps.keys() : [])].map(f => [f, stampOf(f)]));
     // E-5a: `rx({ wholeProgram: true })` checks a build as the whole program, counting every module a JS host imports with
     // ?rx-lib as applied from outside; off by default, so a build and the editor (per module) agree
     const out = JSON.parse(options.wholeProgram ? app(entry, target, moduleName, spa, lib, true, hosts) : app(entry, target, moduleName, spa, lib));
@@ -303,8 +332,8 @@ export default function rx(options = {}) {
     // what the build was made from: its modules, and every file the crate read or looked for (`asked`: declarations, a
     // package.json, and where a declaration would be, MO-8k), so an edited or added `.d.rx` makes it stale as an edited
     // module does; a file that is not there is stamped so, and appearing changes it
-    const files = [...new Set([...(out.modules ? Object.keys(out.modules) : out.diagnostics ? [entry, ...out.diagnostics.map(d => d.file)] : [entry]), ...(out.asked ?? []).map(f => path.resolve(f))])];
-    const b = { entry, target, moduleName, spa, lib, out, hosts, stamps: new Map(files.map(f => [f, mtime(f)])) };
+    const files = [...new Set([...draftInputs, ...(out.modules ? Object.keys(out.modules) : out.diagnostics ? [entry, ...out.diagnostics.map(d => d.file)] : [entry]), ...(out.asked ?? []).map(f => path.resolve(f))])];
+    const b = { entry, target, moduleName, spa, lib, out, hosts, draftInputs, stamps: new Map(files.map(f => [f, before.get(f) ?? stampOf(f)])) };
     builds.set(key, b);
     return b;
   }
@@ -349,6 +378,7 @@ export default function rx(options = {}) {
       if (failed) throw new Error(failed);
     },
   };
+  const draftsWarned = new Set();   // MO-8l: the accepted draft refusals already printed
   function compileWith({ id, moduleId, root, solid, addWatchFile }, hosts) {
       const file = path.resolve(id);
       const target = solid.generate === "ssr" ? "ssr" : solid.generate === "universal" ? "universal" : "dom";
@@ -367,16 +397,22 @@ export default function rx(options = {}) {
         if (!st || changed(st)) st = check(file, options.wholeProgram ? hosts : []);
         typeOutcome = st.outcome;
       }
-      const { entry, out } = dep ? containing(file, target, moduleName, spa, path.resolve(root ?? process.cwd()), hosts) : build(file, target, moduleName, spa, lib, hosts);
+      const { entry, out, draftInputs } = dep ? containing(file, target, moduleName, spa, path.resolve(root ?? process.cwd()), hosts) : build(file, target, moduleName, spa, lib, hosts);
       // a declaration the program read is watched as its modules are: fixing a row re-checks the program, also after it
       // failed (so before any error below is thrown). One that is not there yet (rx-types/, beside a JS module) cannot be
       // watched: the dev server resolves what a module watches and refuses a path with no file, and Rolldown's
       // `vite build --watch` watches none. It is stamped, so the next compile of the program, whatever starts it, reads
       // the new declaration (MO-8k), and a build's type-check counts it as a change (buildStart)
+      for (const p of draftInputs) if (existsSync(p)) addWatchFile(p);
       for (const p of out.asked ?? []) if (p.endsWith(".d.rx") && existsSync(p)) addWatchFile(path.resolve(p));
       if (typeOutcome && typed() && !dep) throw new Error(typeOutcome);   // each entry of a build that failed its check fails, until a file changes
       if (out.diagnostics) throw new Error(report(out.diagnostics));
       if (out.error) throw new Error(out.error);
+      // MO-8l: each refusal the project accepted as advice (`"reactivescript": { "drafts": "advice" }`) is printed once
+      for (const d of out.drafts?.accepted ?? []) {
+        const line = `${d.file ?? file}:${d.line}: advice DRAFT_UNDECIDED [MO-8l] ${d.msg}`;
+        if (!draftsWarned.has(line)) { draftsWarned.add(line); console.warn(`[reactivescript] ${line}`); }
+      }
       const m = out.modules[file];
       for (const p of Object.keys(out.modules)) if (p !== file) addWatchFile(p);
       // CSS-4: each module links its own stylesheet, so a module several programs share links it once

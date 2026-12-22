@@ -1,0 +1,33 @@
+// Adapted from packages/solid/src/switch.tsx.
+import type { Native } from "./part.rx"
+import { switchPrimitive, makeSwitchController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import type { SwitchProps, SwitchThumbProps } from "./parts.js"
+import { nearestField, ControlButton } from "./field.rx"
+import { usePrimitive, usePart, Inline, TextInput } from "./part.rx"
+
+context control: Owner
+
+export fn createSwitchController() {
+  controller = makeSwitchController()
+  controller
+}
+
+export component Switch(props: Native<SwitchProps>) {
+  { checked, defaultChecked, onCheckedChange, disabled, readOnly, required, name, value, form, controller, debug, ...rest } = props
+  field = use nearestField
+  options = { checked, defaultChecked, onCheckedChange, disabled: disabled || field?.disabled,
+    readOnly, required, name: name ?? field?.name, value, form, controller, debug }
+  owner = usePrimitive(switchPrimitive, options)
+  input = usePart(owner, "input", {}, {})
+  item = usePart(owner, "root", {}, rest)
+  provide control = owner
+  <ControlButton field={field} slot={item} children={childrenView(props.children, item.state)} />
+  <TextInput slot={input} />
+}
+
+export component SwitchThumb(props: Native<SwitchThumbProps>) {
+  item = usePart(use control, "thumb", {}, props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+

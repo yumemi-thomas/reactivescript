@@ -1,0 +1,1750 @@
+[
+ {
+  "id": "local declared types: unsafe { name: string } (every function has .name)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import declared types: unsafe { name: string } (every function has .name)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local declared types: unsafe { length: number }",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import declared types: unsafe { length: number }",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local declared types: unsafe imported { name: string }",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import declared types: unsafe imported { name: string }",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local declared types: unsafe generic default",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import declared types: unsafe generic default",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local declared types: safe Omit of the function field",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import declared types: safe Omit of the function field",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local declared types: safe mutual recursion across modules, data",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import declared types: safe mutual recursion across modules, data",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local inferred types: unsafe generic default, imported",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import inferred types: unsafe generic default, imported",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local inferred types: unsafe generic default any",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import inferred types: unsafe generic default any",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local inferred types: unsafe conditional naming a function alias in the true branch",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import inferred types: unsafe conditional naming a function alias in the true branch",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local inferred types: unsafe conditional, imported alias",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import inferred types: unsafe conditional, imported alias",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local inferred types: unsafe conditional inline in the parameter type",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import inferred types: unsafe conditional inline in the parameter type",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local inferred types: unsafe conditional with any in the true branch",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import inferred types: unsafe conditional with any in the true branch",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local inferred types: unsafe holderS(anyOf()): T inferred any, TypeScript silent",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import inferred types: unsafe holderS(anyOf()): T inferred any, TypeScript silent",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local inferred types: unsafe holder<Evil>() Evil has a generic default any",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import inferred types: unsafe holder<Evil>() Evil has a generic default any",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local inferred types: unsafe holder<Evil>() imported, generic default any",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import inferred types: unsafe holder<Evil>() imported, generic default any",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local a value of any, a closure lent: unsafe let c: any at a data parameter",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import a value of any, a closure lent: unsafe let c: any at a data parameter",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local a value of any, a closure lent: unsafe let c: any in a closure called at once",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import a value of any, a closure lent: unsafe let c: any in a closure called at once",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local a value of any, a closure lent: unsafe a fn answering any at a data parameter",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import a value of any, a closure lent: unsafe a fn answering any at a data parameter",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local a value of any, a closure lent: unsafe a source of any at a data parameter",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import a value of any, a closure lent: unsafe a source of any at a data parameter",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local a value of any, a closure lent: unsafe an action of this module, let c: any",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import a value of any, a closure lent: unsafe an action of this module, let c: any",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local a value of any, a closure lent: unsafe <Child> lends a maker, what it answers kept",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import a value of any, a closure lent: unsafe <Child> lends a maker, what it answers kept",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local a value of any, a closure lent: unsafe <Middle> lends a maker, what it answers kept",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import a value of any, a closure lent: unsafe <Middle> lends a maker, what it answers kept",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofAns(identity, bump): o(f)() runs f",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofAns(identity, bump): o(f)() runs f",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofAns(thunk maker, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofAns(thunk maker, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: refused, conservatively: hofAns(const maker, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: refused, conservatively: hofAns(const maker, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofLet(identity, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofLet(identity, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofInv(identity, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofInv(identity, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: refused, conservatively: hofFn(identity, bump) not called",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: refused, conservatively: hofFn(identity, bump) not called",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofAns(ident fn, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofAns(ident fn, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofWAns(identity): o(bump)()",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofWAns(identity): o(bump)()",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofWAns(ident fn)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofWAns(ident fn)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: refused, conservatively: hofWAns(const maker)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: refused, conservatively: hofWAns(const maker)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hof3 rest parameter",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hof3 rest parameter",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: refused, conservatively: hof3 first parameter called (it is 0)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: refused, conservatively: hof3 first parameter called (it is 0)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofThunk(t => t()(), bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofThunk(t => t()(), bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofWThunk(t => t()())",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofWThunk(t => t()())",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofChoice(invoke, bump, true)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofChoice(invoke, bump, true)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: unsafe hofClos(invoke, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: unsafe hofClos(invoke, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: refused, conservatively: hof(closure → hof(ignore, g))",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local given to a parameter: refused, conservatively: hofW((g) => keep(g))",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: refused, conservatively: hofW((g) => keep(g))",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import given to a parameter: refused, conservatively: hofW((g) => hof(ignore, g))",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe viaClos(bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe viaClos(bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe viaClos2(bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe viaClos2(bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe viaClos3(bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe viaClos3(bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe viaChoice(bump, true)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe viaChoice(bump, true)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe hofChoice(invoke, bump, true)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe hofChoice(invoke, bump, true)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe hofChoiceName(invoke, bump, true)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe hofChoiceName(invoke, bump, true)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe hofClos(invoke, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe hofClos(invoke, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe hofClosB(invoke, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe hofClosB(invoke, bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe local closure rest",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe local closure rest",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe hofIdx(g => [g], bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe hofIdx(g => [g], bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: unsafe hofKey(g => ({k: g}), bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: unsafe hofKey(g => ({k: g}), bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local called another way: refused, conservatively: hofKey(g => ({k: () => 0}), bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import called another way: refused, conservatively: hofKey(g => ({k: () => 0}), bump)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local kept past its region: unsafe relayChoice(register, () => n, true)",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import kept past its region: unsafe relayChoice(register, () => n, true)",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local kept past its region: unsafe relay3((a, ...gs) => register(gs[1]))",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import kept past its region: unsafe relay3((a, ...gs) => register(gs[1]))",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local kept past its region: safe regField({ k: () => 0, j: () => n })",
+  "want": [],
+  "rxc": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ]
+ },
+ {
+  "id": "import kept past its region: safe regField({ k: () => 0, j: () => n })",
+  "want": [],
+  "rxc": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ]
+ },
+ {
+  "id": "local kept past its region: unsafe regThunk(() => () => n)",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import kept past its region: unsafe regThunk(() => () => n)",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, given: unsafe invoke(m.b)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, given: unsafe invoke(m.b)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, given: unsafe m.h(invoke): an instance's hand writes the instance's source",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, given: unsafe m.h(invoke): an instance's hand writes the instance's source",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, given: refused, conservatively: m.h(ignore)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, given: refused, conservatively: m.h(ignore)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, given: unsafe m.fwd(invoke, m.b)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, given: unsafe m.fwd(invoke, m.b)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, given: refused, conservatively: m.fwd(ignore, m.b)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, given: refused, conservatively: m.fwd(ignore, m.b)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, given: unsafe destructured",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, given: unsafe destructured",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, given: unsafe let alias of the instance action",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, given: unsafe let alias of the instance action",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, given: unsafe hand through a list of instance actions",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, given: unsafe hand through a list of instance actions",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, called: unsafe direct m.b() in effect (m.c)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, called: unsafe direct m.b() in effect (m.c)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local an instance's, called: unsafe invoke(m.b)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import an instance's, called: unsafe invoke(m.b)",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local closures and TypeScript data: refused, conservatively: IIFE given ignore",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import closures and TypeScript data: refused, conservatively: IIFE given ignore",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local closures and TypeScript data: unsafe IIFE returning a closure, called",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import closures and TypeScript data: unsafe IIFE returning a closure, called",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local closures and TypeScript data: unsafe IIFE in an action body",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import closures and TypeScript data: unsafe IIFE in an action body",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local closures and TypeScript data: safe the type imported from a .ts module",
+  "want": [],
+  "rxc": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ]
+ },
+ {
+  "id": "import closures and TypeScript data: safe the type imported from a .ts module",
+  "want": [],
+  "rxc": [
+   "REGION_ESCAPE"
+  ],
+  "ref": [
+   "REGION_ESCAPE"
+  ]
+ },
+ {
+  "id": "local closures and TypeScript data: safe the same, type from a .ts module",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import closures and TypeScript data: safe the same, type from a .ts module",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local closures and TypeScript data: safe a mapped data type",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import closures and TypeScript data: safe a mapped data type",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local which instance: unsafe derived field",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe derived field",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe inline computed field",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe inline computed field",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe accessor",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe accessor",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe nested record",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe nested record",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe equation over it",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe equation over it",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe aliased instance",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe aliased instance",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe destructured both",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe destructured both",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe closure calling it",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe closure calling it",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe component action calling it",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe component action calling it",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe nested factory",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe nested factory",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe nested factory's derived",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe nested factory's derived",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe setter closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe setter closure",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe spread into a record",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe spread into a record",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe cleanup",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe cleanup",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local which instance: unsafe through a helper",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import which instance: unsafe through a helper",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local TypeScript files: unsafe an equation typed any",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import TypeScript files: unsafe an equation typed any",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local TypeScript files: unsafe a record holding one",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import TypeScript files: unsafe a record holding one",
+  "want": [
+   "REGION_ESCAPE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local TypeScript files: safe interface",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe interface",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: safe optional fields none a function has",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe optional fields none a function has",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: safe recursion through two files",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe recursion through two files",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: safe an enum",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe an enum",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: safe renamed re-export",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe renamed re-export",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: safe star re-export",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe star re-export",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: safe .js specifier",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe .js specifier",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: safe Partial of an imported record",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe Partial of an imported record",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: safe Record by imported literals",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe Record by imported literals",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: unsafe Partial with a name a function has",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import TypeScript files: unsafe Partial with a name a function has",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local TypeScript files: unsafe Pick<.., 'name'>",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import TypeScript files: unsafe Pick<.., 'name'>",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local TypeScript files: unsafe a list's method's type",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import TypeScript files: unsafe a list's method's type",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local TypeScript files: safe conditional over data",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe conditional over data",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: unsafe an ambient-looking event",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import TypeScript files: unsafe an ambient-looking event",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "local TypeScript files: safe mapped over keyof",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "import TypeScript files: safe mapped over keyof",
+  "want": [],
+  "rxc": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "ref": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ]
+ },
+ {
+  "id": "local TypeScript files: unsafe recursive with name only",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ },
+ {
+  "id": "import TypeScript files: unsafe recursive with name only",
+  "want": [
+   "EFFECT_WRITES_OWN_SOURCE"
+  ],
+  "rxc": [],
+  "ref": []
+ }
+]

@@ -1,0 +1,2 @@
+export { Separator as Root, Separator } from "../elements"
+export type { SeparatorProps as SeparatorRootProps, SeparatorProps } from "../elements"

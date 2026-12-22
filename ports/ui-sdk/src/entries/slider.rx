@@ -1,0 +1,9 @@
+export {
+  Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue,
+  createSliderController
+} from "../slider"
+export type {
+  NumberFormat, SliderApi, SliderChangeOptions, SliderController, SliderOptions, SliderPrimitive,
+  SliderState, SliderThumbProps, SliderThumbState, SliderValueChangeDetails,
+  SliderValueChangeReason, SliderValueCommitDetails, SliderValueState
+} from "@ui-sdk/core/slider"

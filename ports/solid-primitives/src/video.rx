@@ -1,0 +1,162 @@
+import { unavailable } from "./not-ready.js"
+import { INTERNAL_OPTIONS, access, isServer, createServerSafeSignal, tryOnCleanup, noop } from "./utils"
+import { handler } from "./handler.js"
+import { cell } from "./scheduled-platform.js"
+import { video, configure, observe, playMedia, seekTo, setVideoSrc as setSource, setProperty, frames } from "./playback-platform.js"
+
+export type VideoSource = import("./contracts/video/index.js").VideoSource
+export type VideoEventHandlers = import("./contracts/video/index.js").VideoEventHandlers
+export type VideoOptions = import("./contracts/video/index.js").VideoOptions
+export type VideoControlsOptions = import("./contracts/video/index.js").VideoControlsOptions
+export type VideoControls = import("./contracts/video/index.js").VideoControls
+export type VideoReturn = import("./contracts/video/index.js").VideoReturn
+export type VideoControlsReturn = import("./contracts/video/index.js").VideoControlsReturn
+
+export setVideoSrc = setSource
+
+export fn makeVideo(src: VideoSource | HTMLVideoElement, handlers?: VideoEventHandlers, options?: VideoOptions) {
+  pair = video(src, handlers, options)
+  pair
+}
+
+fn controlsFor(player: HTMLVideoElement) {
+  play = handler(() => { return playMedia(player) })
+  pause = handler(() => { if (!isServer) player.pause() })
+  seek = handler((time: number) => { if (!isServer) seekTo(player, time) })
+  setVolume = handler((v: number) => { setProperty(player, "volume", v) })
+  setMuted = handler((v: boolean) => { setProperty(player, "muted", v) })
+  setLoop = handler((v: boolean) => { setProperty(player, "loop", v) })
+  setPlaybackRate = handler((v: number) => { setProperty(player, "playbackRate", v) })
+  api: VideoControls = { player, play, pause, seek, setVolume, setMuted, setLoop, setPlaybackRate }
+  api
+}
+
+export fn makeVideoPlayer(src: VideoSource | HTMLVideoElement, handlers?: VideoEventHandlers, options?: VideoOptions) {
+  pair = makeVideo(src, handlers, options)
+  controls = controlsFor(peek(pair[0]))
+  result: [VideoControls, VoidFunction] = [controls, pair[1]]
+  result
+}
+
+export fn createVideo(src: VideoSource | (() => VideoSource), options?: VideoOptions) {
+  pair = makeVideoPlayer(peek(isServer ? undefined : access(src)), undefined, options)
+  controls = pair[0]
+  player = controls.player
+  cleanup = tryOnCleanup(peek(pair[1]))
+  playing = createServerSafeSignal(peek(!isServer && !player.paused), INTERNAL_OPTIONS)
+  time = createServerSafeSignal(0, INTERNAL_OPTIONS)
+  ended = createServerSafeSignal(false, INTERNAL_OPTIONS)
+  seeking = createServerSafeSignal(false, INTERNAL_OPTIONS)
+  error = createServerSafeSignal<MediaError | null>(null, INTERNAL_OPTIONS)
+  length = createServerSafeSignal<number | undefined>(undefined, INTERNAL_OPTIONS)
+  setPlaying = handler((v: boolean) => { return v ? controls.play() : controls.pause() })
+  started = handler(() => { playing[1](true) })
+  stopped = handler(() => { playing[1](false) })
+  finished = handler(() => {
+    stopped()
+    ended[1](true)
+  })
+  resume = handler(() => { ended[1](false) })
+  tick = handler(() => { time[1](player.currentTime) })
+  beginSeek = handler(() => { seeking[1](true) })
+  finishSeek = handler(() => { seeking[1](false) })
+  failed = handler(() => { error[1](player.error) })
+  reset = handler(() => {
+    length[1](undefined)
+    error[1](null)
+  })
+  loaded = handler(() => { length[1](player.duration) })
+  events = observe(peek(player), peek({ playing: started, pause: stopped, ended: finished, play: resume,
+    timeupdate: tick, seeking: beginSeek, seeked: finishSeek, error: failed, loadstart: reset, loadedmetadata: loaded }))
+  duration = () => length[0]() ?? unavailable(isServer ? "Video duration not available on the server" : "Video duration not yet available")
+  effect (isServer ? undefined : access(src)) {
+    if (typeof src === "function") {
+      setSource(peek(player), $0)
+      controls.seek(0)
+    }
+  }
+  result: VideoReturn = { player, playing: playing[0], setPlaying, currentTime: time[0], seek: controls.seek,
+    ended: ended[0], seeking: seeking[0], error: error[0], duration }
+  result
+}
+
+export fn createVideoPlayer(src: VideoSource | (() => VideoSource), options?: VideoControlsOptions) {
+  base = createVideo(src, options)
+  player = configure(peek(base.player), options)
+  controls = controlsFor(peek(player))
+  volume = createServerSafeSignal(peek(isServer ? 1 : player.volume), INTERNAL_OPTIONS)
+  muted = createServerSafeSignal(peek(isServer ? false : player.muted), INTERNAL_OPTIONS)
+  rate = createServerSafeSignal(peek(isServer ? 1 : player.playbackRate), INTERNAL_OPTIONS)
+  loop = createServerSafeSignal(peek(isServer ? false : player.loop), INTERNAL_OPTIONS)
+  buffered = createServerSafeSignal<TimeRanges | undefined>(undefined, INTERNAL_OPTIONS)
+  ready = createServerSafeSignal(peek(isServer ? 0 : player.readyState), INTERNAL_OPTIONS)
+  width = createServerSafeSignal(peek(isServer ? 0 : player.videoWidth), INTERNAL_OPTIONS)
+  height = createServerSafeSignal(peek(isServer ? 0 : player.videoHeight), INTERNAL_OPTIONS)
+  setLoop = handler((v: boolean) => {
+    if (isServer) return
+    controls.setLoop(v)
+    loop[1](v)
+  })
+  sound = handler(() => {
+    volume[1](player.volume)
+    muted[1](player.muted)
+  })
+  speed = handler(() => { rate[1](player.playbackRate) })
+  progress = handler(() => { buffered[1](player.buffered) })
+  syncReady = handler(() => { ready[1](player.readyState) })
+  resize = handler(() => {
+    width[1](player.videoWidth)
+    height[1](player.videoHeight)
+  })
+  metadata = handler(() => {
+    syncReady()
+    resize()
+  })
+  events = observe(peek(player), peek({ volumechange: sound, ratechange: speed, progress, loadedmetadata: metadata,
+    loadeddata: syncReady, canplay: syncReady, canplaythrough: syncReady, emptied: syncReady, resize }))
+  result: VideoControlsReturn = { ...base, volume: volume[0], muted: muted[0], playbackRate: rate[0], loop: loop[0],
+    setVolume: controls.setVolume, setMuted: controls.setMuted, setPlaybackRate: controls.setPlaybackRate, setLoop,
+    buffered: buffered[0], readyState: ready[0], videoWidth: width[0], videoHeight: height[0] }
+  result
+}
+
+type FrameControls = [() => boolean, VoidFunction, VoidFunction]
+fn frameController(initial: HTMLVideoElement | undefined, callback: VideoFrameRequestCallback, notify?: (active: boolean) => void) {
+  current = cell(initial)
+  running = cell(false)
+  cancel = cell<VoidFunction>(noop)
+  attach = handler((next: HTMLVideoElement | undefined) => {
+    if (current.read() === next) return
+    cancel.read()()
+    current.write(next)
+    cancel.write(next && running.read() ? frames(next, callback) : noop)
+  })
+  start = handler(() => {
+    if (isServer || running.read()) return
+    running.write(true)
+    notify?.(true)
+    let el = current.read()
+    if (el) cancel.write(frames(el, callback))
+  })
+  stop = handler(() => {
+    if (!running.read()) return
+    running.write(false)
+    notify?.(false)
+    cancel.read()()
+    cancel.write(noop)
+  })
+  { attach, running: running.read, start, stop }
+}
+export fn makeVideoFrameCallback(el: HTMLVideoElement, callback: VideoFrameRequestCallback) {
+  controller = frameController(el, callback)
+  result: FrameControls = [controller.running, controller.start, controller.stop]
+  result
+}
+export fn createVideoFrameCallback(el: () => HTMLVideoElement | undefined, callback: VideoFrameRequestCallback) {
+  running = createServerSafeSignal(false, INTERNAL_OPTIONS)
+  controller = frameController(peek(isServer ? undefined : el()), callback, peek(running[1]))
+  cleanup = tryOnCleanup(peek(controller.stop))
+  effect (isServer ? undefined : el()) { controller.attach($0) }
+  result: FrameControls = [running[0], controller.start, controller.stop]
+  result
+}

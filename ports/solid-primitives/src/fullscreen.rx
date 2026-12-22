@@ -1,0 +1,21 @@
+import { browser } from "./resize-platform.js"
+import { bind, observe, directive } from "./fullscreen-platform.js"
+
+export type FullscreenPrimitiveOptions = FullscreenOptions & { exitOnCleanup?: boolean }
+type Target = HTMLElement | (() => HTMLElement | undefined)
+fn active(element: HTMLElement | undefined) =>
+  !!element && browser()?.document.fullscreenElement === element
+fn choose(defaults?: FullscreenOptions, override?: FullscreenOptions) => override ?? defaults
+
+export fn makeFullscreen(element: HTMLElement, options?: FullscreenOptions) {
+  controls = bind(element, override => choose(options, override))
+  controls
+}
+export fn createFullscreen(element: Target, options?: FullscreenPrimitiveOptions) {
+  controls = observe(element, options, options?.exitOnCleanup ?? true, active, choose)
+  controls
+}
+export fn fullscreen(options?: FullscreenOptions) {
+  attach = directive(options, active)
+  attach
+}

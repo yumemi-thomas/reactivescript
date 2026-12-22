@@ -1,11 +1,20 @@
 // Reference runtime: spec/02-core §4 (instants), 03 (regions), 04 (rows), 05 (holds: two versions of state).
 // Pull-based settle with push invalidation; dependencies per (object identity, key) — ST-2.
 import { classMap } from "./style.ts";
-import { inferredAction } from "./infer.ts";
-import { instantiates, factoryFields, viewValue, type Decl, type Expr, type Markup, type Program, type Stmt } from "./ast.ts";
+import { inferredAction, waits } from "./infer.ts";
+import { kept, type Kept } from "./kept.ts";
+import { acquisitions, collecting, drain, onEffectCleanup } from "../compile/cleanup.ts";
+import { isEvent } from "../compile/event.ts";
+import { copyData, same } from "../compile/keep.ts";
+import { first, letNames } from "./locals.ts";
+import { PROMISE_ALL } from "./awaits.ts";
+import { instantiates, factoryFields, viewValue, componentKeyOf, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "./ast.ts";
+import { componentKey } from "../compile/key.ts";
 type FnDecl = Extract<Decl, { k: "fn" }>; type CompDecl = Extract<Decl, { k: "component" }>; type ActionDecl = Extract<Decl, { k: "action" }>; type ServerDecl = Extract<Decl, { k: "server" }>;
 
 import { RuleError, CheckError } from "./errors.ts";
+import { scalars } from "../compile/scalars.ts";
+import { calculation, localValue } from "./calculation.ts";
 import { checkModules, unwrapServer } from "./check.ts";
 export { RuleError, CheckError };
 import { makeErrorClass, isA, PANIC, wireCopy, wireFailure } from "./failure.ts";
@@ -14,7 +23,7 @@ import { primRx, isPrims } from "./prims.ts";
 /** 12 SF-1d: Solid's server-function wrappers (\`GET\`, \`live\`, …) where there is no network: the function as it is (SF-7b). */
 const LOCAL_WRAPPERS: Record<string, unknown> = { GET: (f: unknown) => f, live: (f: unknown) => f, broadcast: (f: unknown) => f, withMeta: (f: unknown) => f };
 export class ErrVal { err: unknown; constructor(err: unknown) { this.err = err; } }
-export class PendingVal { }                              // R-2: absence flows like a value
+export class PendingVal { declare private pending: true }                              // R-2: absence flows like a value
 export const PENDING = new PendingVal();
 const NOT_YET = Symbol("until: not yet");                 // AC-6: thrown out of an authoritative read that has no value yet
 /** A flight lands any number of times: `await*` reads its latest landing (a stream, ST-6b); a plain `await` its first (R-1). */
@@ -38,7 +47,14 @@ function diffPaths(a: unknown, b: unknown, path: Path, out: Set<Path>) {
   if (Object.is(a, b)) return;
   if (isObj(a) && isObj(b) && Array.isArray(a) === Array.isArray(b)) {
     const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-    for (const k of keys) diffPaths(a[k], b[k], join(path, k), out);
+    // Comparing a record must not demand a getter. In particular a panic
+    // in one field of a calculated record belongs to its reader (E-9).
+    for (const k of keys) {
+      const left = Object.getOwnPropertyDescriptor(a, k), right = Object.getOwnPropertyDescriptor(b, k);
+      if (left?.get || right?.get) {
+        if (left?.get !== right?.get) out.add(join(path, k));
+      } else diffPaths(left?.value, right?.value, join(path, k), out);
+    }
     if (Array.isArray(a) && Array.isArray(b) && a.length !== b.length) out.add(join(path, "length"));
     return;
   }
@@ -75,54 +91,63 @@ export class Node {
   plainAhead = new Set<Node>();                        // R-11: held nodes this pass read plainly and was given the in-flight value
   screenFor: Set<Node> | null = null;                  // R-11: a re-run pass's probed nodes — a plain read of one is the screen's
   deferred = false; lagging = false;                   // V-16 / D-40: declared lag — re-asks never hold; readers keep the shown answer
+  eager = false;                                      // E-3: a declaration owned by a live region
   question = false;                                    // ST-5: `source x = e` — an equation until written
   guess: unknown = undefined; hasGuess = false; guessBy: number | null = null; corrected = false; guessPaths: Path[] = [];
   shownGuess: unknown = undefined; guessShown = false; answerCorrected = false;   // D-22/D-34 (Solid decision 3, #4695): the guess as the screen last showed it; `latest x` keeps it after an answer corrects the graph, until the hold commits
   guessEntries: { path: Path; by: number; value: unknown; spent?: boolean }[] = [];   // H-11: each guess with the hold it was made over ("" = the root); `guess` is the truth with the live ones applied in order; `spent`: a new answer corrected it (D-34) — it shows the truth now but still belongs to its action, so the action's re-ask still holds it (D-34) and its end still ends it   // guessPaths: the keys guessed ("" = the root; AC-3 path targets)   // AC-3 / H-11: a guess over the hold `guessBy`; corrected: the truth differed, display keeps what it showed
   quiet = false; refreshBy: number | null = null; refreshInAction = false;      // AC-4: a quiet re-ask; its landing belongs to the change that asked (D-31)
   affectedBy: number | null = null;                    // AC-5: declared pending until that change lands
-  heldKeys = new Map<string, number>();                // ST-2c: held path writes, per key ("" = the root)
+  heldKeys = new Map<string, Held>();                  // ST-2c: held path writes, per key ("" = the root)
+  slots = new Map<object, Set<string>>();              // the keys of records its last pass read plainly: what is held at them holds it (ST-2, H-2)
   keyBy: string | null = null;                         // ST-4: a keyed collection is reconciled by this key
   view = false;
   kind: Kind; name: string; region: Region; compute?: (rt: Runtime) => unknown;
+  seed?: Node;   // E-4 (2026-12-14): a source whose seed peeked a value with none yet — the seed, read again until it answers
   constructor(kind: Kind, name: string, region: Region, compute?: (rt: Runtime) => unknown) { this.kind = kind; this.name = name; this.region = region; this.compute = compute; }
 }
 
+/** A held write: the change it belongs to and, for a key of a record that was there before, the record, the key and what the
+ *  screen shows there. Each such key is held on its own, as Solid's store holds a node per key (ST-2, H-2). */
+type Held = { by: number; o?: Record<string, unknown>; key?: string; was?: unknown };
 type CtxBinding = { context: Extract<Decl, { k: "context" }>; home: Region; dflt: Node | null };   // RG-7: a declared context; its identity is this object
-type Binding = Node | { constant: unknown; props?: boolean } | CtxBinding | { fn: FnDecl; home: Region } | { comp: CompDecl; home: Region } | { action: ActionDecl; home: Region };   // home: the declaring region — bodies resolve names there (lexical, RG-7a; across modules, MO-6)
+type Binding = Node | { constant: unknown; setup?: boolean; props?: boolean } | CtxBinding | { fn: FnDecl; home: Region } | { comp: CompDecl; home: Region } | { action: ActionDecl; home: Region };   // home: the declaring region — bodies resolve names there (lexical, RG-7a; across modules, MO-6)
 /** An imperative run that may suspend at a statement-level `await` (AC-1). An action run holds its change until it returns. */
 /** A block being executed: a plain block, a `try` body (with its handlers), a catch handler, or a finally. */
-type Frame = { stmts: Stmt[]; i: number; kind: "block" | "try" | "catch" | "finally"; catchName?: string; catchClasses?: unknown[]; handler?: Stmt[]; fin?: Stmt[]; env?: Map<string, unknown> };   // env: the scope a turn of a loop runs in (07 §5), and the blocks inside it; absent: the run's
-type Run = { frames: Frame[]; region: Region; env: Map<string, unknown>; change: number | null; flight: Flight | null; action: boolean; bind: string | null; caught?: Extract<Expr, { k: "catch" }> | null; result?: unknown; returned?: boolean; settle?: { flight: Flight; name: string } };   // settle: a server function's body — its end settles the call (12 SF-7b)
+type Frame = { stmts: Stmt[]; i: number; kind: "block" | "try" | "catch" | "finally"; resume?: { kind: "throw" | "return"; value: unknown }; catchName?: string; catchClasses?: unknown[]; handler?: Stmt[]; fin?: Stmt[]; env?: Map<string, unknown>; turn?: { of: Map<string, unknown>; name: string; value: unknown } };   // env: the scope a turn of a loop runs in (07 §5), and the blocks inside it; absent: the run's
+type Run = { keeps: Set<Stmt>; at?: Stmt; frames: Frame[]; region: Region; env: Map<string, unknown>; change: number | null; flight: Flight | null; action: boolean; bind: string | null; caught?: Extract<Expr, { k: "catch" }> | null; result?: unknown; returned?: boolean; settle?: { flight: Flight; name: string }; done?: Flight };   // done: an action call's promise (G7: its end settles it, a failure rejects it)   // settle: a server function's body — its end settles the call (12 SF-7b)
 export class Region {
+  releases: (() => void)[] = [];
   nodes = new Set<Node>(); effects: EffectRec[] = []; children = new Set<Region>();
   scope = new Map<string, Binding>();
   provided = new Map<CtxBinding, Node>();              // RG-7: provisions by context, found through the instantiation chain
   alive = true;
   parent: Region | null; rt: Runtime; boundary: BoundaryItem | null;
+  ended?: () => void;                                  // RG-1c: what the region narrowed is kept as it last was
   lexical: Region | null;                              // RG-4c: children keep the caller's names while owned where they are rendered
   constructor(parent: Region | null, rt: Runtime, boundary: BoundaryItem | null = parent?.boundary ?? null, lexical: Region | null = parent) { this.parent = parent; this.rt = rt; this.boundary = boundary; this.lexical = lexical; parent?.children.add(this); }
   lookup(name: string): Binding | undefined { return this.scope.get(name) ?? this.lexical?.lookup(name); }
   dispose() {
-    if (!this.alive) return; this.alive = false;
+    if (!this.alive) return; this.alive = false; this.ended?.();
     for (const c of [...this.children]) c.dispose();
     for (const e of this.effects) { if (e.cleanup) this.rt.pendingCleanups.push(e.cleanup); e.cleanup = undefined; e.alive = false; }
+    this.rt.pendingCleanups.push(...this.releases.splice(0).reverse());
     for (const n of this.nodes) this.rt.unsubscribe(n);
     this.parent?.children.delete(this);
   }
 }
-type EffectRec = { computes: Node[]; body: Stmt[]; region: Region; ran: boolean; alive: boolean; cleanup?: () => void; last: unknown[]; erred?: boolean };
+type EffectRec = { changes?: boolean; computes: Node[]; body: Stmt[]; region: Region; ran: boolean; alive: boolean; cleanup?: () => void; last: unknown[]; erred?: boolean };
 type Write = { node: Node; path: (string | number)[]; value: unknown };
 
 // view instances: structure has a committed and an in-flight version (H-2, H-8)
 type ViewInst = { region: Region; items: VItem[] };
-type Row = { elem: unknown; region: Region; inst: ViewInst };
+type Row = { elem: unknown; update: (next: unknown) => void; region: Region; inst: ViewInst };
 type ReaderItem = { k: "read"; node: Node; shown: string | null };
-type BoundaryItem = { classes?: unknown[]; k: "loading" | "errored"; m: Extract<Markup, { k: "loading" | "errored" }>; region: Region; parent: BoundaryItem | null; armed: boolean; onNode: Node | null; fallback: ViewInst; content: ViewInst; showingFallback: boolean; committedFallback: boolean; caught: Node[]; stillWaiting: boolean; armedBy: number; laneAttached: boolean; bornCandidates: number };
+type BoundaryItem = { classes?: unknown[]; k: "loading" | "errored"; m: Extract<Markup, { k: "loading" | "errored" }>; region: Region; parent: BoundaryItem | null; armed: boolean; onNode: Node | null; fallback: ViewInst | null; mkFallback: () => ViewInst; content: ViewInst; showingFallback: boolean; committedFallback: boolean; caught: Node[]; stillWaiting: boolean; armedBy: number; laneAttached: boolean; bornCandidates: number };
 type VItem =
   | { k: "text"; s: string } | ReaderItem | { k: "comp"; inst: ViewInst; portal?: boolean }   // portal: RG-8 — settled and committed here, shown at the end of the document
   | { k: "el"; tag: string; attrs: { name: string; node: Node }[]; children: VItem[] }
-  | { k: "mif"; m: Extract<Markup, { k: "mif" }>; cond: Node; region: Region; committed: { branch: string; inst: ViewInst; openedBy: number } | null; inflight: { branch: string; inst: ViewInst; openedBy: number } | null }
+  | { k: "mif"; m: Extract<Markup, { k: "mif" }>; last?: unknown; cond: Node; region: Region; committed: { branch: string; inst: ViewInst; openedBy: number } | null; inflight: { branch: string; inst: ViewInst; openedBy: number } | null }
   | { k: "mfor"; m: Extract<Markup, { k: "mfor" }>; xs: Node; region: Region; committedRows: Row[]; inflightRows: Row[]; rowsOpenedBy: number }
   | BoundaryItem;
 
@@ -135,8 +160,20 @@ function armedAbove(eb: BoundaryItem): BoundaryItem | null { for (let x = eb.par
 function erroredShowing(b: BoundaryItem | null): BoundaryItem | null { for (let x = b; x; x = x.parent) if (x.k === "errored" && x.showingFallback) return x; return null; }
 
 // ---------------------------------------------------------------- runtime
+// Match the lexical capture in both emitters. The field is read once per
+// dispatch. A nested closure keeps the original receiver through suspension.
+function parameter(env: Map<string, unknown>, name: string, value: unknown) {
+  env.set(name, value);
+  if (isEvent(value)) env.set("\0event:" + name, value.currentTarget);
+  else env.delete("\0event:" + name);
+}
 export class Runtime {
+  private cleanup = new Map<Expr, boolean>();
+  private setupHosts = new Set<string>();
+  private hosts: ReadonlyMap<string, unknown>;
+  private calculations = new Set<Expr>();
   private setups = new Map<Expr, "native" | "host">();
+  private later: ReadonlySet<Expr> = new Set();         // 07 §3: the calls that answer later (the checker's): read in a view, an equation the view makes
   root: Region;
   effects: EffectRec[] = [];
   view!: ViewInst;
@@ -157,6 +194,8 @@ export class Runtime {
   private tracking: Node | null = null;
   private demandMode = true;
   private probing = 0;                                  // inside `latest`: reads σ′, never served
+  private lifting = new Set<Expr>();
+  private asking = 0;                                   // a reader evaluating an `await`'s operand: the equation the view makes asks on σ′, never served (07 §3, H-3)
   private committedView = false;                        // D-25: evaluate a lane reader against the committed world
   private probeReads: Set<Node> | null = null;          // `pending?` over a composite: nodes read inside
   private heldLanes = new Set<Node>();                  // H-7: lanes with pending work this instant
@@ -166,19 +205,28 @@ export class Runtime {
   private started: Run[] = [];                          // runs started by the current imperative run, not yet assigned a change
   private currentRun: Run | null = null;
   private pendingJoin: number[] = []; private pendingBodyEnds: number[] = [];
-  private pendingFlush: (() => unknown)[] = [];                 // EF-8: onFlush callbacks; one run after the flush that registered them
+  private pendingFlush: (() => unknown)[] = [];                 // EF-8: onFlush callbacks; each runs after the preceding flush
   private pendingSettled: { f: () => unknown; change: number | null }[] = [];   // EF-7: onSettled callbacks, by the change their run belongs to (null: the next instant opened)
   private pendingGuesses: { node: Node; path: string[]; value: unknown }[] = []; private pendingRefresh: Node[] = []; private pendingAffects: Node[] = [];
   program: Program;
 
   /** 09 MO-1: each imported module's region, instantiated once, dependencies first; its state is app state. */
   modules = new Map<string, Region>();
-  constructor(input: Program | ModuleSet) {
+  constructor(input: Program | ModuleSet, hosts: ReadonlyMap<string, unknown> = new Map()) {
+    this.hosts = hosts;
     const set = "programs" in input ? input : singleModule(input);
     const program = set.programs.get(set.entry)!;
     this.program = program;
     this.root = new Region(null, this, null);
-    const { diags, setups } = checkModules(set); this.setups = setups; if (diags.length) throw new CheckError(diags);   // 08: the checker runs first; every static diagnostic is an error
+    const { diags, calculations, setups, later, cleanup } = checkModules(set); this.calculations = calculations; this.cleanup = cleanup; this.setups = setups; this.later = later; if (diags.length) throw new CheckError(diags);   // 08: the checker runs first; every static diagnostic is an error
+    for (const program of set.programs.values()) {
+      for (const d of program.decls) if (d.k === "import" && d.declared) {
+        for (const row of set.declarations?.get(d.declared) ?? []) {
+          if (row.kind !== "fn" || !row.cleanup || !row.instantiates) continue;
+          this.setupHosts.add(d.from + "#" + row.name);
+        }
+      }
+    }
     for (const path of runtimeOrder(set)) { if (path === set.entry) continue; const r = new Region(this.root, this, null); this.modules.set(path, r); this.declare(set.programs.get(path)!.decls, r); }
     this.declare(program.decls, this.root);
     this.view = this.instantiate(program.view, this.root);
@@ -191,9 +239,10 @@ export class Runtime {
       if (d.k === "import" && d.resolved) { const m = this.modules.get(d.resolved); if (!m) throw new RuleError("MO-9", `${d.from} is known by its signature only (${d.from.replace(/\.rx$/, ".d.rx")}): there is no body to run`); for (const { name, alias } of d.names) { const b = m.scope.get("#" + name) ?? m.scope.get(name); if (b) region.scope.set(d.reexport ? "#" + alias : alias, b); } continue; }   // MO-1: the module's own bindings (a type binds nothing)
       if (d.k === "import" && isPrims(d.from)) { for (const { name, alias } of d.names) { const f = primRx(name); if (!f) throw new RuleError("IMPORT", `${name} from "${d.from}" is not in the scenario prelude`); region.scope.set(alias, { fn: f, home: this.root }); } continue; }   // MO-10: the prelude's primitives, as the .rx they mean
       if (d.k === "import") for (const { name, alias } of d.names) {                    // R-io-4: a JS import is io unless `pure`; the scenario prelude supplies the values
-        const v = d.from === "@solidjs/web/server-functions" ? LOCAL_WRAPPERS[name] : name === "log" ? (...a: unknown[]) => { this.log.push(`log(${a.map(fmt).join(", ")})`); } : d.declaredErrors?.includes(name) ? makeErrorClass(name, ["message"], a => String(a[0] ?? name)) : BUILTINS[name] ?? (d.from.endsWith("/api") ? (...a: unknown[]) => this.flight(`${name}:${a.map(fmt).join(",")}`) : undefined);   // "./api": every function is a flight keyed by its arguments
+        const v = this.hosts.get(d.from + "#" + name) ?? (d.from === "@solidjs/web/server-functions" ? LOCAL_WRAPPERS[name] : d.from === "./prelude" && name === "log" ? (...a: unknown[]) => { this.log.push(`log(${a.map(fmt).join(", ")})`); } : d.declaredErrors?.includes(name) ? makeErrorClass(name, ["message"], a => String(a[0] ?? name)) : d.from === "./prelude" ? BUILTINS[name] : (d.from.endsWith("/api") ? (...a: unknown[]) => this.flight(`${name}:${a.map(fmt).join(",")}`) : undefined));   // "./api": every function is a flight keyed by its arguments
         if (v === undefined) throw new RuleError("IMPORT", `${name} from "${d.from}" is not in the scenario prelude`);
-        region.scope.set(alias, { constant: d.pure || d.declaredPure?.includes(name) || d.declaredErrors?.includes(name) || typeof v !== "function" ? v : Object.assign((...a: unknown[]) => (v as (...a: unknown[]) => unknown)(...a), { io: true }) });
+        const setup = this.setupHosts.has(d.from + "#" + name);
+        region.scope.set(alias, { setup, constant: d.pure || setup || d.declaredPure?.includes(name) || d.declaredErrors?.includes(name) || typeof v !== "function" ? v : Object.assign((...a: unknown[]) => (v as (...a: unknown[]) => unknown)(...a), { io: true }) });
       }
       if (d.k === "error") { const msg = d.msg; region.scope.set(d.name, { constant: makeErrorClass(d.name, d.params, args => msg ? String(this.untracked(() => this.ev(msg, region, new Map(d.params.map((p, i) => [p, args[i]] as const))))) : d.name) }); }   // R-f-1
       if (d.k === "context") region.scope.set(d.name, { context: d, home: region, dflt: null });
@@ -207,27 +256,68 @@ export class Runtime {
       else if (d.k === "source") { const n = this.mkNode("source", d.name, region); n.keyBy = d.key ?? null; region.scope.set(d.name, n); }
     }
     for (const d of decls) {
-      if (d.k === "eq" && d.e.k === "call" && this.setups.get(d.e) === "native") {
+      if (d.k === "eq" && d.e.k === "call" && d.e.f.k === "id" && this.setupHost(region, d.e.f.name)) {
+        region.scope.set(d.name, { constant: this.snapshot(d.e, region) });
+      } else if (d.k === "eq" && d.e.k === "call" && this.setups.get(d.e) === "native") {
         const make = this.snapshot(d.e.f, region) as (owner: Region, ...args: unknown[]) => Node;
         region.scope.set(d.name, make == null ? { constant: undefined } : make(region, ...d.e.args.map(a => this.snapshot(a, region))));
-      } else if (d.k === "eq" && this.instantiates(d.e, region)) region.scope.set(d.name, this.instantiateFn(d.e as Extract<Expr, { k: "call" }>, region));
+      } else if (d.k === "eq" && d.perRow) region.scope.set(d.name, this.rowList(d as Extract<Decl, { k: "eq" }> & { perRow: { elem: string; xs: Expr } }, region));
+      else if (d.k === "eq" && this.instantiates(d.e, region)) region.scope.set(d.name, this.instantiateFn(d.e as Extract<Expr, { k: "call" }>, region));
       else if (d.k === "source" && !d.question) {
         const n = region.scope.get(d.name) as Node;
-        if (isReactive(d.init, region)) throw new RuleError("SNAPSHOT_INITIALIZER", `source ${d.name} := … reads a reactive value: write the snapshot as peek(…) (E-4, DV-6)`);
+        // checkModules has already enforced E-4, including fixed equations.
         n.value = this.demandMode && !this.currentRun ? this.unsubscribed(() => this.evalExpr(d.init, region)) : this.snapshot(d.init, region); n.hasValue = true; n.state = "clean"; n.changed = true; n.changedSinceCommit = true;   // E-4
+        // E-4 (ruled 2026-12-14): a seed that peeks a value with none yet (a parent's first load) waits for it: the source is
+        // assigned the first answer, and its readers are held until then. The peek still adds no input once it has answered
+        if (n.value instanceof PendingVal) n.seed = this.mkNode("eq", `${d.name}#seed`, region, rt => rt.seeded(d.init, region));
       } else if (d.k === "effect") {
         const computes = d.inputs.map((e, i) => this.mkNode("eq", `effect#${i}`, region, rt => rt.evalExpr(e, region)));
-        const rec: EffectRec = { computes, body: d.body, region, ran: false, alive: true, last: [] };
+        const rec: EffectRec = { changes: d.changes, computes, body: d.body, region, ran: false, alive: true, last: [] };
         region.effects.push(rec); this.effects.push(rec);
       }
     }
+    // Mark the actual bindings after setup and factory replacement. Internal
+    // readers, arguments and fallback getters still run only when selected.
+    for (const d of decls) {
+      const n = d.k === "provide" ? region.provided.get(this.ctxNamed(d.name, region))
+        : d.k === "eq" || (d.k === "source" && d.question) ? region.scope.get(d.name) : undefined;
+      if (n instanceof Node && n.kind === "eq") n.eager = true;
+    }
+  }
+  private setupHost(region: Region, name: string) {
+    const b = region.lookup(name);
+    return b && "constant" in b && b.setup;
   }
   private fnBind(e: Expr, region: Region): { fn: FnDecl; home: Region } | null { if (e.k !== "call" || e.f.k !== "id") return null; const b = region.lookup(e.f.name); return b && "fn" in b ? b : null; }
   private fnOf(e: Expr, region: Region): FnDecl | null { return this.fnBind(e, region)?.fn ?? null; }
-  private isInstantiating(f: FnDecl) { return instantiates(f); }
+  private isInstantiating(f: FnDecl) { return instantiates(f, this.calculations); }
   private instantiates(e: Expr, region: Region) { const f = this.fnOf(e, region); return !!f && this.isInstantiating(f); }
-  private instantiateFn(call: Extract<Expr, { k: "call" }>, region: Region): Node {   // E-9 / RG-6
+  private instantiateFn(call: Extract<Expr, { k: "call" }>, region: Region, given?: unknown[]): Node {   // E-9 / RG-6
     const fb = this.fnBind(call, region)!; const f = fb.fn;
+    // E-4 (ruled 2026-12-14): a value argument that peeks is read once, as a seed is, and waits for a value with none yet
+    // (an ancestor's first load): the instance is made from the first answers by its first reader (S-seed-peek-setup)
+    // …and (2026-12-14, after review) any value argument with none yet, peek or not: an instance made from one
+    // (`outer = createBox(inner)`, `inner` from a peek) waits as its argument does (S-seed-peek-setup-2)
+    const valueArg = (i: number) => { const p = f.params[i]; return !!p && !p.rest && !p.ref && !!call.args[i]; };
+    if (!given) {
+      // (2026-12-15, third review) read as a source's first value is (above, E-4): as the component is set up, in reactive
+      // scope, so a value with none yet stops the argument there — a closure given it (`fail("ran " + props.name)`) is not
+      // called with an absent value, as JS never calls it past the pending read
+      const first = (e: Expr) => this.demandMode && !this.currentRun ? this.unsubscribed(() => this.evalExpr(e, region)) : this.snapshot(e, region);
+      const vals = f.params.map((_, i) => valueArg(i) ? first(call.args[i]) : undefined);
+      if (!vals.some(v => v instanceof PendingVal)) given = vals;
+      else {
+        let inst: Node | null = null;
+        return this.mkNode("eq", `${f.name}()#seed`, region, rt => {
+          if (!inst) {
+            const now = f.params.map((_, i) => valueArg(i) ? rt.seeded(call.args[i], region) : undefined);
+            const waiting = now.find(v => v instanceof PendingVal); if (waiting) return waiting;
+            inst = rt.instantiateFn(call, region, now);
+          }
+          return rt.readNode(inst);
+        });
+      }
+    }
     const r = new Region(region, this, region.boundary, fb.home);           // owned at the call, names from the declaration
     f.params.forEach((p, i) => {
       const arg = call.args[i];
@@ -235,18 +325,18 @@ export class Runtime {
         r.scope.set(p.name, { constant: this.snapshot({ k: "arr", items: call.args.slice(i) }, region) });
       } else if (p.ref) { const b = arg?.k === "id" ? region.lookup(arg.name) : undefined; r.scope.set(p.name, b instanceof Node ? b : this.mkNode("eq", `${f.name}.${p.name}`, region, rt => arg ? rt.evalExpr(arg, region) : undefined)); }
       else {
-        if (arg && isReactive(arg, region)) this.diagnostics.push(`SNAPSHOT_ARGUMENT: ${f.name}(…): argument for value parameter ${p.name} is reactive and is snapshotted; declare the parameter ref`);
-        r.scope.set(p.name, { constant: arg ? this.snapshot(arg, region) : undefined });
+        r.scope.set(p.name, { constant: given && arg ? given[i] : arg ? this.snapshot(arg, region) : undefined });
       }
     });
     this.declare(f.decls, r);
     const fields = factoryFields(f.tail);
     if (fields) {
       const record = {};
+      const computed = new Map(f.tail.k === "rec" ? f.tail.fields.flatMap(x => "computed" in x && x.computed ? [[x.key, x.computed] as const] : []) : []);
       for (const [key, expr] of fields) {
         const binding = expr.k === "id" ? r.lookup(expr.name) : undefined;
         const node = binding instanceof Node ? binding : this.mkNode("eq", `${f.name}().${key}`, r, rt => rt.evalExpr(expr, r));
-        Object.defineProperty(record, key, { enumerable: true, get: () => this.readNode(node) });
+        Object.defineProperty(record, computed.has(key) ? this.snapshot(computed.get(key)!, r) as PropertyKey : key, { enumerable: true, get: () => this.readNode(node) });   // E-13: a computed key, read once
       }
       return this.mkNode("eq", `${f.name}()`, r, () => record);
     }
@@ -254,29 +344,93 @@ export class Runtime {
     if (tb instanceof Node) return tb;
     return this.mkNode("eq", `${f.name}()`, r, rt => rt.evalExpr(f.tail, r));
   }
+  // A guess can change a row's fields without changing its owner. Match
+  // by the original object, keeping the displayed value separate from truth.
+  private guessedRows = new WeakMap<object, { identity: object; lane: Node }>();
+  private rowIdentity(elem: unknown) { return isObj(elem) ? this.guessedRows.get(elem)?.identity ?? elem : elem; }
+  private bindRow(region: Region, name: string, elem: unknown) {
+    const rt = this;
+    let lane = isObj(elem) ? this.guessedRows.get(elem)?.lane : undefined;
+    const binding = { get constant(): unknown {
+      rt.track(binding, "");
+      if (lane?.hasGuess && rt.tracking && rt.demandMode) {
+        rt.tracking.lane = true;
+        rt.addLane(lane);
+      }
+      return elem;
+    } };
+    region.scope.set(name, binding);
+    return (next: unknown) => {
+      if (elem === next) return;
+      if (isObj(next)) lane = this.guessedRows.get(next)?.lane ?? lane;
+      elem = next;
+      this.notify(binding, "");
+    };
+  }
+  /** RG-2d: \`x = for y in xs { … }\` — a row region per element of xs, kept while an identical element is present (RG-2a);
+   *  the row fn is instantiated in it once, with the element. x is the rows' values, read as one list. A row the list
+   *  no longer has is disposed when x is computed without it. */
+  private rowList(d: Extract<Decl, { k: "eq" }> & { perRow: { elem: string; xs: Expr } }, region: Region): Node {
+    let rows: { elem: unknown; update: (next: unknown) => void; region: Region; node: Node }[] = [];
+    const call = d.e as Extract<Expr, { k: "call" }>;
+    return this.mkNode("eq", d.name, region, rt => {
+      const xs = rt.evalExpr(d.perRow.xs, region);
+      if (!Array.isArray(xs)) return xs;                                     // pending or failed: the list is too
+      const pool = new Map<unknown, typeof rows>();
+      for (const r of rows) { const l = pool.get(r.elem) ?? []; l.push(r); pool.set(r.elem, l); }
+      const next: typeof rows = [];
+      for (const elem of xs) {
+        const reuse = pool.get(this.rowIdentity(elem))?.shift();
+        if (reuse) { reuse.update(elem); next.push(reuse); continue; }
+        const tr = this.tracking; this.tracking = null;
+        try { const r = new Region(region, this); const update = this.bindRow(r, d.perRow.elem, elem); next.push({ elem: this.rowIdentity(elem), update, region: r, node: this.instantiateFn(call, r) }); }
+        finally { this.tracking = tr; }
+      }
+      for (const l of pool.values()) for (const r of l) r.region.dispose();
+      rows = next;
+      const out: unknown[] = []; let bad: unknown;
+      for (const r of rows) { const v = this.readNode(r.node); if (isAbsent(v)) bad ??= v; out.push(v); }   // as a list literal: a row with no value yet, or failed, is the list's
+      return bad ?? out;
+    });
+  }
   mkNode(kind: Kind, name: string, region: Region, compute?: (rt: Runtime) => unknown) { const n = new Node(kind, name, region, compute); region.nodes.add(n); return n; }
 
   // ---- instants (02 §4, 05 H-2/H-3) ----
   step(writes: Write[]): { frame: string; effects: string[] }[] {
     const out: { frame: string; effects: string[] }[] = [];
-    let w = writes;
+    let w = writes, callbacks = 0;
     for (;;) {
-      do { this.instant++; out.push(this.runInstant(w)); w = this.pendingWrites; this.pendingWrites = []; } while (w.length && w.some(x => this.effective(x)));   // W-3: an apply's writes that are all equal open no instant
+      do {
+        if (out.length >= 1000) throw new RuleError("REACTIVE_FEEDBACK", "over 1000 updates without yielding. Check effect inputs, onFlush and callback writes (C-3)");
+        this.instant++; out.push(this.runInstant(w)); w = this.pendingWrites; this.pendingWrites = []; } while (w.length && w.some(x => this.effective(x)));   // W-3: an apply's writes that are all equal open no instant
+      this.ownChange();
       const logBefore = this.log.length;
       const stray = this.pendingSettled.filter(s => s.change === null); this.pendingSettled = this.pendingSettled.filter(s => s.change !== null);
       for (const s of stray) this.fireSettled(s.f);                    // EF-7: registered by a run whose writes opened no instant — it fires now, with this one
-      const fs = this.pendingFlush; this.pendingFlush = [];
-      for (const f of fs) f();                                           // EF-8: the flush is done; its onFlush callbacks are one run, a new instant
-      out[out.length - 1].effects.push(...this.log.slice(logBefore));
-      w = this.pendingWrites; this.pendingWrites = [];
-      if (!w.length || !w.some(x => this.effective(x))) break;
+      // EF-8: drain each callback's writes (including effect feedback) before
+      // starting the next. Nested registrations go behind earlier callbacks.
+      // Keep one loop and one feedback budget for the entire step.
+      let from = logBefore;
+      for (;;) {
+        out[out.length - 1].effects.push(...this.log.slice(from));
+        w = this.pendingWrites; this.pendingWrites = [];
+        if (w.some(x => this.effective(x)) || this.pendingGuesses.length || this.pendingRefresh.length || this.pendingAffects.length) break;   // a guess, a re-ask or an `affects` shows as a write does
+        this.ownChange();
+        const f = this.pendingFlush.shift();
+        if (!f) return out;
+        if (++callbacks > 1000) throw new RuleError("REACTIVE_FEEDBACK", "over 1000 onFlush callbacks without yielding (C-3)");
+        from = this.log.length;
+        f();
+      }
     }
-    return out;
   }
+  /** AC-1: an action a run of effects launched, with no write to adopt, holds only what it writes itself: its change is its own,
+   *  not the next one somebody opens (DV-35: Solid's is). */
+  private ownChange() { if (this.started.length) { this.instant++; for (const r of this.started) r.change = this.instant; this.started = []; } }
   /** Whether a write would change its slot (E-6 per path; a functional write is applied to the current value, W-6). */
   private effective(w: Write): boolean {
     let cur: unknown = w.node.value; for (const k of w.path) cur = isObj(cur) ? cur[String(k)] : undefined;
-    const v = typeof w.value === "function" ? (w.value as (x: unknown) => unknown)(cur) : w.value;
+    const v = typeof w.value === "function" ? this.update(w.value as (x: unknown) => unknown, cur) : w.value;
     const d = new Set<Path>(); diffPaths(cur, v, "", d); return d.size > 0;
   }
   /** Land an async answer (a change, V-6) and run the instant it opens. */
@@ -305,33 +459,36 @@ export class Runtime {
       }
       let w = queue[qi];
       if (w.node.heldBy !== null && w.node.heldBy !== this.instant && this.groupOpen(w.node.heldBy)) this.union(this.instant, w.node.heldBy);   // D-8: a second proposal for a held slot joins its hold
+      { const at = w.path.map(String).join("."); for (const [k, h] of w.node.heldKeys) if (h.by !== this.instant && this.groupOpen(h.by) && guessedAt({ guessPaths: [k] }, new Set([at]))) this.union(this.instant, h.by); }   // H-2: per key, so writes to two rows are two changes
       if (typeof w.value === "function") {                                                                 // W-6: a functional write applies to the slot as it stands at the instant — writes compose in run order
         let cur: unknown = w.node.value; for (const k of w.path) cur = isObj(cur) ? cur[String(k)] : undefined;
-        w = { ...w, value: (w.value as (v: unknown) => unknown)(cur) };
+        w = { ...w, value: this.update(w.value as (v: unknown) => unknown, cur) };
       }
       if (w.path.length === 0) {
-        if (w.node.keyBy && Array.isArray(w.value) && Array.isArray(w.node.value)) w = { ...w, value: this.reconcile(w.node.value, w.value, w.node.keyBy) };   // ST-4a on a source: a root write reconciles by key
+        if (w.node.keyBy) w = { ...w, value: this.keyedAnswer(w.node, w.value, w.node.keyBy) };
         const d = new Set<Path>(); diffPaths(w.node.value, w.value, "", d);
         if (d.size === 0) continue;
         w.node.prev = w.node.value; w.node.hasPrev = true;
-        w.node.value = w.value; w.node.changed = true; w.node.changedSinceCommit = true; w.node.evaluated = true; w.node.heldBy = this.instant; w.node.heldKeys.set("", this.instant); this.notify(w.node, "");
+        if (w.node.seed) { this.unsubscribe(w.node.seed); w.node.seed = undefined; }   // E-4: a write before the seed answered wins
+        w.node.value = w.value; w.node.changed = true; w.node.changedSinceCommit = true; w.node.evaluated = true; w.node.heldBy = this.instant; w.node.heldKeys.set("", { by: this.instant }); this.notify(w.node, "");
       } else {
         let o = w.node.value as Record<string, unknown>;
         const keys = w.path.map(String); const last = keys.pop()!;
         for (const k of keys) { if (!isObj(o[k])) { o[k] = /^\d+$/.test(k) ? [] : {}; this.notify(o, k); } o = o[k] as Record<string, unknown>; }
         const d = new Set<Path>(); diffPaths(o[last], w.value, "", d);
         if (d.size === 0) continue;
-        o[last] = w.value; w.node.changedSinceCommit = true; w.node.heldBy = this.instant; w.node.heldKeys.set(keys.concat(last).join("."), this.instant); this.notify(o, last);
+        this.hold(w.node, keys.concat(last).join("."), o, last);
+        o[last] = w.value; w.node.changedSinceCommit = true; this.notify(o, last);
         if (Array.isArray(o)) this.notify(o, "length");
       }
     }
     for (const { node, path, value: v0 } of this.pendingGuesses) {   // AC-3: a guess shows from this instant's settle
       const at0 = node.hasGuess ? node.guess : node.demanded ? node.value : this.pull(node);   /* a guess over a source nothing on screen reads (found by S-app-notes: the list was unmounted) */
       const open = (c: number | null) => c !== null && (c === this.instant || this.groupOpen(c));
-      const held = !node.hasGuess && node.hasCommitted && (open(node.heldBy) || [...node.taint].some(open));
+      const held = !node.hasGuess && node.hasCommitted && (open(node.heldBy) || this.slotsOpen(node) || [...node.taint].some(open));
       const base = held ? node.committed : at0;   // a functional guess applies to what the screen shows: an input still held (the handler's own write, adopted by the action, AC-1) is not the screen's yet (#33 U1)
       let cur: unknown = base; for (const k of path) cur = isObj(cur) ? cur[k] : undefined;
-      const value = typeof v0 === "function" ? (v0 as (x: unknown) => unknown)(cur) : v0;   // W-6 applies to guesses too
+      const value = typeof v0 === "function" ? this.update(v0 as (x: unknown) => unknown, cur) : v0;   // W-6 applies to guesses too
       const at = path.join(".");
       for (const e of node.guessEntries) if (!e.spent && this.groupOpen(e.by) && guessedAt({ guessPaths: [e.path] }, new Set([at]))) this.union(this.instant, e.by);   // H-2 / D-8: a guess on a slot another open change guesses is a second proposal for it — the two holds are one (#33 U2)
       node.guessEntries.push({ path: at, by: this.instant, value });   // its own hold's, per key (H-11): two actions' guesses on one row live and end apart
@@ -345,7 +502,15 @@ export class Runtime {
     if (this.instant === 0) for (const n of this.allNodes()) if (n.kind === "source") { n.changed = true; n.evaluated = true; }
 
     // Phase 2 — settle (E-3) against σ′: readers of the in-flight structure, effect computes, boundaries (H-5/H-6).
-    const settleAll = () => { const holding: Node[] = []; this.heldLanes.clear(); this.bornHeldOwn = []; this.settle(this.view, holding, null); for (const e of this.effects) if (e.alive) for (const c of e.computes) { this.pull(c); if (c.changed) c.changedSinceCommit = true; } return holding; };
+    const settleAll = () => { const holding: Node[] = []; this.heldLanes.clear(); this.bornHeldOwn = []; this.settle(this.view, holding, null);
+      // Include regions just created by the structural pass, and any
+      // instances created by pulling an eager equation.
+      const visit = (r: Region) => {
+        for (const n of r.nodes) if (n.eager && r.alive) this.pull(n);
+        for (const child of r.children) visit(child);
+      };
+      visit(this.root);
+      for (const e of this.effects) if (e.alive) for (const c of e.computes) { this.pull(c); if (c.changed) c.changedSinceCommit = true; } return holding; };
     let holding = settleAll();
     if (this.bodyEndCorrections()) { for (const n of this.allNodes()) if (n.hasGuess && n.corrected) this.notify(n, ""); holding = settleAll(); }
 
@@ -358,7 +523,7 @@ export class Runtime {
       for (const r of this.allNodes()) if (r.kind === "reader" && r.demanded) for (const b of r.served) if (b.value instanceof PendingVal) { if (b.heldBy !== null) heldRoots.add(this.find(b.heldBy)); for (const t of b.taint) heldRoots.add(this.find(t)); }   // a flight a display still waits on keeps every change in its question open (F-2)
       for (const a of this.openActions) if (a.change !== null) heldRoots.add(this.find(a.change));          // AC-1: an action holds its change until its body returns
       for (const n of this.allNodes()) if (n.quiet && n.refreshInAction && n.refreshBy !== null && n.flight?.state === "pending" && this.allNodes().some(m => this.guessedBy(m, this.find(n.refreshBy!)))) heldRoots.add(this.find(n.refreshBy));   // D-34, AC-4: a re-ask issued by an action that guessed is authoritative work in flight — the change waits for its answer, so every guess of the action (on that source or another) stays until the truth that confirms or corrects it lands
-      for (const l of this.heldLanes) { if (l.heldBy !== null) heldRoots.add(this.find(l.heldBy)); for (const t of l.taint) heldRoots.add(this.find(t)); }   // H-7: a held lane keeps its change staged (S-solid-33: the landing stays uncommitted)
+      for (const l of this.heldLanes) { if (l.heldBy !== null) heldRoots.add(this.find(l.heldBy)); for (const h of l.heldKeys.values()) heldRoots.add(this.find(h.by)); for (const t of l.taint) heldRoots.add(this.find(t)); }   // H-7: a held lane keeps its change staged (S-solid-33: the landing stays uncommitted)
       let any = false;
       if (process.env.RS_TRACE) console.log(`[instant ${this.instant} pass ${pass}] holding=${holding.map(h => h.name + "@" + h.heldOn).join(",")} heldRoots=${[...heldRoots]} roots=${[...roots()]} parent=${[...this.parent.entries()].map(e => e.join(">"))} actions=${[...this.openActions].map(a => a.change)} lanes=${[...this.heldLanes].map(l => l.name + ":" + l.heldBy + "/" + [...l.taint])}`);
       for (const g of roots()) {
@@ -402,9 +567,17 @@ export class Runtime {
       e.erred = false;
       for (const c of e.computes) c.changedSinceCommit = false;
       e.last = e.computes.map(c => c.value);
-      e.cleanup?.(); e.cleanup = undefined; e.ran = true;
-      const r = this.runStmts(e.body, e.region, new Map(), e.computes.map(c => c.value));
-      if (typeof r === "function") e.cleanup = r as () => void;
+      const baseline = e.changes && !e.ran;
+      e.ran = true;
+      if (baseline) continue;
+      e.cleanup?.(); e.cleanup = undefined;
+      const stack: (() => void)[] = [], failure: unknown[] = [], undo = () => drain(stack, stop => stop(), failure);
+      try {
+        const r = collecting(stack, () => this.runStmts(e.body, e.region, new Map(), e.computes.map(c => c.value)));
+        if (typeof r === "function") stack.push(r as () => void);
+      } catch (err) { failure.push(err); }
+      if (failure.length || !e.alive) undo();
+      else if (stack.length) e.cleanup = undo;
     }
     this.effects = this.effects.filter(e => e.alive);
     const due = this.pendingSettled.filter(s => s.change !== null && s.change <= this.instant && !this.openChanges.has(this.find(s.change)));   // EF-7: its change has committed
@@ -429,7 +602,10 @@ export class Runtime {
         if (n.guessEntries.length === 0) { n.questionMoved = false; n.hasGuess = false; n.guess = undefined; n.guessBy = null; n.guessPaths = []; n.guessShown = false; n.shownGuess = undefined; n.answerCorrected = false; } else this.rebuildGuess(n);
         this.notify(n, "");
       }
-      for (const [k, c] of n.heldKeys) if (this.find(c) === g) n.heldKeys.delete(k);
+      for (const [k, h] of n.heldKeys) if (this.find(h.by) === g) {
+        n.heldKeys.delete(k);
+        if (h.o && this.heldAt.get(h.o)?.get(h.key!) === h) { this.heldAt.get(h.o)!.delete(h.key!); this.notify(h.o, h.key!); }   // readers shown the value from before it re-run
+      }
       if (n.affectedBy !== null && this.find(n.affectedBy) === g) n.affectedBy = null;
       if (n.refreshBy !== null && this.find(n.refreshBy) === g) { n.refreshBy = null; n.refreshInAction = false; if (!(n.value instanceof PendingVal)) n.quiet = false; }
     }
@@ -495,19 +671,31 @@ export class Runtime {
         if (ownServed) { i.node.heldOn = this.find(this.instant); holding.push(i.node); i.shown = fmt(v); return; }        // served this change's own flight: publishes committed-derived text, holds the change (S-solid-27)
         i.node.heldOn = null; i.shown = fmt(v); return;                                                                    // only committed / served values: shows now (Solid D-3)
       }
-      case "el": { for (const a of i.attrs) this.pull(a.node); for (const c of i.children) this.settleItem(c, holding, boundary); return; }
+      case "el": {
+        // Attributes are readers too. An errored disabled expression
+        // takes the control down with the rest of its boundary (R-8).
+        for (const a of i.attrs) {
+          const v = this.pull(a.node);
+          if (isErr(v)) this.erroredControl(a.node, v, boundary);
+          else if (v instanceof PendingVal && !a.node.lane) this.holdPending(a.node, holding, boundary);
+        }
+        for (const c of i.children) this.settleItem(c, holding, boundary);
+        return;
+      }
       case "mif": {
         const c = this.pull(i.cond);
         if (isErr(c)) { this.erroredControl(i.cond, c, boundary); if (i.inflight) this.settle(i.inflight.inst, holding, boundary); return; }   // H-12: an errored condition is a failed reader — its boundary takes it; the branch stays (found by S-ai2-settings)
         const want = c instanceof PendingVal ? (i.inflight?.branch ?? null) : (c ? "t" : "f");
         if (want === null) { this.holdPending(i.cond, holding, boundary); return; }
+        if (c instanceof PendingVal && !i.cond.lane) this.holdPending(i.cond, holding, boundary);   // H-4: a re-asked condition is pending like any reader: its branch stays and the change it consumed is held (as a pending `for` head)
         if (i.inflight?.branch !== want) {
           if (i.inflight && i.inflight !== i.committed) i.inflight.inst.region.dispose();   // an uncommitted branch is replaced
           const existing = i.committed?.branch === want ? i.committed : null;
           if (existing) i.inflight = existing;
           else {
             const r = new Region(i.region, this);
-            if (want === "t" && i.m.c.k === "id") { const b = i.region.lookup(i.m.c.name); if (b) r.scope.set(i.m.c.name, b); }   // RG-1c
+            const test = narrows(i.m.c);
+            if (test && (want === "t") === test.then) { const name = test.name, b = i.region.lookup(name); if (b) { r.scope.set(name, b); r.ended = () => r.scope.set(name, { constant: this.keep(i.last) }); } }   // RG-1c
             this.declare(want === "t" ? i.m.tDecls : i.m.fDecls, r);
             i.inflight = { branch: want, inst: this.instantiate(want === "t" ? i.m.t : i.m.f, r), openedBy: this.instant };
           }
@@ -524,11 +712,11 @@ export class Runtime {
         for (const r of new Set([...i.committedRows, ...i.inflightRows])) { const l = pool.get(r.elem) ?? []; l.push(r); pool.set(r.elem, l); }
         const rows: Row[] = [];
         for (const elem of arr) {
-          const reuse = pool.get(elem)?.shift();
-          if (reuse) { rows.push(reuse); continue; }
-          const r = new Region(i.region, this); r.scope.set(i.m.name, { constant: elem });   // RG-2b
+          const reuse = pool.get(this.rowIdentity(elem))?.shift();
+          if (reuse) { reuse.update(elem); rows.push(reuse); continue; }
+          const r = new Region(i.region, this); const update = this.bindRow(r, i.m.name, elem);   // RG-2b
           this.declare(i.m.decls, r);                                                        // RG-2c
-          rows.push({ elem, region: r, inst: this.instantiate(i.m.body, r) });
+          rows.push({ elem: this.rowIdentity(elem), update, region: r, inst: this.instantiate(i.m.body, r) });
         }
         for (const l of pool.values()) for (const r of l) if (!i.committedRows.includes(r)) r.region.dispose();   // uncommitted rows dropped now
         if (rows.length !== i.inflightRows.length || rows.some((r, k) => r !== i.inflightRows[k])) i.rowsOpenedBy = this.instant;
@@ -541,7 +729,7 @@ export class Runtime {
         i.caught = []; i.bornCandidates = 0;
         this.settle(i.content, holding, i);
         if (i.armed) { i.showingFallback = i.caught.length > 0 || i.bornCandidates > 0; if (!i.showingFallback) i.armed = false; }   // H-5: catch; disarm when ready (born-held candidates keep it armed until the hold is decided)
-        if (i.showingFallback) this.settle(i.fallback, holding, boundary);
+        if (i.showingFallback) this.settle(i.fallback ??= i.mkFallback(), holding, boundary);   // H-12: a fallback is made when it shows (Solid: when a boundary catches)
         return;
       }
       case "errored": {
@@ -553,7 +741,7 @@ export class Runtime {
           const owners = (i.caught.length ? i.caught : this.contentReaders(i.content)).flatMap(r => [...r.taint]).filter(t => this.openChanges.has(this.find(t)) || t === this.instant);
           i.armedBy = owners.length ? owners[0] : this.instant;
         }
-        if (i.showingFallback) this.settle(i.fallback, holding, boundary);
+        if (i.showingFallback) this.settle(i.fallback ??= i.mkFallback(), holding, boundary);   // H-12: a fallback is made when it shows (Solid: when a boundary catches)
         return;
       }
     }
@@ -598,10 +786,13 @@ export class Runtime {
       case "loading": case "errored": {
         if (g === null) i.laneAttached = true;
         if (g === null || this.find(i.armedBy) === g || !this.openChanges.has(this.find(i.armedBy))) i.committedFallback = i.showingFallback;   // H-5 / D-41: the fallback moves with the frame of the change that armed it
-        this.commit(i.content, g); this.commit(i.fallback, g); return;
+        this.commit(i.content, g); if (i.fallback) this.commit(i.fallback, g); this.dropFallback(i); return;
       }
     }
   }
+  /** A fallback that neither shows nor is about to is disposed (its effects clean up); it is made afresh when it shows again,
+   *  as Solid's boundary makes its fallback each time it catches (S-fail-6). */
+  private dropFallback(i: BoundaryItem) { if (i.fallback && !i.committedFallback && !i.showingFallback) { i.fallback.region.dispose(); i.fallback = null; } }
   private portalOut: string[] = [];
   private renderCommitted(v: ViewInst): string { return v.items.map(i => this.renderItem(i)).join(""); }
   private renderItem(i: VItem): string {
@@ -612,12 +803,12 @@ export class Runtime {
       case "el": return i.children.map(c => this.renderItem(c)).join("");
       case "mif": return i.committed ? this.renderCommitted(i.committed.inst) : "";
       case "mfor": return i.committedRows.map(r => this.renderCommitted(r.inst)).join("");
-      case "loading": case "errored": return i.committedFallback ? this.renderCommitted(i.fallback) : this.renderCommitted(i.content);
+      case "loading": case "errored": return i.committedFallback && i.fallback ? this.renderCommitted(i.fallback) : this.renderCommitted(i.content);
     }
   }
   private contentReaders(v: ViewInst): Node[] {
     const out: Node[] = [];
-    const walk = (i: VItem) => { switch (i.k) { case "read": out.push(i.node); if (i.node.value instanceof ViewValue) v2(i.node.value); break; case "el": i.children.forEach(walk); break; case "comp": v2(i.inst); break; case "mif": if (i.inflight) v2(i.inflight.inst); break; case "mfor": i.inflightRows.forEach(r => v2(r.inst)); break; case "loading": case "errored": v2(i.content); break; } };
+    const walk = (i: VItem) => { switch (i.k) { case "read": out.push(i.node); if (i.node.value instanceof ViewValue) v2(i.node.value); break; case "el": for (const a of i.attrs) out.push(a.node); i.children.forEach(walk); break; case "comp": v2(i.inst); break; case "mif": if (i.inflight) v2(i.inflight.inst); break; case "mfor": i.inflightRows.forEach(r => v2(r.inst)); break; case "loading": case "errored": v2(i.content); break; } };
     const v2 = (x: ViewInst) => x.items.forEach(walk); v2(v); return out;
   }
   /** D-1 (decision 4 of #4695): a mount whose content read a held value plainly, with no boundary catching it, is born held. */
@@ -656,7 +847,7 @@ export class Runtime {
       case "loading": case "errored": {
         // D-17: `on` read a probe → the fallback shows now; otherwise the display follows settle once nothing under it is held on an open change
         if ((i.k === "loading" && i.onNode?.lane && this.onAhead(i.onNode)) || i.laneAttached || !this.openChanges.has(this.find(i.armedBy))) i.committedFallback = i.showingFallback;
-        this.patchLanes(i.content); if (i.committedFallback) this.patchLanes(i.fallback); return;
+        this.patchLanes(i.content); if (i.committedFallback && i.fallback) this.patchLanes(i.fallback); this.dropFallback(i); return;
       }
       case "text": return;
     }
@@ -673,7 +864,11 @@ export class Runtime {
     for (const s of this.subs.get(m)?.get("") ?? []) this.markDirty(s, "check");
   }
   pull(n: Node): unknown {
-    if (n.kind === "source") { n.taint = n.heldBy !== null ? new Set([n.heldBy]) : new Set(); return this.demandMode ? n.value : (n.hasCommitted ? n.committed : n.value); }   // H-10: snapshots see σ
+    if (n.kind === "source" && n.seed && this.demandMode) {   // E-4: the seed is read, tracked, until it answers; then it is the source's value
+      this.track(n.seed, ""); const v = this.pull(n.seed); if (v instanceof PendingVal) return v;
+      n.value = v; n.hasValue = true; n.changed = true; n.changedSinceCommit = true; this.unsubscribe(n.seed); n.seed = undefined;
+    }
+    if (n.kind === "source") { n.taint = n.heldBy !== null ? new Set([n.heldBy]) : new Set(); return this.demandMode || this.probing ? n.value : (n.hasCommitted ? n.committed : n.value); }   // H-10: snapshots see σ; R-12: `latest` in imperative scope, the value a held write moves it toward
     if (!this.demandMode) return this.transient(n);
     n.demanded = true;
     if (n.evaluated) return n.value;
@@ -683,6 +878,7 @@ export class Runtime {
     if (!recompute) {
       n.taint = new Set(); n.plainTaint = new Set();
       for (const d of n.deps.keys()) if (d instanceof Node) { this.pull(d); if (n.taintFrom.has(d)) for (const t of (d.lane ? d.plainTaint : d.taint)) { n.taint.add(t); n.plainTaint.add(t); }   /* only what the last pass took taint from: a probe's target is the lane's, not the instant's (F-6; found by S-solid-28) */ if (n.state === "check" && d.changed) { recompute = true; break; } }
+      for (const [o, ks] of n.slots) for (const k of ks) { const h = this.heldAt.get(o)?.get(k); if (h && this.isOpen(h.by)) { n.taint.add(h.by); n.plainTaint.add(h.by); } }
       if (!recompute && n.state === "check") recompute = true;
     }
     if (process.env.RS_TRACE_PULL) console.log(`  pull ${n.name}#${n.id} state=${n.state} recompute=${recompute} evaluated=${n.evaluated} value=${fmt(n.value)}`);
@@ -694,7 +890,7 @@ export class Runtime {
       let v: unknown;
       n.screenFor = null;
       for (;;) {
-        n.lane = false; n.lanes = new Set(); n.inLanes = new Set(); n.flight = null; n.taint = new Set(); n.plainTaint = new Set(); n.taintFrom = new Set(); n.served = new Set(); n.probed = new Set(); n.plainAhead = new Set();
+        n.lane = false; n.lanes = new Set(); n.inLanes = new Set(); n.flight = null; n.taint = new Set(); n.plainTaint = new Set(); n.taintFrom = new Set(); n.slots = new Map(); n.served = new Set(); n.probed = new Set(); n.plainAhead = new Set();
         if (n.views) { for (const view of n.views) view.dispose(); n.views = undefined; }
         try { v = n.compute!(this); } catch (e) { if (e instanceof RuleError) throw e; v = new ErrVal(e); }
         // R-11 (Solid D-25, decision 1 of #4695): posture is per read. A plain read of a node this same pass also read ahead is
@@ -710,11 +906,17 @@ export class Runtime {
       else if (n.deferred) n.lagging = false;
       if (n.quiet && v instanceof PendingVal && n.answered) v = n.value;                              // AC-4: a quiet re-ask reveals silently; nothing pends
       else if (n.quiet && !(v instanceof PendingVal)) { if (n.refreshBy !== null && this.groupOpen(n.refreshBy)) n.heldBy = n.refreshBy; else { n.quiet = false; n.refreshBy = null; } }   // D-31: a refresh in a hold lands into it
-      if (n.keyBy && Array.isArray(v) && Array.isArray(n.value)) v = this.reconcile(n.value, v, n.keyBy);   // ST-4a: rows with the same key keep their identity and receive per-key updates
+      if (n.keyBy) v = this.keyedAnswer(n, v, n.keyBy);
       const ch = new Set<Path>();
       if (!n.hasValue) ch.add(""); else diffPaths(n.value, v, "", ch);
       if (ch.size > 0) { if (n.hasValue) { n.prev = n.value; n.hasPrev = true; } n.value = v; n.changed = true; n.changedSinceCommit = true; }   // C-2: `pre` is the value before this change
       n.hasValue = true;
+      // An ordinary memo consumes proposed inputs together even if it
+      // has no display reader. Probes carry a separate lane (R-11).
+      if (n.eager && !n.lane && n.taint.size > 1) {
+        const open = [...n.taint].filter(t => t === this.instant || this.groupOpen(t));
+        for (const t of open) this.union(open[0], t);
+      }
       if (n.hasGuess && !n.questionMoved && !isAbsent(v) && (ch.size > 0 || landed)) { const dg = new Set<Path>(); diffPaths(v, n.guess, "", dg); if (guessedAt(n, dg)) { for (const e of n.guessEntries) if (guessedAt({ guessPaths: [e.path] }, dg)) e.spent = true; if (n.guessEntries.some(e => !e.spent)) this.rebuildGuess(n, v); else n.guess = v; n.corrected = true; n.answerCorrected = true; } }   // D-34: a new answer different from the guess at a guessed key corrects the graph now (derivations; `latest x` of a shown guess keeps it, D-22); equal there confirms silently (the screen keeps the guess's world until the commit)
       if (!(v instanceof PendingVal)) n.answered = true;   // H-12: an error is an answer (a first load ends with it — found by S-ai2-search)
       if (n.hasGuess && n.question && notified && v instanceof PendingVal && !n.quiet && !n.guessEntries.some(e => !e.spent && this.find(e.by) === this.find(this.instant))) {   // H-11 (Solid D-34, S-44): a new question under a guess is held with the guess's hold; its answer is not the guess's truth
@@ -733,21 +935,32 @@ export class Runtime {
     n.state = "clean"; n.evaluated = true;
     return n.value;
   }
-  /** ST-4a: reconcile a new collection by key — same key: the old object, updated in place per key; new key: the new object. */
-  private reconcile(old: unknown[], nu: unknown[], key: string): unknown[] {
-    const byKey = new Map<unknown, Record<string, unknown>>();
-    for (const o of old) if (isObj(o)) byKey.set(o[key], o);
-    return nu.map(e => { if (!isObj(e)) return e; const o = byKey.get(e[key]); if (!o) return e; this.applyDiff(o, e); return o; });
+  private keyedAnswer(n: Node, next: unknown, key: string) {
+    const value = this.reconcile(n.value, next, key);
+    // An inserted row may exist only in the optimistic view. Its first
+    // confirmed record with the same key must inherit the displayed owner.
+    if (n.hasGuess) this.matchGuesses(n.guess, value, key, n);
+    return value;
   }
-  private applyDiff(o: Record<string, unknown>, e: Record<string, unknown>) {
-    for (const k of new Set([...Object.keys(o), ...Object.keys(e)])) {
-      const a = o[k], b = e[k];
-      if (isObj(a) && isObj(b) && Array.isArray(a) === Array.isArray(b)) { this.applyDiff(a, b); continue; }
-      if (Object.is(a, b)) continue;
-      if (!(k in e)) delete o[k]; else o[k] = b;
-      this.notify(o, k);
+  /** ST-4a. Match rows independently in each list, including those under a
+   *  record. Notify field readers directly. Only a structural change to the
+   *  list is a new list answer for holds and guesses. */
+  private reconcile(old: unknown, next: unknown, key: string): unknown {
+    if (Object.is(old, next) || !isObj(old) || !isObj(next)) return next;
+    if (Array.isArray(old) && Array.isArray(next)) {
+      const byKey = new Map(old.filter(isObj).filter(row => key in row).map(row => [row[key], row]));
+      const rows = next.map(row => isObj(row) ? this.reconcile(byKey.get(row[key]), row, key) : row);
+      return rows.length === old.length && rows.every((row, i) => Object.is(old[i], row)) ? old : rows;
     }
-    if (Array.isArray(o) && Array.isArray(e) && o.length !== e.length) { o.length = e.length; this.notify(o, "length"); }
+    if (Array.isArray(old) || Array.isArray(next)) return next;
+    for (const k of new Set([...Object.keys(old), ...Object.keys(next)])) {
+      const value = this.reconcile(old[k], next[k], key);
+      if (Object.is(old[k], value) && (k in old) === (k in next)) continue;
+      if (!(k in next)) delete old[k]; else old[k] = value;
+      this.heldAt.get(old)?.delete(k);                                // an answer replaces what was held there
+      this.notify(old, k);
+    }
+    return old;
   }
   private transient(n: Node): unknown {                                // imperative reads see σ (H-10)
     if (n.hasCommitted) return n.committed;
@@ -755,15 +968,54 @@ export class Runtime {
     let v: unknown; try { v = n.compute!(this); } catch (e) { if (e instanceof RuleError) throw e; v = new ErrVal(e); }
     this.tracking = prevTracking; return v;
   }
+  private heldAt = new WeakMap<object, Map<string, Held>>();
+  private isOpen(c: number) { return c === this.instant || this.groupOpen(c); }
+  /** Whether a change holds a key of what `n` holds. */
+  private slotsOpen(n: Node) { return [...n.heldKeys.values()].some(h => this.isOpen(h.by)); }
+  /** A write to a key: held at that key alone. A list's own keys, and a key that was not there, change what a reader of the
+   *  whole goes over, so the whole is held. */
+  private hold(n: Node, path: Path, o: Record<string, unknown>, key: string) {
+    if (Array.isArray(o) || !(key in o)) { n.heldBy = this.instant; n.heldKeys.set(path, { by: this.instant }); return; }
+    const at = this.heldAt.get(o) ?? new Map<string, Held>(), old = at.get(key);
+    const h: Held = { by: this.instant, o, key, was: old && this.isOpen(old.by) ? old.was : o[key] };
+    this.heldAt.set(o, at); at.set(key, h); n.heldKeys.set(path, h);
+  }
+  private updating = false;
+  private probeHeld = false;                                          // the probe being computed read a held key
+  /** W-6: an updater sees the value as it stands, held writes included. */
+  private update(f: (v: unknown) => unknown, cur: unknown) { const was = this.updating; this.updating = true; try { return f(cur); } finally { this.updating = was; } }
+  /** A key of a record: what the pass being computed sees there. While another change holds it, a display is served what it
+   *  shows (D-3) and an imperative read sees the committed value (H-10); any other plain read is held with it. */
+  private slot(o: Record<string, unknown>, key: string): unknown {
+    this.track(o, key);
+    const h = this.heldAt.get(o)?.get(key), t = this.tracking;
+    if (!h || !this.isOpen(h.by) || this.updating) return o[key];
+    if (this.probing) { this.probeHeld = true; return o[key]; }
+    if (!this.demandMode || this.committedView) return h.was;
+    if (!t) return o[key];
+    if (t.kind === "reader" && h.by !== this.instant && !this.asking && !nearest(t.region.boundary, "loading")?.armed) return h.was;
+    let ks = t.slots.get(o); if (!ks) t.slots.set(o, (ks = new Set())); ks.add(key);
+    t.taint.add(h.by); t.plainTaint.add(h.by); return o[key];
+  }
   private track(t: Target, key: string) { if (!this.tracking || !this.demandMode) return; let s = this.tracking.deps.get(t); if (!s) this.tracking.deps.set(t, (s = new Set())); s.add(key); }
   /** E-5 (refined by S-ai2-settings): read the values of the pass being computed — a region instantiated in a change sees that
    *  change's answers — without making them inputs of the reading equation. */
   private unsubscribed<T>(f: () => T): T { const tr = this.tracking; this.tracking = null; try { return f(); } finally { this.tracking = tr; } }
+  /** E-4: a waiting seed's pass — its own `peek`s read tracked, so it runs again when what they read answers */
+  private seeding: Node | null = null;
+  seeded(e: Expr, region: Region) { const s = this.seeding; this.seeding = this.tracking; try { return this.evalExpr(e, region); } finally { this.seeding = s; } }
   private snapshot(e: Expr, region: Region) { const dm = this.demandMode, tr = this.tracking; this.demandMode = false; this.tracking = null; try { return this.evalExpr(e, region); } finally { this.demandMode = dm; this.tracking = tr; } }
   private untracked<T>(f: () => T): T { const dm = this.demandMode, tr = this.tracking; this.demandMode = false; this.tracking = null; try { return f(); } finally { this.demandMode = dm; this.tracking = tr; } }
 
   // ---- expressions ----
-  evalExpr(e: Expr, region: Region, env?: Map<string, unknown>): unknown { return this.ev(e, region, env); }
+  private helperExpr(e: Expr, region: Region, env: Map<string, unknown>): unknown {
+    const was = this.asPromise; this.asPromise = this.gathering || !this.demandMode;
+    try { return this.ev(e, region, env); } finally { this.asPromise = was; }
+  }
+  evalExpr(e: Expr, region: Region, env?: Map<string, unknown>): unknown {
+    const { gathering, asPromise } = this; this.gathering = this.asPromise = false;   // an equation read from a helper has its own `await`
+    try { return this.ev(e, region, env); } finally { this.gathering = gathering; this.asPromise = asPromise; }
+  }
   private latestOfGuess = 0;                            // DV-10: evaluating `latest g` of a guess: its reads join g's lane without being held by it
   private addLane(l: Node, held = true) { const t = this.tracking!; t.lanes.add(l); if (held && !this.latestOfGuess) t.inLanes.add(l); }
   /** H-6, R-11 (Solid D-17, decision 1 of #4695): a re-arm shows its fallback now iff every held value its `on` pass read, it read
@@ -787,7 +1039,7 @@ export class Runtime {
         const held = b.heldBy !== null && (b.heldBy === this.instant || this.groupOpen(b.heldBy));
         const future = ((b.kind === "source" || b.question) && b.heldBy !== this.instant && !(b.value instanceof PendingVal)) || b.value instanceof PendingVal;   // a landed answer is consumed, not served; own writes are read
         const armed = this.tracking.kind === "reader" && nearest(this.tracking.region.boundary, "loading")?.armed;   // F-4: an armed boundary's catch beats serving
-        if (this.tracking.kind === "reader" && held && future && b.hasCommitted && !armed && !this.probing && !b.lane) { this.tracking.served.add(b); return b.committed; }   // D-3: served the committed value
+        if (this.tracking.kind === "reader" && held && future && b.hasCommitted && !armed && !this.probing && !this.asking && !b.lane) { this.tracking.served.add(b); return b.committed; }   // D-3: served the committed value
         if (this.probing) this.tracking.probed.add(b);
         else if (b.hasCommitted && (held || [...b.taint].some(t => t === this.instant || this.groupOpen(t)))) {
           if (this.tracking.screenFor?.has(b)) return b.committed;                                   // R-11: the plain twin of a probe in this pass reads the screen
@@ -805,24 +1057,30 @@ export class Runtime {
   }
   private ev(e: Expr, region: Region, env?: Map<string, unknown>): unknown {
     switch (e.k) {
-      case "lit": return e.v;
+      case "lit": return e.v !== null && typeof e.v === "object" ? regex(e.v as { regex: string }) : e.v;
       case "id": {
-        if (env?.has(e.name)) return env.get(e.name);
+        if (env?.has(e.name)) return localValue(env.get(e.name));
         const b = region.lookup(e.name);
         if (!b) { if (e.name in BUILTINS) return BUILTINS[e.name]; throw new RuleError("SCOPE", `unbound ${e.name}`); }
         if ("constant" in b) return b.constant;
+        if ("context" in b) return b; // A bare context is its identity. Only `use` reads a provision.
         if ("fn" in b) {
           if (this.isInstantiating(b.fn)) throw new RuleError("E-9", `instantiating fn ${b.fn.name} must be bound: x = ${b.fn.name}(…)`);
           const f = b.fn;
           const home = b.home;
-          return (...args: unknown[]) => { const en = new Map<string, unknown>(); f.params.forEach((p, i) => en.set(p.name, p.rest ? args.slice(i) : args[i])); return this.evalExpr(f.tail, home, en); };   // lexical: the declaration's names, not the caller's locals
+          return calculation(f, (e, en) => this.helperExpr(e, home, en));   // lexical: the declaration's names, not the caller's locals
         }
         if ("comp" in b) throw new RuleError("RG-4a", `component ${b.comp.name} applied outside a view`);
-        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); if (env?.has("log")) en.set("log", env.get("log")); a.params.forEach((p, i) => en.set(p, args[i])); this.startRun(a.body, home, en, true); }, { io: true }); }   // AC-1: an action is io; its body is lexical (its declaration's names)
+        if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); if (env?.has("log")) en.set("log", env.get("log")); a.params.forEach((p, i) => parameter(en, p, args[i])); const done = new Flight(`action ${a.name}#${this.actionSeq++}`); collecting(undefined, () => this.startRun(a.body, home, en, true, done)); return done; }, { io: true }); }   // AC-1: an action is io; its body is lexical (its declaration's names). Its call answers the promise its run settles (G7)
         { const v = this.readNode(b); if (!this.demandMode && this.currentRun && v instanceof ErrVal) throw v.err; return v; }   // R-f-7: a snapshot of an error throws it
       }
-      case "member": { const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (e.opt || v == null) return undefined; return (v as any)?.[e.p]; } this.track(v, e.p); return v[e.p]; }
-      case "index": { const i = this.ev(e.i, region, env); if (isAbsent(i)) return i; const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (e.opt || v == null) return undefined; return (v as any)?.[String(i)]; } this.track(v, String(i)); return v[String(i)]; }
+      case "member": {
+        if (e.p === "currentTarget" && e.o.k === "id" && env?.has("\0event:" + e.o.name)) return env.get("\0event:" + e.o.name);
+        const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (e.opt || v == null) return undefined; return (v as any)?.[e.p]; } return this.slot(v, e.p); }
+      case "index": {
+        const i = this.ev(e.i, region, env); if (isAbsent(i)) return i;
+        if (i === "currentTarget" && e.i.k === "lit" && e.o.k === "id" && env?.has("\0event:" + e.o.name)) return env.get("\0event:" + e.o.name);
+        const v = this.ev(e.o, region, env); if (isAbsent(v)) return v; if (!isObj(v)) { if (e.opt || v == null) return undefined; return (v as any)?.[String(i)]; } return this.slot(v, String(i)); }
       case "tpl": { let out = ""; for (const part of e.parts) { if (typeof part === "string") { out += part; continue; } const v = this.ev(part, region, env); if (isAbsent(v)) return v; out += fmt(v); } return out; }
       case "pre": {                                                    // C-2 (DV-5, Solid's): the value before the most recent change
         const b = region.lookup(e.name);
@@ -832,16 +1090,25 @@ export class Runtime {
         if (b.hasPrev) return b.prev;
         return e.init ? this.ev(e.init, region, env) : undefined;
       }
-      case "peek": return this.demandMode ? this.unsubscribed(() => this.ev(e.e, region, env)) : this.untracked(() => this.ev(e.e, region, env));   // E-5: in reactive scope, the pass's own values with no input; imperative reads see σ (H-10)
+      case "peek": if (this.seeding && this.seeding === this.tracking) return this.ev(e.e, region, env); return this.demandMode ? this.unsubscribed(() => this.ev(e.e, region, env)) : this.untracked(() => this.ev(e.e, region, env));   // E-5: in reactive scope, the pass's own values with no input; imperative reads see σ (H-10)
       case "use": return this.readNode(this.provisionOf(e.name, region));   // RG-7b: the nearest provision of the context through the instantiation chain
       case "await": {                                                  // R-1, R-6, R-7
-        const v = this.ev(e.e, region, env); if (isAbsent(v)) return v;
+        // 07 §3: a view read's `await` is an equation the view makes (spec/06 G6), hoisted into its own async memo by the oracle and
+        // the compiler: its question computes on σ′ and is never served (H-3), so a held display's maintenance re-run asks the
+        // in-flight question again instead of the committed one, and the change stays held until that answer lands (S-infer-13)
+        const asks = this.demandMode && this.tracking?.kind === "reader";
+        if (asks) this.asking++;
+        let v: unknown; try { v = this.ev(e.e, region, env); } finally { if (asks) this.asking--; }
+        if (isAbsent(v)) return v;
         if (!(v instanceof Flight)) return v;                          // a value: same instant, no tick
+        if (this.asPromise) return v;                                  // an `.rx` helper that answers later, called in imperative scope or among the asks of `Promise.all`: its promise
         const n = this.tracking; if (n) n.flight = v;
         const got = e.stream ? (v.state === "pending" ? null : { state: v.state, value: v.value }) : v.first;   // a plain await: the first landing only
         if (got?.state === "resolved") { if (n) n.firstPaint = false; return got.value; }
         if (got?.state === "rejected") { if (n) n.firstPaint = false; return new ErrVal(got.value); }
-        if (e.init && n && !n.answered) { n.firstPaint = true; return this.ev(e.init, region, env); }
+        // A display probe can rerun before the flight lands. Its own boolean
+        // result is an answer for the memo, but does not end R-7's first paint.
+        if (e.init && n && (!n.answered || n.firstPaint)) { n.firstPaint = true; return this.ev(e.init, region, env); }
         return PENDING;
       }
       case "latest": {                                                 // R-9 probe: the value an update is moving toward, else the committed value
@@ -859,11 +1126,11 @@ export class Runtime {
         if (this.tracking) this.tracking.lane = true;
         const n = this.nodeOf(e.e, region, env);
         if (!n) {                                                      // composite: the verdict of the reads inside it (Solid S-29)
-          const prev = this.probeReads; const reads = new Set<Node>(); this.probeReads = reads;
-          this.probing++; let v: unknown; try { v = this.ev(e.e, region, env); } finally { this.probing--; this.probeReads = prev; }
+          const prev = this.probeReads, was = this.probeHeld; const reads = new Set<Node>(); this.probeReads = reads; this.probeHeld = false;
+          this.probing++; let v: unknown, held = false; try { v = this.ev(e.e, region, env); } finally { this.probing--; this.probeReads = prev; held = this.probeHeld; this.probeHeld = was || held; }
           if (this.tracking) for (const r of reads) this.addLane(r);
-          if (v instanceof PendingVal) return true;
-          return [...reads].some(r => r.value instanceof PendingVal || (r.heldBy !== null && (r.heldBy === this.instant || this.groupOpen(r.heldBy))));
+          if (v instanceof PendingVal || held) return true;               // a key it read is held (ST-2c)
+          return [...reads].some(r => r.value instanceof PendingVal || (r.heldBy !== null && this.isOpen(r.heldBy)));
         }
         if (this.tracking) { this.addLane(n); this.tracking.probed.add(n); }
         this.track(n, ""); if (n.kind !== "source") this.pull(n);     // a probe is a (lane) dependency
@@ -876,26 +1143,31 @@ export class Runtime {
         if (n.kind !== "source" && !n.hasCommitted && !n.answered) return this.demandMode ? PENDING : false;   // first load: no verdict (R-9 / D-23)
         const open = (c: number | null) => c !== null && (c === this.instant || this.groupOpen(c));
         if (n.value instanceof PendingVal) return true;
-        if (n.hasGuess && !n.corrected && open(n.heldBy)) { const dg = new Set<Path>(); diffPaths(n.value, n.guess, "", dg); if (dg.size === 0) return false; }   // D-34: a held answer equal to the guess is a silent confirm (S-solid-34)
+        if (n.hasGuess && !n.corrected && (open(n.heldBy) || this.slotsOpen(n))) { const dg = new Set<Path>(); diffPaths(n.value, n.guess, "", dg); if (dg.size === 0) return false; }   // D-34: a held answer equal to the guess is a silent confirm (S-solid-34)
         if (e.e.k === "member" || e.e.k === "index") {                   // ST-2c / D-30: pending is per key — a held path write pends exactly its key
           const path: string[] = []; let x: Expr = e.e; while (x.k === "member" || x.k === "index") { path.unshift(x.k === "member" ? x.p : String(this.ev(x.i, region, env))); x = x.o; }
           if (n.changedSinceCommit && n.heldKeys.size === 0 && open(n.heldBy)) return true;   // a re-derived family: every key re-asks
-          for (const [k, c] of n.heldKeys) if (open(c) && (k === "" || k === path.join(".") || k.startsWith(path.join(".") + ".") || path.join(".").startsWith(k + "."))) return true;
+          for (const [k, h] of n.heldKeys) if (open(h.by) && (k === "" || k === path.join(".") || k.startsWith(path.join(".") + ".") || path.join(".").startsWith(k + "."))) return true;
           return false;
         }
-        return open(n.heldBy);
+        return open(n.heldBy) || this.slotsOpen(n);
       }
       case "if": { const c = this.ev(e.c, region, env); if (isAbsent(c)) return c; return this.ev(c ? e.t : e.f, region, env); }
       case "serverfn": { let f = this.serverFns.get(e); if (!f) this.serverFns.set(e, (f = this.serverFn({ name: this.serverNames.get(e) ?? "server fn", params: e.params, body: e.body }, region))); return f; }   // SF-1d
       case "throw": { const v = this.ev(e.e, region, env); if (isAbsent(v)) return v; throw v; }   // R-f-3: in reactive scope the equation's value is the error (E-12)
       case "catch": {                                                  // R-f-4: a matching failure becomes a value; pending and other failures pass
         let v: unknown; try { v = this.ev(e.e, region, env); } catch (err) { if (err instanceof RuleError) throw err; v = new ErrVal(err); }
+        if (v instanceof Flight && this.asPromise) return this.settledBy([v], () => {   // the promise of what the catch answers
+          const got = v.first; if (got?.state !== "rejected" || !isA(got.value, this.classValues(e.classes, region))) return got;
+          const en = new Map(env); if (e.name) en.set(e.name, got.value);
+          try { return { state: "resolved", value: this.untracked(() => this.ev(e.alt, region, en)) }; } catch (err) { if (err instanceof RuleError) throw err; return { state: "rejected", value: err }; }
+        });
         if (!(v instanceof ErrVal)) return v;
         if (!isA(v.err, this.classValues(e.classes, region))) { if (this.demandMode) return v; throw v.err; }
         const en = new Map(env); if (e.name) en.set(e.name, v.err);
         return this.ev(e.alt, region, en);
       }
-      case "un": { const v = this.ev(e.e, region, env); if (isAbsent(v)) return v; return e.op === "!" ? !v : -(v as number); }
+      case "un": { const v = this.ev(e.e, region, env); if (isAbsent(v)) return v; return e.op === "typeof" ? typeof v : e.op === "!" ? !v : -(v as number); }
       case "bin": {                                                    // R-5: inputs are static — an absent operand does not erase the others
         const l = this.ev(e.l, region, env);
         if (e.op === "&&") { if (isAbsent(l)) return l; return l ? this.ev(e.r, region, env) : l; }
@@ -903,12 +1175,13 @@ export class Runtime {
         if (e.op === "??") { if (isAbsent(l)) return l; return l != null ? l : this.ev(e.r, region, env); }
         const r = this.ev(e.r, region, env);
         if (isAbsent(l)) return l; if (isAbsent(r)) return r;
+        if ((e.op === "==" || e.op === "!=") && (nothing(e.l) || nothing(e.r))) return (l == r) === (e.op === "==");   // 02 E-6a
         return BIN[e.op](l, r);
       }
       case "arr": { const items: unknown[] = []; let bad: unknown; for (const i of e.items) { if (i.k === "spread") { const v = this.ev(i.e, region, env); if (isAbsent(v)) bad ??= v; else items.push(...(v as unknown[])); } else { const v = this.ev(i, region, env); if (isAbsent(v)) bad ??= v; items.push(v); } } return bad ?? items; }
       case "spread": throw new RuleError("SYNTAX", "spread outside an array or argument list");
-      case "omit": { const v = this.ev(e.e, region, env); if (isAbsent(v)) return v; const o: Record<string, unknown> = {}; if (isObj(v)) for (const k of Object.keys(v)) if (!e.keys.includes(k)) { this.track(v, k); o[k] = v[k]; } return o; }   // RG-4b: an object rest
-      case "rec": { const o: Record<string, unknown> = {}; let bad: unknown; for (const f of e.fields) { if ("spread" in f) { const v = this.ev(f.spread, region, env); if (isAbsent(v)) bad ??= v; else if (isObj(v)) { for (const k of Object.keys(v)) { this.track(v, k); o[k] = v[k]; } } continue; } const v = this.ev(f.v, region, env); if (isAbsent(v)) bad ??= v; o[f.key] = v; } return bad ?? o; }
+      case "omit": { const v = this.ev(e.e, region, env); if (isAbsent(v)) return v; const o: Record<string, unknown> = {}; if (isObj(v)) for (const k of Object.keys(v)) if (!e.keys.includes(k)) o[k] = this.slot(v, k); return o; }   // RG-4b: an object rest
+      case "rec": { const o: Record<string, unknown> = {}; let bad: unknown; for (const f of e.fields) { if ("spread" in f) { const v = this.ev(f.spread, region, env); if (isAbsent(v)) bad ??= v; else if (isObj(v)) { for (const k of Object.keys(v)) o[k] = this.slot(v, k); } continue; } const v = this.ev(f.v, region, env); if (isAbsent(v)) bad ??= v; (o as Record<PropertyKey, unknown>)[f.computed ? this.ev(f.computed, region, env) as PropertyKey : f.key] = v; } return bad ?? o; }   // E-13: a computed key
       case "draft": {                                                  // ST-3: a copy of the seed, written only along `d`, is the value
         const seed = this.ev(e.seed, region, env); if (isAbsent(seed)) return seed;
         const copied = new Set<object>();
@@ -916,8 +1189,8 @@ export class Runtime {
         const d = cow(seed);
         const en = new Map(env); en.set("d", d);
         for (const st of e.body) {
-          if (st.k === "let") en.set(st.name, this.ev(st.e, region, en));
-          else if (st.k === "expr") this.ev(st.e, region, en);
+          if (st.k === "let") en.set(st.name, this.ev(first(st.e), region, en));
+          else if (st.k === "expr") { const v = this.ev(st.e, region, en); if (st.to !== undefined) en.set(st.to, v); }
           else if (st.k === "write") {
             if (st.target.name !== "d") throw new RuleError("ST-3a", `a draft block writes only its draft, not ${st.target.name}`);
             const path = st.target.path.map(p => typeof p === "string" ? p : String(this.ev(p, region, en)));
@@ -934,21 +1207,40 @@ export class Runtime {
           return (owner: Region, ...args: unknown[]) => {
             const scope = new Region(owner, this, owner.boundary, region);
             for (const [name, constant] of env ?? []) scope.scope.set(name, { constant });
-            e.params.forEach((name, i) => scope.scope.set(name, { constant: args[i] }));
+            e.params.forEach((name, i) => scope.scope.set(name, { constant: e.rest && i === e.params.length - 1 ? args.slice(i) : args[i] }));
             return this.instantiateFn(body, scope);
           };
         }
         const imperative = !this.demandMode;                           // SC-3
-        if (e.stmts) { if (!imperative) throw new RuleError("W-2", "a statement-bodied arrow in reactive scope"); const act = !!inferredAction(e.stmts); return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i])); return this.runStmts(e.stmts!, region, en, [], act); }; }   // AC-1b: an inferred action
+        if (e.stmts) { if (!imperative) throw new RuleError("W-2", "a statement-bodied arrow in reactive scope"); const act = !!inferredAction(e.stmts), run = (en: Map<string, unknown>) => this.runStmts(e.stmts!, region, en, [], act), own = act || waits(e.stmts); return (...args: unknown[]) => { const en = new Map(env); e.params.forEach((p, i) => parameter(en, p, e.rest && i === e.params.length - 1 ? args.slice(i) : args[i])); return own ? collecting(undefined, () => run(en)) : run(en); }; }   // AC-1b: an inferred action; EF-5a: work that outlives an effect's run keeps what it acquires
         return (...args: unknown[]) => {
-          const en = new Map(env); e.params.forEach((p, i) => en.set(p, args[i]));
-          if (!imperative) return this.ev(e.body, region, en);
-          return this.untracked(() => this.ev(e.body, region, en));
+          const en = new Map(env); e.params.forEach((p, i) => parameter(en, p, e.rest && i === e.params.length - 1 ? args.slice(i) : args[i]));
+          for (const p of this.fnKeeps.get(e) ?? []) en.set(p, this.keep(en.get(p)));   // SC-2d
+          return imperative ? this.untracked(() => this.helperExpr(e.body, region, en)) : this.helperExpr(e.body, region, en);
         };
       }
       case "stylemap": return classMap(e.css);                      // 07 CSS-5: a constant
       case "call": {
+        // 07 §3: a call that answers later, read in a view, is an equation the view makes (the lowerings lift it as an
+        // \`await\`): its arguments and body compute on σ′ and are never served (H-3), as an \`await\`'s operand (S-infer-13)
+        if (this.later.has(e) && this.demandMode && this.tracking?.kind === "reader" && !this.lifting.has(e)) {
+          this.asking++; this.lifting.add(e);
+          try { return this.ev(e, region, env); } finally { this.asking--; this.lifting.delete(e); }
+        }
         let f: unknown, self: unknown;
+        // A transparent native cleanup factory has no state of its own. Its
+        // caller receives the release and chooses the lifetime (EF-5a).
+        if (this.cleanup.has(e) && this.instantiates(e, region)) {
+          const { fn, home } = this.fnBind(e, region)!;
+          const en = new Map<string, unknown>();
+          fn.params.forEach((p, i) => en.set(p.name, e.args[i] ? this.ev(e.args[i], region, env) : undefined));
+          const setup = fn.decls[0];
+          if (setup.k === "eq" && setup.e.k === "call") {
+            const host = this.ev(setup.e.f, home, en) as (...a: unknown[]) => () => void;
+            const args = setup.e.args.map(a => this.ev(a, home, en));
+            return acquisitions(() => {}, onEffectCleanup)(() => host(...args), this.cleanup.get(e) ? undefined : "manual");
+          }
+        }
         if (e.f.k === "id" && e.f.name === "until" && !env?.has("until") && !region.lookup("until")) return this.until(e.args[0], region, env);   // AC-6
         if (e.f.k === "id" && (e.f.name === "onSettled" || e.f.name === "onFlush") && !env?.has(e.f.name) && !region.lookup(e.f.name)) return this.hook(e.f.name, e.args[0], region, env);   // EF-7, EF-8
         if (e.f.k === "member" || e.f.k === "index") {
@@ -961,17 +1253,34 @@ export class Runtime {
           if (isObj(self)) this.track(self, String(key));
         } else f = this.ev(e.f, region, env);
         if (e.opt && f == null) return undefined;
-        const args = e.args.flatMap(a => {
-          if (a.k !== "spread") return [this.ev(a, region, env)];
-          const v = this.ev(a.e, region, env);
-          return isAbsent(v) ? [v] : [...v as Iterable<unknown>];
-        });
+        const was = this.gathering; this.gathering = f === BUILTINS[PROMISE_ALL];
+        let args: unknown[];
+        try {
+          args = e.args.flatMap(a => {
+            if (a.k !== "spread") return [this.ev(a, region, env)];
+            const v = this.ev(a.e, region, env);
+            return isAbsent(v) ? [v] : [...v as Iterable<unknown>];
+          });
+        } finally { this.gathering = was; }
         const bad = args.find(isAbsent); if (isAbsent(f)) return f;
         if (bad && this.demandMode) return bad;                        // absence propagates in reactive scope; in imperative scope an error is a value (E-12)
         if (typeof f !== "function") throw new RuleError("TYPE", "call of non-function");
         if ((f as { io?: boolean }).io && this.demandMode) throw new RuleError("IO-2", "io function called in reactive scope");
         if (f === BUILTINS.fetch) return this.flight(String(args[0]));
-        return (f as (...a: unknown[]) => unknown).apply(self, args);
+        if (f === BUILTINS[PROMISE_ALL]) {
+          const xs = [...args[0] as unknown[]], absent = this.demandMode ? xs.find(x => x instanceof ErrVal) ?? xs.find(isAbsent) : undefined;   // an ask whose argument is absent is not made yet
+          return absent ?? this.settledBy(xs, () => this.joined(xs));
+        }
+        // SC-2d: a list looks for a record as `==` compares it: a copy the interpreter alone made stands for its record
+        if (Array.isArray(self) && isObj(args[0]) && args.length === 1) {
+          if (f === Array.prototype.includes) return self.some(x => same(x, args[0]));
+          if (f === Array.prototype.indexOf) return self.findIndex(x => same(x, args[0]));
+          if (f === Array.prototype.lastIndexOf) return self.findLastIndex(x => same(x, args[0]));
+        }
+        const invoke = () => (f as (...a: unknown[]) => unknown).apply(self, args);
+        if (!this.cleanup.has(e) && !(e.f.k === "id" && !env?.has(e.f.name) && this.setupHost(region, e.f.name))) return invoke();
+        const acquire = acquisitions(stop => { if (region.alive) region.releases.push(stop); else stop(); }, onEffectCleanup);
+        return acquire(invoke as () => () => void, this.cleanup.has(e) ? this.cleanup.get(e) ? undefined : "manual" : "setup");
       }
     }
   }
@@ -1005,7 +1314,7 @@ export class Runtime {
       const fail = (msg: string): never => { throw new RuleError("WIRE_VALUE", `${d.name}: ${msg}`); };
       const env = new Map<string, unknown>(d.params.map((p, i) => [p, wireCopy(args[i], `argument ${p}`, fail)]));
       env.set("log", Object.assign((...a: unknown[]) => { this.log.push(`log(${a.map(fmt).join(", ")})`); }, { io: true }));
-      this.resume({ frames: [{ stmts: d.body, i: 0, kind: "block" }], region: home, env, change: null, flight: null, action: false, bind: null, settle: { flight: f, name: d.name } });
+      this.resume({ keeps: this.keptIn(d.body, env, home).sites, frames: [{ stmts: d.body, i: 0, kind: "block" }], region: home, env, change: null, flight: null, action: false, bind: null, settle: { flight: f, name: d.name } });
       return f;
     };
   }
@@ -1058,7 +1367,35 @@ export class Runtime {
     if (any) { for (const c of this.pendingJoin) this.union(this.instant, c); this.pendingJoin = []; for (const r of this.started) r.change = this.instant; this.started = []; }
     return any;
   }
+  /** 07 §5a: the scope each turn of a loop copies as it starts, and the names it declares: any other it assigns is the loop's. */
+  private turns = new WeakMap<Map<string, unknown>, { of: Map<string, unknown>; own: Set<string> }>();
+  private bindLocal(env: Map<string, unknown>, name: string, v: unknown, assigned: boolean) {
+    env.set(name, v);
+    if (assigned) for (let t = this.turns.get(env); t && !t.own.has(name); t = this.turns.get(t.of)) t.of.set(name, v);
+  }
+  /** Whether the arguments of `Promise.all` are being computed: each ask among them is its promise, in reactive scope too. */
+  private gathering = false;
+  /** Whether what is being computed is a helper's body whose `await` is a promise: one called in imperative scope, or as such an ask. */
+  private asPromise = false;
+  /** A flight made of others: it answers what `end` says, once it says something (`end` is asked as each of them answers). */
+  private joins: { flight: Flight; of: unknown[]; end: () => Flight["first"] }[] = [];
+  private settledBy(of: unknown[], ends: () => Flight["first"]): Flight {
+    const j = { flight: new Flight("a promise of " + of.length), of, end: ends };
+    const end = j.end();
+    if (end) { j.flight.state = end.state; j.flight.value = end.value; j.flight.first = end; } else this.joins.push(j);
+    return j.flight;
+  }
+  /** R-io-5b: `Promise.all([…])`: answered when each has its first answer or one is refused. */
+  private joined(xs: unknown[]): Flight["first"] {
+    const lost = xs.find(x => x instanceof Flight && x.first?.state === "rejected") as Flight | undefined;
+    if (lost) return lost.first;
+    return xs.every(x => !(x instanceof Flight) || x.first) ? { state: "resolved", value: xs.map(x => x instanceof Flight ? x.first!.value : x) } : null;
+  }
   private answer(f: Flight, state: "resolved" | "rejected", value: unknown) {
+    this.answerOne(f, state, value);
+    for (const j of this.joins.filter(j => j.of.includes(f))) { const end = j.end(); if (end) { this.joins = this.joins.filter(x => x !== j); this.answer(j.flight, end.state, end.value); } }
+  }
+  private answerOne(f: Flight, state: "resolved" | "rejected", value: unknown) {
     f.state = state; f.value = value; f.first ??= { state, value };
     for (const n of this.allNodes()) if (n.flight === f) { n.landing = true; this.markDirty(n); }   // landing: the next pass of n is this answer's (D-34)
     const resumed = this.suspended.filter(r => r.flight === f); this.suspended = this.suspended.filter(r => r.flight !== f);
@@ -1072,31 +1409,63 @@ export class Runtime {
     return this.startRun(stmts, region, env, action);
   }
   /** Start an imperative run (a handler, an apply block, or an action body — AC-1); it may suspend at `await`. */
-  private startRun(stmts: Stmt[], region: Region, env: Map<string, unknown>, action: boolean): unknown {
-    const run: Run = { frames: [{ stmts, i: 0, kind: "block" }], region, env, change: null, flight: null, action, bind: null };
+  private actionSeq = 0;
+  private startRun(stmts: Stmt[], region: Region, env: Map<string, unknown>, action: boolean, done?: Flight): unknown {
+    const keeps = this.keptIn(stmts, env, region); for (const p of keeps.params) env.set(p, this.keep(env.get(p)));   // SC-2d
+    const run: Run = { keeps: keeps.sites, frames: [{ stmts, i: 0, kind: "block" }], region, env, change: null, flight: null, action, bind: null, ...(done && { done }) };
     if (action) { this.openActions.add(run); this.started.push(run); }
     return this.resume(run);
+  }
+  /** SC-2d: the values a run keeps, for each body and the names it starts with. */
+  private keeps = new WeakMap<Stmt[], Map<string, Kept>>();
+  private keptIn(stmts: Stmt[], env: Map<string, unknown>, region: Region): Kept {
+    const names = [...env.keys()], key = names.join(","), of = this.keeps.get(stmts) ?? new Map<string, Kept>(); this.keeps.set(stmts, of);
+    let k = of.get(key); if (!k) { of.set(key, k = kept(stmts, names, n => !!region.lookup(n))); for (const [f, ps] of k.fns) this.fnKeeps.set(f, ps); } return k;
+  }
+  private fnKeeps = new WeakMap<Expr, Set<string>>();
+  private keep(v: unknown): unknown { return copyData(v, () => this.inStores()); }
+  /** The records a store hands out (ST-1): what a source, a keyed equation or a guessed one holds. */
+  private inStores(): Set<object> {
+    const out = new Set<object>(), go = (v: unknown): void => { if (v === null || typeof v !== "object" || out.has(v) || v instanceof PendingVal || v instanceof ErrVal) return; out.add(v); for (const x of Array.isArray(v) ? v : Object.values(v)) go(x); };
+    for (const n of this.allNodes()) if (n.kind === "source" || n.keyBy || n.hasGuess) { go(n.value); go(n.committed); go(n.guess); }
+    return out;
   }
   private resume(run: Run): unknown {
     return this.untracked(() => {
       const { region } = run; let env = run.env;                          // the scope of the statement running: the run's, or a loop's turn's (07 §5)
       const prev = this.currentRun; this.currentRun = run;
+      // A finally may itself suspend. Keep the pending completion on its frame.
+      const returning = (value: unknown) => {
+        while (run.frames.length) {
+          const f = run.frames.pop()!;
+          if (f.fin) {
+            run.frames.push({ stmts: f.fin, i: 0, kind: "finally", env: f.env, resume: { kind: "return", value } });
+            return;
+          }
+        }
+        run.returned = true;
+        run.result = value;
+      };
       /** AC-7: unwind to the nearest `try` with a catch; none → the run ends rejected (an uncaught throw is the action's rejection, DV-2). */
       const raise = (err: unknown): boolean => {
         while (run.frames.length) {
           const f = run.frames.pop()!;
           if (f.kind === "try" && f.handler && isA(err, f.catchClasses)) { if (f.catchName) (f.env ?? run.env).set(f.catchName, err); run.frames.push({ stmts: f.handler, i: 0, kind: "catch", fin: f.fin, env: f.env }); return true; }   // R-f-6: a typed catch takes its classes; others pass
-          if (f.kind === "try" && f.fin) { run.frames.push({ stmts: f.fin, i: 0, kind: "finally", env: f.env }); }   // a finally runs on the way out; the error continues after it (approximation: it runs now, then unwinding resumes)
+          if (f.fin) {
+            run.frames.push({ stmts: f.fin, i: 0, kind: "finally", env: f.env, resume: { kind: "throw", value: err } });
+            return true;
+          }
         }
         this.endRun(run, true, err); return false;
       };
       try {
         /** AC-1 / R-f-4: a statement-level `await e catch (x: C) => alt` — a matching rejection is the statement's value. */
+        const hold = (s: Stmt, v: unknown) => run.keeps.has(s) ? this.keep(v) : v;   // SC-2d
         const land = (bind: string | null, c: Extract<Expr, { k: "catch" }> | null | undefined, ok: boolean, v: unknown): boolean => {
           if (!ok && !(c && isA(v, this.classValues(c.classes, region)))) return raise(v);
           let val = v;
           if (!ok) { const en = new Map(env); if (c!.name) en.set(c!.name, v); val = this.ev(c!.alt, region, en); }
-          if (bind) env.set(bind, val); else run.result = val;
+          if (bind) this.bindLocal(env, bind, hold(run.at!, val), run.at!.k === "expr"); else run.result = val;
           return true;
         };
         if (run.flight) {                                                  // resuming after `await`
@@ -1105,10 +1474,14 @@ export class Runtime {
           if (!land(bind, c, f.state !== "rejected", f.value)) return undefined;
         }
         while (run.frames.length) {
-          const f = run.frames[run.frames.length - 1]; env = f.env ?? run.env;
+          const f = run.frames[run.frames.length - 1];
+          if (f.turn) { const { of, name, value } = f.turn; f.env = new Map(of).set(name, value); f.turn = undefined; const own = new Set([name]); letNames(f.stmts, own); this.turns.set(f.env, { of, own }); }
+          env = f.env ?? run.env;
           if (f.i >= f.stmts.length) {                                     // a block ended
             run.frames.pop();
-            if ((f.kind === "try" || f.kind === "catch") && f.fin) run.frames.push({ stmts: f.fin, i: 0, kind: "finally", env: f.env });
+            if (f.resume?.kind === "return") returning(f.resume.value);
+            else if (f.resume?.kind === "throw") { if (!raise(f.resume.value)) return undefined; }
+            else if ((f.kind === "try" || f.kind === "catch") && f.fin) run.frames.push({ stmts: f.fin, i: 0, kind: "finally", env: f.env });
             continue;
           }
           const s = f.stmts[f.i++];
@@ -1117,18 +1490,23 @@ export class Runtime {
             const caught = top?.k === "catch" && top.e.k === "await" ? top : null;
             const awaited = top?.k === "await" ? top : caught ? caught.e as Extract<Expr, { k: "await" }> : null;
             if (awaited) {                                                 // statement-level await (AC-1), with its catch: suspend the run on a pending flight
-              const bind = s.k === "let" ? s.name : null;
+              const bind = s.k === "let" ? s.name : s.k === "expr" ? s.to ?? null : null; run.at = s;
               let v: unknown;
               try { v = this.ev(awaited.e, region, env); } catch (err) { if (err instanceof RuleError) throw err; if (!land(bind, caught, false, err)) return undefined; continue; }
               if (v instanceof Flight && v.state === "pending") { run.flight = v; run.bind = bind; run.caught = caught; this.suspended.push(run); return undefined; }
               if (!land(bind, caught, !(v instanceof Flight && v.state === "rejected"), v instanceof Flight ? v.value : v)) return undefined;
               continue;
             }
-            if (s.k === "let") env.set(s.name, this.ev(s.e, region, env));
+            if (s.k === "let") {
+              env.set(s.name, hold(s, this.ev(first(s.e), region, env)));
+              if (s.e.k === "id" && env.has("\0event:" + s.e.name)) env.set("\0event:" + s.name, env.get("\0event:" + s.e.name));
+              else env.delete("\0event:" + s.name);
+            }
+            else if (s.k === "expr" && s.to !== undefined) { this.bindLocal(env, s.to, hold(s, this.ev(s.e, region, env)), true); env.delete("\0event:" + s.to); }   // 07 §5a
             else if (s.k === "expr") run.result = this.ev(s.e, region, env);
-            else if (s.k === "return") { run.result = s.e ? this.ev(s.e, region, env) : undefined; run.returned = true; run.frames.length = 0; break; }
+            else if (s.k === "return") returning(s.e ? this.ev(s.e, region, env) : undefined);
             else if (s.k === "sif") run.frames.push({ stmts: this.ev(s.c, region, env) ? s.t : s.f, i: 0, kind: "block", env: f.env });
-            else if (s.k === "for") { const xs = [...(this.ev(s.e, region, env) as Iterable<unknown>)]; for (let j = xs.length - 1; j >= 0; j--) { const turn = new Map(env); turn.set(s.name, xs[j]); run.frames.push({ stmts: s.body, i: 0, kind: "block", env: turn }); } }   // 07 §5: a loop over what `e` holds now — each turn a block with a scope of its own, where its variable is bound
+            else if (s.k === "for") { const xs = [...(hold(s, this.ev(s.e, region, env)) as Iterable<unknown>)]; for (let j = xs.length - 1; j >= 0; j--) run.frames.push({ stmts: s.body, i: 0, kind: "block", turn: { of: env, name: s.name, value: xs[j] } }); }   // 07 §5: a loop over what `e` holds now — each turn a block with a scope of its own, where its variable is bound
             else if (s.k === "try") run.frames.push({ stmts: s.body, i: 0, kind: "try", catchName: s.catchName, catchClasses: this.classValues(s.catchClasses, region), handler: s.handler, fin: s.fin, env: f.env });
             else if (s.k === "throw") { if (!raise(this.ev(s.e, region, env))) return undefined; }
             else this.resumeStmtOnly(s, region, env);
@@ -1169,6 +1547,9 @@ export class Runtime {
       else this.answer(flight, "resolved", wireCopy(run.returned ? run.result : undefined, "its result", msg => { throw new RuleError("WIRE_VALUE", `${name}: ${msg}`); }));
       return;
     }
+    // G7: an awaited action call lands when the body ends; a failure the body let out rejects it (R-f-6: only one the
+    // action declares with `rejects(…)`, or a panic)
+    if (run.done) this.answer(run.done, rejected ? "rejected" : "resolved", rejected ? err : run.returned ? run.result : undefined);
     if (!run.action) return;
     this.openActions.delete(run);
     if (run.change === null) return;                                        // ended before its first instant: nothing to revert or correct
@@ -1193,6 +1574,20 @@ export class Runtime {
     }
     this.pendingBodyEnds = []; return any;
   }
+  private matchGuesses(previous: unknown, next: unknown, key: string, lane: Node) {
+    if (previous === next || !isObj(previous) || !isObj(next)) return;
+    if (Array.isArray(previous) && Array.isArray(next)) {
+      const byKey = new Map(previous.filter(isObj).filter(row => key in row).map(row => [row[key], row]));
+      for (const row of next) if (isObj(row)) {
+        const original = byKey.get(row[key]);
+        if (original && original !== row) {
+          const identity = this.guessedRows.get(original)?.identity ?? original;
+          if (row !== identity) this.guessedRows.set(row, { identity, lane });
+          this.matchGuesses(original, row, key, lane);
+        }
+      }
+    } else for (const k of Object.keys(next)) this.matchGuesses(previous[k], next[k], key, lane);
+  }
   /** H-11: the composite guess — the truth at hand with every live entry applied in order (a path entry copies along its path, ST-3a). */
   private rebuildGuess(n: Node, truth?: unknown) {
     let g: unknown = truth !== undefined ? truth : n.demanded ? n.value : this.pull(n);
@@ -1203,6 +1598,10 @@ export class Runtime {
       const keys = e.path.split("."); const root = copy(g) as Record<string, unknown>; let o = root;
       for (const k of keys.slice(0, -1)) { o[k] = isObj(o[k]) ? copy(o[k]) : /^\d+$/.test(k) ? [] : {}; o = o[k] as Record<string, unknown>; }
       o[keys[keys.length - 1]] = e.value; g = root;
+    }
+    if (n.keyBy) {
+      if (n.hasGuess) this.matchGuesses(n.guess, g, n.keyBy, n);
+      this.matchGuesses(n.value, g, n.keyBy, n);
     }
     n.guess = g; n.guessPaths = n.guessEntries.map(e => e.path);
     if (n.guessEntries.length) { n.hasGuess = true; n.guessBy = n.guessEntries[n.guessEntries.length - 1].by; }
@@ -1230,6 +1629,7 @@ export class Runtime {
   private inst1(m: Markup, region: Region): VItem {
     switch (m.k) {
       case "text": return { k: "text", s: m.s };
+      case "mview": throw new RuleError("MO-11k", "a render prop must be passed to a component");
       case "style": return { k: "text", s: "" };                                          // CSS-4: removed from the view
       case "portal": { const r = new Region(region, this, region.boundary); this.declare(m.decls, r); return { k: "comp", portal: true, inst: this.instantiate(m.body, r) }; }   // RG-8: owned here (its boundary, its provisions), shown elsewhere
       case "read": {
@@ -1284,16 +1684,21 @@ export class Runtime {
         }
         return { k: "el", tag: m.tag, attrs: m.attrs.map(a => ({ name: a.name, node: this.mkNode("reader", a.name, region, (/^on[A-Z:]/.test(a.name) || a.name === "ref") ? rt => rt.untracked(() => rt.evalExpr(a.e, region)) : rt => rt.evalExpr(a.e, region)) })), children: m.children.map(c => this.inst1(c, region)) };   // 07 §5: an event handler is an imperative closure
       }
-      case "mif": return { k: "mif", m, cond: this.mkNode("reader", "if", region, rt => { const c = rt.evalExpr(m.c, region); return isAbsent(c) ? c : Boolean(c); }), region, committed: null, inflight: null };
-      case "mfor": return { k: "mfor", m, xs: this.mkNode("reader", "for", region, rt => rt.evalExpr(m.xs, region)), region, committedRows: [], inflightRows: [], rowsOpenedBy: 0 };
+      case "mif": {
+        const item: Extract<VItem, { k: "mif" }> = { k: "mif", m, cond: this.mkNode("reader", "if", region, rt => { const c = rt.evalExpr(m.c, region); if (isAbsent(c)) return c; const t = narrows(m.c); if (t && !!c === t.then) item.last = t.nothing ? rt.evalExpr({ k: "id", name: t.name }, region) : c; return Boolean(c); }), region, committed: null, inflight: null };
+        return item;
+      }
+      case "mfor": return { k: "mfor", m, xs: this.mkNode("reader", "for", region, rt => { const key = componentKeyOf(m), v = rt.evalExpr(m.xs, region); if (key && !isAbsent(v)) componentKey((v as unknown[])[0], key.tag); return v; }), region, committedRows: [], inflightRows: [], rowsOpenedBy: 0 };
       case "loading": case "errored": {
-        const item: BoundaryItem = { classes: m.k === "errored" ? this.classValues(m.classes, region) : undefined, k: m.k, m, region, parent: region.boundary, armed: true, onNode: null, fallback: null!, content: null!, showingFallback: false, committedFallback: false, caught: [], stillWaiting: false, armedBy: Math.max(this.instant, 0), laneAttached: false, bornCandidates: 0 };
+        const item: BoundaryItem = { classes: m.k === "errored" ? this.classValues(m.classes, region) : undefined, k: m.k, m, region, parent: region.boundary, armed: true, onNode: null, fallback: null, mkFallback: null!, content: null!, showingFallback: false, committedFallback: false, caught: [], stillWaiting: false, armedBy: Math.max(this.instant, 0), laneAttached: false, bornCandidates: 0 };
         if (m.k === "loading" && m.on) item.onNode = this.mkNode("reader", "on", region, rt => rt.evalExpr(m.on!, region));
         const cr = new Region(region, this, item); this.declare(m.decls, cr);
         item.content = this.instantiate(m.body, cr);
-        const fr = new Region(region, this, region.boundary);
-        if (m.k === "errored" && m.errName) fr.scope.set(m.errName, this.mkNode("eq", m.errName, fr, () => { const c = item.caught[0]; const v = c?.value; return v instanceof ErrVal ? v.err : undefined; }));   // `fallback(e)`: the caught error, a value
-        item.fallback = this.instantiate(m.fallback, fr);
+        item.mkFallback = () => {
+          const fr = new Region(region, this, region.boundary);
+          if (m.k === "errored" && m.errName) fr.scope.set(m.errName, this.mkNode("eq", m.errName, fr, () => { const c = item.caught[0]; const v = c?.value; return v instanceof ErrVal ? v.err : undefined; }));   // `fallback(e)`: the caught error, a value
+          return this.instantiate(m.fallback, fr);
+        };
         return item;
       }
     }
@@ -1302,11 +1707,13 @@ export class Runtime {
 }
 
 export const fmt = (v: unknown): string => v instanceof ErrVal ? "#error" : v instanceof PendingVal ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : JSON.stringify(v);
+const regex = ({ regex: s }: { regex: string }) => { const end = s.lastIndexOf("/"); return new RegExp(s.slice(1, end), s.slice(end + 1)); };
 const BIN: Record<string, (a: any, b: any) => unknown> = {
   "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b, "/": (a, b) => a / b, "%": (a, b) => a % b,
-  "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<": (a, b) => a < b, ">": (a, b) => a > b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b,
+  "==": same, "===": same, "!=": (a, b) => !same(a, b), "!==": (a, b) => !same(a, b), "<": (a, b) => a < b, ">": (a, b) => a > b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b,
 };
 const BUILTINS: Record<string, unknown> = {
+  ...scalars,
   len: (x: unknown) => (Array.isArray(x) || typeof x === "string") ? x.length : isObj(x) ? Object.keys(x).length : 0,
   str: (x: unknown) => fmt(x),
   map: (xs: unknown[], f: (x: unknown, i: number) => unknown) => xs.map(f),
@@ -1316,28 +1723,5 @@ const BUILTINS: Record<string, unknown> = {
   every: (xs: unknown[], f: (x: unknown) => unknown) => xs.every(f),
   indexOf: (xs: unknown[], f: (x: unknown) => unknown) => xs.findIndex(f),
   fetch: (key: string) => key,   // intercepted in `call`: returns the Flight for `key`
+  [PROMISE_ALL]: (xs: unknown[]) => xs,   // intercepted in `call`: one flight of them
 };
-
-function isReactive(e: Expr, region: Region): boolean { const names = new Set<string>(); freeVars(e, names); for (const n of names) if (region.lookup(n) instanceof Node) return true; return false; }
-function freeVars(e: Expr, out: Set<string>) {
-  switch (e.k) {
-    case "id": out.add(e.name); break;
-    case "pre": out.add(`pre:${e.name}`); break;
-    case "peek": case "lit": break;
-    case "await": freeVars(e.e, out); if (e.init) freeVars(e.init, out); break;
-    case "latest": case "pending": freeVars(e.e, out); break;
-    case "bin": freeVars(e.l, out); freeVars(e.r, out); break;
-    case "un": freeVars(e.e, out); break;
-    case "if": freeVars(e.c, out); freeVars(e.t, out); freeVars(e.f, out); break;
-    case "member": freeVars(e.o, out); break;
-    case "index": freeVars(e.o, out); freeVars(e.i, out); break;
-    case "call": freeVars(e.f, out); e.args.forEach(a => freeVars(a, out)); break;
-    case "arr": e.items.forEach(a => freeVars(a, out)); break;
-    case "rec": e.fields.forEach(f => freeVars("spread" in f ? f.spread : f.v, out)); break;
-    case "tpl": e.parts.forEach(p => { if (typeof p !== "string") freeVars(p, out); }); break;
-    case "fn": { const o = new Set<string>(); freeVars(e.body, o); for (const st of e.stmts ?? []) if ("e" in st) freeVars(st.e, o); for (const n of o) if (!e.params.includes(n)) out.add(n); break; }
-    case "spread": case "omit": freeVars(e.e, out); break;
-    case "use": break;
-    case "draft": { freeVars(e.seed, out); for (const st of e.body) { if (st.k === "write" || st.k === "let" || st.k === "expr" || st.k === "optimistic") freeVars(st.e, out); if (st.k === "write") for (const p of st.target.path) if (typeof p !== "string") freeVars(p, out); } out.delete("d"); break; }
-  }
-}

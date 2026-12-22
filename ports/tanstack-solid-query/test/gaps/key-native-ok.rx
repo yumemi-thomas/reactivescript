@@ -1,0 +1,10 @@
+// G3, fixed: the key reads props.id too; compiles.
+import { QueryClientProvider, useQuery } from "@rx-ports/tanstack-solid-query"
+import { fetchIt } from "./api.js"
+component B(props: { id: number }) {
+  q = useQuery({ queryKey: ["b", props.id], queryFn: () => fetchIt(props.id) })
+  <p>{q.data}</p>
+}
+export default component App(props: { client: any }) {
+  <QueryClientProvider client={props.client}>{errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <B id={1} /> }} }}</QueryClientProvider>
+}

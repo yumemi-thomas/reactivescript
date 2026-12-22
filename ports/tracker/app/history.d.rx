@@ -1,0 +1,2 @@
+// the request's URL on the server, the page's in the browser
+export fn pageHistory(): import("@rx-ports/tanstack-solid-router").RouterHistory instantiates

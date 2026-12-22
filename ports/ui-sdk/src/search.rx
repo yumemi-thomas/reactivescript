@@ -1,0 +1,27 @@
+// Shared input placement from packages/solid/src/sheet-header.tsx.
+import { Owner, User } from "./host.js"
+import { SheetTarget, SheetPortal } from "./popup-host.js"
+import { usePart, Block } from "./part.rx"
+import { nearestField, ControlText } from "./field.rx"
+
+export context header: SheetTarget
+export component SearchHeader(props: { owner: Owner }) {
+  target = use header
+  part = usePart(props.owner, "header", {}, { ref: target.ref })
+  {if part.present {
+    effect (target) { return $0.clear }
+    <Block slot={part} />
+  }}
+}
+export component SearchInput(props: { owner: Owner; user: User }) {
+  mount = (use header).element
+  {if mount != null {
+    <SheetPortal mount={mount}><Input {...props} /></SheetPortal>
+  } else {
+    <Input {...props} />
+  }}
+}
+component Input(props: { owner: Owner; user: User }) {
+  item = usePart(props.owner, "input", {}, props.user)
+  <ControlText authorId field={use nearestField} slot={item} />
+}

@@ -1,0 +1,10 @@
+export pure fn absolute(value: number): number
+export pure fn array(value: unknown): boolean
+export pure fn date(time: number): Date
+export pure fn isDate(value: unknown): boolean
+export pure fn fail(type: string): never
+export pure fn numeric(value: unknown): number
+export pure fn fromPairs(pairs: unknown[][]): Record<string, unknown>
+export pure fn machine<T>(initial: T, options: () => import("./spring.js").SpringOptions | undefined, rules: object): import("./spring.js").UnownedSpring<import("./spring.js").WidenSpringTarget<T>> instantiates
+export pure fn owned<T>(spring: import("./spring.js").UnownedSpring<import("./spring.js").WidenSpringTarget<T>>): import("./spring.js").Spring<import("./spring.js").WidenSpringTarget<T>> instantiates
+export pure fn watch<T>(read: () => T, spring: import("./spring.js").Spring<import("./spring.js").WidenSpringTarget<T>>): void instantiates

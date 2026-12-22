@@ -1,0 +1,61 @@
+import { reaction, observe, computed, writable, bind, cache, reducer } from "./memo-platform.js"
+
+type Read<T> = () => T
+type Options<T> = import("solid-js").MemoOptions<T>
+type Sources = readonly Read<any>[]
+type Value<S extends Sources> = ReturnType<S[number]>
+export type CacheCalculation<K, V> = (key: K, prev: V | undefined) => V
+export type CacheKeyAccessor<K, V> = (key: K) => V
+export type CacheOptions<V> = Options<V> & { size?: number }
+
+export fn createPureReaction(onInvalidate: VoidFunction, options?: import("solid-js").EffectOptions) {
+  track = reaction(onInvalidate, options, (remaining: number) => remaining === 0)
+  track
+}
+
+// Read every dependency before consulting the last changed index or dirty flags.
+type Input<T> = { read: Read<T>; take: Read<boolean> }
+fn select<T>(items: Input<T>[], index: Read<number>): T => items.map(item => item.read())[index()]
+fn collect<T>(items: Input<T>[]): T[] =>
+  items.map(item => item.read()).filter((value, i) => items[i].take())
+fn lazyOptions<T>(options?: Options<T>) => { lazy: true, equals: false, name: options?.name }
+
+export fn createLatest<S extends Sources>(sources: S, options?: Options<Value<S>>) {
+  read = observe<Value<S>, Value<S>>(sources, select, options, false)
+  read
+}
+export fn createLatestMany<S extends Sources>(sources: S, options?: Options<Value<S>[]>) {
+  read = observe<Value<S>, Value<S>[]>(sources, collect, lazyOptions(options), true)
+  read
+}
+export fn createLazyMemo<T>(calc: (prev: T) => T, value: T, options?: Options<T>): T
+export fn createLazyMemo<T>(calc: (prev: T | undefined) => T, value?: undefined, options?: Options<T>): T
+export fn createLazyMemo<T>(calc: (prev: T | undefined) => T, value?: T, options?: Options<T>) {
+  read = computed<T>(calc, value, lazyOptions(options))
+  read
+}
+export fn createWritableMemo<T>(calc: (prev: T) => T, value: T, options?: Options<T>): import("solid-js").Signal<T>
+export fn createWritableMemo<T>(calc: (prev: T | undefined) => T, value?: undefined, options?: Options<T>): import("solid-js").Signal<T>
+export fn createWritableMemo<T>(calc: (prev: T | undefined) => T, value?: T, options?: Options<T>) {
+  // Both inputs must invalidate even when a manual override matches an older write.
+  inputs = writable<T>(calc, value, { equals: false, ownedWrite: true })
+  combined = createLatest<Read<T>[]>(peek(inputs.sources), options)
+  pair = bind<T>(peek(inputs), () => combined)
+  pair
+}
+
+// A full cache still calculates a missing key but never evicts an existing one.
+type Slots<K, V> = { find: (key: K) => Read<V> | undefined; make: (key: K, keep: boolean) => Read<V>; size: Read<number> }
+fn lookup<K, V>(entries: Slots<K, V>, key: K, limit?: number): V =>
+  (entries.find(key) ?? entries.make(key, limit === undefined || entries.size() < limit))()
+export fn createMemoCache<K, V>(key: Read<K>, calc: CacheCalculation<K, V>, options?: CacheOptions<V>): Read<V>
+export fn createMemoCache<K, V>(calc: CacheCalculation<K, V>, options?: CacheOptions<V>): CacheKeyAccessor<K, V>
+export fn createMemoCache<K, V>(keyOrCalc: Read<K> | CacheCalculation<K, V>, calcOrOptions?: CacheCalculation<K, V> | CacheOptions<V>, options?: CacheOptions<V>) {
+  read = cache<K, V>(keyOrCalc, calcOrOptions, options, lookup)
+  read
+}
+
+export fn createReducer<T, A extends any[]>(dispatcher: (state: T, ...args: A) => T, initialValue: T, options?: import("solid-js").SignalOptions<T>) {
+  pair = reducer<T, A>(dispatcher, initialValue, { ownedWrite: true, ...options })
+  pair
+}

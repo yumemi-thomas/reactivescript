@@ -1,0 +1,828 @@
+{
+  "name": "@rx-ports/solid-primitives",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "LICENSE",
+    "LICENSE-APACHE",
+    "NOTICE"
+  ],
+  "exports": {
+    "./timer": {
+      "reactivescript": "./dist/timer.d.rx",
+      "types": "./dist/timer.d.ts",
+      "browser": "./dist/browser/timer.js",
+      "node": "./dist/server/timer.js",
+      "default": "./dist/browser/timer.js"
+    },
+    "./keyboard": {
+      "reactivescript": "./dist/keyboard.d.rx",
+      "types": "./dist/keyboard.d.ts",
+      "browser": "./dist/browser/keyboard.js",
+      "node": "./dist/server/keyboard.js",
+      "default": "./dist/browser/keyboard.js"
+    },
+    "./a11y": {
+      "reactivescript": "./dist/a11y.d.rx",
+      "types": "./dist/a11y.d.ts",
+      "browser": "./dist/browser/a11y.js",
+      "node": "./dist/server/a11y.js",
+      "default": "./dist/browser/a11y.js"
+    },
+    "./media": {
+      "reactivescript": "./dist/media.d.rx",
+      "types": "./dist/media.d.ts",
+      "browser": "./dist/browser/media.js",
+      "node": "./dist/server/media.js",
+      "default": "./dist/browser/media.js"
+    },
+    "./history": {
+      "reactivescript": "./dist/history.d.rx",
+      "types": "./dist/history.d.ts",
+      "browser": "./dist/browser/history.js",
+      "node": "./dist/server/history.js",
+      "default": "./dist/browser/history.js"
+    },
+    "./resize-observer": {
+      "reactivescript": "./dist/resize-observer.d.rx",
+      "types": "./dist/resize-observer.d.ts",
+      "browser": "./dist/browser/resize-observer.js",
+      "node": "./dist/server/resize-observer.js",
+      "default": "./dist/browser/resize-observer.js"
+    },
+    "./presence": {
+      "reactivescript": "./dist/presence.d.rx",
+      "types": "./dist/presence.d.ts",
+      "browser": "./dist/browser/presence.js",
+      "node": "./dist/server/presence.js",
+      "default": "./dist/browser/presence.js"
+    },
+    "./sortable": {
+      "reactivescript": "./dist/sortable.d.rx",
+      "types": "./dist/sortable.d.ts",
+      "browser": "./dist/browser/sortable.js",
+      "node": "./dist/server/sortable.js",
+      "default": "./dist/browser/sortable.js"
+    },
+    "./controlled-props": {
+      "reactivescript": "./dist/controlled-props.d.rx",
+      "types": "./dist/controlled-props.d.ts",
+      "browser": "./dist/browser/controlled-props.js",
+      "node": "./dist/server/controlled-props.js",
+      "default": "./dist/browser/controlled-props.js"
+    },
+    "./keyed": {
+      "reactivescript": "./dist/keyed.d.rx",
+      "types": "./dist/keyed.d.ts",
+      "browser": "./dist/browser/keyed.js",
+      "node": "./dist/server/keyed.js",
+      "default": "./dist/browser/keyed.js"
+    },
+    "./focus": {
+      "reactivescript": "./dist/focus.d.rx",
+      "types": "./dist/focus.d.ts",
+      "browser": "./dist/browser/focus.js",
+      "node": "./dist/server/focus.js",
+      "default": "./dist/browser/focus.js"
+    },
+    "./pagination": {
+      "reactivescript": "./dist/pagination.d.rx",
+      "types": "./dist/pagination.d.ts",
+      "browser": "./dist/browser/pagination.js",
+      "node": "./dist/server/pagination.js",
+      "default": "./dist/browser/pagination.js"
+    },
+    "./storage/tauri": {
+      "reactivescript": "./dist/storage/tauri.d.rx",
+      "types": "./dist/storage/tauri.d.ts",
+      "browser": "./dist/browser/storage/tauri.js",
+      "node": "./dist/server/storage/tauri.js",
+      "default": "./dist/browser/storage/tauri.js"
+    },
+    "./storage": {
+      "reactivescript": "./dist/storage.d.rx",
+      "types": "./dist/storage.d.ts",
+      "browser": "./dist/browser/storage.js",
+      "node": "./dist/server/storage.js",
+      "default": "./dist/browser/storage.js"
+    },
+    "./event-listener": {
+      "reactivescript": "./dist/event-listener.d.rx",
+      "types": "./dist/event-listener.d.ts",
+      "browser": "./dist/browser/event-listener.js",
+      "node": "./dist/server/event-listener.js",
+      "default": "./dist/browser/event-listener.js"
+    },
+    "./rootless": {
+      "reactivescript": "./dist/rootless.d.rx",
+      "types": "./dist/rootless.d.ts",
+      "browser": "./dist/browser/rootless.js",
+      "node": "./dist/server/rootless.js",
+      "default": "./dist/browser/rootless.js"
+    },
+    "./utils": {
+      "reactivescript": "./dist/utils.d.rx",
+      "types": "./dist/utils.d.ts",
+      "browser": "./dist/browser/utils.js",
+      "node": "./dist/server/utils.js",
+      "default": "./dist/browser/utils.js"
+    },
+    "./utils/immutable": {
+      "reactivescript": "./dist/utils/immutable.d.rx",
+      "types": "./dist/utils/immutable.d.ts",
+      "browser": "./dist/browser/utils/immutable.js",
+      "node": "./dist/server/utils/immutable.js",
+      "default": "./dist/browser/utils/immutable.js"
+    },
+    "./utils/colors": {
+      "reactivescript": "./dist/utils/colors.d.rx",
+      "types": "./dist/utils/colors.d.ts",
+      "browser": "./dist/browser/utils/colors.js",
+      "node": "./dist/server/utils/colors.js",
+      "default": "./dist/browser/utils/colors.js"
+    },
+    "./devices": {
+      "reactivescript": "./dist/devices.d.rx",
+      "types": "./dist/devices.d.ts",
+      "browser": "./dist/browser/devices.js",
+      "node": "./dist/server/devices.js",
+      "default": "./dist/browser/devices.js"
+    },
+    "./styles": {
+      "reactivescript": "./dist/styles.d.rx",
+      "types": "./dist/styles.d.ts",
+      "browser": "./dist/browser/styles.js",
+      "node": "./dist/server/styles.js",
+      "default": "./dist/browser/styles.js"
+    },
+    "./connectivity": {
+      "reactivescript": "./dist/connectivity.d.rx",
+      "types": "./dist/connectivity.d.ts",
+      "browser": "./dist/browser/connectivity.js",
+      "node": "./dist/server/connectivity.js",
+      "default": "./dist/browser/connectivity.js"
+    },
+    "./controlled-signal": {
+      "reactivescript": "./dist/controlled-signal.d.rx",
+      "types": "./dist/controlled-signal.d.ts",
+      "browser": "./dist/browser/controlled-signal.js",
+      "node": "./dist/server/controlled-signal.js",
+      "default": "./dist/browser/controlled-signal.js"
+    },
+    "./signal-builders": {
+      "reactivescript": "./dist/signal-builders.d.rx",
+      "types": "./dist/signal-builders.d.ts",
+      "browser": "./dist/browser/signal-builders.js",
+      "node": "./dist/server/signal-builders.js",
+      "default": "./dist/browser/signal-builders.js"
+    },
+    "./date": {
+      "reactivescript": "./dist/date.d.rx",
+      "types": "./dist/date.d.ts",
+      "browser": "./dist/browser/date.js",
+      "node": "./dist/server/date.js",
+      "default": "./dist/browser/date.js"
+    },
+    "./cursor": {
+      "reactivescript": "./dist/cursor.d.rx",
+      "types": "./dist/cursor.d.ts",
+      "browser": "./dist/browser/cursor.js",
+      "node": "./dist/server/cursor.js",
+      "default": "./dist/browser/cursor.js"
+    },
+    "./geolocation": {
+      "reactivescript": "./dist/geolocation.d.rx",
+      "types": "./dist/geolocation.d.ts",
+      "browser": "./dist/browser/geolocation.js",
+      "node": "./dist/server/geolocation.js",
+      "default": "./dist/browser/geolocation.js"
+    },
+    "./websocket": {
+      "reactivescript": "./dist/websocket.d.rx",
+      "types": "./dist/websocket.d.ts",
+      "browser": "./dist/browser/websocket.js",
+      "node": "./dist/server/websocket.js",
+      "default": "./dist/browser/websocket.js"
+    },
+    "./trigger": {
+      "reactivescript": "./dist/trigger.d.rx",
+      "types": "./dist/trigger.d.ts",
+      "browser": "./dist/browser/trigger.js",
+      "node": "./dist/server/trigger.js",
+      "default": "./dist/browser/trigger.js"
+    },
+    "./set": {
+      "reactivescript": "./dist/set.d.rx",
+      "types": "./dist/set.d.ts",
+      "browser": "./dist/browser/set.js",
+      "node": "./dist/server/set.js",
+      "default": "./dist/browser/set.js"
+    },
+    "./raf": {
+      "reactivescript": "./dist/raf.d.rx",
+      "types": "./dist/raf.d.ts",
+      "browser": "./dist/browser/raf.js",
+      "node": "./dist/server/raf.js",
+      "default": "./dist/browser/raf.js"
+    },
+    "./static-store": {
+      "reactivescript": "./dist/static-store.d.rx",
+      "types": "./dist/static-store.d.ts",
+      "browser": "./dist/browser/static-store.js",
+      "node": "./dist/server/static-store.js",
+      "default": "./dist/browser/static-store.js"
+    },
+    "./mouse": {
+      "reactivescript": "./dist/mouse.d.rx",
+      "types": "./dist/mouse.d.ts",
+      "browser": "./dist/browser/mouse.js",
+      "node": "./dist/server/mouse.js",
+      "default": "./dist/browser/mouse.js"
+    },
+    "./pointer": {
+      "reactivescript": "./dist/pointer.d.rx",
+      "types": "./dist/pointer.d.ts",
+      "browser": "./dist/browser/pointer.js",
+      "node": "./dist/server/pointer.js",
+      "default": "./dist/browser/pointer.js"
+    },
+    "./scroll": {
+      "reactivescript": "./dist/scroll.d.rx",
+      "types": "./dist/scroll.d.ts",
+      "browser": "./dist/browser/scroll.js",
+      "node": "./dist/server/scroll.js",
+      "default": "./dist/browser/scroll.js"
+    },
+    "./interaction": {
+      "reactivescript": "./dist/interaction.d.rx",
+      "types": "./dist/interaction.d.ts",
+      "browser": "./dist/browser/interaction.js",
+      "node": "./dist/server/interaction.js",
+      "default": "./dist/browser/interaction.js"
+    },
+    "./share": {
+      "reactivescript": "./dist/share.d.rx",
+      "types": "./dist/share.d.ts",
+      "browser": "./dist/browser/share.js",
+      "node": "./dist/server/share.js",
+      "default": "./dist/browser/share.js"
+    },
+    "./spring": {
+      "reactivescript": "./dist/spring.d.rx",
+      "types": "./dist/spring.d.ts",
+      "browser": "./dist/browser/spring.js",
+      "node": "./dist/server/spring.js",
+      "default": "./dist/browser/spring.js"
+    },
+    "./orientation": {
+      "reactivescript": "./dist/orientation.d.rx",
+      "types": "./dist/orientation.d.ts",
+      "browser": "./dist/browser/orientation.js",
+      "node": "./dist/server/orientation.js",
+      "default": "./dist/browser/orientation.js"
+    },
+    "./broadcast-channel": {
+      "reactivescript": "./dist/broadcast-channel.d.rx",
+      "types": "./dist/broadcast-channel.d.ts",
+      "browser": "./dist/browser/broadcast-channel.js",
+      "node": "./dist/server/broadcast-channel.js",
+      "default": "./dist/browser/broadcast-channel.js"
+    },
+    "./permission": {
+      "reactivescript": "./dist/permission.d.rx",
+      "types": "./dist/permission.d.ts",
+      "browser": "./dist/browser/permission.js",
+      "node": "./dist/server/permission.js",
+      "default": "./dist/browser/permission.js"
+    },
+    "./active-element": {
+      "reactivescript": "./dist/active-element.d.rx",
+      "types": "./dist/active-element.d.ts",
+      "browser": "./dist/browser/active-element.js",
+      "node": "./dist/server/active-element.js",
+      "default": "./dist/browser/active-element.js"
+    },
+    "./lifecycle": {
+      "reactivescript": "./dist/lifecycle.d.rx",
+      "types": "./dist/lifecycle.d.ts",
+      "browser": "./dist/browser/lifecycle.js",
+      "node": "./dist/server/lifecycle.js",
+      "default": "./dist/browser/lifecycle.js"
+    },
+    "./vibrate": {
+      "reactivescript": "./dist/vibrate.d.rx",
+      "types": "./dist/vibrate.d.ts",
+      "browser": "./dist/browser/vibrate.js",
+      "node": "./dist/server/vibrate.js",
+      "default": "./dist/browser/vibrate.js"
+    },
+    "./map": {
+      "reactivescript": "./dist/map.d.rx",
+      "types": "./dist/map.d.ts",
+      "browser": "./dist/browser/map.js",
+      "node": "./dist/server/map.js",
+      "default": "./dist/browser/map.js"
+    },
+    "./event-dispatcher": {
+      "reactivescript": "./dist/event-dispatcher.d.rx",
+      "types": "./dist/event-dispatcher.d.ts",
+      "browser": "./dist/browser/event-dispatcher.js",
+      "node": "./dist/server/event-dispatcher.js",
+      "default": "./dist/browser/event-dispatcher.js"
+    },
+    "./event-bus": {
+      "reactivescript": "./dist/event-bus.d.rx",
+      "types": "./dist/event-bus.d.ts",
+      "browser": "./dist/browser/event-bus.js",
+      "node": "./dist/server/event-bus.js",
+      "default": "./dist/browser/event-bus.js"
+    },
+    "./memo": {
+      "reactivescript": "./dist/memo.d.rx",
+      "types": "./dist/memo.d.ts",
+      "browser": "./dist/browser/memo.js",
+      "node": "./dist/server/memo.js",
+      "default": "./dist/browser/memo.js"
+    },
+    "./scheduled": {
+      "reactivescript": "./dist/scheduled.d.rx",
+      "types": "./dist/scheduled.d.ts",
+      "browser": "./dist/browser/scheduled.js",
+      "node": "./dist/server/scheduled.js",
+      "default": "./dist/browser/scheduled.js"
+    },
+    "./idle": {
+      "reactivescript": "./dist/idle.d.rx",
+      "types": "./dist/idle.d.ts",
+      "browser": "./dist/browser/idle.js",
+      "node": "./dist/server/idle.js",
+      "default": "./dist/browser/idle.js"
+    },
+    "./promise": {
+      "reactivescript": "./dist/promise.d.rx",
+      "types": "./dist/promise.d.ts",
+      "browser": "./dist/browser/promise.js",
+      "node": "./dist/server/promise.js",
+      "default": "./dist/browser/promise.js"
+    },
+    "./async": {
+      "reactivescript": "./dist/async.d.rx",
+      "types": "./dist/async.d.ts",
+      "browser": "./dist/browser/async.js",
+      "node": "./dist/server/async.js",
+      "default": "./dist/browser/async.js"
+    },
+    "./props": {
+      "reactivescript": "./dist/props.d.rx",
+      "types": "./dist/props.d.ts",
+      "browser": "./dist/browser/props.js",
+      "node": "./dist/server/props.js",
+      "default": "./dist/browser/props.js"
+    },
+    "./event-props": {
+      "reactivescript": "./dist/event-props.d.rx",
+      "types": "./dist/event-props.d.ts",
+      "browser": "./dist/browser/event-props.js",
+      "node": "./dist/server/event-props.js",
+      "default": "./dist/browser/event-props.js"
+    },
+    "./tween": {
+      "reactivescript": "./dist/tween.d.rx",
+      "types": "./dist/tween.d.ts",
+      "browser": "./dist/browser/tween.js",
+      "node": "./dist/server/tween.js",
+      "default": "./dist/browser/tween.js"
+    },
+    "./page-utilities": {
+      "reactivescript": "./dist/page-utilities.d.rx",
+      "types": "./dist/page-utilities.d.ts",
+      "browser": "./dist/browser/page-utilities.js",
+      "node": "./dist/server/page-utilities.js",
+      "default": "./dist/browser/page-utilities.js"
+    },
+    "./platform": {
+      "reactivescript": "./dist/platform.d.rx",
+      "types": "./dist/platform.d.ts",
+      "browser": "./dist/browser/platform.js",
+      "node": "./dist/server/platform.js",
+      "default": "./dist/browser/platform.js"
+    },
+    "./script-loader": {
+      "reactivescript": "./dist/script-loader.d.rx",
+      "types": "./dist/script-loader.d.ts",
+      "browser": "./dist/browser/script-loader.js",
+      "node": "./dist/server/script-loader.js",
+      "default": "./dist/browser/script-loader.js"
+    },
+    "./fullscreen": {
+      "reactivescript": "./dist/fullscreen.d.rx",
+      "types": "./dist/fullscreen.d.ts",
+      "browser": "./dist/browser/fullscreen.js",
+      "node": "./dist/server/fullscreen.js",
+      "default": "./dist/browser/fullscreen.js"
+    },
+    "./analytics": {
+      "reactivescript": "./dist/analytics.d.rx",
+      "types": "./dist/analytics.d.ts",
+      "browser": "./dist/browser/analytics.js",
+      "node": "./dist/server/analytics.js",
+      "default": "./dist/browser/analytics.js"
+    },
+    "./animation": {
+      "reactivescript": "./dist/animation.d.rx",
+      "types": "./dist/animation.d.ts",
+      "browser": "./dist/browser/animation.js",
+      "node": "./dist/server/animation.js",
+      "default": "./dist/browser/animation.js"
+    },
+    "./audio": {
+      "reactivescript": "./dist/audio.d.rx",
+      "types": "./dist/audio.d.ts",
+      "browser": "./dist/browser/audio.js",
+      "node": "./dist/server/audio.js",
+      "default": "./dist/browser/audio.js"
+    },
+    "./bounds": {
+      "reactivescript": "./dist/bounds.d.rx",
+      "types": "./dist/bounds.d.ts",
+      "browser": "./dist/browser/bounds.js",
+      "node": "./dist/server/bounds.js",
+      "default": "./dist/browser/bounds.js"
+    },
+    "./clipboard": {
+      "reactivescript": "./dist/clipboard.d.rx",
+      "types": "./dist/clipboard.d.ts",
+      "browser": "./dist/browser/clipboard.js",
+      "node": "./dist/server/clipboard.js",
+      "default": "./dist/browser/clipboard.js"
+    },
+    "./context": {
+      "reactivescript": "./dist/context.d.rx",
+      "types": "./dist/context.d.ts",
+      "browser": "./dist/browser/context.js",
+      "node": "./dist/server/context.js",
+      "default": "./dist/browser/context.js"
+    },
+    "./cookies": {
+      "reactivescript": "./dist/cookies.d.rx",
+      "types": "./dist/cookies.d.ts",
+      "browser": "./dist/browser/cookies.js",
+      "node": "./dist/server/cookies.js",
+      "default": "./dist/browser/cookies.js"
+    },
+    "./deep": {
+      "reactivescript": "./dist/deep.d.rx",
+      "types": "./dist/deep.d.ts",
+      "browser": "./dist/browser/deep.js",
+      "node": "./dist/server/deep.js",
+      "default": "./dist/browser/deep.js"
+    },
+    "./destructure": {
+      "reactivescript": "./dist/destructure.d.rx",
+      "types": "./dist/destructure.d.ts",
+      "browser": "./dist/browser/destructure.js",
+      "node": "./dist/server/destructure.js",
+      "default": "./dist/browser/destructure.js"
+    },
+    "./dismissable": {
+      "reactivescript": "./dist/dismissable.d.rx",
+      "types": "./dist/dismissable.d.ts",
+      "browser": "./dist/browser/dismissable.js",
+      "node": "./dist/server/dismissable.js",
+      "default": "./dist/browser/dismissable.js"
+    },
+    "./drag-drop": {
+      "reactivescript": "./dist/drag-drop.d.rx",
+      "types": "./dist/drag-drop.d.ts",
+      "browser": "./dist/browser/drag-drop.js",
+      "node": "./dist/server/drag-drop.js",
+      "default": "./dist/browser/drag-drop.js"
+    },
+    "./favicon": {
+      "reactivescript": "./dist/favicon.d.rx",
+      "types": "./dist/favicon.d.ts",
+      "browser": "./dist/browser/favicon.js",
+      "node": "./dist/server/favicon.js",
+      "default": "./dist/browser/favicon.js"
+    },
+    "./filesystem": {
+      "reactivescript": "./dist/filesystem.d.rx",
+      "types": "./dist/filesystem.d.ts",
+      "browser": "./dist/browser/filesystem.js",
+      "node": "./dist/server/filesystem.js",
+      "default": "./dist/browser/filesystem.js"
+    },
+    "./floating": {
+      "reactivescript": "./dist/floating.d.rx",
+      "types": "./dist/floating.d.ts",
+      "browser": "./dist/browser/floating.js",
+      "node": "./dist/server/floating.js",
+      "default": "./dist/browser/floating.js"
+    },
+    "./flux-store": {
+      "reactivescript": "./dist/flux-store.d.rx",
+      "types": "./dist/flux-store.d.ts",
+      "browser": "./dist/browser/flux-store.js",
+      "node": "./dist/server/flux-store.js",
+      "default": "./dist/browser/flux-store.js"
+    },
+    "./form": {
+      "reactivescript": "./dist/form.d.rx",
+      "types": "./dist/form.d.ts",
+      "browser": "./dist/browser/form.js",
+      "node": "./dist/server/form.js",
+      "default": "./dist/browser/form.js"
+    },
+    "./gestures": {
+      "reactivescript": "./dist/gestures.d.rx",
+      "types": "./dist/gestures.d.ts",
+      "browser": "./dist/browser/gestures.js",
+      "node": "./dist/server/gestures.js",
+      "default": "./dist/browser/gestures.js"
+    },
+    "./graphql": {
+      "reactivescript": "./dist/graphql.d.rx",
+      "types": "./dist/graphql.d.ts",
+      "browser": "./dist/browser/graphql.js",
+      "node": "./dist/server/graphql.js",
+      "default": "./dist/browser/graphql.js"
+    },
+    "./i18n": {
+      "reactivescript": "./dist/i18n.d.rx",
+      "types": "./dist/i18n.d.ts",
+      "browser": "./dist/browser/i18n.js",
+      "node": "./dist/server/i18n.js",
+      "default": "./dist/browser/i18n.js"
+    },
+    "./input-mask": {
+      "reactivescript": "./dist/input-mask.d.rx",
+      "types": "./dist/input-mask.d.ts",
+      "browser": "./dist/browser/input-mask.js",
+      "node": "./dist/server/input-mask.js",
+      "default": "./dist/browser/input-mask.js"
+    },
+    "./intersection-observer": {
+      "reactivescript": "./dist/intersection-observer.d.rx",
+      "types": "./dist/intersection-observer.d.ts",
+      "browser": "./dist/browser/intersection-observer.js",
+      "node": "./dist/server/intersection-observer.js",
+      "default": "./dist/browser/intersection-observer.js"
+    },
+    "./jsx-tokenizer": {
+      "reactivescript": "./dist/jsx-tokenizer.d.rx",
+      "types": "./dist/jsx-tokenizer.d.ts",
+      "browser": "./dist/browser/jsx-tokenizer.js",
+      "node": "./dist/server/jsx-tokenizer.js",
+      "default": "./dist/browser/jsx-tokenizer.js"
+    },
+    "./list": {
+      "reactivescript": "./dist/list.d.rx",
+      "types": "./dist/list.d.ts",
+      "browser": "./dist/browser/list.js",
+      "node": "./dist/server/list.js",
+      "default": "./dist/browser/list.js"
+    },
+    "./list-state": {
+      "reactivescript": "./dist/list-state.d.rx",
+      "types": "./dist/list-state.d.ts",
+      "browser": "./dist/browser/list-state.js",
+      "node": "./dist/server/list-state.js",
+      "default": "./dist/browser/list-state.js"
+    },
+    "./marker": {
+      "reactivescript": "./dist/marker.d.rx",
+      "types": "./dist/marker.d.ts",
+      "browser": "./dist/browser/marker.js",
+      "node": "./dist/server/marker.js",
+      "default": "./dist/browser/marker.js"
+    },
+    "./masonry": {
+      "reactivescript": "./dist/masonry.d.rx",
+      "types": "./dist/masonry.d.ts",
+      "browser": "./dist/browser/masonry.js",
+      "node": "./dist/server/masonry.js",
+      "default": "./dist/browser/masonry.js"
+    },
+    "./match": {
+      "reactivescript": "./dist/match.d.rx",
+      "types": "./dist/match.d.ts",
+      "browser": "./dist/browser/match.js",
+      "node": "./dist/server/match.js",
+      "default": "./dist/browser/match.js"
+    },
+    "./mediastream": {
+      "reactivescript": "./dist/mediastream.d.rx",
+      "types": "./dist/mediastream.d.ts",
+      "browser": "./dist/browser/mediastream.js",
+      "node": "./dist/server/mediastream.js",
+      "default": "./dist/browser/mediastream.js"
+    },
+    "./mutable": {
+      "reactivescript": "./dist/mutable.d.rx",
+      "types": "./dist/mutable.d.ts",
+      "browser": "./dist/browser/mutable.js",
+      "node": "./dist/server/mutable.js",
+      "default": "./dist/browser/mutable.js"
+    },
+    "./mutation-observer": {
+      "reactivescript": "./dist/mutation-observer.d.rx",
+      "types": "./dist/mutation-observer.d.ts",
+      "browser": "./dist/browser/mutation-observer.js",
+      "node": "./dist/server/mutation-observer.js",
+      "default": "./dist/browser/mutation-observer.js"
+    },
+    "./notification": {
+      "reactivescript": "./dist/notification.d.rx",
+      "types": "./dist/notification.d.ts",
+      "browser": "./dist/browser/notification.js",
+      "node": "./dist/server/notification.js",
+      "default": "./dist/browser/notification.js"
+    },
+    "./post-message": {
+      "reactivescript": "./dist/post-message.d.rx",
+      "types": "./dist/post-message.d.ts",
+      "browser": "./dist/browser/post-message.js",
+      "node": "./dist/server/post-message.js",
+      "default": "./dist/browser/post-message.js"
+    },
+    "./queue": {
+      "reactivescript": "./dist/queue.d.rx",
+      "types": "./dist/queue.d.ts",
+      "browser": "./dist/browser/queue.js",
+      "node": "./dist/server/queue.js",
+      "default": "./dist/browser/queue.js"
+    },
+    "./range": {
+      "reactivescript": "./dist/range.d.rx",
+      "types": "./dist/range.d.ts",
+      "browser": "./dist/browser/range.js",
+      "node": "./dist/server/range.js",
+      "default": "./dist/browser/range.js"
+    },
+    "./refs": {
+      "reactivescript": "./dist/refs.d.rx",
+      "types": "./dist/refs.d.ts",
+      "browser": "./dist/browser/refs.js",
+      "node": "./dist/server/refs.js",
+      "default": "./dist/browser/refs.js"
+    },
+    "./selection": {
+      "reactivescript": "./dist/selection.d.rx",
+      "types": "./dist/selection.d.ts",
+      "browser": "./dist/browser/selection.js",
+      "node": "./dist/server/selection.js",
+      "default": "./dist/browser/selection.js"
+    },
+    "./sensors": {
+      "reactivescript": "./dist/sensors.d.rx",
+      "types": "./dist/sensors.d.ts",
+      "browser": "./dist/browser/sensors.js",
+      "node": "./dist/server/sensors.js",
+      "default": "./dist/browser/sensors.js"
+    },
+    "./sse": {
+      "reactivescript": "./dist/sse.d.rx",
+      "types": "./dist/sse.d.ts",
+      "browser": "./dist/browser/sse.js",
+      "node": "./dist/server/sse.js",
+      "default": "./dist/browser/sse.js"
+    },
+    "./state-machine": {
+      "reactivescript": "./dist/state-machine.d.rx",
+      "types": "./dist/state-machine.d.ts",
+      "browser": "./dist/browser/state-machine.js",
+      "node": "./dist/server/state-machine.js",
+      "default": "./dist/browser/state-machine.js"
+    },
+    "./transition-group": {
+      "reactivescript": "./dist/transition-group.d.rx",
+      "types": "./dist/transition-group.d.ts",
+      "browser": "./dist/browser/transition-group.js",
+      "node": "./dist/server/transition-group.js",
+      "default": "./dist/browser/transition-group.js"
+    },
+    "./upload": {
+      "reactivescript": "./dist/upload.d.rx",
+      "types": "./dist/upload.d.ts",
+      "browser": "./dist/browser/upload.js",
+      "node": "./dist/server/upload.js",
+      "default": "./dist/browser/upload.js"
+    },
+    "./url": {
+      "reactivescript": "./dist/url.d.rx",
+      "types": "./dist/url.d.ts",
+      "browser": "./dist/browser/url.js",
+      "node": "./dist/server/url.js",
+      "default": "./dist/browser/url.js"
+    },
+    "./video": {
+      "reactivescript": "./dist/video.d.rx",
+      "types": "./dist/video.d.ts",
+      "browser": "./dist/browser/video.js",
+      "node": "./dist/server/video.js",
+      "default": "./dist/browser/video.js"
+    },
+    "./virtual": {
+      "reactivescript": "./dist/virtual.d.rx",
+      "types": "./dist/virtual.d.ts",
+      "browser": "./dist/browser/virtual.js",
+      "node": "./dist/server/virtual.js",
+      "default": "./dist/browser/virtual.js"
+    },
+    "./workers": {
+      "reactivescript": "./dist/workers.d.rx",
+      "types": "./dist/workers.d.ts",
+      "browser": "./dist/browser/workers.js",
+      "node": "./dist/server/workers.js",
+      "default": "./dist/browser/workers.js"
+    },
+    "./sse/worker": {
+      "reactivescript": "./dist/sse/worker.d.rx",
+      "types": "./dist/sse/worker.d.ts",
+      "browser": "./dist/browser/sse/worker.js",
+      "node": "./dist/server/sse/worker.js",
+      "default": "./dist/browser/sse/worker.js"
+    },
+    "./workers/worker": {
+      "reactivescript": "./dist/workers/worker.d.rx",
+      "types": "./dist/workers/worker.d.ts",
+      "browser": "./dist/browser/workers/worker.js",
+      "node": "./dist/server/workers/worker.js",
+      "default": "./dist/browser/workers/worker.js"
+    },
+    "./analytics/relay": {
+      "reactivescript": "./dist/analytics/relay.d.rx",
+      "types": "./dist/analytics/relay.d.ts",
+      "browser": "./dist/browser/analytics/relay.js",
+      "node": "./dist/server/analytics/relay.js",
+      "default": "./dist/browser/analytics/relay.js"
+    },
+    "./analytics/relay/solidstart": {
+      "reactivescript": "./dist/analytics/relay/solidstart.d.rx",
+      "types": "./dist/analytics/relay/solidstart.d.ts",
+      "browser": "./dist/browser/analytics/relay/solidstart.js",
+      "node": "./dist/server/analytics/relay/solidstart.js",
+      "default": "./dist/browser/analytics/relay/solidstart.js"
+    },
+    "./analytics/relay/tanstack": {
+      "reactivescript": "./dist/analytics/relay/tanstack.d.rx",
+      "types": "./dist/analytics/relay/tanstack.d.ts",
+      "browser": "./dist/browser/analytics/relay/tanstack.js",
+      "node": "./dist/server/analytics/relay/tanstack.js",
+      "default": "./dist/browser/analytics/relay/tanstack.js"
+    },
+    "./sse/worker-handler": {
+      "reactivescript": "./dist/sse/worker-handler.d.rx",
+      "types": "./dist/sse/worker-handler.d.ts",
+      "browser": "./dist/browser/sse/worker-handler.js",
+      "node": "./dist/server/sse/worker-handler.js",
+      "default": "./dist/browser/sse/worker-handler.js"
+    }
+  },
+  "peerDependencies": {
+    "@reactivescript/runtime": "^0.3.1",
+    "@solidjs/web": "2.0.3",
+    "@tauri-apps/plugin-store": "*",
+    "solid-js": "2.0.3",
+    "@tauri-apps/api": "^1.6.0",
+    "chokidar": "^3.6.0",
+    "graphql": "^16.15.0",
+    "@graphql-typed-document-node/core": "^3.2.0"
+  },
+  "scripts": {
+    "build": "node ../../compiler/build-lib.mjs",
+    "test": "node test.mjs",
+    "upstream": "node upstream.mjs"
+  },
+  "devDependencies": {
+    "@graphql-typed-document-node/core": "^3.2.0",
+    "@tauri-apps/api": "^1.6.0",
+    "@tauri-apps/plugin-store": "2.5.1",
+    "chokidar": "^3.6.0",
+    "graphql": "^16.15.0",
+    "jsdom": "31.0.1",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  },
+  "peerDependenciesMeta": {
+    "@reactivescript/runtime": { "optional": true },
+    "@tauri-apps/plugin-store": {
+      "optional": true
+    },
+    "@tauri-apps/api": {
+      "optional": true
+    },
+    "chokidar": {
+      "optional": true
+    },
+    "graphql": {
+      "optional": true
+    },
+    "@graphql-typed-document-node/core": {
+      "optional": true
+    }
+  }
+}

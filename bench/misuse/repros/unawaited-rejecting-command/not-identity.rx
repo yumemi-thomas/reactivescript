@@ -1,0 +1,8 @@
+// the non-identity control: the map makes new functions that do not call save (accepted)
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  fns = [save]
+  <button onClick={() => { fns.map(x => () => 1)[0](); note := "saved" }}>save</button>
+  <p>{note}</p>
+}

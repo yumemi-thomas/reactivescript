@@ -1,0 +1,61 @@
+5cb162d2b3e0e3d637eda1bc236eed7bc7af125e3f9eb2b188089890b29047a4
+leaf contract {"abi":3,"trust":["raw.js"],"browser":{"dependencies":{},"files":["index.js","raw.js","util.js"]},"server":{"dependencies":{},"files":["index.js","raw.js","util.js"]},"signature":"657f1954360029eeddc70b9bea54f307c77ef1fdccc00cd6c0dfee4d5bbf0db0"}
+
+bar contract {"abi":3,"trust":[],"browser":{"dependencies":{"@scope/leaf":{"stamp":"cac53d0754d849f2e0aab5a995478451b307e80c17cf2241a6f9f4c7d8d2b1d3"}},"files":["index.js"]},"server":{"dependencies":{"@scope/leaf":{"stamp":"cac53d0754d849f2e0aab5a995478451b307e80c17cf2241a6f9f4c7d8d2b1d3"}},"files":["index.js"]},"signature":"38e9880f98f36722ba90d048294d9c0efd13b1c7bea7ab0f1f0db349efee49ff"}
+
+== undeclared npm import pure 
+  rxc    0 []
+  audit --strict main.rx [1,["main.rx:1 import pure from purelib [UNVERIFIED_ROW, unverified] no declaration establishes purity. Supply a verified .d.rx declaration or remove the purity assertion"]]
+  tsc --rx-strict [1,["main.rx:1:1 - error IMPORT_ROW_MISMATCH: r is declared io in purelib.d.rx (`export fn`, not `export pure fn`); `pure` on the import cannot lower it (MO-8)","main.rx:2:38 - error IO_IN_REACTIVE: r(…) is io and is called in reactive scope (R-io-3) — this rests on purelib's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `ha","node_modules/.rx-types/pure
+  tsc  [1,["main.rx:1:1 - error IMPORT_ROW_MISMATCH: r is declared io in purelib.d.rx (`export fn`, not `export pure fn`); `pure` on the import cannot lower it (MO-8)","main.rx:2:38 - error IO_IN_REACTIVE: r(…) is io and is called in reactive scope (R-io-3) — this rests on purelib's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `ha","Found 2 ReactiveScript errors."]]
+== ...and strict from tsconfig 
+  rxc    1 [
+  'IMPORT_ROW_MISMATCH: r is declared io in purelib.d.rx (`export fn`, not `export pure fn`); `pure` on the import cannot lower it',
+  "IO_IN_REACTIVE: r(…) is io and is called in reactive scope (R-io-3) — this rests on purelib's generated draft, which leaves it undecided (a draft "
+]
+  audit --strict main.rx [1,["node_modules/.rx-types/purelib.d.rx:10 r [UNVERIFIED_ROW, undecided, generated] purelib.d.rx is a generated draft (purelib@1.0.0 (MO-8l, draft 7, types 6cc8dd0b7e37): drafted from purelib's TypeScript types, th"]]
+  tsc --rx-strict [1,["main.rx:1:1 - error IMPORT_ROW_MISMATCH: r is declared io in purelib.d.rx (`export fn`, not `export pure fn`); `pure` on the import cannot lower it (MO-8)","main.rx:2:38 - error IO_IN_REACTIVE: r(…) is io and is called in reactive scope (R-io-3) — this rests on purelib's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `ha","node_modules/.rx-types/pure
+  tsc  [1,["main.rx:1:1 - error IMPORT_ROW_MISMATCH: r is declared io in purelib.d.rx (`export fn`, not `export pure fn`); `pure` on the import cannot lower it (MO-8)","main.rx:2:38 - error IO_IN_REACTIVE: r(…) is io and is called in reactive scope (R-io-3) — this rests on purelib's generated draft, which leaves it undecided (a draft never guesses `pure`, `instantiates` or `ha","node_modules/.rx-types/purelib.d.rx:10
+== barrel, nothing trusted 
+  rxc    0 []
+  audit --strict main.rx [1,["package.json:1 @scope/leaf → raw.js [UNVERIFIED_ROW, unverified] review this native package’s JS and list \"@scope/leaf\" in the app package.json reactivescript.trust array to accept it"]]
+  tsc --rx-strict [1,["package.json:1:1 - error UNVERIFIED_ROW: @scope/leaf → raw.js: review this native package’s JS and list \"@scope/leaf\" in the app package.json reactivescript.trust array to accept it (TY-7)","Found 1 ReactiveScript error.","UNVERIFIED_ROW: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#unverified_row"]]
+  tsc  [0,[]]
+== barrel trusted only 
+  rxc    0 []
+  audit --strict main.rx [1,["package.json:1 @scope/leaf → raw.js [UNVERIFIED_ROW, unverified] review this native package’s JS and list \"@scope/leaf\" in the app package.json reactivescript.trust array to accept it"]]
+  tsc --rx-strict [1,["package.json:1:1 - error UNVERIFIED_ROW: @scope/leaf → raw.js: review this native package’s JS and list \"@scope/leaf\" in the app package.json reactivescript.trust array to accept it (TY-7)","Found 1 ReactiveScript error.","UNVERIFIED_ROW: why, and the fix — https://github.com/solidjs/reactivescript/blob/main/guide/diagnostics.md#unverified_row"]]
+  tsc  [0,[]]
+== leaf trusted 
+  rxc    0 []
+  audit --strict main.rx [0,[]]
+  tsc --rx-strict [0,[]]
+  tsc  [0,[]]
+== leaf private RX module changed 
+  rxc    0 []
+  audit --strict main.rx [0,[]]
+  tsc --rx-strict [0,[]]
+  tsc  [0,[]]
+== leaf public signature grew (unrelated export) 
+  rxc    0 []
+  audit --strict main.rx [0,[]]
+  tsc --rx-strict [0,[]]
+  tsc  [0,[]]
+== leaf adds impure JS, same signature 
+  rxc    0 []
+  audit --strict main.rx [1,["package.json:1 @scope/leaf → raw.js [UNVERIFIED_ROW, unverified] review this native package’s JS and list \"@scope/leaf\" in the app package.json reactivescript.trust array to accept it","package.json:1 @scope/leaf → raw2.js [UNVERIFIED_ROW, unverified] review this native package’s JS and list \"@scope/leaf\" in the app package.json reactivescript.trust array to accept it"]]
+  tsc --rx-strict [1,["package.json:1:1 - error UNVERIFIED_ROW: @scope/leaf → raw.js: review this native package’s JS and list \"@scope/leaf\" in the app package.json reactivescript.trust array to accept it (TY-7)","package.json:1:1 - error UNVERIFIED_ROW: @scope/leaf → raw2.js: review this native package’s JS and list \"@scope/leaf\" in the app package.json reactivescript.trust array to accept it (TY-7)","Found 2 Re
+  tsc  [0,[]]
+// index.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=4
+export source count := …
+export context theme: string = …
+export pure fn stamp(n: number)
+export action inc() writes(["./index.rx#count"])
+export action addAll(xs) writes(["./index.rx#count"])
+
+as built                                                     ok signature text changed: false
+leaf patch: a comment above                                  ok signature text changed: false
+leaf patch: fn body                                          ok signature text changed: false
+leaf minor: one new export                                   ok signature text changed: true
+leaf minor: one new type                                     ok signature text changed: true
+leaf patch: rename a parameter of an fn bar never uses       ok signature text changed: true

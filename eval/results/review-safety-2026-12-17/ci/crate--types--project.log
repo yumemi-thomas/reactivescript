@@ -1,0 +1,4 @@
+npm notice run crate
+npm notice run node --experimental-strip-types crate.ts --types --project
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (5cb162d2b3e0e3d6)
+9395/9395 accepted programs: the crate's projection is types/project.ts's (18160 files, 140864 mappings onto .rx, all holding)

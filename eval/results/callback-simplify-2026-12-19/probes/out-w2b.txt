@@ -1,0 +1,23 @@
+ok   B1 unsafe viaClos(bump)
+ok   B2 unsafe viaClos2(bump)
+ok   B3 unsafe viaClos3(bump)
+ok   B4 unsafe viaChoice(bump, true)
+ok   B5 unsafe viaChoiceLet(bump, true)
+ok   B6 unsafe viaChoiceName(bump, true)
+ok   B7 unsafe hofChoice(invoke, bump, true)
+ok   B8 unsafe hofChoiceName(invoke, bump, true)
+ok   B9 unsafe hofClos(invoke, bump)
+ok   B10 unsafe hofClosB(invoke, bump)
+ok   B11 unsafe local closure rest
+ok   B13 unsafe hof(rest closure)
+ok   B14 unsafe hofIdx(g => [g], bump)
+ok   B15 unsafe hofKey(g => ({k: g}), bump)
+BAD  B16 safe hofKey(g => ({k: () => 0}), bump)  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   S1 unsafe hof(stash, bump) then the effect calls the source
+ok   S2 unsafe stash(bump) directly then call
+ok   S3 unsafe hof(stash, bump) then run()
+ok   S4 unsafe stash(bump); run()
+ok   S5 unsafe hof(stashBox, bump); $1.k()
+BAD  S6 safe hof(stash, () => 0); $1()  | want ok | src: rust W ref W | pkg: rust W ref W
+ok   S7 unsafe hofStore(ident, bump) then call
+2 bad

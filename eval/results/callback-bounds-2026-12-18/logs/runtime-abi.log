@@ -1,0 +1,44 @@
+  ✓ the crate's number is the runtime's
+  ✓ the runtime from before the number has none, and no `keep`
+a module on another runtime, in a page
+  ✓ development: the runtime it was compiled for
+  ✓ development: a newer runtime
+  ✓ development: a runtime from before the number, where a click would have done nothing
+  ✓ development: a module compiled before the number
+  ✓ development: an old module on its own old runtime is as it was
+  ✓ production: the runtime it was compiled for
+  ✓ production: a newer runtime
+  ✓ production: a runtime from before the number, where a click would have done nothing
+  ✓ production: a module compiled before the number
+  ✓ production: an old module on its own old runtime is as it was
+an installed package
+  ✓ the package as it was built
+  ✓ its dist built before the number, in an app built now
+  ✓ its dist built for a newer runtime, by the package's own module
+on the server
+  ✓ the runtime it was compiled for
+  ✓ a newer runtime
+  ✓ a runtime from before the number
+  ✓ a module compiled before the number
+  ✓ a server function asks the app it runs in
+a failure an action lets out
+  ✓ development: thrown at once, by a handler's action
+  ✓ development: and it is the app's
+  ✓ development: thrown after an `await`
+  ✓ development: thrown by an inline action
+  ✓ development: one the awaiting action catches is not said
+  ✓ development: one it passes on is said once
+  ✓ development: one a JavaScript caller awaits and catches is the caller's
+  ✓ development: and it had it
+  ✓ development: a rejection the action catches is not said
+  ✓ production: thrown at once, by a handler's action
+  ✓ production: and it is the app's
+  ✓ production: thrown after an `await`
+  ✓ production: thrown by an inline action
+  ✓ production: one the awaiting action catches is not said
+  ✓ production: one it passes on is said once
+  ✓ production: one a JavaScript caller awaits and catches is the caller's
+  ✓ production: and it had it
+  ✓ production: a rejection the action catches is not said
+
+38 passed, 0 failed

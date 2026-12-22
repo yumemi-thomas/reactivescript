@@ -1,0 +1,79 @@
+// Adapted from packages/solid/src/file-input.tsx.
+import { fileInput, makeFileInputController, sdkFileKey, sdkFormatFileSize, sdkRelativePath } from "./core.js"
+import { Owner, childrenView, uniqueId } from "./host.js"
+import { register, targetOf } from "./popup-host.js"
+import { itemFile } from "./list-host.js"
+import { nearestField, ControlButton } from "./field.rx"
+import { usePrimitive, usePart, ButtonElement, Block, TextInput } from "./part.rx"
+import type { Native } from "./part.rx"
+import type { FileInputView, FileInputTriggerView, FileInputDropzoneView, FileInputListView,
+  FileInputItemView, FileInputItemRemoveView } from "./parts.js"
+
+context root: Owner
+context nearest: Owner | null = null
+context listed: File | undefined = undefined
+export formatFileSize = sdkFormatFileSize
+export relativePath = sdkRelativePath
+export fn createFileInputController() {
+  controller = makeFileInputController()
+  controller
+}
+export component FileInput(props: Native<FileInputView>) {
+  { value, defaultValue, onValueChange, onReject, accept, multiple, directory, capture, maxFiles, maxSize,
+    minSize, validate, name, form, required, disabled, announcement, controller, debug, ...rest } = props
+  field = use nearestField
+  owner = usePrimitive(fileInput, { value, defaultValue, onValueChange, onReject, accept, multiple, directory,
+    capture, maxFiles, maxSize, minSize, validate, name: name ?? field?.name, form, required,
+    disabled: disabled || field?.disabled, announcement, controller, debug })
+  effect (controller, owner) { return register($0, $1) }
+  input = usePart(owner, "input", {}, {})
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  provide nearest = owner
+  <Block slot={item}>
+    {childrenView(props.children, item.state)}
+    <TextInput slot={input} />
+  </Block>
+}
+export component FileInputTrigger(props: Native<FileInputTriggerView>) {
+  { controller, ...rest } = props
+  target = targetOf(controller) ?? (use nearest)
+  field = use nearestField
+  {if target != null {
+    item = usePart(target, "trigger", {}, rest)
+    <ControlButton field={field} slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    state = { value: [], disabled: false, required: false, dragging: false }
+    item = { part: null, attrs: { type: "button" }, state, user: rest, present: true }
+    <ButtonElement slot={item} children={childrenView(props.children, state)} />
+  }}
+}
+export component FileInputDropzone(props: Native<FileInputDropzoneView>) {
+  { target, pasteTarget, ...rest } = props
+  id = uniqueId()
+  item = usePart(use root, "dropzone", { target, pasteTarget, id }, rest)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component FileInputList(props: FileInputListView) {
+  item = usePart(use root, "list", {}, props)
+  files: File[] = item.state.value
+  <Block slot={item}>
+    {for file in files {
+      provide listed = file
+      {props.children}
+    }}
+  </Block>
+}
+export component FileInputItem(props: Native<FileInputItemView>) {
+  { file, ...rest } = props
+  current = itemFile(file ?? (use listed))
+  item = usePart(use root, "item", { file: current, value: sdkFileKey(current) }, rest)
+  provide listed = current
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component FileInputItemRemove(props: Native<FileInputItemRemoveView>) {
+  { file, ...rest } = props
+  current = itemFile(file ?? (use listed))
+  item = usePart(use root, "item-remove", { file: current, value: sdkFileKey(current) }, rest)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}

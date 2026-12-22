@@ -1,0 +1,233 @@
+/*
+ * Ported from kobalte's focus-manager.
+ * Portions of this file are based on code from react-spectrum.
+ * Apache License Version 2.0, Copyright 2020 Adobe.
+ *
+ * Credits to the Kobalte team:
+ * https://github.com/kobaltedev/kobalte/blob/main/packages/utils/src/focus-manager.ts
+ *
+ * Credits to the React Spectrum team:
+ * https://github.com/adobe/react-spectrum/blob/7638f4d671e32b7aa2db110a875fe48f24b68fd0/packages/react-aria/src/focus/FocusScope.tsx
+ */
+/*
+ * Ported from kobalte's tabbable utilities.
+ * Portions of this file are based on code from ariakit.
+ * MIT Licensed, Copyright (c) Diego Haz.
+ *
+ * Credits to the Ariakit team:
+ * https://github.com/ariakit/ariakit/blob/main/packages/ariakit-utils/src/focus.ts
+ *
+ * Portions of this file are based on code from react-spectrum.
+ * Apache License Version 2.0, Copyright 2020 Adobe.
+ *
+ * Credits to the React Spectrum team:
+ * https://github.com/adobe/react-spectrum/blob/main/packages/%40react-aria/focus/src/isElementVisible.ts
+ * https://github.com/adobe/react-spectrum/blob/8f2f2acb3d5850382ebe631f055f88c704aa7d17/packages/@react-aria/focus/src/FocusScope.tsx
+ */
+import type { Group } from "./focus-platform.js"
+import type { Scope } from "./roving.js"
+import { controller, direct } from "./roving.js"
+import { deferFocus, directive, displayed, element, focusListeners, focusState, group, groupKeys, press, pressRef, radio, read, restore, siblings, trap, typeOfInput, walk } from "./focus-platform.js"
+
+type Maybe<T> = T | (() => T)
+export type Orientation = "vertical" | "horizontal"
+export type TextDirection = "ltr" | "rtl"
+export type FocusGroupOptions = {
+  from?: Element
+  tabbable?: boolean
+  wrap?: boolean
+  accept?: (node: Element) => boolean
+  orientation?: Maybe<Orientation>
+  textDirection?: Maybe<TextDirection>
+  handleTab?: Maybe<boolean>
+  keyboardNavigation?: Maybe<boolean>
+}
+
+fn selector(tabbable: boolean): string =>
+  ["input:not([type='hidden']):not([disabled])", "select:not([disabled])", "textarea:not([disabled])",
+   "button:not([disabled])", "a[href]", "area[href]", "[tabindex]", "iframe", "object", "embed",
+   "audio[controls]", "video[controls]", "[contenteditable]:not([contenteditable='false'])",
+   "[tabindex]:not([disabled])"].map(rule => rule + (tabbable ? ":not([tabindex='-1'])" : "")).join(",")
+
+fn visible(node: Element, child?: Element): boolean =>
+  displayed(node) && !node.hasAttribute("hidden") && !node.hasAttribute("inert") &&
+  (node.nodeName !== "DETAILS" || !child || child.nodeName === "SUMMARY" || node.hasAttribute("open")) &&
+  (!node.parentElement || visible(node.parentElement, node))
+
+fn skipRadio(node: Element, current: Node): boolean =>
+  radio(node) && ((!node.checked && siblings(node).some(input => input.checked)) ||
+    (radio(current) && current.name === node.name))
+
+fn classify(node: Element, current: Node, rule: string, opts?: FocusGroupOptions, scope?: HTMLElement[]): number =>
+  opts?.from?.contains(node) || (opts?.tabbable && skipRadio(node, current)) ? -1 :
+    node.matches(rule) && visible(node) && (!scope || scope.some(root => root.contains(node))) &&
+      (!opts?.accept || opts.accept(node)) ? 1 : 0
+
+export fn getFocusableTreeWalker(root: HTMLElement, opts?: FocusGroupOptions, scope?: HTMLElement[]): TreeWalker =>
+  walk(root, opts?.from, (node, current) => classify(node, current, selector(!!opts?.tabbable), opts, scope))
+
+export type E = import("@solidjs/web").JSX.Element
+type Falsy = undefined | null | false | 0 | ""
+export fn autofocus() {
+  attach = directive(el => el.hasAttribute("autofocus"))
+  attach
+}
+export fn createAutofocus(target: () => HTMLElement | Falsy) {
+  effect (read(target)) {
+    if ($0) return deferFocus($0)
+  }
+  undefined
+}
+export fn makeFocusListener(target: Element, callback: (active: boolean) => void, useCapture?: boolean) {
+  clear = focusListeners(target, callback, useCapture !== false)
+  clear
+}
+export fn createFocusSignal(target: Maybe<Element | Falsy>) {
+  state = focusState()
+  effect (read(target), state.revision) { return state.attach($0, read(target)) }
+  active = state.active
+  active
+}
+
+fn textEntry(node: Element | null | undefined): boolean =>
+  !node ? false : node.tagName === "INPUT" ?
+    !["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit", "hidden"].includes(typeOfInput(node)) :
+    node.tagName === "TEXTAREA" || node.tagName === "SELECT" ||
+      (node.hasAttribute("contenteditable") && node.getAttribute("contenteditable") !== "false") || textEntry(node.parentElement)
+
+export type PressKeepsFocusOptions = {
+  enabled?: Maybe<boolean>
+  ignore?: (target: Element) => boolean
+  onlyWhenFocused?: boolean
+}
+fn outside(active: Element | null): boolean =>
+  !active || active === active.ownerDocument.body || active === active.ownerDocument.documentElement
+fn preserve(options?: PressKeepsFocusOptions) =>
+  (event: Event, target: Element, active: Element | null) =>
+    !event.defaultPrevented && read(options?.enabled) !== false && !textEntry(target) &&
+    (!options?.ignore || !options.ignore(target)) && (options?.onlyWhenFocused === false || !outside(active))
+export fn makePressKeepsFocus(target: HTMLElement, options?: PressKeepsFocusOptions) {
+  clear = press(target, preserve(options))
+  clear
+}
+export fn createPressKeepsFocus(options?: PressKeepsFocusOptions) {
+  attach = pressRef(preserve(options))
+  attach
+}
+
+export type FocusGroup = Group<FocusGroupOptions>
+fn navigation(key: string, orientation: string, rtl: boolean): string | undefined =>
+  key === "home" ? "focusFirst" : key === "end" ? "focusLast" :
+    key === "arrowdown" && orientation !== "horizontal" ? "focusNext" :
+    key === "arrowup" && orientation !== "horizontal" ? "focusPrevious" :
+    key === "arrowright" && orientation !== "vertical" ? (rtl ? "focusPrevious" : "focusNext") :
+    key === "arrowleft" && orientation !== "vertical" ? (rtl ? "focusNext" : "focusPrevious") : undefined
+
+fn keyCommand(event: KeyboardEvent, inside: boolean, options?: FocusGroupOptions): string | undefined =>
+  event.key.toLowerCase() === "tab" && inside && read(options?.handleTab) !== false ?
+    (event.shiftKey ? "focusPrevious" : "focusNext") :
+    navigation(event.key.toLowerCase(), read(options?.orientation) ?? "vertical", read(options?.textDirection) === "rtl")
+
+export fn createFocusGroup(target: () => HTMLElement | undefined, defaults?: () => FocusGroupOptions) {
+  api = group<FocusGroupOptions>(target, defaults, getFocusableTreeWalker)
+  effect (read(target), read(read(defaults)?.keyboardNavigation)) {
+    if (!$0 || $1 === false) return
+    return groupKeys($0, api, (event, inside) => keyCommand(event, inside, read(defaults)))
+  }
+  api
+}
+
+// Focus trap adapted from solid-focus-trap by Jasmin Noetzli (GiyoMoon).
+// MIT, https://github.com/corvudev/corvu/tree/main/packages/solid-focus-trap
+export type CreateFocusRestoreProps = {
+  enabled?: Maybe<boolean>
+  element?: Maybe<HTMLElement | undefined>
+  finalFocusElement?: Maybe<HTMLElement | undefined>
+  onFinalFocus?: (event: Event) => void
+}
+export type CreateFocusTrapProps = CreateFocusRestoreProps & {
+  element: Maybe<HTMLElement | undefined>
+  initialFocusElement?: Maybe<HTMLElement | undefined>
+  onInitialFocus?: (event: Event) => void
+  observeChanges?: Maybe<boolean>
+  restoreFocus?: Maybe<boolean>
+}
+export fn createFocusRestore(props?: CreateFocusRestoreProps) {
+  effect (read(props?.enabled) !== false) {
+    if (!$0) return
+    return restore(() => read(props?.element), () => read(props?.finalFocusElement), props?.onFinalFocus, () => true, "focusRestore.finalFocus")
+  }
+  undefined
+}
+fn tabOrder(nodes: HTMLElement[]): HTMLElement[] =>
+  nodes.filter(el => el.getAttribute("tabindex") !== "-1").sort((a, b) => a.tabIndex - b.tabIndex)
+
+export fn createFocusTrap(props: CreateFocusTrapProps) {
+  effect (read(props.element), read(props.enabled) !== false, read(props.observeChanges) !== false) {
+    if (!$0 || !$1) return
+    return trap($0, $2, tabOrder, () => read(props.initialFocusElement), props.onInitialFocus,
+      () => read(props.finalFocusElement), () => read(props.restoreFocus) !== false, props.onFinalFocus)
+  }
+  undefined
+}
+
+export type RovingOrientation = "horizontal" | "vertical" | "both"
+export type RovingDirection = TextDirection
+export type RovingScope = Scope
+export type RovingScopeSignal = Omit<Scope, "dispose">
+type Initial = (items: HTMLElement[]) => HTMLElement | undefined
+export type RovingScopeOptions = {
+  selector?: string
+  orientation?: RovingOrientation
+  loop?: boolean
+  textDirection?: RovingDirection
+  skipDisabled?: boolean
+  keyboardNavigation?: boolean
+  initialActive?: Initial
+  onActiveChange?: (item: HTMLElement | undefined) => void
+}
+export type CreateRovingScopeOptions = {
+  selector?: Maybe<string | undefined>
+  orientation?: Maybe<RovingOrientation | undefined>
+  loop?: Maybe<boolean | undefined>
+  textDirection?: Maybe<RovingDirection | undefined>
+  skipDisabled?: Maybe<boolean | undefined>
+  keyboardNavigation?: Maybe<boolean | undefined>
+  enabled?: Maybe<boolean | undefined>
+  initialActive?: Initial
+}
+
+fn allowed(el: HTMLElement, skip: boolean): boolean =>
+  el.isConnected && !el.matches(":disabled") && (!skip || el.getAttribute("aria-disabled") !== "true") && visible(el)
+fn choose(items: HTMLElement[], pick: HTMLElement | undefined): HTMLElement | undefined =>
+  pick && items.includes(pick) ? pick : items[0]
+fn first(items: HTMLElement[], suggest?: Initial): HTMLElement | undefined =>
+  suggest ? choose(items, suggest(items)) : items[0]
+fn elect(known: HTMLElement[], active: HTMLElement | undefined, index: number, enabled: (item: HTMLElement) => boolean, initial?: Initial): HTMLElement | undefined =>
+  !active ? first(known.filter(enabled), initial) :
+    known.includes(active) && enabled(active) ? active :
+      known.slice(index).find(enabled) ?? known.slice(0, index).reverse().find(enabled)
+fn command(event: KeyboardEvent, orientation: string | undefined, direction: string): string | undefined =>
+  event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || textEntry(element(event.target)) ?
+    undefined : navigation(event.key.toLowerCase(), orientation ?? "both", direction === "rtl")
+fn neighbor(items: HTMLElement[], start: number, delta: number, loop: boolean): HTMLElement | undefined =>
+  start === -1 ? (delta === 1 ? items[0] : items.at(-1)) :
+    loop ? items[(start + delta + items.length) % items.length] : items[start + delta] ?? items[start]
+fn step(items: HTMLElement[], origin: HTMLElement | undefined, direction: string, loop: boolean): HTMLElement | undefined =>
+  direction === "focusFirst" ? items[0] : direction === "focusLast" ? items.at(-1) :
+    neighbor(items, origin ? items.indexOf(origin) : -1, direction === "focusNext" ? 1 : -1, loop)
+fn rules() => { allowed, command, elect, step }
+
+export fn makeRovingScope(container: HTMLElement, options?: RovingScopeOptions) {
+  scope = direct(container, options?.selector ?? selector(false), options ?? {}, rules())
+  scope
+}
+export fn createRovingScope(container: () => HTMLElement | null | undefined, options?: CreateRovingScopeOptions) {
+  binding = controller(options ?? {}, rules())
+  effect (read(container), read(options?.enabled), read(options?.selector)) {
+    return binding.mount($1 === false ? undefined : $0, $2 ?? selector(false))
+  }
+  effect (read(options?.skipDisabled)) { binding.api.refresh() }
+  scope = binding.api
+  scope
+}

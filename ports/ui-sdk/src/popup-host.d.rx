@@ -1,0 +1,12 @@
+export type Container = import("./popup-host.js").Container
+export type Popup = import("./popup-host.js").Popup
+export type Hint = import("./popup-host.js").Hint
+export type Owner = import("./host.js").Owner
+export type User = import("./host.js").User
+export fn register(controller: object | undefined, owner: Owner): void | (() => void)
+export pure fn targetOf(controller: object | undefined): Owner | undefined
+export pure fn portalTarget(container: Container): Element | DocumentFragment | null
+export component PopupPortal(props: { mount: Element | DocumentFragment; children?: View })
+export type SheetTarget = import("./popup-host.js").SheetTarget
+export pure fn sheetTarget(): SheetTarget instantiates
+export component SheetPortal(props: { mount: HTMLElement; children: View })

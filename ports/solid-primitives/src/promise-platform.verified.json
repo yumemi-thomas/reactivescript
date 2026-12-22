@@ -1,0 +1,39 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module promise-platform.js": "3b5125819ae0d7b1",
+    "probe": "none",
+    "fixture": "5bd9733ac2467812",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "0805bd4745a815ce": {
+      "line": 1,
+      "status": "ok",
+      "what": "timeout: async timeout"
+    },
+    "99c28c5f790388e9": {
+      "line": 2,
+      "status": "ok",
+      "what": "race: async race"
+    },
+    "c6f88c5817b471c8": {
+      "line": 3,
+      "status": "ok",
+      "what": "waitFor: async disposable-wait"
+    },
+    "c5800065e707cacf": {
+      "line": 4,
+      "status": "unverified",
+      "what": "retryWith: the export not checked by running; retryWith: callback attempts (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; retryWith: callback again (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "1aa8e6148e537e3b": {
+      "line": 5,
+      "status": "unverified",
+      "what": "countdown: the export not checked by running; countdown: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; countdown: callback reached (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

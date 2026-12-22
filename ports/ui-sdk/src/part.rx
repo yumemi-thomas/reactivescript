@@ -1,0 +1,339 @@
+// Adapted from packages/solid/src/use-primitive.tsx. Keep the reactive graph here.
+import { themed } from "./attributes.js"
+import { create, optionsOf, deliver, partOf, partOptions, selectionOf, listen, presentOf, stableAttributes, attrsOf, stateOf, elementProps } from "./host.js"
+import { Primitive, Named, Owner, User, ElementView } from "./host.js"
+
+import type { StateOf } from "./parts.js"
+
+// Expose the renderer's typed callbacks to native view expressions, including
+// consumers importing these parts from a different package.
+export type Renderable<P> = P & {
+  render?: (props: Record<string, any>, state: StateOf<P>) => View
+}
+
+export type Native<P> = Renderable<P> & {
+  children?: View | ((state: StateOf<P>) => View)
+}
+
+export fn usePrimitive(primitive: Primitive, ref options: object) {
+  owner = create(primitive, options)
+  effect (owner, optionsOf(owner)) { deliver($0, $1) }
+  owner
+}
+
+// Core can update a bound element directly. Those changes still reach state
+// callbacks and presence, but don't need a second write from the spread.
+export fn usePart(ref owner: Owner, slot: string, ref named: Named, ref original: User) {
+  styled = themed(peek owner, slot, original)
+  user = styled ?? original
+  source tick := 0
+  source attrsTick := 0
+  // Core observes a part read to start controlled transitions in this render.
+  part = partOf(owner, slot, named, optionsOf(owner))
+  selection = selectionOf(part, named)
+  effect (part, selection) {
+    return listen($0, (live: boolean) => {
+      tick := n => n + 1
+      if (!live) { attrsTick := n => n + 1 }
+    })
+  }
+  options = partOptions(owner, part, named)
+  readAttrs = stableAttributes(() => attrsOf(part, named, user, options, attrsTick))
+  attrs = readAttrs.value
+  state = stateOf(part, named, options, tick)
+  present = presentOf(part, named, options, tick)
+  { part, attrs, state, user, present, revision: () => tick }
+}
+
+// A render prop can return a Solid accessor. Pass it through without reading it here.
+component Override(props: { children?: View }) {
+  {props.children}
+}
+
+// Bind only while a slot is present. Each tag accepts a render override.
+export component ButtonElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <button {...element}>{props.children}</button>
+  }}
+}
+
+export component Block(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <div {...element}>{props.children}</div>
+  }}
+}
+
+export component Inline(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <span {...element}>{props.children}</span>
+  }}
+}
+
+export component Link(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <a {...element}>{props.children}</a>
+  }}
+}
+
+export component TextInput(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <input {...element} />
+  }}
+}
+
+
+export component Heading(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <h2 {...element}>{props.children}</h2>
+  }}
+}
+
+export component Paragraph(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <p {...element}>{props.children}</p>
+  }}
+}
+
+export component LabelElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <label {...element}>{props.children}</label>
+  }}
+}
+
+export component SetElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <fieldset {...element}>{props.children}</fieldset>
+  }}
+}
+
+export component Legend(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <legend {...element}>{props.children}</legend>
+  }}
+}
+
+export component Subheading(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <h3 {...element}>{props.children}</h3>
+  }}
+}
+
+export component TextareaElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <textarea {...element} />
+  }}
+}
+
+export component ImageElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <img {...element} />
+  }}
+}
+
+export component Navigation(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <nav {...element}>{props.children}</nav>
+  }}
+}
+
+export component UnorderedList(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <ul {...element}>{props.children}</ul>
+  }}
+}
+
+export component ListElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <li {...element}>{props.children}</li>
+  }}
+}
+
+export component OutputElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <output {...element}>{props.children}</output>
+  }}
+}
+
+export component TimeElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <time {...element}>{props.children}</time>
+  }}
+}
+
+export component CanvasElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <canvas {...element}>{props.children}</canvas>
+  }}
+}
+
+export component SelectElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <select {...element}>{props.children}</select>
+  }}
+}
+
+export component TableElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <table {...element}>{props.children}</table>
+  }}
+}
+
+export component ColumnHeading(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <th {...element}>{props.children}</th>
+  }}
+}
+
+export component TableCell(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <td {...element}>{props.children}</td>
+  }}
+}
+
+export component TableRow(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <tr {...element}>{props.children}</tr>
+  }}
+}
+
+export component SectionElement(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <section {...element}>{props.children}</section>
+  }}
+}
+
+export component OrderedList(props: ElementView) {
+  { part, attrs, state, user } = props.slot
+  element = elementProps(part, attrs, user, state)
+  render = user.render
+  {if render != undefined {
+    <Override children={render(element, state)} />
+  } else {
+    <ol {...element}>{props.children}</ol>
+  }}
+}

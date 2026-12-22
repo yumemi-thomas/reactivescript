@@ -1,0 +1,69 @@
+{
+  "cases": "39f6dd105c3e406a4e7d78ddd006e3e44e41f655693d7dac8093e5fff3cba7ab",
+  "compiler": "7a69bbc016fafff2a8491766787524ddc03665bdb320659f90d8d98e41a524e4",
+  "results": [
+    {
+      "group": "calc-effects",
+      "n": 123,
+      "controls": 42,
+      "rejected": 36,
+      "negatives": 81,
+      "accepted": 0,
+      "differentDiagnostics": 12
+    },
+    {
+      "group": "fixed-records",
+      "n": 66,
+      "controls": 66,
+      "rejected": 36,
+      "negatives": 0,
+      "accepted": 0,
+      "differentDiagnostics": 0
+    },
+    {
+      "group": "fixed",
+      "n": 240,
+      "controls": 177,
+      "rejected": 43,
+      "negatives": 63,
+      "accepted": 15,
+      "differentDiagnostics": 3
+    },
+    {
+      "group": "later-helpers",
+      "n": 54,
+      "controls": 18,
+      "rejected": 0,
+      "negatives": 36,
+      "accepted": 15,
+      "differentDiagnostics": 0
+    },
+    {
+      "group": "props-seeds",
+      "n": 120,
+      "controls": 84,
+      "rejected": 12,
+      "negatives": 36,
+      "accepted": 24,
+      "differentDiagnostics": 6
+    },
+    {
+      "group": "ref-seeds",
+      "n": 72,
+      "controls": 48,
+      "rejected": 3,
+      "negatives": 24,
+      "accepted": 6,
+      "differentDiagnostics": 6
+    },
+    {
+      "group": "seeds",
+      "n": 252,
+      "controls": 174,
+      "rejected": 23,
+      "negatives": 78,
+      "accepted": 72,
+      "differentDiagnostics": 6
+    }
+  ]
+}

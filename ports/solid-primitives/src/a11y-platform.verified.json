@@ -1,0 +1,51 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "types": "fde3afceef75",
+    "module a11y-platform.js": "4d2f4e2d4056e3a4",
+    "probe": "none",
+    "fixture": "043c18b3972d45a0",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "b3aaae94595b36cd": {
+      "line": 9,
+      "status": "ok",
+      "what": "subscribe: delivery outside tracking, cancellation and disposal including owner cleanup"
+    },
+    "4add40069f4f4648": {
+      "line": 3,
+      "status": "unverified",
+      "what": "access: the export not checked by running; access: pure not checked by running: give it in a probe, or mark the row `trusted`; access: callback value (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "70b293e6df744f5e": {
+      "line": 4,
+      "status": "unverified",
+      "what": "unique: the export not checked by running; unique: its result's fields (ref, pending, fails) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "b50584cbad296864": {
+      "line": 5,
+      "status": "unverified",
+      "what": "registration: the export not checked by running"
+    },
+    "8d337bfb9904fbfa": {
+      "line": 6,
+      "status": "unverified",
+      "what": "required: the export not checked by running; required: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "6700f6fa2f9fa358": {
+      "line": 7,
+      "status": "unverified",
+      "what": "regions: the export not checked by running"
+    },
+    "3e96e57fc06dc453": {
+      "line": 8,
+      "status": "unverified",
+      "what": "matchMedia: the export not checked by running"
+    }
+  }
+}

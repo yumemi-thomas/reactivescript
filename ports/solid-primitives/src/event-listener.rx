@@ -1,0 +1,125 @@
+// DOM event-map names follow @solid-primitives/event-listener/src/types.ts (MIT).
+import { directive, entries, grouped, host, immediate, list, stack, subscribe } from "./event-platform.js"
+
+export type EventListenerOptions = boolean | AddEventListenerOptions
+export type TargetWithEventMap = Window | Document | XMLDocument | HTMLBodyElement | HTMLMediaElement | HTMLVideoElement | HTMLElement | SVGSVGElement | SVGElement | MathMLElement | Element | AbortSignal | AbstractWorker | Animation | BroadcastChannel | CSSAnimation | CSSTransition | FileReader | IDBDatabase | IDBOpenDBRequest | IDBRequest | IDBTransaction | MediaDevices | MediaKeySession | MediaQueryList | MediaRecorder | MediaSource | MediaStream | MediaStreamTrack | MessagePort | Notification | PaymentRequest | Performance | PermissionStatus | PictureInPictureWindow | RemotePlayback | ScreenOrientation | ServiceWorker | ServiceWorkerContainer | ServiceWorkerRegistration | ShadowRoot | SharedWorker | SourceBuffer | SourceBufferList | SpeechSynthesis | SpeechSynthesisUtterance | VisualViewport | WebSocket | Worker | XMLHttpRequest | XMLHttpRequestEventTarget | XMLHttpRequestUpload | EventSource
+export type EventMapOf<T> = (T extends Window ? WindowEventMap :
+  T extends Document | XMLDocument ? DocumentEventMap :
+  T extends HTMLBodyElement ? HTMLBodyElementEventMap :
+  T extends HTMLMediaElement ? HTMLMediaElementEventMap :
+  T extends HTMLVideoElement ? HTMLVideoElementEventMap :
+  T extends HTMLElement ? HTMLElementEventMap :
+  T extends SVGSVGElement ? SVGSVGElementEventMap :
+  T extends SVGElement ? SVGElementEventMap :
+  T extends MathMLElement ? MathMLElementEventMap :
+  T extends Element ? ElementEventMap :
+  T extends AbortSignal ? AbortSignalEventMap :
+  T extends AbstractWorker ? AbstractWorkerEventMap :
+  T extends Animation ? AnimationEventMap :
+  T extends BroadcastChannel ? BroadcastChannelEventMap :
+  T extends CSSAnimation ? AnimationEventMap :
+  T extends CSSTransition ? AnimationEventMap :
+  T extends FileReader ? FileReaderEventMap :
+  T extends IDBDatabase ? IDBDatabaseEventMap :
+  T extends IDBOpenDBRequest ? IDBOpenDBRequestEventMap :
+  T extends IDBRequest ? IDBRequestEventMap :
+  T extends IDBTransaction ? IDBTransactionEventMap :
+  T extends MediaDevices ? MediaDevicesEventMap :
+  T extends MediaKeySession ? MediaKeySessionEventMap :
+  T extends MediaQueryList ? MediaQueryListEventMap :
+  T extends MediaRecorder ? MediaRecorderEventMap :
+  T extends MediaSource ? MediaSourceEventMap :
+  T extends MediaStream ? MediaStreamEventMap :
+  T extends MediaStreamTrack ? MediaStreamTrackEventMap :
+  T extends MessagePort ? MessagePortEventMap :
+  T extends Notification ? NotificationEventMap :
+  T extends PaymentRequest ? PaymentRequestEventMap :
+  T extends Performance ? PerformanceEventMap :
+  T extends PermissionStatus ? PermissionStatusEventMap :
+  T extends PictureInPictureWindow ? PictureInPictureWindowEventMap :
+  T extends RemotePlayback ? RemotePlaybackEventMap :
+  T extends ScreenOrientation ? ScreenOrientationEventMap :
+  T extends ServiceWorker ? ServiceWorkerEventMap :
+  T extends ServiceWorkerContainer ? ServiceWorkerContainerEventMap :
+  T extends ServiceWorkerRegistration ? ServiceWorkerRegistrationEventMap :
+  T extends ShadowRoot ? ShadowRootEventMap :
+  T extends SharedWorker ? AbstractWorkerEventMap :
+  T extends SourceBuffer ? SourceBufferEventMap :
+  T extends SourceBufferList ? SourceBufferListEventMap :
+  T extends SpeechSynthesis ? SpeechSynthesisEventMap :
+  T extends SpeechSynthesisUtterance ? SpeechSynthesisUtteranceEventMap :
+  T extends VisualViewport ? VisualViewportEventMap :
+  T extends WebSocket ? WebSocketEventMap :
+  T extends Worker ? WorkerEventMap :
+  T extends XMLHttpRequest ? XMLHttpRequestEventMap :
+  T extends XMLHttpRequestEventTarget ? XMLHttpRequestEventTargetEventMap :
+  T extends XMLHttpRequestUpload ? XMLHttpRequestEventTargetEventMap :
+  T extends EventSource ? EventSourceEventMap : never)
+
+export type EventListenerDirectiveProps = [type: string, handler: (event: any) => void, options?: EventListenerOptions]
+export type EventHandlersMap<M> = { [K in keyof M]: (event: M[K]) => void }
+export type EventListenerStackOn<M> = <N extends keyof M>(name: N, handler: (event: M[N]) => void, options?: EventListenerOptions) => VoidFunction
+type Props<M> = { [K in keyof M & string as `on${K}` | `on${Capitalize<K>}`]?: (event: M[K]) => void }
+export type DocumentEventProps = Props<DocumentEventMap>
+export type WindowEventProps = Props<WindowEventMap>
+
+type Maybe<T> = T | (() => T)
+type Group<T> = Maybe<T | readonly T[]>
+type Known<T> = T extends TargetWithEventMap ? EventMapOf<T> : Record<string, Event>
+type Fired<T, N extends string> = N extends keyof Known<T> ? Known<T>[N] : Event
+type Row = [string, (event: any) => void]
+type Binding = [EventTarget, string]
+
+fn pair(el: EventTarget, name: string): Binding => [el, name]
+fn targets(value: Group<EventTarget | undefined>, names: Group<string>): Binding[] =>
+  list(value).flatMap(el => el ? list(names).map(name => pair(el, name)) : [])
+fn attributes(props: object): Row[] =>
+  entries(props).filter(row => row[0].startsWith("on")).map(row => [row[0].slice(2).toLowerCase(), row[1]])
+
+export fn makeEventListener<T extends EventTarget, N extends string>(target: T, name: N, handler: handler (event: Fired<T, N>) => void, options?: EventListenerOptions): VoidFunction {
+  remove = immediate(target, name, handler, options)
+  remove
+}
+export fn makeEventListenerStack<T extends EventTarget>(target: T, options?: EventListenerOptions) {
+  operations = stack<Known<T>>(target, override => override ?? options)
+  operations
+}
+export fn createEventListener<T extends EventTarget, N extends string>(target: Group<T | undefined>, name: Group<N>, handler: handler (event: Fired<T, N>) => void, options?: EventListenerOptions) {
+  setup = subscribe(target, () => targets(target, name), [["", handler]], options)
+  undefined
+}
+export fn createEventListenerMap<T extends EventTarget>(target: Group<T | undefined>, handlers: Partial<EventHandlersMap<Known<T>>>, options?: EventListenerOptions) {
+  setup = subscribe(target, name => targets(target, name), entries(handlers), options)
+  undefined
+}
+export fn createEventSignal<T extends EventTarget, N extends string>(target: Group<T | undefined>, name: Group<N>, options?: EventListenerOptions) {
+  source received: Fired<T, N> | undefined := undefined
+  action record(event: Fired<T, N>) { received := event }
+  setup = createEventListener(target, name, record, options)
+  received
+}
+export fn eventListener<T extends EventTarget | Maybe<EventListenerDirectiveProps>>(input: T, props?: () => EventListenerDirectiveProps) {
+  attach = directive(input, props)
+  attach
+}
+export component WindowEventListener(props: WindowEventProps) {
+  setup = grouped(host("window"), peek(attributes(props)))
+  {null}
+}
+export component DocumentEventListener(props: DocumentEventProps) {
+  setup = grouped(host("document"), peek(attributes(props)))
+  {null}
+}
+
+export fn preventDefault<E extends Event>(callback: (event: E) => void) {
+  action wrapped(event: E) { event.preventDefault() callback(event) }
+  wrapped
+}
+export fn stopPropagation<E extends Event>(callback: (event: E) => void) {
+  action wrapped(event: E) { event.stopPropagation() callback(event) }
+  wrapped
+}
+export fn stopImmediatePropagation<E extends Event>(callback: (event: E) => void) {
+  action wrapped(event: E) { event.stopImmediatePropagation() callback(event) }
+  wrapped
+}

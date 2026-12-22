@@ -1,0 +1,52 @@
+import type { Entry } from "./sortable-platform.js"
+import { arrange, middle, missing, positions, projection, resolve } from "./sortable-platform.js"
+
+export type Comparator<T> = (left: T, right: T) => number
+export type CreateSortedOptions = { dirty?: boolean }
+type Maybe<T> = T | (() => T)
+
+fn compare(a: any, b: any, sign: number): number =>
+  missing(a) ? (missing(b) ? 0 : 1) :
+  missing(b) ? -1 : a < b ? -sign : a > b ? sign : 0
+export fn ascending(a: any, b: any): number => compare(a, b, 1)
+export fn descending(a: any, b: any): number => compare(a, b, -1)
+export fn by<T, K>(accessor: (item: T) => K, comparator?: Comparator<K>): Comparator<T> =>
+  (a, b) => (comparator ?? ascending)(accessor(a), accessor(b))
+export fn combine<T>(...comparators: Comparator<T>[]): Comparator<T> =>
+  (a, b) => comparators.reduce((result, test) => result !== 0 ? result : test(a, b), 0)
+export fn reverse<T>(comparator: Comparator<T>): Comparator<T> =>
+  (a, b) => comparator(b, a)
+
+fn lowerBound<T>(list: readonly T[], value: T, compare: Comparator<T>, low: number, high: number): number =>
+  low >= high ? low : compare(list[middle(low, high)], value) < 0 ?
+    lowerBound(list, value, compare, middle(low, high) + 1, high) :
+    lowerBound(list, value, compare, low, middle(low, high))
+export fn sortedIndex<T>(list: readonly T[], value: T, compare?: Comparator<T>): number =>
+  lowerBound(list, value, compare ?? ascending, 0, list.length)
+export fn sortedIndexBy<T, K>(list: readonly T[], value: T, accessor: (item: T) => K, comparator?: Comparator<K>): number =>
+  sortedIndex(list, value, by(accessor, comparator))
+fn insert<T>(list: readonly T[], value: T, index: number): T[] =>
+  [...list.slice(0, index), value, ...list.slice(index)]
+export fn insertSorted<T>(list: readonly T[], value: T, comparator?: Comparator<T>): T[] =>
+  insert(list, value, sortedIndex(list, value, comparator))
+
+export fn makeSorted<T>(list: T[], comparator?: Comparator<T>): T[] =>
+  list.slice().sort(comparator ?? ascending)
+
+export fn createSorted<T>(list: Maybe<T[]>, comparator?: Maybe<Comparator<T>>, options?: CreateSortedOptions) {
+  sorted = arrange(resolve(list), !!options?.dirty, resolve<Comparator<T> | undefined>(comparator) ?? ascending)
+  sorted
+}
+
+fn position<T>(pair: Entry<T> | undefined): number => pair ? pair.index() : -1
+export fn createSortedIndex<T>(list: Maybe<T[]>, comparator?: Maybe<Comparator<T>>) {
+  sorted = createSorted(list, comparator)
+  entries = positions(() => sorted)
+  lookup = (item: T) => () => position(entries.find(entry => entry.value === item))
+  lookup
+}
+
+export fn createSortedProjection<T extends object>(list: Maybe<T[]>, comparator?: Maybe<Comparator<T>>, key?: string | ((item: T) => unknown)) {
+  store = projection(() => makeSorted(resolve(list), resolve<Comparator<T> | undefined>(comparator)), key ?? "id")
+  store
+}

@@ -1,0 +1,13 @@
+export pure fn absolute(value: number): number
+export pure fn floor(value: number): number
+export pure fn round(value: number): number
+export const infinite: number
+export pure fn dateOf(init: import("./date.js").DateInit): Date
+export pure fn timeOf(init: import("./date.js").DateInit): number
+export pure fn digits(text: string): boolean
+export pure fn format(label: string | Function, value: string | number, past: boolean): string
+export pure fn poll(interval: Function | number, difference: number): number | false
+export pure fn calendar(read: tracked () => Date): [() => Date, import("./date.js").DateSetter] instantiates
+export pure fn clock(): [() => Date, () => void] instantiates
+export fn schedule(delay: number, run: handler () => void): VoidFunction
+export pure fn store<T extends object>(read: tracked () => T): import("solid-js").Store<T> instantiates

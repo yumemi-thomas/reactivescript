@@ -1,0 +1,7 @@
+// G4, control: the same closure against a JS row declaring `handler`.
+import { useJsMutation, fetchIt } from "./api.js"
+export default component App() {
+  source saved := 0
+  m = useJsMutation({ mutationFn: (v: number) => fetchIt(v), onSuccess: () => { saved := saved + 1 } })
+  <button onClick={() => { m.mutate(1) }}>{saved}</button>
+}

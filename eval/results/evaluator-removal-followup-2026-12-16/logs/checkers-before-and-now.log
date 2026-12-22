@@ -1,0 +1,22 @@
+valid refused before callback: a field the callee handles REJECTION_DROPPED
+valid refused before callback: a field the callee handles, from a module REJECTION_DROPPED
+valid refused before callback: a field the callee hands to one that handles it REJECTION_DROPPED
+valid refused now callback: a field the callee does not call [ 'REJECTION_DROPPED' ]
+valid refused before callback: a field the callee does not call REJECTION_DROPPED
+dup callback: what a helper's record calls [ 'ASYNC_CALLBACK', 'REJECTION_DROPPED' ]
+valid refused before list: a local closure that fills a list LIST_NOT_OWN
+valid refused before list: a copy a fn of the module makes LIST_NOT_OWN
+dup update: read in the argument, after the write [ 'STALE_OWN_READ', 'LOST_UPDATE' ]
+valid refused before update: a guard LOST_UPDATE
+valid refused before update: a log LOST_UPDATE
+valid refused before update: a message of the value before LOST_UPDATE
+┌─────────────────┬────┬─────────────────┬──────────────┬────────────┬─────────┐
+│ (index)         │ n  │ before_accepted │ now_accepted │ before_dup │ now_dup │
+├─────────────────┼────┼─────────────────┼──────────────┼────────────┼─────────┤
+│ callback faulty │ 25 │ 16              │ 0            │ 1          │ 1       │
+│ callback valid  │ 12 │ 8               │ 11           │ 0          │ 0       │
+│ list faulty     │ 16 │ 13              │ 0            │ 0          │ 0       │
+│ list valid      │ 7  │ 5               │ 7            │ 0          │ 0       │
+│ update faulty   │ 13 │ 6               │ 0            │ 0          │ 1       │
+│ update valid    │ 5  │ 2               │ 5            │ 0          │ 0       │
+└─────────────────┴────┴─────────────────┴──────────────┴────────────┴─────────┘

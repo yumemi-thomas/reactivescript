@@ -1,0 +1,27 @@
+import { instantiate } from "./instantiate.js"
+import { noop } from "./utils"
+import { connect } from "./transition-group-platform.js"
+
+export type TransitionMode = import("./contracts/transition-group/index.js").TransitionMode
+export type OnTransition<T> = import("./contracts/transition-group/index.js").OnTransition<T>
+export type SwitchTransitionOptions<T> = import("./contracts/transition-group/index.js").SwitchTransitionOptions<T>
+export type OnListChange<T> = import("./contracts/transition-group/index.js").OnListChange<T>
+export type ExitMethod = import("./contracts/transition-group/index.js").ExitMethod
+export type ListTransitionOptions<T> = import("./contracts/transition-group/index.js").ListTransitionOptions<T>
+
+fn initialElements(initSource: any): any => initSource ? [initSource] : []
+fn removeImmediately(options: any): boolean => options.exitMethod === "remove"
+fn preserveIndex(options: any): boolean => options.exitMethod === "keep-index"
+bindings = connect(peek({ noop, initialElements, removeImmediately, preserveIndex }))
+
+type CreateSwitchTransitionFn<T> = typeof import("./contracts/transition-group/index.js").createSwitchTransition<T>
+export fn createSwitchTransition<T>(...args: Parameters<CreateSwitchTransitionFn<T>>) {
+  result = instantiate<CreateSwitchTransitionFn<T>>(peek(bindings.createSwitchTransition), args)
+  result
+}
+
+type CreateListTransitionFn<T extends object> = typeof import("./contracts/transition-group/index.js").createListTransition<T>
+export fn createListTransition<T extends object>(...args: Parameters<CreateListTransitionFn<T>>) {
+  result = instantiate<CreateListTransitionFn<T>>(peek(bindings.createListTransition), args)
+  result
+}

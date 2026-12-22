@@ -1,0 +1,7 @@
+
+> @rx-ports/kobalte@0.1.0 test
+> node test.mjs
+
+@rx-ports/kobalte built 62 modules (422 files)
+render passed
+hydrate passed

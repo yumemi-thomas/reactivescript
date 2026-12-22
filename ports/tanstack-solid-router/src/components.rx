@@ -1,0 +1,128 @@
+// The components that render elements: ClientOnly.tsx, CatchBoundary.tsx's ErrorComponent, not-found.tsx's
+// DefaultGlobalNotFound, ScriptOnce.tsx and Asset.tsx at @tanstack/solid-router 2.0.0-rc.12, and useNavigate.tsx.
+import { contextRouter, navigate, navigator } from "./api.js"
+import type { AnyRouter, FromPathOption, NavigateOptions, RegisteredRouter, UseNavigateResult } from "@tanstack/router-core"
+import { serverRender, hydratedAtStart, markHydrated, relocatedToHead, setTitle, inlineCssEnabled, inlineCssText, inlineCssAttrs, isDataScript, injectScript, developmentBuild } from "./dom.js"
+
+// Whether the client has hydrated: false on the server and through hydration, true after the first client effect
+// (and at once for later instances, outside hydration).
+export fn useHydrated(): boolean {
+  source hydrated := hydratedAtStart()
+  effect () {
+    markHydrated()
+    hydrated := true
+  }
+  hydrated
+}
+
+export component ClientOnly(props: { children: View; fallback?: View }) {
+  hydrated = useHydrated()
+  if hydrated { {props.children} } else { {props.fallback} }
+}
+
+export component ErrorComponent(props: { error: Error; reset?: () => void; info?: any }) {
+  source show := developmentBuild()
+  <div style={{ padding: ".5rem", "max-width": "100%" }}>
+    <div style={{ display: "flex", "align-items": "center", gap: ".5rem" }}>
+      <strong style={{ "font-size": "1rem" }}>Something went wrong!</strong>
+      <button style={{ appearance: "none", "font-size": ".6em", border: "1px solid currentColor", padding: ".1rem .2rem", "font-weight": "bold", "border-radius": ".25rem" }} onClick={() => { show := !show }}>{show ? "Hide Error" : "Show Error"}</button>
+    </div>
+    <div style={{ height: ".25rem" }} />
+    {if show {
+      <div>
+        <pre style={{ "font-size": ".7em", border: "1px solid red", "border-radius": ".25rem", padding: ".3rem", color: "red", overflow: "auto" }}>{if props.error.message { <code>{props.error.message}</code> }}</pre>
+      </div>
+    }}
+  </div>
+}
+
+export component DefaultGlobalNotFound(props: {}) {
+  <p>Not Found</p>
+}
+
+// An inline script the server renders once and the script removes; the client renders nothing.
+export component ScriptOnce(props: { children: string }) {
+  router = contextRouter(true)
+  if serverRender(router) {
+    <script nonce={router.options.ssr?.nonce} class="$tsr" innerHTML={props.children + ";document.currentScript.remove()"} />
+  }
+}
+
+// A head tag from the router's manifest or a route's head(): rendered in place and moved into document.head.
+export component Asset(asset: { tag: string; attrs?: any; children?: any; inlineCss?: boolean }) {
+  if asset.tag === "title" {
+    <Title attrs={asset.attrs} text={asset.children} />
+  } else if asset.tag === "meta" {
+    <HeadElement tag="meta" attrs={asset.attrs} />
+  } else if asset.tag === "link" {
+    <HeadElement tag="link" attrs={asset.attrs} />
+  } else if asset.tag === "style" {
+    if asset.inlineCss && inlineCssEnabled() {
+      <HeadElement tag="style" attrs={inlineCssAttrs(asset.attrs)} text={inlineCssText(asset.children)} />
+    } else {
+      <HeadElement tag="style" attrs={asset.attrs} text={asset.children} />
+    }
+  } else if asset.tag === "script" {
+    <Script attrs={asset.attrs} text={asset.children} />
+  }
+}
+
+// Asset.tsx's HeadElement: a meta, link or style rendered in place; its body registers the relocation (as upstream's
+// does, unconditionally, so the server and the client register the same primitives) and the ref only names the node.
+component HeadElement(props: { tag: string; attrs?: any; text?: any }) {
+  relocate = relocatedToHead()
+  if props.tag === "style" {
+    <style {...props.attrs} innerHTML={typeof props.text === "string" ? props.text : undefined} ref={relocate} />
+  } else if props.tag === "meta" {
+    <meta {...props.attrs} ref={relocate} />
+  } else {
+    <link {...props.attrs} ref={relocate} />
+  }
+}
+
+component Title(props: { attrs?: any; text?: any }) {
+  relocate = relocatedToHead()
+  effect (props.text) { setTitle($0) }
+  <title {...props.attrs} ref={relocate}>{props.text}</title>
+}
+
+component Script(props: { attrs?: any; text?: any }) {
+  router = contextRouter(true)
+  server = serverRender(router)
+  data = isDataScript(props.attrs)
+  if server {
+    if props.attrs?.src {
+      <script {...props.attrs} />
+    } else if typeof props.text === "string" {
+      <script {...props.attrs} innerHTML={props.text} />
+    }
+  } else if data && typeof props.text === "string" {
+    <script {...props.attrs} innerHTML={props.text} />
+  } else {
+    <ClientScript attrs={props.attrs} text={props.text} />
+  }
+}
+
+// a client script asset, injected into document.head while it is rendered
+component ClientScript(props: { attrs?: any; text?: any }) {
+  effect (props.attrs, props.text) { return injectScript($0, $1) }
+}
+
+// A function that navigates, from `from` when the options name none (useNavigate.tsx).
+type NavigateFn = (options: any) => Promise<void>
+// upstream's signature (useNavigate.tsx at the pin), an overload (OV-1)
+export fn useNavigate<TRouter extends AnyRouter = RegisteredRouter, TDefaultFrom extends string = string>(opts?: { from?: FromPathOption<TRouter, TDefaultFrom> }): UseNavigateResult<TDefaultFrom>
+export fn useNavigate(opts?: { from?: string }): NavigateFn {
+  router = contextRouter(true)
+  // upstream's function (api.js `navigator`), whose declaration says calling it is io: the caller navigates from a
+  // handler or an effect, never while rendering
+  go = navigator(router, opts)
+  go
+}
+
+// Navigates once the render settles (useNavigate.tsx's Navigate).
+// upstream's props (NavigateOptions, generic over the route paths as its Navigate is)
+export component Navigate<TRouter extends AnyRouter = RegisteredRouter, const TFrom extends string = string, const TTo extends string | undefined = undefined, const TMaskFrom extends string = TFrom, const TMaskTo extends string = "">(props: NavigateOptions<TRouter, TFrom, TTo, TMaskFrom, TMaskTo>) {
+  router = contextRouter(true)
+  effect () { navigate(router, { ...peek(props) }) }
+}

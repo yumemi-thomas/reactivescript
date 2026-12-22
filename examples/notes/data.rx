@@ -33,7 +33,7 @@ export action search(q: string) { query := q }
 export action open(id: number) { route := { page: "note", id: id }; saveError := "" }
 export action back() { route := { page: "list" } }
 export action save(id: number, title: string, body: string) {
-  saveError := ""
+  onFlush(() => { saveError := "" })
   guess notes := ns => ns.map(n => n.id == id ? { ...n, title: title, body: body } : n)
   try {
     try {
@@ -41,9 +41,9 @@ export action save(id: number, title: string, body: string) {
       notes := ns => ns.map(n => n.id == id ? saved : n)
       refresh current
     } catch (e: Conflict) {
-      saveError := `someone else saved first: ${e.message}`
+      onFlush(() => { saveError := `someone else saved first: ${e.message}` })
     }
   } catch (e) {
-    saveError := e.message
+    onFlush(() => { saveError := e.message })
   }
 }

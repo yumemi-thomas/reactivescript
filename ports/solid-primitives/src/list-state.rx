@@ -1,0 +1,119 @@
+import { handler } from "./handler.js"
+import { access, createServerSafeSignal } from "./utils"
+
+export type ListStateOptions<T> = import("./contracts/list-state/index.js").ListStateOptions<T>
+export type ListStateReturn<T> = import("./contracts/list-state/index.js").ListStateReturn<T>
+export type MultiSelectListStateOptions<T> = import("./contracts/list-state/index.js").MultiSelectListStateOptions<T>
+export type MultiSelectListStateReturn<T> = import("./contracts/list-state/index.js").MultiSelectListStateReturn<T>
+export type Orientation = import("./contracts/list-state/index.js").Orientation
+export type TextDirection = import("./contracts/list-state/index.js").TextDirection
+export type VimKeys = import("./contracts/list-state/index.js").VimKeys
+
+type Config<T> = ListStateOptions<T> | MultiSelectListStateOptions<T>
+type Step = 1 | -1
+type Move = { index?: number; extend?: Step }
+type Direction = "up" | "down" | "left" | "right"
+
+fn direction<T>(o: Config<T>, step: Step): Direction =>
+  access(o.orientation ?? "vertical") === "vertical" ? (step === 1 ? "down" : "up") :
+  (access(o.textDirection ?? "ltr") === "ltr") === (step === 1) ? "right" : "left"
+fn matches<T>(o: Config<T>, key: string, dir: Direction): boolean =>
+  key === "arrow" + dir || (access(o.vimMode ?? false) && key === access(o.vimKeys ?? { up: "k", down: "j", left: "h", right: "l" })[dir])
+fn advance<T>(o: Config<T>, i: number | undefined, last: number, step: Step, extend: boolean): Move =>
+  extend ? { extend: step } :
+  i === undefined ? { index: step === 1 ? 0 : last } :
+  i !== (step === 1 ? last : 0) ? { index: i + step } :
+  access(o.loop ?? true) ? { index: step === 1 ? 0 : last } : {}
+// An empty move consumes an arrow at the boundary. An unhandled Tab must leave the list.
+fn navigate<T>(o: Config<T>, key: string, shift: boolean, i: number | undefined, last: number, multi: boolean): Move | undefined =>
+  last < 0 ? undefined :
+  matches(o, key, direction(o, 1)) ? advance(o, i, last, 1, multi && shift) :
+  matches(o, key, direction(o, -1)) ? advance(o, i, last, -1, multi && shift) :
+  key === "home" ? { index: 0 } : key === "end" ? { index: last } :
+  key === "tab" && access(o.handleTab ?? true) && i !== undefined && (shift ? i > 0 : i < last) ?
+    { index: i + (shift ? -1 : 1) } : undefined
+fn index<T>(items: T[], current: T | undefined): number | undefined =>
+  current === undefined ? undefined : items.indexOf(current)
+fn toggle<T>(items: T[], item: T): T[] =>
+  items.includes(item) ? items.filter(x => x !== item) : [...items, item]
+
+export fn createListState<T>(options: ListStateOptions<T>) {
+  active = createServerSafeSignal<T | undefined>(options.initialActive)
+  setActive = handler((value: T | undefined) => {
+    active[1](() => value)
+    options.onActiveChange?.(value)
+  })
+  onKeyDown = handler((event: KeyboardEvent) => {
+    let items = access(options.items)
+    let move = navigate(options, event.key.toLowerCase(), event.shiftKey, index(items, active[0]()), items.length - 1, false)
+    if (!move) return
+    event.preventDefault()
+    if (move.index !== undefined) setActive(items[move.index])
+  })
+  { active: active[0], setActive, onKeyDown }
+}
+
+export fn createMultiSelectListState<T>(options: MultiSelectListStateOptions<T>) {
+  cursor = createServerSafeSignal<T | undefined>(options.initialCursor)
+  active = createServerSafeSignal<T[]>(options.initialActive ?? [])
+  selected = createServerSafeSignal<T[]>(options.initialSelected ?? [])
+  range = createServerSafeSignal<Step | null>(null)
+  setCursor = handler((value: T | undefined) => {
+    cursor[1](() => value)
+    options.onCursorChange?.(value)
+  })
+  setActive = handler((value: T[]) => {
+    active[1](value)
+    options.onActiveChange?.(value)
+  })
+  setSelected = handler((value: T[]) => {
+    selected[1](value)
+    options.onSelectedChange?.(value)
+  })
+  setCursorActive = handler((item: T | undefined) => {
+    setCursor(item)
+    setActive(item === undefined ? [] : [item])
+    range[1](null)
+  })
+  toggleSelected = handler((item: T) => {
+    setSelected(toggle(selected[0](), item))
+  })
+  extend = handler((items: T[], i: number | undefined, step: Step) => {
+    if (i === undefined) {
+      let first = items[step === 1 ? 0 : items.length - 1]
+      setCursorActive(first)
+      setSelected([first])
+      return
+    }
+    let current = cursor[0]()
+    if (current === undefined) return
+    let group = active[0]()
+    let dir = range[0]()
+    if (i === (step === 1 ? items.length - 1 : 0) && !(group.length === 1 && dir === -step)) return
+    if (group.length === 1 && dir !== step) {
+      toggleSelected(current)
+      range[1](dir === -step ? null : step)
+      return
+    }
+    let next = items[i + step]
+    setCursor(next)
+    if (group.includes(next)) {
+      setActive(group.filter(x => x !== current))
+      toggleSelected(current)
+    } else {
+      setActive([...group, next])
+      toggleSelected(next)
+    }
+  })
+  onKeyDown = handler((event: KeyboardEvent) => {
+    let items = access(options.items)
+    let i = index(items, cursor[0]())
+    let move = navigate(options, event.key.toLowerCase(), event.shiftKey, i, items.length - 1, true)
+    if (!move) return
+    event.preventDefault()
+    if (move.extend) extend(items, i, move.extend)
+    if (move.index !== undefined) setCursorActive(items[move.index])
+  })
+  { cursor: cursor[0], setCursor, active: active[0], setActive, setCursorActive,
+    selected: selected[0], setSelected, toggleSelected, onKeyDown }
+}

@@ -1,0 +1,1378 @@
+{
+  "total": 600,
+  "stats": {
+    "plain": {
+      "cases": 72,
+      "accepted": 72,
+      "codes": {}
+    },
+    "exports": {
+      "cases": 192,
+      "accepted": 192,
+      "codes": {}
+    },
+    "callbacks": {
+      "cases": 240,
+      "accepted": 60,
+      "codes": {
+        "EFFECT_WRITES_OWN_SOURCE": 216
+      }
+    },
+    "mutation": {
+      "cases": 72,
+      "accepted": 36,
+      "codes": {
+        "MUTATION_IN_PLACE": 36
+      }
+    },
+    "stores": {
+      "cases": 24,
+      "accepted": 0,
+      "codes": {
+        "REGION_ESCAPE": 24
+      }
+    }
+  },
+  "changed": [
+    {
+      "id": 27,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          339,
+          7314
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 28,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 29,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          377,
+          6705
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 31,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          339,
+          7314
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 32,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 33,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          377,
+          6705
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 35,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          1189,
+          9105
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 39,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          339,
+          8060
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 40,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 41,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          377,
+          7277
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 43,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          339,
+          8060
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 44,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 45,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          377,
+          7277
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 47,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          1189,
+          9257
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 59,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          689,
+          888
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 71,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          689,
+          888
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 75,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          339,
+          748
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 76,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 77,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          377,
+          917
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 79,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          339,
+          748
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 80,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 81,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          377,
+          917
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 83,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          1189,
+          2730
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 87,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          339,
+          8427
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 88,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 89,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          377,
+          5160
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 91,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          339,
+          8427
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 92,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 93,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          377,
+          5160
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 95,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          1189,
+          7753
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 113,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 115,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 120,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 122,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 141,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 143,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 148,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 150,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 196,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 200,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 208,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 212,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 244,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 248,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 256,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 260,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 281,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 283,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 288,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 290,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 309,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 311,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 316,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 318,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 363,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          350,
+          7325
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 364,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 365,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          388,
+          6716
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 367,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          350,
+          7325
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 368,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 369,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          388,
+          6716
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 371,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          1200,
+          9116
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 375,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          350,
+          8071
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 376,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 377,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          388,
+          7288
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 379,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          350,
+          8071
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 380,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 381,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          388,
+          7288
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 383,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          1200,
+          9268
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 395,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          700,
+          899
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 407,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          700,
+          899
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 411,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          350,
+          759
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 412,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 413,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          388,
+          928
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 415,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          350,
+          759
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 416,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 417,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          388,
+          928
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 419,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          1200,
+          2741
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 423,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          350,
+          8438
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 424,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 425,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          388,
+          5171
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 427,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          350,
+          8438
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 428,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 429,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          388,
+          5171
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 431,
+      "group": "exports",
+      "sigs": [
+        [
+          "main.rx",
+          1200,
+          7764
+        ]
+      ],
+      "diags": null,
+      "other": false
+    },
+    {
+      "id": 449,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 451,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 456,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 458,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 477,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 479,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 484,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    },
+    {
+      "id": 486,
+      "group": "callbacks",
+      "sigs": [],
+      "diags": [
+        [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            3,
+            "the apply block calls bump, which writes count read by its compute half"
+          ]
+        ],
+        []
+      ],
+      "other": false
+    }
+  ]
+}

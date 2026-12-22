@@ -1,0 +1,9 @@
+export fn pickFiles(multiple: boolean, accept: string, receive: handler () => void): void
+export pure fn dropRef<T extends HTMLElement>(options: import("./contracts/upload/index.js").Dropzone<T>): (el: T) => void instantiates
+export pure fn uploadRef(receive: handler (files: import("./contracts/upload/index.js").UploadFile[]) => Promise<void>): (el: HTMLInputElement) => void instantiates
+export fn controller(): AbortController
+export pure fn aborted(error: unknown): boolean
+export pure fn store(): { replace: (...args: never[]) => void; patch: (...args: never[]) => void; remove: (...args: never[]) => void } instantiates
+export fn startRequest(send: import("./contracts/upload/index.js").SendFunction, file: import("./contracts/upload/index.js").UploadFile, signal: AbortSignal, progress: handler (p: import("./contracts/upload/index.js").UploadProgress) => void, success: handler (v: unknown) => void, failure: handler (e: unknown) => void): Promise<unknown>
+export fn all(files: import("./contracts/upload/index.js").UploadFile[], send: handler (file: import("./contracts/upload/index.js").UploadFile, i: number) => Promise<unknown>): Promise<unknown[]>
+export pure fn sender(url: string, field: string, headers: Record<string, string>, progress: (loaded: number, total: number) => import("./contracts/upload/index.js").UploadProgress): (...args: never[]) => void

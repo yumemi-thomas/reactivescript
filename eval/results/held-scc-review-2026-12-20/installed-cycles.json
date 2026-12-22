@@ -1,0 +1,159 @@
+[
+  {
+    "n": 6,
+    "signature": "b5bdf2c57a370e106df7b7b03fa62746e3a748b92b004667927ced27774d3e1f",
+    "checks": [
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            7,
+            "get(…)[…](…): the closure passed captures local (declared in a region that ends sooner), and get(…)[…] keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            19,
+            "v0[…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…] keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      }
+    ],
+    "oldSignature": "4c94febc8db2cf80e6d9f3fba3ba44a63be2ca96d37c0697ed67d6b7103b9a58"
+  },
+  {
+    "n": 18,
+    "signature": "842f431120a840439692218d6e77cb94948ef54f51e5a964470c02a1f94d36a7",
+    "checks": [
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": false,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            7,
+            "get(…)[…](…): the closure passed captures local (declared in a region that ends sooner), and get(…)[…] keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": false,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "EFFECT_WRITES_OWN_SOURCE",
+            1,
+            "the apply block calls an action which writes count read by its compute half"
+          ]
+        ]
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": false,
+        "diagnostics": []
+      },
+      {
+        "client": true,
+        "keeper": true,
+        "unsafe": true,
+        "diagnostics": [
+          [
+            "REGION_ESCAPE",
+            43,
+            "v0[…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…] keeps that argument (stores it, or passes it to what does) where it outlives it"
+          ]
+        ]
+      }
+    ]
+  }
+]

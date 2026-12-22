@@ -1,0 +1,35 @@
+// Adapted from packages/solid/src/collapsible.tsx and Core's part schema.
+import type { Native } from "./part.rx"
+import { collapsible, makeCollapsibleController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import type { CollapsibleProps, CollapsibleTriggerProps, CollapsiblePanelProps } from "./parts.js"
+import { usePrimitive, usePart, Block, ButtonElement } from "./part.rx"
+
+context root: Owner
+
+export fn createCollapsibleController() {
+  controller = makeCollapsibleController()
+  controller
+}
+
+export component Collapsible(props: Native<CollapsibleProps>) {
+  { open, defaultOpen, onOpenChange, onOpenChangeComplete, disabled, controller, debug, ...rest } = props
+  options = { open, defaultOpen, onOpenChange, onOpenChangeComplete, disabled, controller, debug }
+  owner = usePrimitive(collapsible, options)
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component CollapsibleTrigger(props: Native<CollapsibleTriggerProps>) {
+  item = usePart(use root, "trigger", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component CollapsiblePanel(props: Native<CollapsiblePanelProps>) {
+  { keepMounted, hiddenUntilFound, ...rest } = props
+  item = usePart(use root, "panel", { keepMounted, hiddenUntilFound }, rest)
+  {if item.present {
+    <Block slot={item} children={childrenView(props.children, item.state)} />
+  }}
+}

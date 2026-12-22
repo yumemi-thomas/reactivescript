@@ -1,0 +1,96 @@
+// Port of Kobalte TextField, TextFieldInput and TextFieldTextArea.
+// Portions derived from React Spectrum (Apache-2.0, Copyright 2020 Adobe). See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { FormControlContext } from "@rx-ports/solid-primitives/a11y"
+import { createField, createFieldGroup } from "./form-control"
+import type { FieldProps, FormProps } from "./form-control"
+import type { BoxProps } from "./elements"
+import { callHandler, setRef } from "./dom.js"
+import { readText, readCaret, listenReset, syncText, adjustHeight, submitTextArea } from "./form-dom.js"
+
+export type TextFieldProps = Omit<BoxProps, "onChange"> & FormProps & {
+  value?: string
+  defaultValue?: string
+  onChange?: (value: string) => void
+}
+export type TextFieldInputProps = Omit<import("@solidjs/web").JSX.InputHTMLAttributes<HTMLInputElement>, keyof FieldProps> & FieldProps
+export type TextAreaProps = Omit<import("@solidjs/web").JSX.TextareaHTMLAttributes<HTMLTextAreaElement>, keyof FieldProps> & FieldProps & {
+  autoResize?: boolean
+  submitOnEnter?: boolean
+}
+type TextElement = HTMLInputElement | HTMLTextAreaElement
+export type TextFieldState = {
+  id: string
+  value: string | undefined
+  input: TextElement | undefined
+  setInput: (el: TextElement | undefined) => void
+  edit: (event: InputEvent) => void
+}
+export context textField: TextFieldState
+
+export component TextField(props: TextFieldProps) {
+  { id, as: tag = "div", ref: userRef, value, defaultValue, onChange,
+    name, validationState, disabled, readOnly, required, ...rest } = props
+  uid = createUniqueId()
+  base = id ?? "textfield-" + uid
+  form = createFieldGroup(base, props)
+  source root: HTMLElement | undefined := undefined
+  source input: TextElement | undefined := undefined
+  source current: string | undefined = value ?? peek(defaultValue)
+  source edits := 0
+  source position: number | null := null
+  action attach(el: HTMLElement) { root := el; setRef(userRef, el) }
+  action setInput(el: TextElement | undefined) { input := el }
+  action request(next: string) {
+    if (current !== next) {
+      if (value === undefined) { current := next }
+      if (onChange) { onChange(next) }
+    }
+  }
+  action edit(event: InputEvent) {
+    if (!readOnly && !disabled) {
+      position := readCaret(event)
+      request(readText(event))
+      edits := count => count + 1
+    }
+  }
+  action reset() { request(defaultValue ?? "") }
+  action restore() { syncText(input, current ?? "", position) }
+  effect (root) { if ($0) { return listenReset($0, reset, restore) } }
+  // A rejected change leaves the signal unchanged. Recheck the DOM after
+  // every edit, when the owner has had time to accept or reject the value.
+  effect (input, current, edits) { syncText($0, $1 ?? "", peek(position)) }
+  provide FormControlContext = form
+  provide textField = { id: base, value: current, input, setInput, edit }
+  <Dynamic component={tag} ref={attach} role="group" id={base} {...form.dataset()} {...rest} />
+}
+
+export component TextFieldInput(props: TextFieldInputProps) {
+  state = use textField
+  { as: tag = "input", id, onInput, ref: userRef, ...rest } = props
+  field = createField(id ?? state.id + "-input", props)
+  action attach(el: HTMLInputElement) { state.setInput(el); setRef(userRef, el) }
+  effect () { return () => { state.setInput(undefined) } }
+  <Dynamic component={tag} type="text" ref={attach} {...field.attributes} value={state.value ?? ""}
+    onInput={(e: InputEvent) => { callHandler(e, onInput); state.edit(e) }}
+    {...rest} {...field.associations} />
+}
+
+export component TextFieldTextArea(props: TextAreaProps) {
+  state = use textField
+  { as: tag = "textarea", id, onInput, ref: userRef, autoResize, submitOnEnter, onKeyPress, ...rest } = props
+  field = createField(id ?? state.id + "-textarea", props)
+  source element: HTMLTextAreaElement | undefined := undefined
+  action attach(el: HTMLTextAreaElement) { state.setInput(el); element := el; setRef(userRef, el) }
+  effect () { return () => { state.setInput(undefined) } }
+  effect (element, autoResize, state.value) { if ($0 && $1) { adjustHeight($0) } }
+  action press(event: KeyboardEvent) {
+    callHandler(event, onKeyPress)
+    if (submitOnEnter && event.key === "Enter" && !event.shiftKey) { submitTextArea(event) }
+  }
+  <Dynamic component={tag} ref={attach} {...field.attributes} value={state.value ?? ""}
+    aria-multiline={submitOnEnter ? "false" : undefined} onKeyPress={press}
+    onInput={(e: InputEvent) => { callHandler(e, onInput); state.edit(e) }}
+    {...rest} {...field.associations} />
+}

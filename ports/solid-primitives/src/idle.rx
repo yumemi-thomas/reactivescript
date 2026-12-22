@@ -1,0 +1,38 @@
+// Activity during a prompt is ignored until the user explicitly resets it.
+import { connect } from "./idle-platform.js"
+
+export type EventTypeName = keyof HTMLElementEventMap | keyof DocumentEventMap
+export type IdleTimerOptions = {
+  events?: EventTypeName[]
+  element?: HTMLElement
+  idleTimeout?: number
+  promptTimeout?: number
+  startManually?: boolean
+  onIdle?: (event: Event) => void
+  onActive?: (event: Event) => void
+  onPrompt?: (event: Event) => void
+}
+export type IdleTimer = { isIdle: () => boolean; isPrompted: () => boolean; reset: VoidFunction; start: VoidFunction; stop: VoidFunction; triggerIdle: VoidFunction }
+export type IdleTimerReturn = IdleTimer
+type Phase = "stopped" | "active" | "prompt" | "idle"
+type Command = "start" | "stop" | "reset" | "activity" | "prompt" | "idle"
+fn defaults(): EventTypeName[] =>
+  ["mousemove", "keydown", "wheel", "resize", "mousedown", "pointerdown", "touchstart", "touchmove", "visibilitychange"]
+fn transition(phase: Phase, command: Command): Phase | undefined =>
+  command === "stop" ? "stopped" :
+  command === "activity" && phase === "prompt" ? undefined :
+  command === "reset" && phase === "stopped" ? undefined :
+  command === "prompt" || command === "idle" ? command : "active"
+fn notice(phase: Phase, command: Command) =>
+  command === "idle" ? "onIdle" : command === "prompt" ? "onPrompt" :
+  command === "activity" && phase === "idle" ? "onActive" : undefined
+fn allow(last: number, now: number) => now - last >= 250
+export fn createIdleTimer(options?: IdleTimerOptions) {
+  source phase: Phase := "stopped"
+  action publish(next: Phase) { phase := next }
+  idle = phase === "idle"
+  prompted = phase === "prompt"
+  controls = connect(options ?? {}, options?.events ?? defaults(), options?.idleTimeout ?? 900000, options?.promptTimeout ?? 0, { transition, notice, allow }, publish)
+  timer: IdleTimer = { ...controls, isIdle: () => idle, isPrompted: () => prompted }
+  timer
+}

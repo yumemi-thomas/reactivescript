@@ -1,0 +1,8 @@
+{"version": "base", "degree": 2, "n": 6, "walks": [[289, 288, 144, 0, 0]]}
+{"version": "base", "degree": 2, "n": 9, "walks": [[1803, 1802, 901, 0, 0]]}
+{"version": "base", "degree": 2, "n": 12, "walks": [[9953, 9952, 4976, 0, 0]]}
+{"version": "base", "degree": 2, "n": 15, "walks": [[51827, 51826, 25913, 0, 0]]}
+{"version": "base", "degree": 2, "n": 18, "walks": [[260225, 260224, 130112, 0, 0]]}
+{"version": "base", "degree": 3, "n": 6, "walks": [[437, 436, 218, 0, 0]]}
+{"version": "base", "degree": 3, "n": 9, "walks": [[3925, 3924, 1962, 0, 0]]}
+{"version": "base", "degree": 3, "n": 12, "walks": [[31443, 31442, 15721, 0, 0]]}

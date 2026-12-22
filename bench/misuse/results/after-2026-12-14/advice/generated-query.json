@@ -1,0 +1,74 @@
+[
+ {
+  "id": "q02",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 94,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] makeClient(…) is io and is called in reactive scope (R-io-3) — but only by ./api.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "q24",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 36,
+    "onEdit": true,
+    "msg": "REACTIVE_WRITE_IN_OWNED_SCOPE [W-2] a statement-bodied closure given to useQuery(…) in reactive scope (SC-3: a closure created here is a pure function) — but only by @tanstack/solid-query's generated draft, which leaves this undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "q33",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 36,
+    "onEdit": true,
+    "msg": "REACTIVE_WRITE_IN_OWNED_SCOPE [W-2] a statement-bodied closure given to useQuery(…) in reactive scope (SC-3: a closure created here is a pure function) — but only by @tanstack/solid-query's generated draft, which leaves this undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "q34",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 16,
+    "onEdit": true,
+    "msg": "REACTIVE_WRITE_IN_OWNED_SCOPE [W-2] a statement-bodied closure given to useQuery(…) in reactive scope (SC-3: a closure created here is a pure function) — but only by @tanstack/solid-query's generated draft, which leaves this undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-query.d.rx); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "q37",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 10,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] inBrowser(…) is io and is called in reactive scope (R-io-3) — but only by ./api.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); accepted until decided (MO-8l)"
+   }
+  ]
+ },
+ {
+  "id": "q38",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 80,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] inBrowser(…) is io and is called in reactive scope (R-io-3) — but only by ./api.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./api.js, its `//@ generated` line removed); accepted until decided (MO-8l)"
+   }
+  ]
+ }
+]

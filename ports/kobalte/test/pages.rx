@@ -1,0 +1,34 @@
+import { Pagination, PaginationItems } from "@rx-ports/kobalte"
+import { Item as PaginationItem, Ellipsis as PaginationEllipsis, Next as PaginationNext, Previous as PaginationPrevious } from "@rx-ports/kobalte/pagination"
+
+export component Pages() {
+  source changes: number[] := []
+  source count := 10
+  source fixed: boolean | "no-ellipsis" := false
+  source control := 4
+  <Pagination id="pages" count={count} fixedItems={fixed} onPageChange={n => { changes := xs => [...xs, n] }}>
+    <PaginationPrevious>Back</PaginationPrevious>
+    <PaginationItems />
+    <PaginationNext>Next</PaginationNext>
+  </Pagination>
+  <button id="shrink" onClick={() => { count := count === 10 ? 3 : 10 }}>Change length</button>
+  <button id="fixed-pages" onClick={() => { fixed := true }}>Fixed</button>
+  <button id="no-ellipsis" onClick={() => { fixed := "no-ellipsis" }}>No ellipsis</button>
+  <Pagination id="pages-controlled" count={5} page={control} disabled as="div" onPageChange={n => { changes := xs => [...xs, n] }}>
+    <PaginationItem as="a" page={1}>Start</PaginationItem>
+    <PaginationEllipsis as="span">...</PaginationEllipsis>
+    <PaginationItem page={4}>Four</PaginationItem>
+    <PaginationNext>Five</PaginationNext>
+  </Pagination>
+  <Pagination id="page-slots" count={8} defaultPage={4}>
+    {view itemComponent (item) {
+      <PaginationItem page={item.page}>Number {item.page}</PaginationItem>
+    }}
+    {view ellipsisComponent () {
+      <PaginationEllipsis as="i">More</PaginationEllipsis>
+    }}
+    <PaginationItems />
+  </Pagination>
+  <button id="accept-page" onClick={() => { control := 5 }}>Accept</button>
+  <span id="page-events">{changes.join(",")}</span>
+}

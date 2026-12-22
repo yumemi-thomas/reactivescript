@@ -5,15 +5,20 @@
 //! module is a tree (`js.rs`), never text (CP-3).
 
 use crate::ast::{Decl, Expr, ExprKind, Lit, Markup, MarkupKind, PathSeg, Program, Stmt, StmtKind};
+use crate::visit::{children, free_names, Node, Sub};
 use crate::awaits::{inner_catches, is_handler, non_tail_awaits, view_readers};
-use crate::check::{children, instantiates, unwrap_server, Checked, Node};
+use crate::reads::instantiates;
+use crate::check::Checked;
+use crate::ast::PROMISE_ALL;
+use crate::reads::{builtin, unwrap_server};
 use crate::value::Setup;
 use crate::js::*;
+use crate::locals::first;
 use crate::modules::ModuleSet;
-use crate::parse::{JsDecl, Part, Shape as FShape};
+use crate::declare::JsDecl;
+use crate::ty::{Part, Shape as FShape};
 use crate::signature::ExportSig;
 use indexmap::{IndexMap, IndexSet};
-use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -23,10 +28,6 @@ fn fail<T>(msg: impl Into<String>) -> R<T> {
     Err(CompileError(msg.into()))
 }
 
-const BUILTINS: &[&str] = &["len", "str", "map", "filter", "sum", "fail", "fetch", "every", "indexOf"];
-fn builtin(n: &str) -> bool {
-    BUILTINS.contains(&n)
-}
 const VOID_TAGS: &[&str] = &["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"];
 fn mg(n: &str) -> String {
     format!("v${n}")
@@ -81,10 +82,12 @@ struct Bind {
     /// MO-10i (2026-11-22): a JS module's name — a draft it is called with is lent, not given; and the parameters its
     /// declaration marks `draft`, which are given the draft itself
     js_fn: bool,
+    cleanup: bool,
+    target: Option<(String, std::rc::Rc<std::cell::Cell<bool>>)>,
     draft_args: Vec<usize>,
 }
 fn bind(kind: Kind, js: impl Into<String>) -> Bind {
-    Bind { kind, props: false, view: false, js: js.into(), w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, draft_args: vec![] }
+    Bind { kind, props: false, view: false, js: js.into(), w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, cleanup: false, target: None, draft_args: vec![] }
 }
 fn val(js: impl Into<String>) -> Bind {
     bind(Kind::Val, js)
@@ -93,6 +96,11 @@ fn val(js: impl Into<String>) -> Bind {
 struct Frame {
     vars: IndexMap<String, Bind>,
     parent: Option<usize>,
+    /// E-4 (2026-12-15, runtime-first): the block's names proven settled as it is set up (`note_settled`): reading one, and
+    /// calling anything reachable from it, reads nothing that may still be pending
+    settled: HashSet<String>,
+    /// E-4: every name the block declares (its own decision, never a parent's same name)
+    declared: HashSet<String>,
 }
 type Env = usize;
 
@@ -101,11 +109,16 @@ struct Ctx {
     imp: bool,
     untracked: bool,
     gen: bool,
+    pass_through: Option<*const Expr>,
     is_async: bool,
     tail: bool,
     self_: Option<String>,
     effect: bool,
     dynamic: bool,
+}
+/// 07 §5a: `x = e` of a local; any other statement is its expression.
+fn given(s: &Stmt, x: E) -> E {
+    match &s.to { Some(to) => E::Assign("=", Box::new(id(mg(to))), Box::new(x)), None => x }
 }
 fn reactive() -> Ctx {
     Ctx::default()
@@ -121,79 +134,41 @@ struct Usage {
     plain: HashSet<String>,
 }
 fn usage(programs: &[&Program], extra: &[Vec<Stmt>]) -> Usage {
-    let mut u = Usage::default();
-    fn walk(x: &Value, self_name: Option<&str>, u: &mut Usage) {
-        match x {
-            Value::Array(xs) => xs.iter().for_each(|y| walk(y, self_name, u)),
-            Value::Object(o) => {
-                let k = o.get("k").and_then(Value::as_str);
-                let target = o.get("target");
-                let tname = || target.and_then(|t| t["name"].as_str()).unwrap_or_default().to_string();
-                if k == Some("optimistic") {
-                    u.optimistic.insert(tname());
-                }
-                if k == Some("write") && !target.and_then(|t| t["ctx"].as_bool()).unwrap_or(false) {
-                    u.plain.insert(tname());
-                }
-                if matches!(k, Some("write" | "optimistic")) && target.and_then(|t| t["path"].as_array()).is_some_and(|p| !p.is_empty()) {
-                    u.paths.insert(tname());
-                }
-                if k == Some("pending") && matches!(o["e"]["k"].as_str(), Some("member" | "index")) {
-                    let mut y = &o["e"];
-                    while matches!(y["k"].as_str(), Some("member" | "index")) {
-                        y = &y["o"];
-                    }
-                    if y["k"] == "id" {
-                        u.paths.insert(y["name"].as_str().unwrap().to_string());
-                    }
-                }
-                if k == Some("pre") && o["name"].as_str() != self_name {
-                    u.prev_of.insert(o["name"].as_str().unwrap().to_string());
-                }
-                let next = if matches!(k, Some("eq" | "source")) { o["name"].as_str() } else { self_name };
-                for v in o.values() {
-                    walk(v, next, u);
-                }
+    fn walk<'a>(n: Node<'a>, me: Option<&'a str>, u: &mut Usage) {
+        let mut next = me;
+        match n {
+            Node::S(Stmt { k: k @ (StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. }), .. }) => {
+                if matches!(k, StmtKind::Optimistic { .. }) { u.optimistic.insert(target.name.clone()); } else if !target.is_ctx() { u.plain.insert(target.name.clone()); }
+                if !target.path.is_empty() { u.paths.insert(target.name.clone()); }
             }
+            Node::E(Expr { k: ExprKind::Pending(e), .. }) => {
+                let mut y = &**e;
+                while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &y.k { y = o; }
+                if let ExprKind::Id(n) = &y.k { if !matches!(e.k, ExprKind::Id(_)) { u.paths.insert(n.clone()); } }
+            }
+            Node::E(Expr { k: ExprKind::Pre { name, .. }, .. }) if Some(name.as_str()) != me => { u.prev_of.insert(name.clone()); }
+            Node::D(Decl::Eq { name, .. } | Decl::Source { name, .. }) => next = Some(name),
             _ => {}
         }
+        n.parts(&mut |p, _| p.nodes(&mut |n| walk(n, next, u)));
     }
-    for p in programs {
-        walk(&p.to_json(), None, &mut u);
-    }
-    for ss in extra {
-        walk(&Value::Array(ss.iter().map(|s| s.to_json()).collect()), None, &mut u);
-    }
+    let mut u = Usage::default();
+    for p in programs { for part in [Sub::D(&p.decls), Sub::M(&p.view)] { part.nodes(&mut |n| walk(n, None, &mut u)); } }
+    for ss in extra { Sub::S(ss).nodes(&mut |n| walk(n, None, &mut u)); }
     u
 }
 /// Free names of an expression, for ordering declarations (JS consts have a temporal dead zone; memos compute eagerly).
-fn deps(e: &Value, self_name: &str, out: &mut IndexSet<String>) {
-    match e {
-        Value::Array(xs) => xs.iter().for_each(|x| deps(x, self_name, out)),
-        Value::Object(o) => {
-            let k = o.get("k").and_then(Value::as_str);
-            if k == Some("id") {
-                out.insert(o["name"].as_str().unwrap().to_string());
-            }
-            if k == Some("pre") && o["name"].as_str() != Some(self_name) {
-                out.insert(o["name"].as_str().unwrap().to_string());
-            }
-            if matches!(k, Some("write" | "optimistic")) {
-                out.insert(o["target"]["name"].as_str().unwrap().to_string());
-            }
-            for (key, v) in o {
-                if key != "k" {
-                    deps(v, self_name, out);
-                }
-            }
+fn deps(p: Sub, self_name: &str, out: &mut IndexSet<String>) {
+    p.visit(&mut |n| {
+        match n {
+            Node::E(Expr { k: ExprKind::Id(n), .. }) => { out.insert(n.clone()); }
+            Node::E(Expr { k: ExprKind::Pre { name, .. }, .. }) if name != self_name => { out.insert(name.clone()); }
+            Node::S(Stmt { k: StmtKind::Write { target, .. } | StmtKind::Optimistic { target, .. }, .. }) => { out.insert(target.name.clone()); }
+            _ => {}
         }
-        _ => {}
-    }
+        true
+    });
 }
-fn has_await_json(v: &Value) -> bool {
-    serde_json::to_string(v).unwrap().contains("\"k\":\"await\"")
-}
-
 // ---------------------------------------------------------------- the modules
 
 /// One ES module per `.rx` module (MO-1), before Solid's compiler lowers its views.
@@ -206,6 +181,19 @@ pub struct Compiled {
     pub css: String,
     /// CSS-4: each module's own stylesheet, by its output name
     pub module_css: IndexMap<String, String>,
+}
+
+pub use crate::packages::RUNTIME_ABI;
+/// The check each compiled module opens with, whatever runtime it finds.
+fn abi_check(path: &str) -> S {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let add = |a: E, b: E| E::Bin("+", Box::new(a), Box::new(b));
+    let has = E::Bin("??", Box::new(dot(id("__rt"), "abi")), Box::new(str("none: it is older")));
+    let msg = add(
+        add(str(format!("[reactivescript] {name} was compiled for runtime ABI {RUNTIME_ABI}, and the @reactivescript/runtime it loaded has ")), has),
+        str(". Install one version of @reactivescript/compiler and @reactivescript/runtime, then rebuild; a package's own dist is rebuilt by its author (rxc build --lib) or updated."),
+    );
+    S::IfThen(E::Bin("!==", Box::new(dot(id("__rt"), "abi")), Box::new(E::Num(RUNTIME_ABI as f64))), Box::new(S::Throw(call(id("Error"), vec![msg]))))
 }
 
 /// 09 MO-1: one ES module per `.rx` module. A dependency's module is a factory over the app (`__rt.module` runs it once per
@@ -267,7 +255,7 @@ pub fn compile_checked(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool, li
                 name: Some("main".into()),
                 params: vec![P::Id("__rt".into())],
                 directives: vec![],
-                body: vec![konst("__B", dot(id("__rt"), "B")), S::Return(Some(arrow_block(vec![], inner, false)))],
+                body: vec![abi_check(path), konst("__B", dot(id("__rt"), "b")), S::Return(Some(arrow_block(vec![], inner, false)))],
                 is_async: false,
                 generator: false,
             }));
@@ -287,7 +275,7 @@ pub fn compile_checked(set: &ModuleSet, extra: &[Vec<Stmt>], by_source: bool, li
             let root = g.new_env(None);
             let mut inner = g.block(&p.decls, &[], root, Some(tail), false)?;
             body.append(&mut g.top);
-            let mut fbody = vec![konst("__B", dot(id("__rt"), "B"))];
+            let mut fbody = vec![abi_check(path), konst("__B", dot(id("__rt"), "b"))];
             fbody.append(&mut inner);
             body.push(S::ExportDefault(Func { name: Some("module".into()), params: vec![P::Id("__rt".into())], directives: vec![], body: fbody, is_async: false, generator: false }));
         }
@@ -307,11 +295,22 @@ struct Gen<'p> {
     lent: HashMap<*const Expr, String>,
     /// MO-10i: closures written where a JS fn hands their parameters a draft, with those positions
     draft_closures: HashMap<*const Expr, Vec<usize>>,
+    /// EF-7b: closures passed to a declared `() => void` callback parameter
+    void_closures: std::collections::HashSet<*const Expr>,
+    /// EF-7c: other arguments to a declared `() => void` callback parameter (a name, a member): handed as their void twin
+    void_args: std::collections::HashSet<*const Expr>,
+    cleanup: HashMap<*const Expr, bool>,
+    /// SC-2d: each `let` whose value is kept, each `for` whose list is
+    keeps: HashSet<*const Stmt>,
+    fn_keeps: HashMap<*const Expr, HashSet<String>>,
     /// MO-10i (2026-11-22): where a name is written as a call's whole argument, in the module being emitted: name →
     /// (callee's name, argument index) — how a closure bound to a name is known to be a draft's callback
     arg_calls: HashMap<String, Vec<(String, usize)>>,
     u: Usage,
+    calculations: &'p HashSet<*const Expr>,
     setups: &'p HashMap<*const Expr, Setup>,
+    /// 07 §3: the calls that answer later (the checker's), lifted as awaits are
+    later: &'p HashSet<*const Expr>,
     set: &'p ModuleSet,
     file: String,
     /// Modules imported by source path, for a bundler (`compile_linked`), not as sibling `.mjs` files.
@@ -331,6 +330,7 @@ struct Gen<'p> {
     hoist_seq: usize,
     frames: Vec<Frame>,
     style_ids: u32,
+    target_ids: usize,
 }
 
 /// MO-10: the scenario prelude's `./prims`, a JS module of Solid primitives (`ref/compile/prims-solid.ts`).
@@ -341,9 +341,10 @@ fn is_prims(from: &str) -> bool {
 impl<'p> Gen<'p> {
     /// A JS import that becomes a real ES import (MO-8): a package's always; a relative one too when the modules go to a
     /// bundler (`by_source`, the product), where `./util.js` is the app's own file. `./api` stays the app's injected API
-    /// (`createApp({ api })`, CP-4), and in the scenario runners every relative import is the harness's.
+    /// (`createApp({ api })`, CP-4), `./prelude` binds the runtime's helpers,
+    /// and in the scenario runners every relative import is the harness's.
     fn js_import(&self, from: &str) -> bool {
-        !from.starts_with('.') || (self.by_source && !from.ends_with("/api"))
+        !from.starts_with('.') || (self.by_source && from != "./prelude" && !from.ends_with("/api"))
     }
     /// SV-5a: the module a declared JS error class is identified by: a package's specifier, or the app's own `.d.rx`
     /// as `modules::package_relative` names it — after its named package, else below the nearest package.json above it,
@@ -358,7 +359,9 @@ impl<'p> Gen<'p> {
     fn new(u: Usage, set: &'p ModuleSet, checked: &'p Checked) -> Self {
         Gen {
             u,
+            calculations: &checked.calculations,
             setups: &checked.setups,
+            later: &checked.later,
             set,
             file: "main.rx".into(),
             by_source: false,
@@ -374,19 +377,55 @@ impl<'p> Gen<'p> {
             hoist_seq: 0,
             frames: vec![],
             style_ids: 0,
+            target_ids: 0,
             raw: HashSet::new(),
             lent: HashMap::new(),
             draft_closures: HashMap::new(),
+            // EF-7b/7c (2026-12-14): the checker's void callback positions (`callback_positions`): a declared fn, through an
+            // alias of it or of the callback's type, a method of a JS result or an `.rx` hook's, a field of a record literal
+            void_closures: checked.voids.closures.clone(),
+            void_args: checked.voids.args.clone(),
+            cleanup: checked.voids.cleanup.clone(),
+            keeps: HashSet::new(),
+            fn_keeps: HashMap::new(),
             arg_calls: HashMap::new(),
         }
     }
     // ---- environments
     fn new_env(&mut self, parent: Option<Env>) -> Env {
-        self.frames.push(Frame { vars: IndexMap::new(), parent });
+        self.frames.push(Frame { vars: IndexMap::new(), parent, settled: HashSet::new(), declared: HashSet::new() });
         self.frames.len() - 1
     }
     fn set(&mut self, env: Env, n: &str, b: Bind) {
         self.frames[env].vars.insert(n.to_string(), b);
+    }
+    /// RG-1c: whether anything in a narrowing region can read what it narrows after the region is gone — a closure (a
+    /// handler, a callback), an `await`, a declaration other than an equation, a component or a render prop, or a call
+    /// that is handed its accessor (an RX fn that takes one, a JS primitive that takes a signal). Without any, the region
+    /// is Solid's `Show`: nothing reads late, so nothing is copied as it closes.
+    fn may_read_late(&self, decls: &[Decl], body: &[Markup], env: Env) -> bool {
+        if decls.iter().any(|d| !matches!(d, Decl::Eq { .. } | Decl::TypeDecl { .. })) { return true; }
+        [Sub::D(decls), Sub::M(body)].into_iter().any(|p| p.any(|n| match n {
+            Node::E(e) => match &e.k {
+                ExprKind::Fn { .. } | ExprKind::ServerFn { .. } | ExprKind::Await { .. } => true,
+                ExprKind::Call { f, .. } => match &f.k {
+                    ExprKind::Id(name) => self.lookup(env, name).is_some_and(|b| match b.kind {
+                        Kind::Ifn | Kind::Act | Kind::Comp => true,
+                        Kind::Fn | Kind::Jfn => b.f.as_ref().is_some_and(|f| f.refs.iter().chain(&f.sigs).any(|x| *x)),
+                        _ => false,
+                    }),
+                    _ => false,
+                },
+                _ => false,
+            },
+            Node::M(m) => match &m.kind {
+                MarkupKind::El { tag, .. } => tag.starts_with(|c: char| c.is_ascii_uppercase()) || tag.contains('.'),
+                MarkupKind::Mview { .. } => true,
+                _ => false,
+            },
+            Node::D(d) => !matches!(d, Decl::Eq { .. } | Decl::TypeDecl { .. }),
+            Node::S(_) => false,
+        }))
     }
     fn lookup(&self, env: Env, n: &str) -> Option<Bind> {
         let mut e = Some(env);
@@ -428,6 +467,7 @@ impl<'p> Gen<'p> {
     }
     /// Begin a module: what a hoisted server function may name at module level (SF-3: imports, error classes, server fns).
     fn begin_module(&mut self, path: &str, decls: &'p [Decl]) {
+        self.target_ids = 0; // An entry and all its importers must emit identical shared modules.
         self.file = path.to_string();
         self.top = vec![];
         self.top_fns = HashSet::new();
@@ -436,7 +476,7 @@ impl<'p> Gen<'p> {
         self.hoist_seq = 0;
         self.style_ids = 0;
         self.arg_calls = HashMap::new();
-        crate::check::arg_calls(&crate::ast::decls_json(decls), &mut self.arg_calls);
+        Sub::D(decls).visit(&mut |n| crate::reads::arg_calls(n, &mut self.arg_calls));
         self.server_names = IndexMap::new();
         for d in decls {
             match d {
@@ -450,6 +490,7 @@ impl<'p> Gen<'p> {
             }
         }
         // a package's JS (`@solidjs/web/server-functions`): a real import at module level, where a hoisted server fn's wrappers are
+        let mut seen = HashSet::new();
         for d in decls {
             if let Decl::Import { type_only: false, resolved: None, from, names, declared, .. } = d {
                 if !self.js_import(from) {
@@ -462,9 +503,14 @@ impl<'p> Gen<'p> {
                 }
                 // a type its declaration file declares binds nothing: the JS module exports no such name
                 let is_type = |n: &str| declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).is_some_and(|ds| ds.iter().any(|y| matches!(y, JsDecl::Type { name, .. } if name == n)));
-                let ns: Vec<(String, String)> = names.iter().filter(|n| !builtin(&n.name) && n.name != "log" && !is_type(&n.name)).map(|n| (n.name.clone(), format!("w${}", n.alias))).collect();
+                let ns: Vec<(String, String)> = names.iter().filter(|n| !is_type(&n.name)).map(|n| (n.name.clone(), format!("w${}", n.alias))).collect();
                 if !ns.is_empty() {
                     self.top.push(S::ImportNamed(ns, from.clone()));
+                }
+                // SV-5a: the error classes its declaration declares that the program does not name, by the module's namespace
+                // (a class the module does not export is no class there, not a link error)
+                if !unnamed_errors(d).is_empty() && seen.insert(from.clone()) {
+                    self.top.push(S::ImportNs(errors_ns(from), from.clone()));
                 }
             }
         }
@@ -520,14 +566,15 @@ impl<'p> Gen<'p> {
             match x {
                 Decl::Import { type_only: false, resolved: None, names, from, declared_errors, .. } => {
                     for n in names {
-                        if n.name == "log" || builtin(&n.name) {
-                            continue;
-                        }
                         if self.js_import(from) {
                             self.set(env, &n.alias, val(format!("w${}", n.alias)));
                             continue;
                         }
                         self.set(env, &n.alias, val(mg(&n.alias)));
+                        if from == "./prelude" && (n.name == "log" || builtin(&n.name)) {
+                            pre.push(konst(mg(&n.alias), dot(id("__B"), &n.name)));
+                            continue;
+                        }
                         let v = if declared_errors.as_ref().is_some_and(|e| e.contains(&n.name)) { "jsError" } else { "api" };
                         pre.push(konst(mg(&n.alias), rtc(v, vec![str(n.name.clone())])));
                     }
@@ -545,7 +592,7 @@ impl<'p> Gen<'p> {
                     self.set(env, name, val(js));
                 }
                 // a value fn (SF-3: it reads nothing reactive)
-                Decl::Fn { name, params, decls: ds, tail, .. } if !instantiates(params, ds, tail) => {
+                Decl::Fn { name, params, decls: ds, tail, row: false, .. } if !self.makes_instance(params, ds, tail) => {
                     let mut b = bind(Kind::Fn, mg(name));
                     b.f = Some(FnRef { refs: params.iter().map(|p| p.r#ref).collect(), rest: params.last().is_some_and(|p| p.rest), decl: Some(x as *const Decl), sigs: vec![] });
                     self.set(env, name, b);
@@ -562,8 +609,9 @@ impl<'p> Gen<'p> {
             }
         }
         let penv = self.params(env, params);
-        let body = self.stmts(body, penv, &Ctx { imp: true, gen: true, ..Ctx::default() }, false)?;
-        let mut fbody = vec![konst("__rt", dot(id("globalThis"), "__rx_app")), konst("__B", dot(id("__rt"), "B"))];
+        let keeps = self.keep_in(body, params, env, &[]);
+        let body = [keeps, self.stmts(body, penv, &Ctx { imp: true, gen: true, ..Ctx::default() }, false)?].concat();
+        let mut fbody = vec![konst("__rt", dot(id("globalThis"), "__rx_app")), abi_check(&self.file), konst("__B", dot(id("__rt"), "b"))];
         fbody.extend(pre);
         fbody.push(S::Return(Some(rtc(
             "serverCall",
@@ -698,6 +746,7 @@ impl<'p> Gen<'p> {
     }
 
     fn block0(&mut self, decls: &[Decl], view: &[Markup], env: Env, exports_tail: Option<E>) -> R<Vec<S>> {
+        self.note_settled(decls, env);
         let mut out: Vec<S> = vec![konst("__o", rtc("owner", vec![]))];
         // MO-1: each .rx dependency instantiated (once per app), its exports bound by name
         let mut instantiated: HashSet<String> = HashSet::new();
@@ -739,8 +788,9 @@ impl<'p> Gen<'p> {
                     for n in names {
                         // MO-10a: a declared primitive
                         let x = declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).and_then(|ds| ds.iter().find(|y| y.name() == n.name));
-                        if let Some(JsDecl::Fn { params, refs, shape, instantiates: true, sigs, drafts, part_drafts, .. }) = x {
+                        if let Some(JsDecl::Fn { params, refs, shape, instantiates: true, sigs, drafts, part_drafts, cleanup, .. }) = x {
                             let mut b = bind(Kind::Jfn, mg(&n.alias));
+                            b.cleanup = *cleanup;
                             b.f = Some(FnRef { refs: (0..params.len()).map(|i| refs.get(i).copied().unwrap_or(false)).collect(), rest: false, decl: None, sigs: sigs.clone() });
                             b.shape = Some(shape.clone());
                             b.drafts = drafts.clone();
@@ -768,8 +818,8 @@ impl<'p> Gen<'p> {
                         self.set(env, &n.alias, b);
                     }
                 }
-                Decl::Fn { name, params, decls: ds, tail, .. } => {
-                    let mut b = bind(if instantiates(params, ds, tail) { Kind::Ifn } else { Kind::Fn }, mg(name));
+                Decl::Fn { name, params, decls: ds, tail, row, .. } => {
+                    let mut b = bind(if *row || self.makes_instance(params, ds, tail) { Kind::Ifn } else { Kind::Fn }, mg(name));
                     b.f = Some(FnRef { refs: params.iter().map(|p| p.r#ref).collect(), rest: params.last().is_some_and(|p| p.rest), decl: Some(d as *const Decl), sigs: vec![] });
                     self.set(env, name, b);
                 }
@@ -784,6 +834,8 @@ impl<'p> Gen<'p> {
                 }
                 // SF-1d: a server fn, not an accessor
                 Decl::Eq { name, e, .. } if unwrap_server(e).is_some() => self.set(env, name, val(mg(name))),
+                // RG-4b: the rest of a plain value is a plain value — Solid's `omit` view, spread as is
+                Decl::Eq { name, e, .. } if self.stable_view(d, e, env) => self.set(env, name, val(mg(name))),
                 Decl::Eq { name, e, deferred, .. } => {
                     let mut b = bind(Kind::Acc, mg(name));
                     b.view = self.view_value(e, env);
@@ -798,7 +850,8 @@ impl<'p> Gen<'p> {
                                 continue;
                             }
                             if let Some(jf) = self.lookup(env, fname).filter(|x| x.kind == Kind::Jfn) {
-                                b.inst = Some(format!("r${name}"));
+                                // E-4: an instance made by its first reader has no raw result to read parts from
+                                b.inst = if self.waiting_instance(e, env) { None } else { Some(format!("r${name}")) };
                                 b.shape = jf.shape.clone();
                                 b.part_drafts = jf.part_drafts.clone(); // MO-10i
                             } else if let Some(jf) = self.lookup(env, fname) {
@@ -838,7 +891,7 @@ impl<'p> Gen<'p> {
                 if declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).is_some_and(|ds| ds.iter().any(|y| matches!(y, JsDecl::Type { name: tn, .. } if tn == name))) {
                     continue;
                 }
-                let v = if self.js_import(from) && !builtin(name) && name != "log" {
+                let v = if self.js_import(from) {
                     if declared_errors.as_ref().is_some_and(|e| e.contains(name)) {
                         // SV-5a: a declared JS error class, by its declaration's identity (the same on server and client)
                         let mut a = vec![id(format!("w${alias}")), str(format!("{}#{}", self.class_module(from, declared.as_deref()), name))];
@@ -849,12 +902,10 @@ impl<'p> Gen<'p> {
                     } else {
                         id(format!("w${alias}"))
                     }
-                } else if name == "log" {
-                    dot(id("__B"), "log")
+                } else if from == "./prelude" && (name == "log" || builtin(name)) {
+                    dot(id("__B"), name)
                 } else if declared_errors.as_ref().is_some_and(|e| e.contains(name)) {
                     rtc("jsError", vec![str(name.clone())])
-                } else if builtin(name) {
-                    dot(id("__B"), name)
                 } else if from.ends_with("/api") {
                     rtc("api", vec![str(name.clone())])
                 } else if is_prims(from) {
@@ -866,6 +917,17 @@ impl<'p> Gen<'p> {
                 let js = if self.lookup(env, alias).is_some_and(|b| b.kind == Kind::Comp) { cm(alias) } else { mg(alias) };
                 out.push(konst(js.clone(), v));
                 if !self.by_source { out.push(sexpr(rtc("reg", vec![str(alias.clone()), obj(vec![("value", id(js))])]))); }
+            }
+            // SV-5a: a class its declaration declares is sent as itself whether or not the program names it: a question the
+            // program awaits rejects with it all the same (the program's own boundary is untyped, or another module's)
+            if self.js_import(from) {
+                for name in unnamed_errors(d) {
+                    let mut a = vec![dot(id(errors_ns(from)), &name), str(format!("{}#{}", self.class_module(from, declared.as_deref()), name))];
+                    if let Some((_, fs)) = declared_error_fields.as_ref().and_then(|xs| xs.iter().find(|(k, _)| *k == name)) {
+                        a.push(E::Arr(fs.iter().map(|f| str(f.clone())).collect()));
+                    }
+                    out.push(sexpr(rtc("jsClass", a)));
+                }
             }
             at(&mut out, n0, d.line());
         }
@@ -892,7 +954,7 @@ impl<'p> Gen<'p> {
                 name: Some(format!("g${name}")),
                 params: vec![P::Id("__rt".into())],
                 directives: vec![],
-                body: vec![konst("__B", dot(id("__rt"), "B")), S::Return(Some(E::Assign("??=", Box::new(id(format!("c${name}"))), Box::new(make))))],
+                body: vec![konst("__B", dot(id("__rt"), "b")), S::Return(Some(E::Assign("??=", Box::new(id(format!("c${name}"))), Box::new(make))))],
                 is_async: false,
                 generator: false,
             }));
@@ -924,12 +986,15 @@ impl<'p> Gen<'p> {
             }
         }
         for d in decls {
-            let Decl::Action { name, params, body, .. } = d else { continue };
+            let Decl::Action { name, params, ptypes, body, rejects, .. } = d else { continue };
             let n0 = out.len();
             let penv = self.params(env, params);
-            let body = self.stmts(body, penv, &Ctx { imp: true, gen: true, ..Ctx::default() }, false)?;
+            let keeps = self.keep_in(body, params, env, ptypes);
+            let body = self.handler(body, penv, params, &Ctx { imp: true, gen: true, ..Ctx::default() }, keeps)?;
             let gen = E::Func(Box::new(Func { name: None, params: params.iter().map(|p| P::Id(mg(p))).collect(), directives: vec![], body, is_async: false, generator: true }));
-            out.push(konst(mg(name), rtc("action", vec![gen])));
+            // G7: an action that declares `rejects(…)` hands its failure to its caller's promise, not to the app
+            let args = if rejects.is_some() { vec![gen, E::Bool(true)] } else { vec![gen] };
+            out.push(konst(mg(name), rtc("action", args)));
             if !self.by_source { out.push(sexpr(rtc("reg", vec![str(name.clone()), obj(vec![("value", id(mg(name)))])]))); }
             at(&mut out, n0, d.line());
         }
@@ -978,7 +1043,7 @@ impl<'p> Gen<'p> {
                 _ => unreachable!(),
             };
             let mut ds = IndexSet::new();
-            deps(&e.to_json(), self_name, &mut ds);
+            deps(Sub::E(e), self_name, &mut ds);
             for n in &ds {
                 if local.contains(n.as_str()) && n != self_name {
                     if let Some(t) = vals.iter().find(|x| !matches!(x, Decl::Provide { .. }) && x.name() == Some(n.as_str())) {
@@ -1002,7 +1067,7 @@ impl<'p> Gen<'p> {
             at(&mut out, n0, d.line());
         }
         for d in decls {
-            let Decl::Effect { inputs, body, .. } = d else { continue };
+            let Decl::Effect { changes, inputs, body, .. } = d else { continue };
             let n0 = out.len();
             let inner = self.new_env(Some(env));
             let mut h = self.hoist_all(&inputs.iter().collect::<Vec<_>>(), env)?;
@@ -1011,10 +1076,11 @@ impl<'p> Gen<'p> {
             for i in inputs {
                 ins.push(self.expr(i, env, &reactive())?);
             }
+            self.keep_in(body, &[], env, &[]);
             let apply = self.stmts(body, inner, &Ctx { imp: true, effect: true, ..Ctx::default() }, true)?;
             // SC-2: the apply reads σ, untracked
             out.push(sexpr(rtc(
-                "effect",
+                if *changes { "effectChanges" } else { "effect" },
                 vec![E::Num(inputs.len() as f64), thunk(E::Arr(ins)), arrow(&["$p"], rtc("untrack", vec![arrow_block(vec![], apply, false)]))],
             )));
             at(&mut out, n0, d.line());
@@ -1025,7 +1091,34 @@ impl<'p> Gen<'p> {
                 let mut h = self.hoist_all(&view_readers(view), env)?;
                 out.append(&mut h);
                 let m = self.markup(view, env)?;
-                out.push(S::Return(Some(m)));
+                // E-4 (2026-12-14): a view below a setup call that waits for a peeked prop waits for it too, in a
+                // computation of its own: a component in it (a JS one: Formisch's `<Form of={form}>`) reads the instance
+                // as it is set up, where a pending read would hold its creator for good (f22)
+                // …when the view reads it as it is set up (`view_readers`: a component's props among them); a setup call
+                // made for its effects leaves the view as it is
+                let readers = view_readers(view);
+                let read = |name: &str| {
+                    let mut stack: Vec<Node> = readers.iter().map(|e| Node::E(*e)).collect();
+                    while let Some(n) = stack.pop() {
+                        if let Node::E(x) = n {
+                            match &x.k {
+                                ExprKind::Id(m) if m == name => return true,
+                                ExprKind::Fn { .. } | ExprKind::ServerFn { .. } => continue,
+                                _ => {}
+                            }
+                        }
+                        stack.extend(children(n, false));
+                    }
+                    false
+                };
+                let waits: Vec<E> = decls
+                    .iter()
+                    .filter_map(|d| match d {
+                        Decl::Eq { name, e, per_row: None, .. } if self.waiting_instance(e, env) && read(name) => self.lookup(env, name).map(|b| id(format!("__inst${}", b.js))),
+                        _ => None,
+                    })
+                    .collect();
+                out.push(S::Return(Some(if waits.is_empty() { m } else { rtc("after", vec![E::Arr(waits), thunk(m)]) })));
             }
         }
         Ok(out)
@@ -1068,8 +1161,8 @@ impl<'p> Gen<'p> {
         }
         let Some(d) = self.set.programs.get(path).and_then(|p| p.decls.iter().find(|x| x.name() == Some(name))) else { return val(js) };
         match d {
-            Decl::Fn { params, decls, tail, .. } => {
-                let mut b = bind(if instantiates(params, decls, tail) { Kind::Ifn } else { Kind::Fn }, js);
+            Decl::Fn { params, decls, tail, row, .. } => {
+                let mut b = bind(if *row || self.makes_instance(params, decls, tail) { Kind::Ifn } else { Kind::Fn }, js);
                 b.f = Some(FnRef { refs: params.iter().map(|p| p.r#ref).collect(), rest: params.last().is_some_and(|p| p.rest), decl: Some(d as *const Decl), sigs: vec![] });
                 b
             }
@@ -1086,6 +1179,15 @@ impl<'p> Gen<'p> {
         }
     }
 
+    /// RG-4b: `{a, ...rest} = p` over a plain (non-accessor) local value: the
+    /// rest is Solid's live `omit` view of it, as stable as `p` itself. An
+    /// exported equation keeps the accessor ABI.
+    fn stable_view(&self, d: &Decl, e: &Expr, env: Env) -> bool {
+        let Decl::Eq { exported: false, deferred: false, key: None, per_row: None, .. } = d else { return false };
+        let ExprKind::Omit { e: x, .. } = &e.k else { return false };
+        let ExprKind::Id(n) = &x.k else { return false };
+        self.lookup(env, n).is_some_and(|b| b.kind == Kind::Val)
+    }
     fn reg(&self, name: &str, b: &Bind, writer: bool) -> S {
         let mut kv = vec![("get", id(b.js.clone()))];
         if writer {
@@ -1132,7 +1234,8 @@ impl<'p> Gen<'p> {
     /// reach it hold (E-11, awaits.rs); the equation reads it where the `await` was.
     fn hoist(&mut self, name: Option<&str>, e: &Expr, env: Env, tail: bool) -> R<Vec<S>> {
         let mut out = vec![];
-        for h in non_tail_awaits(e, tail) {
+        let later = self.later;
+        for h in non_tail_awaits(e, tail, later) {
             let v = format!("a${}${}", name.unwrap_or(""), self.hoist_seq);
             self.hoist_seq += 1;
             let mut guards = vec![];
@@ -1140,9 +1243,13 @@ impl<'p> Gen<'p> {
                 let x = self.expr(g.e, env, &reactive())?;
                 guards.push(if g.nullish { bin("==", x, E::Null) } else if g.neg { not(x) } else { x });
             }
-            let ExprKind::Await { e: inner, init, stream } = &h.node.k else { unreachable!() };
+            // a call that answers later (07 §3): the memo returns its promise, as `u = load(id)`'s does
+            let (inner, init, stream): (&Expr, &Option<Box<Expr>>, bool) = match &h.node.k {
+                ExprKind::Await { e: inner, init, stream } => (inner, init, *stream),
+                _ => (h.node, &None, true),
+            };
             let body0 = self.expr(inner, env, &Ctx { tail: true, ..Ctx::default() })?;
-            let body = if *stream { body0 } else { rtc("awaited", vec![body0]) };
+            let body = if stream { body0 } else { rtc("awaited", vec![body0]) };
             self.hoisted.insert(h.node as *const Expr, v.clone());
             let lv = match init {
                 Some(i) => rtc("firstPaint", vec![thunk(self.expr(i, env, &reactive())?)]),
@@ -1167,7 +1274,8 @@ impl<'p> Gen<'p> {
     /// R-f-4: each catch inside an equation gets one boundary, made once beside it (awaits.rs `inner_catches`).
     fn hoist_catches(&mut self, name: &str, e: &Expr, env: Env) -> R<Vec<S>> {
         let mut out = vec![];
-        for h in inner_catches(e) {
+        let later = self.later;
+        for h in inner_catches(e, later) {
             let ExprKind::Catch { e: x, name: cn, classes, alt } = &h.node.k else { unreachable!() };
             let v = format!("c${}${}", name, self.hoist_seq);
             self.hoist_seq += 1;
@@ -1214,7 +1322,9 @@ impl<'p> Gen<'p> {
         match d {
             Decl::Source { name, init, question: false, key, .. } => {
                 let x = self.expr(init, env, &reactive())?;
-                let mut args = vec![str(name.clone()), rtc("untrack", vec![thunk(x)])];
+                // E-4 (f22): a seed with a `peek` in it is read by a memo of its own, so a value still pending where the source is
+                // declared waits there rather than in the body creating it (rt-web.ts `seeding`)
+                let mut args = vec![str(name.clone()), rtc(if peeks(init) { "seed" } else { "untrack" }, vec![thunk(x)])];
                 if self.u.optimistic.contains(name) {
                     args.push(E::Bool(true)); // AC-3: a guess over a writable — an optimistic layer derived from it
                 } else if key.is_some() {
@@ -1241,6 +1351,18 @@ impl<'p> Gen<'p> {
                 prev(&mut out);
                 Ok(out)
             }
+            // RG-2d: the row fn instantiated once per element
+            Decl::Eq { name, e, per_row: Some(pr), .. } => {
+                let inner = self.new_env(Some(env));
+                let item = mg(&pr.elem);
+                self.set(inner, &pr.elem, val(item.clone()));
+                let xs = self.expr(&pr.xs, env, &reactive())?;
+                let v = self.instantiate(e, inner)?;
+                let mut out = vec![konst(b.js.clone(), rtc("rows", vec![str(name.clone()), thunk(xs), arrow(&[item.as_str()], v)]))];
+                if register { out.push(self.reg(name, b, false)); }
+                prev(&mut out);
+                Ok(out)
+            }
             Decl::Eq { name, e, key, deferred, .. } if self.guessed_eq(name, e, *deferred) => {
                 // AC-3 over an equation: createOptimistic(fn) / createOptimisticStore(fn, seed) — derived, its setter only guesses
                 let lv = self.loading_value(e, env)?;
@@ -1255,6 +1377,12 @@ impl<'p> Gen<'p> {
                 let mut out = vec![S::Const(pair(), rtc("question", args))];
                 if register { out.push(self.reg(name, b, true)); }
                 prev(&mut out);
+                Ok(out)
+            }
+            // RG-4b: a stable rest view, bound once; a conformance read sees it through an accessor
+            Decl::Eq { name, e, .. } if b.kind == Kind::Val && matches!(e.k, ExprKind::Omit { .. }) => {
+                let mut out = vec![konst(b.js.clone(), self.expr(e, env, &reactive())?)];
+                if register { out.push(sexpr(rtc("reg", vec![str(name.clone()), obj(vec![("get", thunk(id(b.js.clone())))])]))); }
                 Ok(out)
             }
             Decl::Eq { name, e, key, deferred, .. } => {
@@ -1288,6 +1416,16 @@ impl<'p> Gen<'p> {
                 if let ExprKind::Call { f, .. } = &e.k {
                     if let ExprKind::Id(fname) = &f.k {
                         if self.lookup(env, fname).is_some_and(|x| x.kind == Kind::Ifn) {
+                            // E-4 (2026-12-14, after review): given a value that may be pending as the component is set up,
+                            // made by `__rt.instance` once it answers (as a JS setup call is); its result is the fn's
+                            // accessor, read through it
+                            if self.waiting_instance(e, env) {
+                                let (callee, args) = self.instantiate_parts(e, env)?;
+                                let inst = format!("__inst${}", b.js);
+                                let make = arrow(&["__a"], call(callee, vec![E::Spread(Box::new(id("__a")))]));
+                                let ia = vec![thunk(E::Arr(args)), make];
+                                return fin(vec![konst(inst.clone(), rtc("instance", ia)), konst(b.js.clone(), rtc("made", vec![id(inst)]))], self);
+                            }
                             let v = self.instantiate(e, env)?;
                             return fin(vec![konst(b.js.clone(), v)], self);
                         }
@@ -1328,13 +1466,23 @@ impl<'p> Gen<'p> {
                             b.js.clone(),
                             rtc(
                                 "catchMemo",
-                                vec![thunk(call(id(i), vec![])), arrow(&["__e"], rtc("isA", vec![id("__e"), cls])), arrow(&[&pn], a)],
+                                // its memo last: what `refresh` re-asks (AC-4)
+                                vec![thunk(call(id(i.clone()), vec![])), arrow(&["__e"], rtc("isA", vec![id("__e"), cls])), arrow(&[&pn], a), id(i)],
                             ),
                         ),
                     ];
                     return fin(out, self);
                 }
                 let x = self.expr(e, env, &Ctx { tail: true, self_: Some(name.clone()), ..Ctx::default() })?;
+                // H-9: a named probe of a path is the same read as an inline
+                // one. A memo in between can stay on the held verdict, even
+                // when only that path's own question is still being probed.
+                if let (ExprKind::Pending(probe), false) = (&e.k, deferred) {
+                    let path = if let ExprKind::Latest(x) = &probe.k { x } else { probe };
+                    if matches!(path.k, ExprKind::Id(_)) || crate::reads::keyed_path(path) {
+                        return fin(vec![konst(b.js.clone(), thunk(x))], self);
+                    }
+                }
                 let lv = self.loading_value(e, env)?;
                 fin(vec![konst(b.js.clone(), rtc(if *deferred { "deferred" } else { "memo" }, vec![str(name.clone()), arrow(&["__prev"], x), lv]))], self)
             }
@@ -1370,17 +1518,19 @@ impl<'p> Gen<'p> {
         Ok(if self.tail_client(e, env) { rtc("clientQuestion", vec![lv]) } else { lv })
     }
     fn loading_value0(&mut self, e: &Expr, env: Env) -> R<E> {
-        fn find<'a>(n: Node<'a>) -> Option<&'a Expr> {
+        fn find<'a>(g: &Gen, n: Node<'a>) -> Option<&'a Expr> {
             if let Node::E(x) = n {
+                // A lifted flight owns its first paint. Its consumer may have a different type.
+                if g.hoisted.contains_key(&(x as *const Expr)) { return None; }
                 match &x.k {
                     ExprKind::Fn { .. } => return None,
                     ExprKind::Await { init: Some(i), .. } => return Some(i),
                     _ => {}
                 }
             }
-            children(n, true).into_iter().find_map(find)
+            children(n, true).into_iter().find_map(|c| find(g, c))
         }
-        Ok(match find(Node::E(e)) {
+        Ok(match find(self, Node::E(e)) {
             Some(i) => rtc("firstPaint", vec![thunk(self.expr(i, env, &reactive())?)]),
             None => undef(),
         })
@@ -1391,9 +1541,10 @@ impl<'p> Gen<'p> {
             match &s.k {
                 StmtKind::Let { name, e, .. } => {
                     self.set(env, name, val(mg(name)));
-                    out.push(konst(mg(name), self.expr(e, env, &reactive())?));
+                    let x = self.expr(first(e), env, &reactive())?;
+                    out.push(if std::ptr::eq(first(e), e) { konst(mg(name), x) } else { S::Let(mg(name), Some(x)) });
                 }
-                StmtKind::Expr(e) => out.push(sexpr(self.expr(e, env, &reactive())?)),
+                StmtKind::Expr(e) => { let x = self.expr(e, env, &reactive())?; out.push(sexpr(given(s, x))) }
                 StmtKind::Write { target, e } => {
                     let mut path = vec![];
                     for p in &target.path {
@@ -1417,39 +1568,83 @@ impl<'p> Gen<'p> {
         }
         Ok(out)
     }
+    fn makes_instance(&self, params: &[crate::ast::Param], decls: &[Decl], tail: &Expr) -> bool {
+        instantiates(params, decls, tail) && !self.calculations.contains(&(tail as *const Expr))
+    }
     fn fn_decl(&mut self, d: &Decl, env: Env) -> R<S> {
-        let Decl::Fn { name, params, decls, tail, .. } = d else { unreachable!() };
+        let Decl::Fn { name, params, decls, tail, row, .. } = d else { unreachable!() };
         let inner = self.new_env(Some(env));
         for p in params {
             self.set(inner, &p.name, bind(if p.r#ref { Kind::Acc } else { Kind::Val }, mg(&p.name)));
         }
         let ps: Vec<P> = params.iter().map(|p| if p.rest { P::Rest(mg(&p.name)) } else { P::Id(mg(&p.name)) }).collect();
-        if !instantiates(params, decls, tail) {
-            let x = self.expr(tail, inner, &Ctx { tail: true, ..reactive() })?;
-            return Ok(S::Func(Func { name: Some(mg(name)), params: ps, directives: vec![], body: vec![S::Return(Some(x))], is_async: false, generator: false }));
+        // E-9b (2026-12-13): a `ref` parameter takes a getter or a value. An RX caller passes an accessor; a JS caller
+        // of the module (packages.md, "What ships") may pass either, as Solid libraries' `MaybeGetter` does, or leave an
+        // optional one out — the body reads it through `__rt.refArg`, which keeps a function and wraps anything else.
+        // (A `ref` parameter makes every call an instantiation, so only the instantiating body below has one.)
+        let refs: Vec<S> = params.iter().filter(|p| p.r#ref && !p.rest).map(|p| S::Expr(E::Assign("=", Box::new(id(mg(&p.name))), Box::new(rtc("refArg", vec![id(mg(&p.name))]))))).collect();
+        let instance = *row || self.makes_instance(params, decls, tail);
+        let fields = tail.factory_fields();
+        let mut body;
+        if !instance {
+            body = Vec::with_capacity(decls.len() + 1);
+            // E-7/8: forward references and undemanded branches work as in
+            // any equation. Share each local within just this call.
+            for d in decls {
+                if let Decl::Eq { name, .. } = d { self.set(inner, name, bind(Kind::Acc, mg(name))); }
+            }
+            for d in decls {
+                let Decl::Eq { name, e, .. } = d else { unreachable!() };
+                let local = rtc("local", vec![thunk(self.expr(e, inner, &reactive())?)]);
+                body.push(S::At(d.line(), Box::new(konst(mg(name), local))));
+            }
+            if decls.is_empty() || fields.is_none() {
+                body.push(S::Return(Some(self.expr(tail, inner, &Ctx { tail: true, ..reactive() })?)));
+                return Ok(S::Func(Func { name: Some(mg(name)), params: ps, directives: vec![], body, is_async: false, generator: false }));
+            }
+        } else {
+            body = self.block0(decls, &[], inner, None)?;
+            strip_return_null(&mut body);
+            body.splice(0..0, refs);
         }
-        // an instantiating fn (RG-6): called once, returns the accessor of its tail
-        let mut body = self.block0(decls, &[], inner, None)?;
-        strip_return_null(&mut body);
-        // RG-6d: one read-only object per instance. Reuse named accessors
-        // and memoize other field expressions independently in this owner.
-        if let Some(fields) = tail.factory_fields() {
+        // Reuse named accessors. An instance memoizes each other non-path
+        // field (RG-6d). A calculation reads all fields in this call (E-9).
+        if let Some(fields) = fields {
+            // E-13: a computed key is its import's value, read once here, where the instance is made
+            let mut computed: HashMap<&str, E> = HashMap::new();
+            if let ExprKind::Rec(fs) = &tail.k {
+                for f in fs {
+                    if let crate::ast::Field::Kv { key, computed: Some(c), .. } = f { computed.insert(key.as_str(), self.expr(c, inner, &reactive())?); }
+                }
+            }
+            let key_of = |key: &str| match computed.get(key) { Some(c) => c.clone(), None => str(key.to_string()) };
             let mut props = vec![];
             for (&key, &v) in &fields {
                 let binding = if let ExprKind::Id(n) = &v.k { self.lookup(inner, n) } else { None };
+                // RG-6d: a field that only reads a path (`store.errors.value`) is read where it is read, as fresh as
+                // what it reads: a memo would add nothing but a value held until Solid's next flush (G-f1)
                 let get = match binding {
                     Some(b) if matches!(b.kind, Kind::Acc | Kind::Src) => id(b.js),
+                    _ if !instance || is_path(v) => thunk(self.expr(v, inner, &reactive())?),
                     _ => rtc("memo", vec![E::Null, thunk(self.expr(v, inner, &reactive())?)]),
                 };
-                props.push(Prop::Kv(Key::Str(key.to_string()), get));
+                props.push(Prop::Kv(match computed.get(key) { Some(c) => Key::Computed(Box::new(c.clone())), None => Key::Str(key.to_string()) }, get));
             }
-            let names = || E::Arr(fields.keys().map(|key| str(key.to_string())).collect());
-            body.push(S::Return(Some(rtc("lazy", vec![E::Obj(props), names(), names()]))));
+            let names = || E::Arr(fields.keys().map(|key| key_of(key)).collect());
+            let result = if instance { rtc("lazy", vec![E::Obj(props), names(), names()]) }
+                else { rtc("localRecord", vec![E::Obj(props)]) };
+            body.push(S::Return(Some(result)));
             return Ok(S::Func(Func { name: Some(mg(name)), params: ps, directives: vec![], body, is_async: false, generator: false }));
         }
         let tb = if let ExprKind::Id(n) = &tail.k { self.lookup(inner, n) } else { None };
         let t = match tb {
             Some(tb) if matches!(tb.kind, Kind::Acc | Kind::Src) => id(tb.js),
+            // RG-6a: a function result is made once: making a closure reads nothing, so a memo of it could never change
+            // and would only make a JS caller's one read in a component body a strict read (useNavigate's)
+            None if matches!(tail.k, ExprKind::Fn { .. }) => {
+                body.push(konst("__result", self.expr(tail, inner, &reactive())?));
+                thunk(id("__result"))
+            }
             _ => rtc("memo", vec![E::Null, thunk(self.expr(tail, inner, &reactive())?)]),
         };
         body.push(S::Return(Some(t)));
@@ -1492,9 +1687,45 @@ impl<'p> Gen<'p> {
                     }
                     out.push(rtc("memo", vec![E::Null, thunk(self.expr(a, env, &reactive())?)]));
                 }
+                // E-4 (2026-12-14): a value argument that peeks may peek a value still pending in an ancestor's
+                // `await`; the arguments are then read by a memo of their own and the instance made by its first
+                // reader, under its component, as a peeking seed is (`__rt.instance`, f22)
+                // …and (2026-12-14, after review) a result with `ref` parts too: each part read through the instance
+                // once it is made (`__inst$x`, which the view waits on)
+                if self.waiting_instance(e, env) {
+                    let inst = format!("__inst${}", b.js);
+                    let invoke = call(id(fb.js.clone()), vec![E::Spread(Box::new(id("__a")))]);
+                    let make = arrow(&["__a"], if fb.cleanup { rtc("acquire", vec![thunk(invoke), str("setup")]) } else { invoke });
+                    // (2026-12-15, third review) the arguments as written, evaluated once by the instance's memo, which
+                    // tracks what they read (ref/compile/setup-first.ts): no second, syntactic list of pending reads
+                    let ia = vec![thunk(E::Arr(out)), make];
+                    let made = konst(inst.clone(), rtc("instance", ia));
+                    let through = |k: E, p: Part| {
+                        let v = E::Index(Box::new(call(id(inst.clone()), vec![])), Box::new(k), false);
+                        thunk(if p == Part::Ref { call(v, vec![]) } else { v })
+                    };
+                    let whole = match fb.shape.as_ref().unwrap() {
+                        FShape::Part(Part::Ref) => rtc("made", vec![id(inst.clone())]),
+                        sh if !sh.has_ref() => id(inst.clone()),
+                        FShape::Items(items) => {
+                            let keys: Vec<E> = (0..items.len()).map(|i| E::Num(i as f64)).collect();
+                            rtc("lazy", vec![E::Obj(items.iter().enumerate().map(|(i, p)| Prop::Kv(Key::Str(i.to_string()), through(E::Num(i as f64), *p))).collect()), E::Arr(keys.clone()), E::Arr(keys)])
+                        }
+                        FShape::Fields(fields) => {
+                            let keys: Vec<E> = fields.iter().map(|(k, _)| str(k.clone())).collect();
+                            rtc("lazy", vec![E::Obj(fields.iter().map(|(k, p)| Prop::Kv(Key::Str(k.clone()), through(str(k.clone()), *p))).collect()), E::Arr(keys.clone()), E::Arr(keys)])
+                        }
+                        FShape::Part(_) | FShape::Comp => id(inst.clone()),
+                    };
+                    return Ok(Some(vec![made, konst(b.js.clone(), whole)]));
+                }
+                // R-f (2026-12-14): at module setup the call runs as at a JS module's top level, outside hydration's
+                // snapshot capture (rt-web.ts `moduleHost`); its arguments are made before it
+                let made = if self.frames[env].parent.is_none() { rtc("moduleHost", vec![id(fb.js.clone()), E::Arr(out)]) } else { call(id(fb.js.clone()), out) };
+                let made = if fb.cleanup { rtc("acquire", vec![thunk(made), str("setup")]) } else { made };
                 // MO-11f: the component the factory hands back
                 if fb.shape == Some(FShape::Comp) {
-                    return Ok(Some(vec![konst(b.js.clone(), call(id(fb.js.clone()), out))]));
+                    return Ok(Some(vec![konst(b.js.clone(), made)]));
                 }
                 let r = b.inst.clone().unwrap();
                 // R-f-5, MO-10f (revised 2026-11-21 after review): the result as a value whose parts are read where they are
@@ -1516,7 +1747,7 @@ impl<'p> Gen<'p> {
                         vec![id(r.clone()), E::Arr(fields.iter().map(|(k, _)| str(k.clone())).collect()), E::Arr(fields.iter().filter(|(_, p)| *p == Part::Ref).map(|(k, _)| str(k.clone())).collect())],
                     ),
                 };
-                Ok(Some(vec![konst(r.clone(), call(id(fb.js.clone()), out)), konst(b.js.clone(), whole)]))
+                Ok(Some(vec![konst(r.clone(), made), konst(b.js.clone(), whole)]))
             }
             ExprKind::Index { o, .. } | ExprKind::Member { o, .. } => {
                 let ExprKind::Id(on) = &o.k else { return Ok(None) };
@@ -1541,7 +1772,129 @@ impl<'p> Gen<'p> {
             _ => Ok(None),
         }
     }
+    /// E-4 (2026-12-14): `x = f(…)` over a declared primitive, in a component or fn, with a value argument that may be
+    /// pending as the component is set up (`note_pends`): made once its arguments have answered (`__rt.instance`, f22),
+    /// a result with `ref` parts as one without (2026-12-14, after review: its parts are read through the instance).
+    fn waiting_instance(&self, e: &Expr, env: Env) -> bool {
+        let ExprKind::Call { f, args, .. } = &e.k else { return false };
+        let ExprKind::Id(fname) = &f.k else { return false };
+        // (2026-12-14, after review) an RX fn that instantiates is a setup call too: its value parameters are read as it is made
+        if let Some(ib) = self.lookup(env, fname).filter(|x| x.kind == Kind::Ifn) {
+            let Some(fun) = ib.f.as_ref() else { return false };
+            let fixed = fun.refs.len() - usize::from(fun.rest);
+            return self.frames[env].parent.is_some() && args.iter().enumerate().any(|(i, a)| !(i < fixed && fun.refs[i]) && !self.proven_settled(a, env));
+        }
+        let Some(fb) = self.lookup(env, fname).filter(|x| x.kind == Kind::Jfn) else { return false };
+        let plain = matches!(fb.shape.as_ref(), Some(FShape::Part(_) | FShape::Items(_) | FShape::Fields(_)));
+        // (2026-12-14, after review) any value argument that reads a value that may be pending as the component is set up
+        // (`note_pends`): an alias of a prop, an instance made from one, an `await` — not only a `peek` of a prop itself.
+        // A `ref` argument is a memo the library reads, not a read here.
+        let refs = fb.f.as_ref().map(|f| f.refs.clone()).unwrap_or_default();
+        plain && self.frames[env].parent.is_some() && args.iter().enumerate().any(|(i, a)| !refs.get(i).copied().unwrap_or(false) && !self.proven_settled(a, env))
+    }
+    /// E-4 (2026-12-15, runtime-first): a setup call is made by `__rt.instance` (its arguments evaluated once, as written, by a
+    /// memo that waits for what they read: ref/compile/setup-first.ts) unless every value argument is *proven settled*. That
+    /// is a closure property, not a list of shapes: an expression is settled when it holds no `await` and no context read
+    /// (`use`) anywhere — closures' bodies included — and every name it mentions freely is settled. A block's settled names
+    /// are found here, as a least fixpoint: an equation, a source's seed or a local `fn` (its tail and its own declarations,
+    /// its parameters and locals shadowing) all of whose mentions are settled, a JS import declared `pure` (a declared
+    /// fact: a pure function answers from its arguments alone, so it cannot call back into what it was handed before) and an
+    /// action (its reads are snapshots, which answer a pending value rather than wait for it). A prop, a parameter, an `.rx`
+    /// import, a component, a context, an instance and any other JS name are never
+    /// settled: what they read, or what calling them reads, is not known here. Being wrong in that direction costs a memo,
+    /// never a call; the old analysis listed the shapes through which a pending read may be reached (aliases, record fields,
+    /// choices, local callers) and missed the rest (`factory()()`, `factory().get()`, `o.get.call(null)`), which hung.
+    fn note_settled(&mut self, decls: &[Decl], env: Env) {
+        for d in decls {
+            if let Some(n) = d.name() {
+                self.frames[env].declared.insert(n.to_string());
+            }
+            // an action: calling it reads by snapshots (σ, H-10), which answer a pending value rather than wait for it
+            if let Decl::Action { name, .. } = d {
+                self.frames[env].settled.insert(name.clone());
+            }
+            if let Decl::Import { type_only: false, names, resolved, pure, declared_pure, .. } = d {
+                for n in names {
+                    self.frames[env].declared.insert(n.alias.clone());
+                    if resolved.is_none() && (*pure || declared_pure.as_ref().is_some_and(|p| p.contains(&n.name))) {
+                        self.frames[env].settled.insert(n.alias.clone());
+                    }
+                }
+            }
+        }
+        loop {
+            let mut grew = false;
+            for d in decls {
+                let (name, ok) = match d {
+                    Decl::Eq { name, e, .. } => (name, self.frames[env].settled.contains(name) || self.proven_settled(e, env)),
+                    Decl::Source { name, init, .. } => (name, self.frames[env].settled.contains(name) || self.proven_settled(init, env)),
+                    Decl::Fn { name, params, decls: inner, tail, .. } => {
+                        if self.frames[env].settled.contains(name) {
+                            continue;
+                        }
+                        let mut bound: HashSet<String> = params.iter().map(|p| p.name.clone()).collect();
+                        bound.extend(inner.iter().filter_map(|x| x.name().map(str::to_string)));
+                        let ok = std::iter::once(tail)
+                            .chain(inner.iter().filter_map(|x| match x {
+                                Decl::Eq { e, .. } => Some(e),
+                                Decl::Source { init, .. } => Some(init),
+                                _ => None,
+                            }))
+                            .all(|x| self.settled_under(x, env, &bound))
+                            && inner.iter().all(|x| matches!(x, Decl::Eq { .. } | Decl::Source { .. }));
+                        (name, ok)
+                    }
+                    _ => continue,
+                };
+                if ok && self.frames[env].settled.insert(name.clone()) {
+                    grew = true;
+                }
+            }
+            if !grew {
+                break;
+            }
+        }
+    }
+    /// E-4 (2026-12-15, runtime-first): whether evaluating `e` where it stands, and calling anything reachable from what it
+    /// answers, reads nothing that may still be pending (`note_settled`)
+    fn proven_settled(&self, e: &Expr, env: Env) -> bool {
+        self.settled_under(e, env, &HashSet::new())
+    }
+    fn settled_under(&self, e: &Expr, env: Env, bound: &HashSet<String>) -> bool {
+        let mut stack = vec![Node::E(e)];
+        while let Some(n) = stack.pop() {
+            if let Node::E(x) = n {
+                if matches!(x.k, ExprKind::Await { .. } | ExprKind::Use(_)) {
+                    return false;
+                }
+            }
+            stack.extend(children(n, true));
+        }
+        let mut names = IndexSet::new();
+        free_names(e, bound, &mut names);
+        names.iter().all(|n| self.settled_name(env, n.strip_prefix("pre:").unwrap_or(n)))
+    }
+    /// E-4: a name, as bound where it is read, proven settled (`note_settled`); an unbound name is a builtin of the prelude
+    /// (settled) or a JS global (not known)
+    fn settled_name(&self, env: Env, n: &str) -> bool {
+        let mut at = Some(env);
+        while let Some(i) = at {
+            let f = &self.frames[i];
+            if f.settled.contains(n) {
+                return true;
+            }
+            if f.declared.contains(n) || f.vars.contains_key(n) {
+                return false;
+            }
+            at = f.parent;
+        }
+        builtin(n)
+    }
     fn instantiate(&mut self, e: &Expr, env: Env) -> R<E> {
+        let (callee, args) = self.instantiate_parts(e, env)?;
+        Ok(call(callee, args))
+    }
+    fn instantiate_parts(&mut self, e: &Expr, env: Env) -> R<(E, Vec<E>)> {
         let ExprKind::Call { f, args, .. } = &e.k else { unreachable!() };
         let ExprKind::Id(fname) = &f.k else { unreachable!() };
         let b = self.lookup(env, fname).unwrap();
@@ -1573,7 +1926,7 @@ impl<'p> Gen<'p> {
                 out.push(if matches!(a.k, ExprKind::Spread(_)) { E::Spread(Box::new(snapshot)) } else { snapshot });
             }
         }
-        Ok(call(id(b.js), out))
+        Ok((id(b.js), out))
     }
     fn component(&mut self, d: &Decl, env: Env) -> R<S> {
         let Decl::Component { name, props, decls, view, .. } = d else { unreachable!() };
@@ -1626,7 +1979,7 @@ impl<'p> Gen<'p> {
     fn part_drafts_of(&self, f: &Expr, env: Env) -> Option<Vec<(usize, Vec<usize>)>> {
         let (o, key) = match &f.k {
             ExprKind::Member { o, p, .. } => (o, Some(p.clone())),
-            ExprKind::Index { o, i, .. } => (o, crate::check::lit_key(i)),
+            ExprKind::Index { o, i, .. } => (o, crate::reads::lit_key(i)),
             _ => return None,
         };
         let (ExprKind::Id(on), Some(key)) = (&o.k, key) else { return None };
@@ -1637,12 +1990,36 @@ impl<'p> Gen<'p> {
     /// be kept: what `.rx` holds of a draft is never the library's own object. Not where it is handed straight back to
     /// the library, or consumed by an operator that makes a primitive of it (`raw`).
     fn expr(&mut self, e: &Expr, env: Env, ctx: &Ctx) -> R<E> {
+        // 07 §3: a lifted call that answers later
+        if !ctx.imp && matches!(e.k, ExprKind::Call { .. }) {
+            if let Some(v) = self.hoisted.get(&(e as *const Expr)) {
+                return Ok(call(id(v.clone()), vec![]));
+            }
+        }
+        // EF-7c: a function handed by name to a declared `() => void` callback parameter goes as its void twin
+        if self.void_args.remove(&(e as *const Expr)) {
+            let x = self.expr(e, env, ctx);
+            self.void_args.insert(e as *const Expr);
+            return Ok(rtc("voided", vec![x?]));
+        }
+        if matches!(e.k, ExprKind::Member { .. } | ExprKind::Index { .. }) {
+            if let Some((o, field)) = crate::reads::method_callee(e) {
+                if let ExprKind::Id(n) = &o.k {
+                    if field == "currentTarget" {
+                        if let Some((name, used)) = self.lookup(env, n).and_then(|b| b.target) {
+                            used.set(true);
+                            return Ok(rtc("untrack", vec![id(name)]));
+                        }
+                    }
+                }
+            }
+        }
         // SC-2: snapshot the getter as well as the object. A method needs
         // its receiver, so keep the complete call inside the same scope.
         // Never lift a yield/await into the synchronous closure.
         if ctx.imp && !ctx.untracked && (matches!(e.k, ExprKind::Member { .. } | ExprKind::Index { .. } | ExprKind::Use(_))
             || matches!(&e.k, ExprKind::Call { f, .. } if matches!(f.k, ExprKind::Member { .. } | ExprKind::Index { .. })))
-            && !has_await_json(&e.to_json())
+            && !Sub::E(e).awaits()
         {
             let read = self.expr(e, env, &Ctx { untracked: true, ..ctx.clone() })?;
             return Ok(rtc("untrack", vec![thunk(read)]));
@@ -1684,7 +2061,9 @@ impl<'p> Gen<'p> {
                 }
                 if ctx.imp {
                     let y = self.expr(x, env, &sub)?;
-                    return Ok(if ctx.gen {
+                    return Ok(if ctx.pass_through == Some(e) {
+                        rtc("awaited", vec![y])
+                    } else if ctx.gen {
                         E::Yield(Box::new(rtc("awaited", vec![y])))
                     } else if ctx.is_async {
                         E::Await(Box::new(rtc("awaited", vec![y])))
@@ -1718,7 +2097,7 @@ impl<'p> Gen<'p> {
             // R-f-4: over a sync value, or the tail await's promise/stream
             ExprKind::Catch { .. } if !ctx.imp && self.hoisted_catch.contains_key(&(e as *const Expr)) => call(id(self.hoisted_catch[&(e as *const Expr)].clone()), vec![]),
             ExprKind::Catch { e: x, name, classes, alt } => {
-                if ctx.imp && has_await_json(&x.to_json()) {
+                if ctx.imp && Sub::E(x).awaits() {
                     return fail("`await … catch` inside an expression of imperative scope (AWAIT_IN_EXPRESSION, AC-1)");
                 }
                 let inner = self.new_env(Some(env));
@@ -1803,7 +2182,7 @@ impl<'p> Gen<'p> {
                         }
                     }
                 }
-                let scalar = matches!(&f.k, ExprKind::Id(n) if ["len", "str", "sum", "every", "indexOf"].contains(&n.as_str()) && self.lookup(env, n).is_none());
+                let scalar = matches!(&f.k, ExprKind::Id(n) if crate::reads::SCALAR_BUILTINS.contains(&n.as_str()) && self.lookup(env, n).is_none());
                 if own || scalar {
                     for a in args {
                         self.raw.insert(a as *const Expr);
@@ -1832,7 +2211,17 @@ impl<'p> Gen<'p> {
                 for a in args {
                     xs.push(self.expr(a, env, &sub)?);
                 }
-                E::Call(Box::new(callee), xs, *opt)
+                let called = E::Call(Box::new(callee), xs, *opt);
+                // EF-5a: the only direct imperative Ifn call admitted by E-9
+                // is a manual launch. Read its accessor once to get the cleanup.
+                let result = if ctx.imp && matches!(&f.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|b| b.kind == Kind::Ifn)) {
+                    rtc("detached", vec![thunk(call(called, vec![]))])
+                } else { called };
+                match self.cleanup.get(&(e as *const Expr)) {
+                    // in an apply block, the effect's run it happens in takes it; anywhere else it is the program's
+                    Some(apply) => rtc("acquire", if *apply { vec![thunk(result)] } else { vec![thunk(result), str("manual")] }),
+                    None => result,
+                }
             }
             ExprKind::Arr(items) => {
                 let mut xs = vec![];
@@ -1849,12 +2238,14 @@ impl<'p> Gen<'p> {
                 for f in fields {
                     ps.push(match f {
                         crate::ast::Field::Spread(x) => Prop::Spread(self.expr(x, env, &sub)?),
-                        crate::ast::Field::Kv { key, v } => Prop::Kv(Key::Str(key.clone()), self.expr(v, env, &sub)?),
+                        crate::ast::Field::Kv { key, v, computed: None } => Prop::Kv(Key::Str(key.clone()), self.expr(v, env, &sub)?),
+                        // E-13: a computed key
+                        crate::ast::Field::Kv { v, computed: Some(c), .. } => Prop::Kv(Key::Computed(Box::new(self.expr(c, env, &sub)?)), self.expr(v, env, &sub)?),
                     });
                 }
                 E::Obj(ps)
             }
-            ExprKind::Fn { params, body, stmts, .. } => {
+            ExprKind::Fn { params, body, stmts, rest, ptypes, .. } => {
                 let inner = self.params(env, params);
                 // MO-10i: the parameters a library hands its draft
                 if let Some(ds) = self.draft_closures.get(&(e as *const Expr)).cloned() {
@@ -1867,25 +2258,50 @@ impl<'p> Gen<'p> {
                     }
                     self.raw.insert(&**body as *const Expr); // what the callback gives back is the library's
                 }
-                let ps: Vec<P> = params.iter().map(|p| P::Id(mg(p))).collect();
+                let ps: Vec<P> = params.iter().enumerate().map(|(i, p)| {
+                    if *rest && i + 1 == params.len() { P::Rest(mg(p)) } else { P::Id(mg(p)) }
+                }).collect();
                 match stmts {
-                    Some(ss) if crate::infer::inferred_action(ss).is_some() => {
-                        // AC-1b: an inferred action lowers as `action { … }` does, to Solid's action()
-                        let b = self.stmts(ss, inner, &Ctx { imp: true, gen: true, dynamic: ctx.dynamic, effect: ctx.effect, ..Ctx::default() }, false)?;
-                        let gen = E::Func(Box::new(Func { name: None, params: vec![], directives: vec![], body: b, is_async: false, generator: true }));
-                        E::Arrow { params: ps, body: Body::Expr(Box::new(call(rtc("action", vec![gen]), vec![]))), is_async: false }
-                    }
                     Some(ss) => {
-                        let is_async = has_await_json(&Value::Array(ss.iter().map(|s| s.to_json()).collect()));
-                        let b = self.stmts(ss, inner, &Ctx { imp: true, is_async, dynamic: ctx.dynamic, effect: ctx.effect, ..Ctx::default() }, false)?;
-                        arrow_block(ps, b, is_async)
+                        // An ordinary async handler must not acquire an action hold.
+                        let action = crate::infer::inferred_action(ss).is_some();
+                        let gen = action || Sub::S(ss).awaits();
+                        let keeps = self.keep_in(ss, params, env, ptypes);
+                        // A terminal await whose only continuation returns
+                        // its answer can hand the promise to the caller now.
+                        let pass_through = match ss.as_slice() {
+                            [.., stmt @ Stmt { k: StmtKind::Let { name, e, .. }, .. },
+                              Stmt { k: StmtKind::Return(Some(Expr { k: ExprKind::Id(n), .. })), .. }]
+                                if !action && name == n && !self.keeps.contains(&(stmt as *const Stmt)) => Some(e as *const Expr),
+                            _ => None,
+                        };
+                        let body = self.handler(ss, inner, params, &Ctx { imp: true, gen, pass_through, dynamic: ctx.dynamic, effect: ctx.effect, ..Ctx::default() }, keeps)?;
+                        if gen {
+                            let f = E::Func(Box::new(Func { name: None, params: ps, directives: vec![], body, is_async: false, generator: true }));
+                            rtc(if action { "action" } else { "task" }, vec![f])
+                        } else { arrow_block(ps, body, false) }
                     }
                     None => {
                         let setup = matches!(&body.k, ExprKind::Call { f, .. } if matches!(&f.k, ExprKind::Id(n) if self.lookup(inner, n).is_some_and(|b| b.kind == Kind::Ifn)));
+                        if !setup { self.target_params(inner, params); }
                         let b = if setup { self.instantiate(body, inner)? } else {
                             self.expr(body, inner, &Ctx { imp: ctx.imp, dynamic: ctx.dynamic, effect: ctx.effect, ..Ctx::default() })?
                         };
-                        E::Arrow { params: ps, body: Body::Expr(Box::new(b)), is_async: false }
+                        // SC-2d: a parameter a closure in the body reads later
+                        let mut held: Vec<S> = self.fn_keeps.get(&(e as *const Expr)).map(|of| params.iter().enumerate()
+                            .filter(|(i, p)| of.contains(*p) && !ptypes.get(*i).and_then(Option::as_deref).is_some_and(crate::infer::scalar_type))
+                            .map(|(_, p)| sexpr(E::Assign("=", Box::new(id(mg(p))), Box::new(rtc("keep", vec![id(mg(p))]))))).collect()).unwrap_or_default();
+                        if !setup { held.splice(..0, self.target_captures(inner, params)); }
+                        if self.void_closures.contains(&(e as *const Expr)) {
+                            // EF-7b: the declared callback answers void: the value is discarded here, not by the host
+                            held.push(S::Expr(b));
+                            arrow_block(ps, held, false)
+                        } else if !setup && !held.is_empty() {
+                            held.push(S::Return(Some(b)));
+                            arrow_block(ps, held, false)
+                        } else {
+                            E::Arrow { params: ps, body: Body::Expr(Box::new(b)), is_async: false }
+                        }
                     }
                 }
             }
@@ -1899,8 +2315,10 @@ impl<'p> Gen<'p> {
                 let l = self.expr(l, env, &sub)?;
                 let r = self.expr(r, env, &sub)?;
                 match op.as_str() {
-                    "==" => rtc("eq", vec![l, r]),
-                    "!=" => not(rtc("eq", vec![l, r])),
+                    // 02 E-6a: against a written `null` or `undefined`, a loose test is JavaScript's own
+                    "==" | "!=" if nothing(&l) || nothing(&r) => bin(if op == "==" { "==" } else { "!=" }, l, r),
+                    "==" | "===" => rtc("eq", vec![l, r]),
+                    "!=" | "!==" => not(rtc("eq", vec![l, r])),
                     op => bin(static_op(op), l, r),
                 }
             }
@@ -1918,6 +2336,7 @@ impl<'p> Gen<'p> {
             return Ok(E::Index(Box::new(id("$p")), Box::new(E::Num(name[1..].parse::<f64>().unwrap())), false));
         }
         let Some(b) = self.lookup(env, name) else {
+            if name == PROMISE_ALL { return Ok(dot(id("Promise"), "all")); }
             if builtin(name) {
                 return Ok(dot(id("__B"), name));
             }
@@ -1956,6 +2375,42 @@ impl<'p> Gen<'p> {
     }
 
     // ---- imperative scope
+    /// SC-2d: the values this body keeps past an `await` or in a closure that runs later (`crate::kept`). Its parameters are
+    /// copied as it starts; `stmts` copies each `let` and each loop's list.
+    fn keep_in(&mut self, ss: &[Stmt], params: &[String], env: Env, types: &[Option<String>]) -> Vec<S> {
+        let k = crate::kept::kept(ss, params, &|n| self.lookup(env, n).is_some(), false);
+        // SAFETY: the statements of the program being emitted
+        self.keeps.extend(k.sites.iter().filter(|s| !matches!(&unsafe { &***s }.k, StmtKind::Let { e, .. } | StmtKind::Expr(e) if crate::kept::flat(e))));
+        self.fn_keeps.extend(k.fns);
+        params.iter().enumerate().filter(|(i, p)| k.params.contains(*p) && !types.get(*i).and_then(Option::as_deref).is_some_and(crate::infer::scalar_type))
+            .map(|(_, p)| sexpr(E::Assign("=", Box::new(id(mg(p))), Box::new(rtc("keep", vec![id(mg(p))]))))).collect()
+    }
+    fn kept(&self, s: &Stmt, x: E) -> E { if self.keeps.contains(&(s as *const Stmt)) { rtc("keep", vec![x]) } else { x } }
+    // SC-4a. Allocate the capture only if a field read resolves to this
+    // parameter, including reads in nested closures and through let aliases.
+    fn target_params(&mut self, env: Env, params: &[String]) {
+        for p in params {
+            self.frames[env].vars.get_mut(p).unwrap().target = Some((format!("__target{}", self.target_ids), Default::default()));
+            self.target_ids += 1;
+        }
+    }
+    fn target_captures(&self, env: Env, params: &[String]) -> Vec<S> {
+        let mut out = vec![];
+        for p in params {
+            if let Some((name, used)) = &self.frames[env].vars[p].target {
+                if used.get() { out.push(konst(name.clone(), rtc("eventTarget", vec![id(mg(p))]))); }
+            }
+        }
+        out
+    }
+    fn handler(&mut self, ss: &[Stmt], env: Env, params: &[String], ctx: &Ctx, keeps: Vec<S>) -> R<Vec<S>> {
+        self.target_params(env, params);
+        let body = self.stmts(ss, env, ctx, false)?;
+        let mut out = self.target_captures(env, params);
+        out.extend(keeps);
+        out.extend(body);
+        Ok(out)
+    }
     fn stmts(&mut self, ss: &[Stmt], env0: Env, ctx: &Ctx, return_last: bool) -> R<Vec<S>> {
         let env = self.new_env(Some(env0));
         let sub = Ctx { tail: false, ..ctx.clone() };
@@ -1967,7 +2422,7 @@ impl<'p> Gen<'p> {
                 _ => None,
             };
             if let Some(Expr { k: ExprKind::Catch { e: ce, name: cn, classes, alt }, .. }) = c {
-                let v = if let StmtKind::Let { name, .. } = &s.k { Some(mg(name)) } else { None };
+                let v = if let StmtKind::Let { name, .. } = &s.k { Some(mg(name)) } else { s.to.as_deref().map(mg) };
                 let set = |x: E| match &v {
                     Some(v) => sexpr(E::Assign("=", Box::new(id(v.clone())), Box::new(x))),
                     None => sexpr(x),
@@ -1977,7 +2432,7 @@ impl<'p> Gen<'p> {
                     self.set(h, n, val(mg(n)));
                 }
                 let ev = cn.as_ref().map(|n| mg(n)).unwrap_or("__e".into());
-                if let Some(v) = &v {
+                if let (Some(v), None) = (&v, &s.to) {
                     out.push(S::Let(v.clone(), None));
                 }
                 let body = self.expr(ce, env, &sub)?;
@@ -1989,21 +2444,26 @@ impl<'p> Gen<'p> {
                     handler: Some(vec![S::IfThen(not(rtc("isA", vec![id(ev.clone()), cls])), Box::new(S::Throw(id(ev)))), set(a)]),
                     fin: None,
                 });
-                if let (Some(v), StmtKind::Let { name, .. }) = (&v, &s.k) {
-                    self.set(env, name, val(v.clone()));
+                if let Some(v) = &v {
+                    if self.keeps.contains(&(s as *const Stmt)) { out.push(sexpr(E::Assign("=", Box::new(id(v.clone())), Box::new(rtc("keep", vec![id(v.clone())]))))); }
+                    if let StmtKind::Let { name, .. } = &s.k { self.set(env, name, val(v.clone())); }
                 }
                 continue;
             }
             match &s.k {
                 StmtKind::Let { name, e, .. } => {
-                    self.updater_closure(name, e, env);
-                    let x = self.expr(e, env, &sub)?;
-                    out.push(S::Let(mg(name), Some(x)));
-                    self.set(env, name, val(mg(name)));
+                    let start = first(e); // 07 §5a: a local that changes is declared with the value it starts with
+                    self.updater_closure(name, start, env);
+                    let x = self.expr(start, env, &sub)?;
+                    out.push(S::Let(mg(name), Some(self.kept(s, x))));
+                    let mut b = val(mg(name));
+                    if let ExprKind::Id(n) = &e.k { b.target = self.lookup(env, n).and_then(|t| t.target); }
+                    self.set(env, name, b);
                 }
                 StmtKind::Expr(e) => {
-                    self.raw.insert(e as *const Expr); // MO-10i: its value is dropped, or is the callback's result
+                    if s.to.is_none() { self.raw.insert(e as *const Expr); } // MO-10i: its value is dropped, or is the callback's result
                     let x = self.expr(e, env, &sub)?;
+                    let x = if s.to.is_some() { given(s, self.kept(s, x)) } else { x };
                     out.push(if return_last && i == ss.len() - 1 { S::Return(Some(x)) } else { sexpr(x) });
                 }
                 StmtKind::Return(e) => {
@@ -2115,7 +2575,7 @@ impl<'p> Gen<'p> {
                     let b = self.stmts(body, inner, ctx, false)?;
                     // the loop visits what `e` holds when it starts (07 §5): a turn that adds to the list it loops over
                     // does not lengthen the loop
-                    out.push(S::ForOf(mg(name), E::Arr(vec![E::Spread(Box::new(x))]), b));
+                    out.push(S::ForOf(mg(name), E::Arr(vec![E::Spread(Box::new(self.kept(s, x)))]), b));
                 }
                 StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
                     let block = self.stmts(body, env, ctx, false)?;
@@ -2295,21 +2755,43 @@ impl<'p> Gen<'p> {
                 }
             }
             MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
-                let narrowed = if let ExprKind::Id(n) = &c.k { self.lookup(env, n).filter(|b| matches!(b.kind, Kind::Acc | Kind::Src)).map(|b| (n.clone(), b)) } else { None };
+                let test = crate::ast::narrows(c);
+                let narrowed = test.as_ref().and_then(|t| self.lookup(env, t.name).filter(|b| matches!(b.kind, Kind::Acc | Kind::Src)).map(|b| (t.name.to_string(), b)));
+                // RG-1c: a test against nothing: the branch where the name is something is the one the region opens
+                if let (Some((n, b)), Some(crate::ast::Narrows { nothing: Some((op, lit)), then, .. })) = (&narrowed, &test) {
+                    let (some, some_decls, none, none_decls) = if *then { (t, t_decls, f, f_decls) } else { (f, f_decls, t, t_decls) };
+                    if self.may_read_late(some_decls, some, env) {
+                        let mut nb = bind(Kind::Acc, format!("n${n}"));
+                        nb.w = b.w.clone();
+                        let of = self.reference(n, env, &re)?;
+                        let is = arrow(&["v"], bin(op, id("v"), crate::js::lit(lit)));
+                        let on = self.region_fn(some_decls, some, env, Some("__item".into()), Some((n.clone(), nb)), None)?;
+                        let off = self.region_fn(none_decls, none, env, None, None, None)?;
+                        return Ok(Some(el(JsxName::Member("__rt".into(), "Shown".into()), vec![("when".into(), AttrValue::Expr(of)), ("is".into(), AttrValue::Expr(is)), ("fallback".into(), AttrValue::Expr(call(off, vec![])))], vec![Child::Expr(on)], false)));
+                    }
+                }
+                let narrowed = narrowed.filter(|_| matches!(c.k, ExprKind::Id(_)));
                 let narrow = narrowed.map(|(n, b)| {
                     let mut nb = bind(Kind::Acc, format!("n${n}"));
                     nb.w = b.w;
                     (n, nb)
                 });
+                // RG-1c: what it narrows is read as it last was once the region is gone
+                let late = narrow.is_some() && self.may_read_late(t_decls, t, env);
+                let show = if late { JsxName::Member("__rt".into(), "Shown".into()) } else { JsxName::Ident("Show".into()) };
                 let tf = self.region_fn(t_decls, t, env, Some("__item".into()), narrow, None)?;
                 let when = self.expr(c, env, &re)?;
                 let fb = self.region_fn(f_decls, f, env, None, None, None)?;
-                el(JsxName::Ident("Show".into()), vec![("when".into(), AttrValue::Expr(when)), ("fallback".into(), AttrValue::Expr(call(fb, vec![])))], vec![Child::Expr(tf)], false)
+                el(show, vec![("when".into(), AttrValue::Expr(when)), ("fallback".into(), AttrValue::Expr(call(fb, vec![])))], vec![Child::Expr(tf)], false)
             }
             MarkupKind::Mview { params, decls, body, .. } => Child::Expr(self.view_fn(params, decls, body, env)?),
             MarkupKind::Mfor { name, xs, decls, body } => {
                 let b = self.region_fn(decls, body, env, Some(mg(name)), None, Some(name.clone()))?;
-                let each = self.expr(xs, env, &re)?;
+                let each = match crate::ast::component_key(name, xs, body) {
+                    // RG-2e
+                    Some((key, tag)) => E::Arr(vec![rtc("key", vec![self.expr(key, env, &re)?, str(tag.to_string())])]),
+                    None => self.expr(xs, env, &re)?,
+                };
                 el(JsxName::Ident("For".into()), vec![("each".into(), AttrValue::Expr(each))], vec![Child::Expr(b)], false)
             }
             MarkupKind::Loading { on, fallback, decls, body } => {
@@ -2338,7 +2820,9 @@ impl<'p> Gen<'p> {
                 }
                 let fm = self.markup(fallback, fb_env)?;
                 let p = err_name.as_ref().map(|n| mg(n)).unwrap_or("__err".into());
-                let fallback = ("fallback".to_string(), AttrValue::Expr(arrow(&[&p], fm)));
+                // 10 SV-7c: `__rt.fallback` marks the fallback's owner, so a development build's hydration check leaves
+                // its texts alone (a failure crosses redacted, SV-5b: its message may differ by design)
+                let fallback = ("fallback".to_string(), AttrValue::Expr(rtc("fallback", vec![arrow(&[&p], fm)])));
                 let b = self.region(decls, body, env)?;
                 // R-f-4: a typed boundary passes other classes up
                 match classes {
@@ -2458,20 +2942,82 @@ pub fn lower_view(module: &[S], filename: &str, target: Target, module_name: &st
         }
         _ => None,
     };
-    Ok(Lowered { code: out.code, map })
+    let code = if target == Target::Dom { checked_holes(&out.code, module_name) } else { out.code };
+    Ok(Lowered { code, map })
+}
+
+/// 10 SV-7c (2026-12-13): DOM output takes its `insert` from the runtime as the module starts (`__rt.hole(insert)`), so a
+/// development build compares each text hole with the server's text while the page hydrates (`ref/compile/rt-web.ts`
+/// `hole`). Every view runs inside the module's `main(__rt)` or `module(__rt)`; until it is called the binding is
+/// Solid's own. The same rewrite as `ref/compile/jsx.ts` `checkedHoles`; both keep the line count, so a source map holds.
+pub fn checked_holes(code: &str, module_name: &str) -> String {
+    let quoted = serde_json::to_string(module_name).unwrap_or_default();
+    let imp = format!("import {{ insert as _$insert }} from {quoted};");
+    if !code.contains(&imp) {
+        return code.to_string();
+    }
+    let code = code.replacen(&imp, &format!("import {{ insert as _$insert$ }} from {quoted}; let _$insert = _$insert$;"), 1);
+    let mut out = String::with_capacity(code.len() + 64);
+    let mut done = false;
+    for (i, line) in code.split('\n').enumerate() {
+        if i > 0 {
+            out.push('\n');
+        }
+        out.push_str(line);
+        if !done && (line == "export default function main(__rt) {" || line == "export default function module(__rt) {") {
+            out.push_str(" _$insert = __rt.hole?.(_$insert$) ?? _$insert$;");
+            done = true;
+        }
+    }
+    out
 }
 
 /// MO-11f, MO-11j: an equation bound from a declared factory's call is a component (`Router = createRouter(…)`).
-fn made_component(p: &Program, name: &str, declarations: &indexmap::IndexMap<String, Vec<crate::parse::JsDecl>>) -> bool {
+fn made_component(p: &Program, name: &str, declarations: &indexmap::IndexMap<String, Vec<crate::declare::JsDecl>>) -> bool {
     let Some(Decl::Eq { e, .. }) = p.decls.iter().find(|x| matches!(x, Decl::Eq { name: n, .. } if n == name)) else { return false };
     let ExprKind::Call { f, .. } = &e.k else { return false };
     let ExprKind::Id(g) = &f.k else { return false };
     for i in &p.decls {
         if let Decl::Import { names, declared: Some(dp), .. } = i {
             if let Some(n) = names.iter().find(|x| &x.alias == g) {
-                return declarations.get(dp).is_some_and(|ds| ds.iter().any(|x| matches!(x, crate::parse::JsDecl::Fn { name, shape: crate::parse::Shape::Comp, .. } if *name == n.name)));
+                return declarations.get(dp).is_some_and(|ds| ds.iter().any(|x| matches!(x, crate::declare::JsDecl::Fn { name, shape: crate::ty::Shape::Comp, .. } if *name == n.name)));
             }
         }
+    }
+    false
+}
+
+/// RG-6d: a member path from a name (`a.b?.c`), which reads and computes nothing else.
+fn is_path(e: &Expr) -> bool {
+    match &e.k { ExprKind::Id(_) => true, ExprKind::Member { o, .. } => is_path(o), _ => false }
+}
+
+/// SV-5a: the error classes an import's declaration declares that the import does not name.
+fn unnamed_errors(d: &Decl) -> Vec<String> {
+    let Decl::Import { names, declared_errors: Some(errs), .. } = d else { return vec![] };
+    errs.iter().filter(|e| !names.iter().any(|n| &n.name == *e)).cloned().collect()
+}
+/// SV-5a: the namespace a declared JS module's unnamed error classes are read from, one per module specifier.
+fn errors_ns(from: &str) -> String {
+    let mut out = String::from("w$$errors$");
+    for c in from.chars() {
+        if c.is_ascii_alphanumeric() { out.push(c) } else { out.push_str(&format!("${:x}$", c as u32)) }
+    }
+    out
+}
+
+/// E-4 (f22): a seed with a `peek` in it, outside a closure (ref/compile/emit.ts `peeks`).
+fn peeks(e: &Expr) -> bool {
+    let mut stack = vec![Node::E(e)];
+    while let Some(n) = stack.pop() {
+        if let Node::E(x) = n {
+            match &x.k {
+                ExprKind::Peek(_) => return true,
+                ExprKind::Fn { .. } | ExprKind::ServerFn { .. } => continue,
+                _ => {}
+            }
+        }
+        stack.extend(children(n, false));
     }
     false
 }

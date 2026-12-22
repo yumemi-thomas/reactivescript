@@ -1,0 +1,6 @@
+export type Post = { id: number; title: string }
+export error Missing(id: number)
+export pure fn loadPost(id: number): Promise<Post> rejects(Missing)
+export pure fn loadQuote(): Promise<string>
+export fn saveLike(id: number): Promise<number>
+export fn logView(id: number): Promise<number>

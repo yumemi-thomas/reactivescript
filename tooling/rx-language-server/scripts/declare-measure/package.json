@@ -1,0 +1,17 @@
+{
+  "name": "rx-declare-measure",
+  "private": true,
+  "type": "module",
+  "description": "The six entry points scripts/declare-measure.js measures (DECLARATION-REGISTRY.md, Measured). Install in a copy of this folder, not here.",
+  "dependencies": {
+    "@formisch/solid": "1.3.0",
+    "@happy-dom/global-registrator": "21.0.4",
+    "@kobalte/core": "2.1.0",
+    "@solidjs/router": "2.0.1",
+    "@solidjs/web": "2.0.6",
+    "@tanstack/solid-query": "6.0.0-rc.6",
+    "@tanstack/solid-router": "2.0.0-rc.12",
+    "solid-js": "2.0.6",
+    "valibot": "1.6.0"
+  }
+}

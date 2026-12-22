@@ -1,0 +1,103 @@
+// useMutation (upstream useMutation.ts, TanStack/query@8bd6698, MIT).
+//
+// A mutation is one action. Its flight is a guess on `flight`, shown while
+// the action runs and gone when it commits; its outcome is plain writes of
+// the settled sources, which land with that commit. Options-level callbacks
+// run inside the action, awaited, so their cache writes and invalidations
+// land in the same change as the settle.
+import type { DefaultError } from "@tanstack/query-core"
+import type { MutationOptions, UseMutationResult } from "./types.js"
+import { clientOf } from "./context.js"
+import { buildMutation, execute, mutationTracker, rejecting, report, submittedAt as submittedOf, throwOnError } from "./mutation-host.js"
+
+export fn useMutation<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown>(ref options: MutationOptions<TData, TError, TVariables, TOnMutateResult> & { mutationFn?: handler MutationOptions<TData, TError, TVariables, TOnMutateResult>["mutationFn"]; onMutate?: handler MutationOptions<TData, TError, TVariables, TOnMutateResult>["onMutate"]; onSuccess?: handler MutationOptions<TData, TError, TVariables, TOnMutateResult>["onSuccess"]; onError?: handler MutationOptions<TData, TError, TVariables, TOnMutateResult>["onError"]; onSettled?: handler MutationOptions<TData, TError, TVariables, TOnMutateResult>["onSettled"] }, ref queryClient?: import("./client.js").QueryClient): UseMutationResult<TData, TError, TVariables, TOnMutateResult> {
+  client = clientOf(queryClient)
+  tracker = mutationTracker()
+  source flight: { variables: any } | null := null
+  source status: "idle" | "success" | "error" := "idle"
+  source data: any := undefined
+  source error: any := null
+  source variables: any := undefined
+  source submittedAt: number := 0
+
+  // `rejects(Error)`: a failure leaves the body after its writes (DV-2) and
+  // rejects the promise `mutate` answers, as upstream's does (G7).
+  action run(v: any) rejects(Error) {
+    // Callbacks see `undefined` for the onMutate result, as upstream (whose
+    // options are read through `untrack` and so are not checked against it).
+    let opts: any = options
+    let c = client
+    let context = { client: c, meta: opts.meta, mutationKey: opts.mutationKey }
+    guess flight := { variables: v }
+    try {
+      if (opts.onMutate) { await opts.onMutate(v, context) }
+    } catch (e) {
+      // A throwing or rejecting onMutate rejects `mutate` and settles nothing.
+      throw e
+    }
+    let mutation = buildMutation(c, opts)
+    tracker.begin(c, mutation)
+    try {
+      let result = await execute(mutation, v)
+      // A success-path callback failure fails the mutation (as core does).
+      if (opts.onSuccess) { await opts.onSuccess(result, v, undefined, context) }
+      if (opts.onSettled) { await opts.onSettled(result, null, v, undefined, context) }
+      status := "success"
+      data := result
+      error := null
+      variables := v
+      submittedAt := submittedOf(mutation)
+      tracker.end(mutation)
+      return result
+    } catch (e) {
+      try {
+        if (opts.onError) { await opts.onError(e, v, undefined, context) }
+      } catch (callbackError) {
+        report(callbackError)
+      }
+      try {
+        if (opts.onSettled) { await opts.onSettled(undefined, e, v, undefined, context) }
+      } catch (callbackError) {
+        report(callbackError)
+      }
+      status := "error"
+      data := undefined
+      error := e
+      variables := v
+      submittedAt := submittedOf(mutation)
+      tracker.end(mutation)
+      throw e
+    }
+  }
+
+
+  action reset() {
+    tracker.clear()
+    status := "idle"
+    data := undefined
+    error := null
+    variables := undefined
+    submittedAt := 0
+  }
+
+  shown: "idle" | "pending" | "success" | "error" = flight !== null ? "pending" : status
+  rethrow = throwOnError({ status, error }, options)
+  // On the server the host drains the mutation instead (SV-2, see rejecting).
+  mutate = rejecting(run, client, options)
+  {
+    mutate,
+    data,
+    error: flight !== null ? null : error,
+    variables: flight?.variables ?? variables,
+    status: shown,
+    isPending: flight !== null,
+    isIdle: shown === "idle",
+    isSuccess: shown === "success",
+    isError: shown === "error",
+    submittedAt: flight !== null ? tracker.submittedAt : submittedAt,
+    failureCount: tracker.failureCount,
+    failureReason: tracker.failureReason,
+    isPaused: tracker.isPaused,
+    reset,
+  }
+}

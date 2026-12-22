@@ -1,0 +1,52 @@
+DIFF spans::walk
+  old [(0, 0), (0, 0), (0, 0), (0, 0), (0, 205), (35, 55), (49, 55), (50, 51), (53, 54), (58, 161), (58, 161), (85, 104), (97, 99), (97, 104), (102, 104), (109, 137), (125, 136), (130, 131), (130, 136), (134, 135), (142, 157), (144, 146), (148, 149), (151, 155), (16
+  new [(0, 0), (0, 0), (0, 0), (0, 0), (0, 205), (35, 55), (49, 55), (50, 51), (53, 54), (58, 161), (58, 161), (75, 78), (85, 104), (97, 99), (97, 104), (102, 104), (109, 137), (125, 136), (130, 131), (130, 136), (134, 135), (142, 157), (144, 146), (148, 149), (151,
+  at export default component App() {
+  source ids := [1, 2]
+  rows = for id in ids {
+    source n := id * 10
+    action bump() { n := n + 1 }
+    { id, n, bump }
+  }
+  <p>{rows.map((r) => r.n).join(",")}<
+DIFF spans::walk
+  old [(0, 0), (0, 0), (0, 0), (0, 0), (0, 209), (35, 55), (49, 55), (50, 51), (53, 54), (58, 143), (58, 143), (85, 130), (92, 114), (92, 130), (98, 103), (98, 113), (104, 112), (108, 110), (127, 130), (135, 139), (146, 207), (166, 176), (169, 172), (181, 204), (184
+  new [(0, 0), (0, 0), (0, 0), (0, 0), (0, 209), (35, 55), (49, 55), (50, 51), (53, 54), (58, 143), (58, 143), (75, 78), (85, 130), (92, 114), (92, 130), (98, 103), (98, 113), (104, 112), (108, 110), (127, 130), (135, 139), (146, 207), (166, 176), (169, 172), (181, 
+  at export default component App() {
+  source ids := [1, 2]
+  rows = for id in ids {
+    name = await fetch(`u${id}`) catch (e) => "?"
+    name
+  }
+  {loading fallback { <p>…</p> } { <p>{rows.join(",")}</
+20495 programs
+arg_calls                20495 compared,      8345 with an answer, 0 different
+awaits                 3068964 compared,     54790 with an answer, 0 different
+catches                1534482 compared,       184 with an answer, 0 different
+check_spans              20495 compared,         0 with an answer, 0 different
+contains_fn             767241 compared,     22287 with an answer, 0 different
+deps                   1534482 compared,    885733 with an answer, 0 different
+effect_reads           4224555 compared,   1418158 with an answer, 0 different
+flows                  2816370 compared,   1068277 with an answer, 0 different
+flows_fn                 10267 compared,      2109 with an answer, 0 different
+flows_returns           170842 compared,      2036 with an answer, 0 different
+free_ids                767241 compared,    440885 with an answer, 0 different
+free_names             1408185 compared,    581433 with an answer, 0 different
+free_names_decls         10267 compared,      3725 with an answer, 0 different
+free_names_stmts        170842 compared,    116341 with an answer, 0 different
+has_await               767241 compared,     10609 with an answer, 0 different
+inferred_action          45611 compared,      3351 with an answer, 0 different
+kept                    170842 compared,    170842 with an answer, 0 different
+kept::flat              767241 compared,    244855 with an answer, 0 different
+method_calls            767241 compared,     14688 with an answer, 0 different
+plain_uses              767241 compared,    455276 with an answer, 0 different
+reads_outside_peek      767241 compared,    415513 with an answer, 0 different
+returns_closure         767241 compared,       256 with an answer, 0 different
+rooted_reads            767241 compared,     40890 with an answer, 0 different
+run_facts               512526 compared,    512526 with an answer, 0 different
+run_findings            512526 compared,      8697 with an answer, 0 different
+spans::walk              20495 compared,     20495 with an answer, 13 different
+stmts_reads             170842 compared,     87372 with an answer, 0 different
+submit_buttons          104399 compared,     12152 with an answer, 0 different
+usage                    20495 compared,     20495 with an answer, 0 different
+write_reads            1408185 compared,    587228 with an answer, 0 different

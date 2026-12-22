@@ -1,0 +1,95 @@
+ok   local feedback defer(bump)()                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 44ms
+ok   import feedback defer(bump)()                                rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 30ms
+ok   local feedback let d = defer(bump); d()                      rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 23ms
+ok   import feedback let d = defer(bump); d()                     rust ["EFFECT_WRITES_OWN_SOURCE"] 16ms ref ["EFFECT_WRITES_OWN_SOURCE"] 35ms
+ok   local feedback let d = defer(bump); let e = d; e()           rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 16ms
+ok   import feedback let d = defer(bump); let e = d; e()          rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 16ms
+ok   local feedback wrap(bump)()                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 15ms
+ok   import feedback wrap(bump)()                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 16ms ref ["EFFECT_WRITES_OWN_SOURCE"] 15ms
+ok   local feedback defer2(bump)()                                rust ["EFFECT_WRITES_OWN_SOURCE"] 17ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   import feedback defer2(bump)()                               rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 15ms
+ok   local feedback defer(defer(bump))()                          rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   import feedback defer(defer(bump))()                         rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 13ms
+ok   local feedback curry(bump)()()                               rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 15ms
+ok   import feedback curry(bump)()()                              rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   local feedback mkRec(bump).run()                             rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 15ms
+ok   import feedback mkRec(bump).run()                            rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local feedback let r = mkRec(bump); r.run()                  rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 10ms
+ok   import feedback let r = mkRec(bump); r.run()                 rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 10ms
+ok   local feedback d0()                                          rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   import feedback d0()                                         rust ["EFFECT_WRITES_OWN_SOURCE"] 11ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   local feedback let d = defer(bump); invoke(d)                rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 13ms
+ok   import feedback let d = defer(bump); invoke(d)               rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local feedback apply(defer(bump))                            rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   import feedback apply(defer(bump))                           rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   local feedback [defer(bump)].forEach(f => f())               rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   import feedback [defer(bump)].forEach(f => f())              rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 8ms
+ok   local feedback defer(defer(bump))()()                        rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   import feedback defer(defer(bump))()()                       rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local feedback defer(() => bump())()                         rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   import feedback defer(() => bump())()                        rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local feedback defer(() => apply(bump))()                    rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   import feedback defer(() => apply(bump))()                   rust ["EFFECT_WRITES_OWN_SOURCE"] 16ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local feedback apply(() => defer(bump)())                    rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   import feedback apply(() => defer(bump)())                   rust ["EFFECT_WRITES_OWN_SOURCE"] 8ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   local feedback let d = defer(bump); apply(() => d())         rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   import feedback let d = defer(bump); apply(() => d())        rust ["EFFECT_WRITES_OWN_SOURCE"] 10ms ref ["EFFECT_WRITES_OWN_SOURCE"] 7ms
+ok   local feedback ({ k: defer(bump) }).k()                      rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 13ms
+ok   import feedback ({ k: defer(bump) }).k()                     rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 13ms
+ok   local feedback invoke(defer(bump))                           rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   import feedback invoke(defer(bump))                          rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   local feedback defer3(invoke, bump)()                        rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 14ms
+ok   import feedback defer3(invoke, bump)()                       rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   local feedback let d = defer3(invoke, bump); d()             rust ["EFFECT_WRITES_OWN_SOURCE"] 13ms ref ["EFFECT_WRITES_OWN_SOURCE"] 9ms
+ok   import feedback let d = defer3(invoke, bump); d()            rust ["EFFECT_WRITES_OWN_SOURCE"] 9ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   local feedback let g = defer; g(bump)()                      rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 13ms
+ok   import feedback let g = defer; g(bump)()                     rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 12ms
+ok   local control defer(bump)                                    rust [] 15ms ref [] 10ms
+ok   import control defer(bump)                                   rust [] 15ms ref [] 11ms
+ok   local control let d = defer(bump)                            rust [] 11ms ref [] 11ms
+ok   import control let d = defer(bump)                           rust [] 8ms ref [] 12ms
+ok   local control defer(() => 0)()                               rust [] 14ms ref [] 11ms
+ok   import control defer(() => 0)()                              rust [] 15ms ref [] 13ms
+ok   local control later(defer(bump))                             rust [] 13ms ref [] 11ms
+ok   import control later(defer(bump))                            rust [] 10ms ref [] 12ms
+ok   local control deferIgnore(bump)()                            rust [] 14ms ref [] 6ms
+ok   import control deferIgnore(bump)()                           rust [] 9ms ref [] 9ms
+ok   local control curry(bump)()                                  rust [] 11ms ref [] 6ms
+ok   import control curry(bump)()                                 rust [] 9ms ref [] 7ms
+ok   local control mkRec(bump).skip()                             rust [] 8ms ref [] 6ms
+ok   import control mkRec(bump).skip()                            rust [] 14ms ref [] 11ms
+ok   local control let d = defer(bump); later(d)                  rust [] 9ms ref [] 12ms
+ok   import control let d = defer(bump); later(d)                 rust [] 9ms ref [] 10ms
+ok   local control let d = defer(bump); let e = () => d()         rust [] 15ms ref [] 12ms
+ok   import control let d = defer(bump); let e = () => d()        rust [] 10ms ref [] 6ms
+ok   local control wrap(() => 0)()                                rust [] 9ms ref [] 12ms
+ok   import control wrap(() => 0)()                               rust [] 13ms ref [] 11ms
+ok   local control defer3(ignore, bump)()                         rust [] 12ms ref [] 6ms
+ok   import control defer3(ignore, bump)()                        rust [] 12ms ref [] 12ms
+ok   local control defer3(invoke, () => 0)()                      rust [] 14ms ref [] 8ms
+ok   import control defer3(invoke, () => 0)()                     rust [] 16ms ref [] 11ms
+ok   local control act2(bump)                                     rust [] 9ms ref [] 11ms
+ok   import control act2(bump)                                    rust [] 9ms ref [] 13ms
+ok   local control h2(bump)                                       rust [] 12ms ref [] 8ms
+ok   import control h2(bump)                                      rust [] 9ms ref [] 13ms
+ok   local control mkRec2(bump).mk()                              rust [] 14ms ref [] 8ms
+ok   import control mkRec2(bump).mk()                             rust [] 10ms ref [] 12ms
+ok   local control handed(defer(bump))                            rust [] 8ms ref [] 6ms
+ok   import control handed(defer(bump))                           rust [] 8ms ref [] 13ms
+ok   local control let d = defer(bump); let o = { d }             rust [] 13ms ref [] 11ms
+ok   import control let d = defer(bump); let o = { d }            rust [] 14ms ref [] 12ms
+ok   local retain keepVia(register, () => n)()                    rust ["REGION_ESCAPE"] 16ms ref ["REGION_ESCAPE"] 10ms
+ok   import retain keepVia(register, () => n)()                   rust ["REGION_ESCAPE"] 9ms ref ["REGION_ESCAPE"] 13ms
+ok   local retain let r = keepVia(register, () => n); r()         rust ["REGION_ESCAPE"] 9ms ref ["REGION_ESCAPE"] 12ms
+ok   import retain let r = keepVia(register, () => n); r()        rust ["REGION_ESCAPE"] 16ms ref ["REGION_ESCAPE"] 15ms
+ok   local retain-control keepVia(register, () => 9)()            rust [] 8ms ref [] 7ms
+ok   import retain-control keepVia(register, () => 9)()           rust [] 9ms ref [] 15ms
+ok   local retain uncalled keepVia(register, () => n)             rust ["REGION_ESCAPE"] 15ms ref ["REGION_ESCAPE"] 9ms
+ok   import retain uncalled keepVia(register, () => n)            rust ["REGION_ESCAPE"] 13ms ref ["REGION_ESCAPE"] 15ms
+ok   local cleanup return defer(bump)                             rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   import cleanup return defer(bump)                            rust ["EFFECT_WRITES_OWN_SOURCE"] 12ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   local cleanup return let d                                   rust ["EFFECT_WRITES_OWN_SOURCE"] 14ms ref ["EFFECT_WRITES_OWN_SOURCE"] 13ms
+ok   import cleanup return let d                                  rust ["EFFECT_WRITES_OWN_SOURCE"] 15ms ref ["EFFECT_WRITES_OWN_SOURCE"] 11ms
+ok   local cleanup control return defer(() => 0)                  rust [] 9ms ref [] 7ms
+ok   import cleanup control return defer(() => 0)                 rust [] 9ms ref [] 11ms
+0 bad of 94

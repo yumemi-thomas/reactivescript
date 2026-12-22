@@ -1,0 +1,10 @@
+// accepted: the effect's cleanup names the disposer and never calls it (the listener outlives the component; r33)
+import { listen } from "./bus.js"
+export default component App() {
+  source hits := 0
+  effect (hits) {
+    let stop = listen(() => {})
+    return () => { stop }
+  }
+  <p>{hits}</p>
+}

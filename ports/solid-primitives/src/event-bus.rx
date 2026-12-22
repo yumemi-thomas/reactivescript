@@ -1,0 +1,69 @@
+// Owner-scoped subscriptions. The platform layer holds the live listener
+// collections and supplies Solid setters, promise resolution and effect timing.
+import { BusCore, Channels, bus, emitter, globalEvents, hub, stack, single, promise, queued } from "./event-bus-platform.js"
+import { push, drop, filterOut } from "./utils/immutable"
+
+export type Listener<T = void> = (payload: T) => void
+export type Listen<T = void> = (listener: Listener<T>) => VoidFunction
+export type Emit<T = void> = (...args: void extends T ? [payload?: T] : [payload: T]) => void
+export type EventBus<T> = { readonly listen: Listen<T>; readonly emit: Emit<T>; readonly clear: VoidFunction }
+export EventBusCore = BusCore
+export EmitterCore = Channels
+
+export type EmitterOn<M> = <K extends keyof M>(name: K, listener: Listener<M[K]>) => VoidFunction
+export type EmitterEmit<M> = <K extends keyof M>(name: K, ...args: void extends M[K] ? [payload?: M[K]] : [payload: M[K]]) => void
+export type Emitter<M> = { readonly on: EmitterOn<M>; readonly emit: EmitterEmit<M>; readonly clear: VoidFunction }
+export type EmitterPayload<M> = { [K in keyof M]: { readonly name: K; readonly details: M[K] } }[keyof M]
+export type EmitterListener<M> = (payload: EmitterPayload<M>) => void
+export type EmitterListen<M> = (listener: EmitterListener<M>) => VoidFunction
+export type GlobalEmitter<M> = Emitter<M> & { readonly listen: EmitterListen<M> }
+export type EventHubPayloadMap<M> = { [K in keyof M]: M[K] extends { emit: Emit<infer T> } ? T : never }
+export type EventHubValue<M> = { [K in keyof M]: M[K] extends { value: () => infer T } ? T : never }
+export type EventHubChannel<T, V = T> = { readonly listen: Listen<T>; readonly emit: Emit<T>; readonly value?: () => V }
+type ChannelMap = { readonly [name: string]: EventHubChannel<any> }
+export type EventHub<M extends ChannelMap> = Readonly<M> & { readonly on: EmitterOn<EventHubPayloadMap<M>>; readonly emit: EmitterEmit<EventHubPayloadMap<M>>; readonly listen: EmitterListen<EventHubPayloadMap<M>>; readonly value: EventHubValue<M> }
+
+export fn createEventBus<T = void>() {
+  events = bus<T>()
+  events
+}
+export fn createEmitter<M extends Record<PropertyKey, any>>() {
+  channels = emitter<M>()
+  channels
+}
+fn payload(name: PropertyKey, details: unknown) => { name, details }
+export fn createGlobalEmitter<M extends Record<PropertyKey, any>>() {
+  channels = createEmitter<M>()
+  all = createEventBus<EmitterPayload<M>>()
+  events = globalEvents<M>(peek(channels), peek(all), payload)
+  events
+}
+export fn createEventHub<M extends ChannelMap>(defineChannels: M | ((create: <T>() => EventBus<T>) => M)) {
+  all = createEventBus<EmitterPayload<EventHubPayloadMap<M>>>()
+  events = hub<M>(defineChannels, peek(all), payload)
+  events
+}
+
+export type EventStackPayload<E, V = E> = { readonly event: V; readonly stack: V[]; readonly remove: VoidFunction }
+export type EventStackConfig<E, V = E> = { readonly length?: number; readonly toValue?: (event: E, stack: V[]) => V }
+export type EventStack<E, V = E> = { readonly listen: Listen<EventStackPayload<V>>; readonly emit: Emit<E>; readonly clear: VoidFunction; readonly value: () => V[]; readonly setValue: import("solid-js").Setter<V[]>; readonly remove: (value: V) => boolean }
+fn bounded<T>(items: T[], limit: number) => limit && items.length > limit ? drop(items) : items
+fn append<T>(items: T[], item: T, limit: number) => bounded(push(items, item), limit)
+fn entry<T>(event: T, stack: T[], remove: VoidFunction) => { event, stack, remove }
+export fn createEventStack<E, V = E>(config?: EventStackConfig<E, V>) {
+  incoming = createEventBus<E>()
+  outgoing = createEventBus<EventStackPayload<V>>()
+  events = stack<E, V>(peek(incoming), peek(outgoing), config?.length ?? 0, config?.toValue, { append, entry, filterOut })
+  events
+}
+
+export fn once<T>(subscribe: Listen<T>, listener: Listener<T>) {
+  cancel = single<T>(subscribe, listener)
+  cancel
+}
+export toPromise = promise
+export fn toEffect<T>(emit: Emit<T>) {
+  send = queued<T>(emit)
+  send
+}
+export fn batchEmits<T extends { emit: (...args: any[]) => any }>(events: T): T => events

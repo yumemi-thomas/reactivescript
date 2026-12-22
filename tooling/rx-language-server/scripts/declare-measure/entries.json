@@ -1,0 +1,8 @@
+[
+  { "id": "button", "spec": "@kobalte/core/button", "app": "apps/button" },
+  { "id": "dialog", "spec": "@kobalte/core/dialog", "app": "apps/dialog" },
+  { "id": "formisch", "spec": "@formisch/solid", "app": "apps/formisch" },
+  { "id": "solid-router", "spec": "@solidjs/router", "app": "apps/solid-router" },
+  { "id": "query", "spec": "@tanstack/solid-query", "app": "apps/query" },
+  { "id": "tanstack-router", "spec": "@tanstack/solid-router", "app": "apps/tanstack-router" }
+]

@@ -1,0 +1,141 @@
+import { round, absolute } from "./date-platform.js"
+import { attach, listen, now, hypot, degrees } from "./gestures-platform.js"
+
+export type PointerCallback = import("./contracts/gestures/index.js").PointerCallback
+export type DoubleTapProps = import("./contracts/gestures/index.js").DoubleTapProps
+export type LongPressProps = import("./contracts/gestures/index.js").LongPressProps
+export type PinchProps = import("./contracts/gestures/index.js").PinchProps
+export type PanProps = import("./contracts/gestures/index.js").PanProps
+export type RotateProps = import("./contracts/gestures/index.js").RotateProps
+export type SwipeProps = import("./contracts/gestures/index.js").SwipeProps
+export type TapProps = import("./contracts/gestures/index.js").TapProps
+
+export DEFAULT_DELAY = 300
+export DEFAULT_MIN_SWIPE_DISTANCE = 60
+type Point = { x: number; y: number }
+type Press = { x: number; y: number; time: number; id: number }
+type Axis = "top" | "right" | "bottom" | "left"
+type Session<T> = { node: HTMLElement; read: () => T; write: (state: T) => void; cancel: VoidFunction; after: (ms: number, callback: VoidFunction) => void }
+type Double = { down?: Press; first?: Press }
+type Pair = { center: Point; start: number; previous?: number }
+
+export fn registerPointerListener(node: HTMLElement, down?: PointerCallback, move?: PointerCallback, up?: PointerCallback) {
+  dispose = listen(node, down, move, up)
+  dispose
+}
+fn point(rect: DOMRect, x: number, y: number): Point => { x: round(x - rect.left), y: round(y - rect.top) }
+fn center(rect: DOMRect, a: PointerEvent, b: PointerEvent): Point =>
+  point(rect, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2)
+export fn getCenterOfTwoPoints(node: HTMLElement, activeEvents: PointerEvent[]): Point =>
+  center(node.getBoundingClientRect(), activeEvents[0], activeEvents[1])
+fn press(e: PointerEvent, time: number): Press => { x: e.clientX, y: e.clientY, id: e.pointerId, time }
+fn drift(p: Press, e: PointerEvent): number => hypot(e.clientX - p.x, e.clientY - p.y)
+fn tapLength(props: TapProps, elapsed: number): boolean =>
+  elapsed >= (props.minimumTapLength ?? 0) && (props.maximumTapLength === undefined || elapsed < props.maximumTapLength)
+
+export fn pan(props: PanProps) {
+  bind = attach(undefined, undefined, (s: Session<undefined>, events: PointerEvent[], e: PointerEvent) => {
+    if (events.length === 1) props.callback(point(s.node.getBoundingClientRect(), e.clientX, e.clientY))
+  })
+  bind
+}
+export fn tap(props: TapProps) {
+  bind = attach<Press | undefined>(undefined, (s, events, e) => {
+    if (events.length === 1) s.write(press(e, now()))
+  }, undefined, (s, events, e) => {
+    let down = s.read()
+    if (!down || e.pointerId !== down.id) return
+    s.write(undefined)
+    if (absolute(e.clientX - down.x) < 4 && absolute(e.clientY - down.y) < 4 && tapLength(props, now() - down.time)) {
+      props.callback(point(s.node.getBoundingClientRect(), e.clientX, e.clientY))
+    }
+  })
+  bind
+}
+export fn doubleTap(props: DoubleTapProps) {
+  bind = attach<Double>({}, (s, events, e) => {
+    if (events.length > 1) {
+      s.cancel()
+      s.write({})
+      return
+    }
+    s.write({ first: s.read().first, down: press(e, now()) })
+  }, undefined, (s, events, e) => {
+    let state = s.read()
+    if (events.length || !state.down || drift(state.down, e) >= 4) return
+    let time = now()
+    if (time - state.down.time > 600) return
+    let delay = props.timeframe ?? DEFAULT_DELAY
+    let first = state.first
+    s.cancel()
+    if (first && first.time > 0 && time - first.time <= delay && drift(first, e) <= (props.positionThreshold ?? 30)) {
+      s.write({})
+      props.callback(point(s.node.getBoundingClientRect(), e.clientX, e.clientY))
+      return
+    }
+    s.write({ first: press(e, time) })
+    s.after(delay, () => { s.write({ down: s.read().down }) })
+  })
+  bind
+}
+export fn longPress(props: LongPressProps) {
+  bind = attach<Press | undefined>(undefined, (s, events, e) => {
+    s.cancel()
+    if (events.length !== 1) return
+    let down = press(e, now())
+    s.write(down)
+    s.after(props.threshold ?? 500, () => { props.callback(point(s.node.getBoundingClientRect(), down.x, down.y)) })
+  }, (s, events, e) => {
+    let down = s.read()
+    let threshold = props.moveThreshold ?? 10
+    if (down && (absolute(e.clientX - down.x) > threshold || absolute(e.clientY - down.y) > threshold)) s.cancel()
+  }, s => { s.cancel() })
+  bind
+}
+
+fn swipeAxis(x: number, y: number, distance: number): Axis | undefined =>
+  absolute(x) >= 2 * absolute(y) && absolute(x) > distance ? (x > 0 ? "right" : "left") :
+  absolute(y) >= 2 * absolute(x) && absolute(y) > distance ? (y > 0 ? "bottom" : "top") : undefined
+export fn swipe(props: SwipeProps) {
+  bind = attach<Press | undefined>(undefined, (s, events, e) => {
+    s.write(events.length === 1 ? press(e, now()) : undefined)
+  }, undefined, (s, events, e) => {
+    let down = s.read()
+    if (events.length || !down || down.time <= 0 || now() - down.time >= (props.parameters?.timeframe ?? DEFAULT_DELAY)) return
+    let axis = swipeAxis(e.clientX - down.x, e.clientY - down.y, props.parameters?.minSwipeDistance ?? DEFAULT_MIN_SWIPE_DISTANCE)
+    if (axis) props.callback(axis)
+  })
+  bind
+}
+
+fn angle(dx: number, dy: number): number => degrees(dx / dy) + (dy > 0 ? (dx > 0 ? 0 : 360) : 180)
+fn delta(deg: number): number => deg > 180 ? deg - 360 : deg < -180 ? deg + 360 : deg
+fn measure(a: PointerEvent, b: PointerEvent, rotation: boolean): number =>
+  rotation ? angle(b.clientX - a.clientX, a.clientY - b.clientY) : hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+fn pairGesture(props: PinchProps | RotateProps, rotation: boolean) {
+  bind = attach<Pair | undefined>(undefined, (s, events) => {
+    if (events.length !== 2) return
+    let reverse = rotation && events[0].clientX > events[1].clientX
+    let start = measure(events[reverse ? 1 : 0], events[reverse ? 0 : 1], rotation)
+    s.write({ center: getCenterOfTwoPoints(s.node, events), start, previous: s.read()?.previous })
+  }, (s, events) => {
+    let state = s.read()
+    if (events.length !== 2 || !state) return
+    let value = measure(events[0], events[1], rotation)
+    if (state.previous !== undefined && state.previous !== value) {
+      props.callback(rotation ? delta(value - state.start) : value / state.start, state.center)
+    }
+    s.write({ ...state, previous: value })
+  }, (s, events) => {
+    if (events.length === 1) s.write(undefined)
+  })
+  bind
+}
+export fn pinch(props: PinchProps) {
+  bind = pairGesture(props, false)
+  bind
+}
+export fn rotate(props: RotateProps) {
+  bind = pairGesture(props, true)
+  bind
+}

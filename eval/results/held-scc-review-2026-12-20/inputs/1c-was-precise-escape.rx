@@ -1,0 +1,14 @@
+source kept: any := []
+export action save(cb: any) { kept := [cb] }
+export action ignore(cb: any) { }
+export default component App() {
+ source v0: any := 0
+ source w: any := 0
+ action a() { v0 := [() => w] }
+ action b() { w := [v0, save] }
+ source open := true
+ <div>{if open {
+  source local := 0
+  <button onClick={() => { v0[0]()[1](() => local) }}>keep</button>
+ }}</div>
+}

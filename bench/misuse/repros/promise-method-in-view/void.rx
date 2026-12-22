@@ -1,0 +1,8 @@
+// refused (IO_IN_REACTIVE): the same call to the command returning nothing
+import { useThing } from "./thing.js"
+export default component App() {
+  source name := "a"
+  thing = useThing()
+  sent = thing.fire(name)
+  <p>{name}</p>
+}

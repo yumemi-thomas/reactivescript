@@ -1,0 +1,5 @@
+
+> handlers
+> node --experimental-strip-types handlers.ts
+
+seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for their form; 0 parity differences, 0 crashes; 64 that throw on their own left out

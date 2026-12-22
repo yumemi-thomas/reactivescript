@@ -1,0 +1,7 @@
+# side=after rxc=deb098ac8bd0 web.js=7846de8d87f5
+after [deve] let p = props.note: ["1:one"]  
+after [prod] let p = props.note: ["1:one"]  
+after [deve] ✗ refused let p = props [["PROP_AFTER_AWAIT",8,"after an `await`, this reads p.note.id: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one. Take it before the `await`, `let id = p.note.id`; if what it is at that moment is what you mean, say so: "]]
+after [prod] ✗ refused let p = props [["PROP_AFTER_AWAIT",8,"after an `await`, this reads p.note.id: the component may have been given another entity by then, or be gone, and the work would go on with the wrong one. Take it before the `await`, `let id = p.note.id`; if what it is at that moment is what you mean, say so: "]]
+after [deve] let i = props.note.id: ["1:one"]  
+after [prod] let i = props.note.id: ["1:one"]  

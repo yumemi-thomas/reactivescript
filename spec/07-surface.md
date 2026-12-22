@@ -37,8 +37,8 @@ export component Profile(props: { id: number }) { … }
 - Every JS import is `io` unless imported `pure` (R-io-4). `pure` is the
   one word in the language that lowers taint, and it is unchecked for JS;
   inside `.rx` the row is inferred and only rises: a `fn` that calls `io`
-  is a compile error, an `io` call outside imperative scope is a compile
-  error (R-io-1..3). `fn` is pure by definition, `action` is `io`. `pure`
+  is io, and an `io` call outside imperative scope is a compile
+  error (R-io-1..3). `action` is `io` by definition. `pure`
   means *safe to call from reactive scope* — no writes to reactive state,
   safe to re-ask — so a data loader (`fetchUser`) is imported `pure`: it
   returns a promise the equation awaits (R-1), and re-asking it is what a
@@ -81,6 +81,7 @@ deferred preview = await render(doc)   // H-1: declared lag
 rows key id = map(items, …)            // ST-4: keyed collection
 selected = draft(pre selected -> {}) { d[id] := true }   // ST-3
 effect (count, user.name) { log($0, $1) }   // EF: compute half in parens, apply half in braces; `$0…$n` are the values
+effect changes (count) { log($0) }     // EF-2b: skip the initial value
 effect () { … }                        // EF-4: the mount hook
 source messages = await* stream(room) -> []   // ST-6b + R-7: a stream with a first paint
 rows key id = fetchedRows              // ST-4: a keyed collection; `source rows key id = …` is also allowed
@@ -106,16 +107,59 @@ provide fields = { add: addField }    // O-4: a context is read beneath it; to l
 error NotFound(id: number) => `no user ${id}`   // R-f-1: an error class; `NotFound(3)` constructs one
 ```
 
+- **OV-1 (Overloads).** A native `fn` can expose several call signatures. Write fully typed headers
+  immediately before the single implementation. Every declaration in the
+  group has the same name and export visibility. For example,
+
+  ```rx
+  export fn read(value: string): string
+  export fn read(value: number): number
+  export fn read(value: string | number): string | number => value
+  ```
+
+  TypeScript checks the overloads against the implementation and selects
+  a public signature at each call. Only the implementation runs. Its
+  callback, effect and ownership requirements apply to every call.
+
+  An overload states types only. It writes `ref` and rest where the
+  implementation does, at each position it has (where the implementation
+  has a rest, which gathers values, an overload may take those positions as
+  value parameters or a rest), and no contract words
+  (`key`, `keyed`, `tracked`, `handler`): those are the implementation's,
+  which the checker and the printed signature read. Either mistake is a
+  PARSE error, so an overload can never suggest a calling convention or a
+  contract that the call does not have. (Until 2026-12-13 a group could
+  not use `ref` at all, so a factory such as TanStack Query's `useQuery`
+  could not keep its `DefinedInitialDataOptions` overload; S-module-62.)
+
+  ```rx
+  export fn pick(ref o: { n: number; d: number }): Defined
+  export fn pick(ref o: { n: number; d?: number }): Maybe
+  export fn pick(ref o: { n: number; d?: number }): Maybe { … }
+  ```
 - A function parameter can have a callback type such as `f: (x: T) => U`.
-  A braced `fn` can spell its final expression as `return expr`. The expression
-  is still the single result of the body.
+  So can an answer: in `fn f(): (x: number) => number => …` a `=>` after
+  what can only be parameters belongs to the type, and the next one starts
+  the body (2026-12-21; `(x: number)` was read as the type, so the answer
+  was a function of the wrong arguments).
+  A braced `fn` can spell its final expression as `return expr`, and may
+  choose its result with `if (…) { return … }` (§5b).
 - Types are TypeScript's, after the name. On a source they type the value;
   on an equation, the value it holds; on `fn`/`action`/`component`
   parameters as in TS.
 - `source x = e` (not `:=`) is the only place `=` declares something that
   can be written.
+- `const x = e` in a component or at a module's top level is the equation
+  `x = e` (E-1), as `let` in imperative scope is read as `const` when nothing
+  assigns it (2026-12-21). `let` and `var` are refused there (`JS_LOCAL`): a
+  value that changes is a `source`.
 - `pre x -> init` is `pre x` with the value for the first instant (C-2a).
-- A declaration is terminated by a newline or `;`.
+- A newline or `;` ends a declaration. A line starting with a binary operator
+  other than `-` or `<`, a conditional `?`, or a member access (`.` or `?.`)
+  continues the preceding expression. A negative value, JSX, an array or a
+  parenthesized expression can still begin its own statement.
+- `on` and `fallback` have their special meanings in boundary syntax only.
+  They can name ordinary bindings, as in `visible := on => !on` (S-core-2).
 
 ## 3. Expressions (02 §1, 04)
 
@@ -126,6 +170,13 @@ arguments and returns `undefined` when the callee is nullish. A method
 keeps its receiver. Argument types, ownership and effect checks apply
 just as for a required call.
 
+Quoted strings and template text decode `\\`, escaped quotes, and the
+control escapes `\n`, `\r`, `\t`, `\b`, `\f`, `\v` and `\0`. An escaped
+`\${` in a template starts literal text. Both forms accept `\xHH`,
+`\uHHHH`, `\u{…}`, paired surrogate escapes and backslash-newline
+continuations. A template normalizes CR and CRLF to LF. Legacy numeric
+escapes and invalid Unicode scalars are rejected (S-surface-escapes).
+
 Removed (unwritable, bin U): assignment and update operators (`=`, `+=`,
 `++`, …), `delete`, `new` on reactive values, `this`, `function`
 expressions, `async`/generators, `?.` on a probe. Arrow functions are
@@ -133,8 +184,14 @@ allowed and are reactive (lifted) in reactive scope, imperative in
 imperative scope (SC-3). An arrow's parameter may carry a TypeScript type
 (`(v: string) => …`, proposed 2026-11-19): it is TypeScript's alone,
 checked in the projection (13 TY-1) and dropped from the JavaScript, for
-a library that types what it passes as `unknown`. `:=` after a name is a
-write, never a type. A call may carry TypeScript type arguments
+a library that types what it passes as `unknown`. Arrows also accept optional
+parameters and a final rest parameter, as in
+`(key: string, fallback?: string, ...args: string[]) => …`. An optional
+parameter may only be followed by another optional parameter or the rest
+parameter. Rest parameters collect the remaining values into an array. An
+arrow may state its result, `(n): string => …`, TypeScript's alone too. `:=` after a name is a
+write, never a type. A union in a type may run over lines, each starting
+with `|`. A call may carry TypeScript type arguments
 (`createStore<Todos>({ items: [] })`, proposed 2026-11-20): a balanced
 `<…>` written right after the callee, with no space, and followed
 directly by `(`, they are TypeScript's alone too, for a generic whose
@@ -162,18 +219,21 @@ Added:
 | `await e` | the answer to `e`'s flight; absent until it lands | R-1 |
 | `await e -> v` | the same, with `v` as the first paint | R-7 |
 | `await* e`, `await* e -> v` | the latest answer of an async iterable (a stream), with a first paint | ST-6b, R-7 |
+| `typeof x` | TypeScript's unary operator. The operand follows the usual name, ownership, and effect checks. | SC-3 |
 | `pre x`, `pre x -> init` | `x`'s value in the previous instant | C-2 |
 | `peek(e)` | `e` read without subscribing | E-? (untrack) |
 | `pending? e`, `latest e` | the verdict of the reads inside `e`; the value `e` is moving toward — both take a **unary** operand: `pending? a || b` is `(pending? a) || b`, `latest x * 2` is `(latest x) * 2` | R-9, H-9 |
 | `c ? a : b` | TS's conditional, lazy: only the selected arm is an input | E-11 |
 | `draft(e) { … }` | a copy of `e` written along `d` | ST-3 |
-| `x => e`, `(a, b) => e`, `() => { … }` | arrow functions; a statement body only in imperative scope | SC-3 |
+| `x => e`, `(a, b) => e`, `() => { … }` | arrow functions; in reactive scope a braced body only computes its result (§5b) | SC-3 |
+| `/\d+/i` | a regular expression, JavaScript's. With `g` or `y` it remembers where it stopped, so it is written where it is used, as the argument of `match`, `matchAll`, `replace`, `replaceAll`, `search` or `split`; kept in a name or tested, it is `REGEX_STATE` | — |
+| `await Promise.all([a, b])`, `await Promise.all(xs.map(f))` | several questions, one wait | R-io-5b |
 | `f(x, ...ys, z)` | spread arguments in the rest positions of a named native function | E-9 |
 | `[...xs, y]`, `{ ...o, k: v }`, `{ id }` | spread, shorthand properties (computed keys `{ [k]: v }`: not yet in `ref/`) | — |
 | `a ?? b` | nullish coalescing (absence propagates like `\|\|`) | R-5 |
 | `` `a ${e} b` `` | template literal | — |
 | `o?.k`, `xs.map(f)`, `format?.(x)` | optional chaining, method calls, optional calls | — |
-| `===` / `!==` | accepted as `==` / `!=` | E-6 |
+| `===` / `!==` | `==` / `!=`, but against a written `null` or `undefined`, where `==` holds for both | E-6, E-6a |
 | `use name` | the nearest provision above (a unary form: `(use x) == y`) | RG-7 |
 | `type T = …` | a TS type declaration, kept as text | — |
 | `throw e` | a failure, in either scope: `x > 0 ? x : throw BadInput(x)` (TC39's throw expression) | R-f-3 |
@@ -183,7 +243,39 @@ Added:
 equation, a reader `{…}`, an attribute or prop, an `if` condition, a `for`
 collection, an effect's input, a provision; the compiler lifts each one to
 its own flight (04 R-1), asked only while the conditions that reach it hold
-(E-11; S-await-1). In imperative scope a run suspends only at a statement
+(E-11; S-await-1). A call that answers later — a `fn` whose own body
+awaits, or an imported one whose signature says `pending` (06 AC-1h) — is
+lifted the same way wherever it is not an equation's own result: `{load(id)}`,
+`title={load(id)}`, `if go && load(id) == "a"`, `` `${load(id)}!` `` each read
+a flight of their own, never the call's promise (S-infer-13 "Variant fn call
+in the view", S-infer-14). Its arguments and body are asked on the in-flight
+values, never served (05 H-3). A provision is lifted the same way
+(`provide Who = { name: load(id) }`). A call inside a closure, or used inside
+a `fn`'s own body, has no flight to lift it to and is refused
+(`LATER_NOT_LIFTED`): a closure runs once per call with a lifetime of its
+own (`ids.map(x => load(x))`: give each item a component that asks it in an
+equation). A function that answers later handed as a value (`xs.map(cb)`,
+an alias of it, an imported `pending` fn) is the closure that calls it.
+A view that displays `{props.label(id)}` directly also needs a synchronous
+result (09 `syncResult`). Passing `label={load}` or `label={x => load(x)}`
+there is `LATER_NOT_LIFTED` when `load` answers later. Not
+refused: a callback given in a record or array literal to a call that is
+not an RX `fn` (`queryFn: () => load(id)`), or handed to a callee whose
+declaration says what its callbacks answer — a JS function called by name,
+or a method that answers later itself (lifted whole); a collection method,
+the prelude's `map`/`filter`/`every` and an RX `fn` (local, named by an
+equation `g = each`, or imported from an `.rx` module, a barrel or an
+installed RX library), including a record or array it is handed, declare
+nothing. An `await` written inside an expression closure of reactive scope
+(`ids.map(x => await load(x))`, `f = x => await load(x)`) is refused the
+same way wherever the closure is handed, a declared callback included (hand
+it the call without the `await`); in imperative scope it is
+`AWAIT_IN_EXPRESSION` (AC-1). In a `fn`
+body the call may be the body's answer (its tail, an `if` branch, the right
+of `&&`, `||`, `??`), which the caller lifts, but not an operand, a
+receiver, an argument or a condition; an `await` of the body's own lowers
+only as its last step (its tail, an `if` branch, a `catch` operand). Nested
+lifted calls and awaits are made innermost first (`{name(load(id))}`). In imperative scope a run suspends only at a statement
 (06 AC-1): `await e`, `let v = await e`, either followed by `catch (x: C)
 => alt`. `yield` is not an expression; a stream is `await*`.
 
@@ -227,6 +319,9 @@ attributes are equations, children are readers, components are applied as
   where any of those reads go (R-2, R-f-5). On an HTML element it is read
   where the element is (S-surface-5).
 - `for x in e` keys rows by identity, or by the collection's `key` (ST-4b).
+- `key={e}` on a component is the identity the instance lives by, not a
+  prop (03 RG-2e): `<Page key={id} />` starts over when `id` changes. On an
+  element it is an attribute like any other.
 - Text follows JSX: whitespace that contains a line break is not text, a
   line's leading and trailing whitespace is not text, and text that runs
   over two lines is joined by one space. Write `{" "}` where a space is
@@ -299,9 +394,28 @@ action { refresh user; affects user }   // inline, one run (AC-1)
   `catch (e: A | B)` takes those classes and rethrows the rest.
   `let r = await save(x) catch (e: Offline) => null` is the statement form
   of the same: a `try` around the `await` whose catch gives `r` (S-await-1).
+- **§5a Assigning a local (2026-12-21).** `x = e` gives a `let x` of the same
+  body its next value, as in JavaScript: in a branch, a loop's turn, a `try`
+  or its `catch`. The checks read the local as holding any value it is given:
+  a list it may share with a source is not its own (W-1a), and what it was
+  given before an `await` is old after it (AC-1e). What it holds past an
+  `await` is the value it took (SC-2d). Only a local of this body is
+  assigned: a `const`, a parameter, an import, a prop or a source is not, and
+  neither is a local of the function around, whose turn a closure would run
+  in another order (`ASSIGNMENT`). A local that changes holds data, not a
+  function, and one body assigns at most 24 times. There is no `+=` or `++`
+  (S-local-1).
+- **§5b A block that computes (2026-12-21).** The body of a `fn`, and the
+  braced body of a closure a computation runs, may hold `const x = e` (or a
+  `let` nothing assigns), `x = e` (the `fn`'s equations, as before),
+  `if (c) { … return … } else { … }` and `return e`. It is an expression
+  written as steps: the names are its parts and each `if` is a `c ? a : b`,
+  so nothing in it runs that a computation may not. Every way through
+  answers, and a loop, a write, an assignment, `try` or an `await` that is not the
+  answer is refused with what to write instead (S-local-2).
 - **The loop** (ruled 2026-11-22). `for (const x of e) { … }` runs its
   block once for each value `e` holds when the loop starts, `x` a constant
-  of that turn (`let` is read as `const`: a local is never reassigned). It
+  of that turn. It
   compiles to JavaScript's `for … of` over those values, `for (const x of
   [...e])` (closed 2026-11-22: the emitters looped over `e` itself, which
   JavaScript reads as it goes, so a turn that added to the list it looped
@@ -332,7 +446,8 @@ action { refresh user; affects user }   // inline, one run (AC-1)
   action to hold it on purpose. In every run, reading a source the run's
   own change wrote is `STALE_OWN_READ` (AC-1d): keep the value in a local.
   A plain write after an `await` computed from the same source as read
-  before it is `STALE_WRITE_BACK` (AC-1e): write functionally, `x := v => …`.
+  before it is `STALE_WRITE_BACK` (AC-1e): write functionally, `x := v => …`,
+  and compute from `v`, not from the old value.
 - `await` in an action body suspends the run and keeps its change open; in
   a plain run it ends the change (the continuation is a new one). A plain
   run that awaits writes nothing, or it would be an action.
@@ -408,7 +523,19 @@ component Card(props) {
   second one, is `STYLE_PLACEMENT` (bin S). TSRX takes a stylesheet
   anywhere in its owner, refuses a second, and silently drops one in an
   `@for` body or an `@pending` branch; here, where it is written is what
-  it scopes. A `<style>` takes no attributes.
+  it scopes. A stylesheet's `<style>` takes no attributes.
+  (2026-12-21) JSX's `<style>{`…`}</style>` is that text: braces around one
+  template literal with nothing computed in it are not part of the CSS, for
+  every reader of the module. Braces that hold anything else are
+  `STYLE_EXPRESSION` (bin U): a value that changes is a custom property set on
+  the element (`style={{ "--tone": tone }}`).
+- **CSS-1a (A `<style>` element).** (Added 2026-12-14, found porting
+  TanStack Router's head manager, which renders a route's `<style>` tags.)
+  A `<style>` written with an attribute is the HTML element, not a
+  stylesheet: it is parsed as any element is, so its attributes and children
+  are expressions and markup, it may stand anywhere an element may, and it
+  is not scoped or removed. `<style ref={…}>` stays refused: it is TSRX's
+  class map, written `styles = <style>…</style>` (CSS-5). S-surface-12.
 - **CSS-2 (What it scopes).** Every HTML element of the view — through
   `if`, `for`, `loading` and `errored`, bodies and fallbacks alike, and the
   children the view passes to a component — carries the view's scope class.
@@ -532,13 +659,16 @@ Decl'     ::= "source" Name Type? ("key" Name)? (":=" | "=") Expr
             | ("type" | "interface") Name …                        -- kept as text
             | "context" Name (":" "source"? Type)? ("=" Expr)?            -- RG-7a; `source`: SOURCE_CONTEXT (RG-7c withdrawn)
             | "provide" Name "=" Expr                                  -- Name: a context
-            | "deferred"? Name Type? ("key" Name)? "=" Expr
+            | "deferred"? Name Type? ("key" Name)? "=" Expr | "const" (Name Type? | Pattern) "=" Expr    -- the equation without the word
             | Pattern "=" Expr                                     -- RG-4b: one equation per name, a projection of Expr
+            | "effect" "changes" "(" Expr ("," Expr)* ")" Block   -- EF-2b
             | "effect" "(" (Expr ("," Expr)*)? ")" Block           -- no inputs: EF-4
-            | "fn" Name TypeParams? "(" Params ")" Type? ("=>" Expr | "{" Decl* "return"? Expr "}")
+            | (FnHeader "export"?)* "fn" Name TypeParams? "(" Params ")" Type? ("=>" Expr | "{" (Decl | Step)* "return"? Expr "}")
             | "action" Name "(" Params ")" Block
             | "component" Name TypeParams? "(" (Name | ObjPattern) Type? ")" "{" RBlock "}"   -- a pattern projects props (RG-4b)
             | "error" Name ("(" Params ")")? ("=>" Expr)?                -- R-f-1
+Step      ::= ("let" | "const") (Name Type? | Pattern) "=" Expr | "if" "(" Expr ")" (StepBlock | Step) ("else" (StepBlock | Step))? | "return" Expr   -- §5b
+StepBlock ::= "{" Step* "}"
 TypeParams ::= "<" … ">"                                          -- TypeScript type parameters, erased at runtime
 Pattern   ::= ObjPattern | "[" (Bind? ",")* (Bind | "..." Name)? "]"   -- an array rest: the items after
 ObjPattern ::= "{" (Name (":" Bind | ("=" Expr)?)) ,* ("..." Name)? "}"   -- an object rest: Solid's `omit` of the named keys
@@ -553,11 +683,13 @@ Block     ::= "{" Stmt* "}"
 Stmt      ::= Target ":=" Expr | "guess" Target ":=" Expr      -- Target `use` Name Path: WRITE_TO_NON_SOURCE (O-4)
             | "refresh" Name | "affects" Name | "action" Block
             | ("let" | "const") (Name Type? | Pattern) "=" Expr           -- a pattern: one snapshot local per name, as in JS
+            | Name "=" Expr                                                -- Name: a `let` of the same body (§5a)
             | "if" "(" Expr ")" (Block | Stmt) ("else" (Block | Stmt))?
             | "try" Block ("catch" ("(" Name (":" Classes)? ")")? Block)? ("finally" Block)?
             | "throw" Expr | "return" Expr? | Expr
 Expr      ::= TSExpr with §3's removals and additions
             | "throw" Unary | Expr "catch" ("(" Name (":" Classes)? ")")? "=>" Expr   -- R-f-3/4; catch is the loosest form
+FnHeader ::= "fn" Name TypeParams? "(" Params ")" Type ";"?           -- same name and export visibility as the implementation
 ```
 
 ---

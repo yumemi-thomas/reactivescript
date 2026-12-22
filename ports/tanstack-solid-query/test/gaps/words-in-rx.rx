@@ -1,0 +1,10 @@
+// G2 (fixed): declaration words in an .rx signature. The TypeScript projection
+// leaves them out, so rx-tsc and the library build accept them.
+import { fetchIt } from "./api.js"
+export fn useIt(ref options: { queryKey: key readonly unknown[]; queryFn: keyed tracked () => Promise<any> }) {
+  { k: options.queryKey }
+}
+export default component App() {
+  r = useIt({ queryKey: ["a"], queryFn: () => fetchIt(1) })
+  <p>{r.k.length}</p>
+}

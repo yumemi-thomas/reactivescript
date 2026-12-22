@@ -1,0 +1,21 @@
+//@ for solid-js 2.0.6
+// dom.js: document work for the RX components (Asset, ClientOnly, ScriptOnce at the pin).
+export pure fn serverRender(router: any): boolean
+// The hydration flag: true once any ClientOnly/useHydrated has run on the client (and not while hydrating).
+export pure fn hydratedAtStart(): boolean
+export fn markHydrated(): void
+// useRelocateToHead, called once in a component body: registers, under the component's owner, the move of the element
+// the answered ref names into document.head when the render settles, and its removal when the owner is disposed.
+export pure fn relocatedToHead(): ((el: Element) => void) instantiates
+export fn setTitle(text: any): void
+export pure fn inlineCssEnabled(): boolean
+export pure fn inlineCssText(children: any): string
+export pure fn inlineCssAttrs(attrs: any): any
+export pure fn isDataScript(attrs: any): boolean
+// Injects a script asset into document.head unless the document has it; the answer removes what it added.
+export fn injectScript(attrs: any, children: any): (() => void) | undefined
+export pure fn developmentBuild(): boolean
+// A props object without the keys, its getters kept (Solid's omit): it reads nothing until a field is read.
+export pure fn omitKeys(props: any, keys: string[]): any
+// createLink's component (link.tsx's <Dynamic component={asChild}>), given the anchor's props as `attrs`
+export component AsChild(props: { component: Component; attrs: any; children?: View })

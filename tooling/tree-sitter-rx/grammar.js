@@ -46,6 +46,21 @@ module.exports = grammar(tsx, {
     [$.primary_expression, $.draft_modifier],
     [$.primary_expression, $.signal_modifier],
     [$.primary_expression, $.draft_expression, $.draft_modifier],
+    // `(cleanup () => void)` and `f<handler () => void>(…)` are types, `(cleanup: T) => R` a parameter and
+    // `a < handler * 2` a comparison: told apart by what follows, as TSX's `<` after an expression
+    [$._rx_type_word, $.callback_type],
+    [$._rx_type_word, $.io_type],
+    [$._rx_type_word, $.setup_type],
+    [$._rx_type_word, $.cleanup_type],
+    [$._rx_type_word, $.key_type],
+    // `new key id = …` is an equation (named `new`, keyed by `id`), `new key(…)` an expression
+    [$._binding_name, $.new_expression],
+    // `component C(props: { … })` is a declared component's row, or a component's head before its `{` body
+    [$.pattern, $._component_prop],
+    // `async key => …` and an equation named `async` keyed by a name
+    [$._binding_name, $.arrow_function],
+    // `{} key = 1`: an empty `{}`, then an equation named `key`; `{ a } key id = …` a destructuring keyed by `id`
+    [$.jsx_expression, $._equation_object_pattern],
   ]),
 
   rules: {
@@ -86,6 +101,9 @@ module.exports = grammar(tsx, {
       alias(choice('server', 'client'), $.identifier),
     ),
 
+    // `import { client as client_ }`: an exported name, as `import { client }` is
+    _module_export_name: ($, previous) => choice(previous, alias(choice('server', 'client'), $.identifier)),
+
     side: _ => choice('server', 'client'),
     pure: _ => 'pure',
 
@@ -93,19 +111,21 @@ module.exports = grammar(tsx, {
     _error_classes: $ => seq($._error_class, repeat(seq('|', $._error_class))),
     _error_class: $ => alias($.identifier, $.type_identifier),
 
-    export_statement: $ => seq(
+    // `export` at a declaration's start is always the export (parse.rs): never an equation's name, `export key id = …`
+    export_statement: $ => prec(1, seq(
       'export',
       choice(
         seq(optional('default'), field('declaration', $._declaration_item)),
         seq(optional('type'), $.export_clause, $._from_clause, $._semicolon),
       ),
-    ),
+    )),
 
     // ---------------------------------------------------------------- declarations
 
     _declaration_item: $ => choice(
       $.source_declaration,
       $.equation,
+      $.const_declaration,
       $.effect_declaration,
       $.fn_declaration,
       $.fn_signature,
@@ -118,6 +138,7 @@ module.exports = grammar(tsx, {
       $.context_declaration,
       $.provide_declaration,
       $.type_alias_declaration,
+      $.type_signature,
       $.interface_declaration,
     ),
 
@@ -149,8 +170,17 @@ module.exports = grammar(tsx, {
       optional(field('type', $.type_annotation)),
       optional($.key_clause),
       '=',
-      field('value', $.expression),
+      field('value', choice($.expression, $.row_list)),
       $._semicolon,
+    ),
+
+    // `rows = for id in ids { c = counter(id); c }`: a row per element, the list of the rows' values (RG-2d)
+    row_list: $ => seq(
+      'for',
+      field('name', $._binding_name),
+      'in',
+      field('value', $.expression),
+      field('body', alias($.fn_body, $.row_body)),
     ),
 
     deferred: _ => 'deferred',
@@ -171,6 +201,7 @@ module.exports = grammar(tsx, {
     // `effect (a, b) { … }`
     effect_declaration: $ => seq(
       'effect',
+      optional('changes'),
       field('inputs', $.effect_inputs),
       field('body', $.statement_block),
     ),
@@ -183,20 +214,31 @@ module.exports = grammar(tsx, {
       field('name', $._binding_name),
       optional(field('type_parameters', $.type_parameters)),
       field('parameters', $.formal_parameters),
-      optional(field('return_type', $.type_annotation)),
+      optional(field('return_type', choice($.type_annotation, $.asserts_annotation, $.type_predicate_annotation))),
       choice(
         seq('=>', field('body', $.expression), $._semicolon),
         field('body', $.fn_body),
       ),
     ),
 
+    // the value after the declarations, which parse.rs lets a `return` introduce; or statements that only compute it:
+    // `const n = …`, `if (c) { return a }`, `return b` (07 §5b)
     fn_body: $ => seq(
       '{',
-      repeat(choice($._declaration_item, $.empty_statement)),
-      field('value', $.expression),
-      optional(';'),
+      repeat(choice(
+        $._declaration_item,
+        $.empty_statement,
+        $.if_statement,
+        alias($._let_declaration, $.lexical_declaration),
+      )),
+      optional(seq(
+        optional('return'),
+        field('value', $.expression),
+        optional(';'),
+      )),
       '}',
     ),
+    _let_declaration: $ => prec(1, seq(field('kind', 'let'), $.variable_declarator, $._semicolon)),
 
     // A declaration file's row: `server pure fn f<T>(a: T): R rejects(E) instantiates uses(ctx)`. As TSX's
     // function_signature, it does not end at a newline that a `{` follows: that is a fn's body (parse.rs skips
@@ -208,7 +250,7 @@ module.exports = grammar(tsx, {
       field('name', $._binding_name),
       optional(field('type_parameters', $.type_parameters)),
       field('parameters', $.formal_parameters),
-      optional(field('return_type', $.type_annotation)),
+      optional(field('return_type', choice($.type_annotation, $.asserts_annotation, $.type_predicate_annotation))),
       repeat($._signature_row),
       choice($._semicolon, $._function_signature_automatic_semicolon),
     ),
@@ -222,6 +264,8 @@ module.exports = grammar(tsx, {
       $.nests_clause,
       $.joins_clause,
       $.methods_clause,
+      $.keeps_clause,
+      $.relays_clause,
     ),
 
     // `instantiates`, `forwards` (MO-11g), `trusted` (MO-8j), a component's `outlet` (MO-11p), a fn's bare `renders`
@@ -231,8 +275,14 @@ module.exports = grammar(tsx, {
     rejects_clause: $ => seq('rejects', '(', $._error_classes, ')'),
 
     // `uses(router, theme)`, `provides(router)`: contexts the declaration file declares (MO-12)
-    uses_clause: $ => seq('uses', $._context_names),
+    uses_clause: $ => seq('uses', '(', optional(seq(commaSep1($.context_use), optional(','))), ')'),
     provides_clause: $ => seq('provides', $._context_names),
+
+    // `uses(router unless opts.router)`: a context the fn reads unless the parameter (or its field) is given (MO-12e)
+    context_use: $ => seq(
+      field('name', $.identifier),
+      optional(seq('unless', field('unless', choice($.identifier, $.nested_identifier)))),
+    ),
     _context_names: $ => seq('(', optional(seq(commaSep1(field('name', $.identifier)), optional(','))), ')'),
 
     // `renders(later)`, `renders(root, ctx)` (MO-11r)
@@ -256,6 +306,13 @@ module.exports = grammar(tsx, {
     // `joins(path)` (MO-11i)
     joins_clause: $ => seq('joins', '(', field('field', alias($.identifier, $.property_identifier)), ')'),
 
+    // A JS host retains these parameters beyond the call (O-4a).
+    keeps_clause: $ => seq('keeps', '(', commaSep1(field('name', $.identifier)), ')'),
+
+    // A JS host calls a parameter with another: `relays(send(read))`, `_` skips a position (O-4a).
+    relays_clause: $ => seq('relays', '(', commaSep1($.relay_call), ')'),
+    relay_call: $ => seq(field('receiver', $.identifier), token.immediate('('), commaSep1(field('argument', $.identifier)), ')'),
+
     // `methods(addChildren)`: the methods of the instance a primitive makes that make a value once (02 E-10)
     methods_clause: $ => seq('methods', '(', commaSep1(field('name', alias($.identifier, $.property_identifier))), optional(','), ')'),
 
@@ -264,16 +321,31 @@ module.exports = grammar(tsx, {
     component_signature: $ => seq(
       'component',
       field('name', choice($.identifier, $.member_component_name)),
-      field('parameters', $.formal_parameters),
+      field('parameters', alias($._component_props, $.formal_parameters)),
       repeat(choice(
         $.row_word,
         $.uses_clause,
         $.provides_clause,
         $.fails_row,
         $.shape_clause,
+        $.controls_clause,
       )),
       choice($._semicolon, $._function_signature_automatic_semicolon),
     ),
+
+    // `controls(value by onChange default defaultValue, open by onOpenChange)`: a controlled prop (MO-11t)
+    controls_clause: $ => seq('controls', '(', commaSep($.controlled_prop), optional(','), ')'),
+    controlled_prop: $ => seq(
+      field('value', alias($.identifier, $.property_identifier)),
+      'by',
+      field('by', alias($.identifier, $.property_identifier)),
+      optional(seq('default', field('default', alias($.identifier, $.property_identifier)))),
+    ),
+
+    // `()` or `(props: { … })`: a declared component's props are a record type (parse.rs, MO-11a)
+    _component_props: $ => seq('(', optional(alias($._component_prop, $.required_parameter)), ')'),
+    _component_prop: $ => seq(field('pattern', $.identifier), field('type', alias($._record_annotation, $.type_annotation))),
+    _record_annotation: $ => seq(':', $.object_type),
 
     member_component_name: $ => seq(
       field('object', choice($.identifier, $.member_component_name)),
@@ -284,8 +356,38 @@ module.exports = grammar(tsx, {
     // `fails(NotFound | Timeout)`: a component's row, and a result field's (MO-10f)
     fails_row: $ => seq('fails', '(', optional($._error_classes), ')'),
 
-    // `shape(Item[])`: what a component's content must be
-    shape_clause: $ => seq('shape', '(', $.type, ')'),
+    // `shape(Item[])`: what a component's content must be; `shape(roots section; children-at section)`: the elements
+    // it renders at its root and where its children go (SV-7d's words, MO-9b, MO-11a)
+    shape_clause: $ => seq('shape', '(', choice($.type, $.content_shape), ')'),
+    content_shape: $ => seq(
+      choice($._shape_names, 'closes-p'),
+      repeat(seq(';', choice($._shape_names, 'closes-p', 'a', 'form'))),
+      optional(';'),
+    ),
+    _shape_names: $ => seq(field('word', choice('roots', 'children-at')), repeat(field('tag', alias($._jsx_identifier, $.identifier)))),
+
+    // `export type Todo`: a declaration file names a type TypeScript keeps (MO-8m)
+    type_signature: $ => seq(
+      'type',
+      field('name', $._type_identifier),
+      optional(field('type_parameters', $.type_parameters)),
+      $._semicolon,
+    ),
+
+    // `fn object(...)`, `fn createTable(ref options, ...)`: a declaration file's open parameter list, the rest
+    // TypeScript checks (MO-8m)
+    _formal_parameter: ($, previous) => choice(previous, $.open_parameters),
+    open_parameters: _ => '...',
+
+    // `const STEPS = [1, 2, 3]`: an equation that nothing changes (07 §2)
+    const_declaration: $ => seq(
+      'const',
+      field('name', $._binding_name),
+      optional(field('type', $.type_annotation)),
+      '=',
+      field('value', $.expression),
+      $._semicolon,
+    ),
 
     // `export const promoteForm: any` (MO-8g)
     const_signature: $ => seq(
@@ -304,16 +406,19 @@ module.exports = grammar(tsx, {
       field('body', $.statement_block),
     ),
 
+    // `action save(t: Todo) rejects(Conflict) { … }`: the failures it hands to its caller's promise (R-f-6)
     action_declaration: $ => seq(
       'action',
       field('name', $._binding_name),
       field('parameters', $.formal_parameters),
+      optional($.rejects_clause),
       field('body', $.statement_block),
     ),
 
     component_declaration: $ => seq(
       'component',
       field('name', $.identifier),
+      optional(field('type_parameters', $.type_parameters)),
       field('parameters', $.formal_parameters),
       field('body', $.view_block),
     ),
@@ -444,6 +549,13 @@ module.exports = grammar(tsx, {
       '>',
     ),
 
+    // CSS-1a: a `<style>` written with attributes is the HTML element, parsed as any element is
+    _jsx_start_opening_element: ($, previous) => choice(
+      previous,
+      seq('<', field('name', alias('style', $.identifier)), repeat1(field('attribute', $._jsx_attribute))),
+    ),
+    jsx_closing_element: $ => seq('</', optional(field('name', choice($._jsx_element_name, alias('style', $.identifier)))), '>'),
+
     // parse.rs reads a `<style>` as raw CSS at any depth (the compiler then reports where it may not be)
     _jsx_child: ($, previous) => choice(previous, $.style_element),
 
@@ -466,6 +578,7 @@ module.exports = grammar(tsx, {
     statement: ($, previous) => choice(
       previous,
       $.write_statement,
+      $.assignment_statement,
       $.guess_statement,
       $.refresh_statement,
       $.affects_statement,
@@ -487,6 +600,14 @@ module.exports = grammar(tsx, {
       $._semicolon,
     ),
 
+    // `x = e`: a local of the same body, given its next value (07 §5a)
+    assignment_statement: $ => seq(
+      field('left', $._binding_name),
+      '=',
+      field('right', $.expression),
+      $._semicolon,
+    ),
+
     guess_statement: $ => seq(
       'guess',
       field('target', $._write_target),
@@ -504,7 +625,8 @@ module.exports = grammar(tsx, {
 
     // ---------------------------------------------------------------- expressions
 
-    // 07 §3: no assignment operators (`=`, `+=`): a statement-level `x = e` is an equation, a write is `x := e`
+    // 07 §3: no assignment operators (`=`, `+=`): a statement-level `x = e` is an equation (in a view) or
+    // an assignment_statement, a write is `x := e`
     expression: ($, previous) => choice(
       ...previous.members.filter((member) =>
         member.name !== 'assignment_expression' && member.name !== 'augmented_assignment_expression'),
@@ -591,7 +713,17 @@ module.exports = grammar(tsx, {
     // a Solid signal (MO-10h) and a callback's `draft state: T` is a library's draft (MO-10i)
     _parameter_name: ($, previous) => seq(
       optional(choice($.ref_modifier, $.signal_modifier, $.draft_modifier)),
+      choice(previous, field('pattern', alias($._rx_word, $.identifier))),
+    ),
+
+    tuple_parameter: ($, previous) => choice(
       previous,
+      seq(field('name', alias(choice($._rx_word, $._rx_type_word), $.identifier)), field('type', $.type_annotation)),
+    ),
+
+    optional_tuple_parameter: ($, previous) => choice(
+      previous,
+      seq(field('name', alias(choice($._rx_word, $._rx_type_word), $.identifier)), '?', field('type', $.type_annotation)),
     ),
 
     ref_modifier: _ => 'ref',
@@ -601,26 +733,61 @@ module.exports = grammar(tsx, {
     // `): ref string`, `): [ref boolean, (v: boolean) => void]`: an accessor in a signature's return (MO-10b); and a
     // declaration file's words before a type
     type: ($, previous) => choice(
-      previous,
-      $.import_type,
+      // TSX's `import("m").A` where a whole type stands, which primary_type now reads (import_type, below)
+      ...previous.members.filter((member) =>
+        !(member.type === 'PREC' && member.content.type === 'ALIAS' && member.content.value === 'member_expression')),
       $.ref_type,
       $.callback_type,
+      $.io_type,
+      $.setup_type,
       $.row_type,
+      $.cleanup_type,
       $.renders_type,
       $.catches_type,
     ),
 
-    // `import("@solidjs/router").RouteParams<S>`: TSX reads an import type without type arguments
-    import_type: $ => seq(
-      alias($._type_query_member_expression_in_type_annotation, $.member_expression),
-      field('type_arguments', $.type_arguments),
+    // `import("@solidjs/router").RouteParams<S>`, wherever a type stands: `import("m").A[]`, `import("m").A["k"]`,
+    // `keyof import("m").JSX.IntrinsicElements`, `(import("m").A | null)[]`, `[...import("m").S<T>]`. TSX reads one
+    // only where a whole type stands, without type arguments, and not in parentheses, where its `import(…)` is also an
+    // expression's call that a function type's parameter could start with. `import(` is one token here, so a type
+    // that starts with it is this one, wherever both could be
+    import_type: $ => prec.right(seq(
+      alias(token(prec(1, 'import(')), $.import),
+      field('source', $.string),
+      ')',
+      repeat1(seq('.', field('name', alias($.identifier, $.type_identifier)))),
+      optional(field('type_arguments', $.type_arguments)),
+    )),
+    primary_type: ($, previous) => choice(previous, $.import_type),
+
+    // TypeScript 4.7's variance annotations, `type Fn<in T, out R>` (tree-sitter-typescript 0.23 has none)
+    type_parameter: $ => seq(
+      optional('const'),
+      optional(choice('in', 'out', seq('in', 'out'))),
+      field('name', $._type_identifier),
+      field('constraint', optional($.constraint)),
+      field('value', optional($.default_type)),
     ),
 
     ref_type: $ => prec.right(seq($.ref_modifier, $.type)),
 
     // `onSubmit: handler (e: Event) => void` (called later, MO-10g), `queryFn: tracked () => T` (called inside a
     // computation, MO-10j)
-    callback_type: $ => seq(field('kind', choice('handler', 'tracked')), $.function_type),
+    callback_type: $ => prec.right(seq(field('kind', choice('handler', 'tracked')), $.type)),
+
+    // `io (x: T) => R`: a callback field that is io (MO-10b); `setup () => R`: a pure fn's setup result (E-9)
+    io_type: $ => prec.right(seq('io', $.type)),
+    setup_type: $ => prec.right(seq('setup', $.type)),
+
+    // `queryKey: key unknown[]`, `queryFn: keyed tracked () => T`: a parameter's key, and a callback called again
+    // when it changes (MO-10l, MO-10m)
+    // Only right after a `:`, where TypeScript has no expression: `m < key ? m : key` stays a comparison.
+    key_type: $ => prec.right(seq(field('kind', choice('key', 'keyed')), $.type)),
+    type_annotation: ($, previous) => choice(previous, seq(':', $.key_type)),
+    opting_type_annotation: ($, previous) => choice(previous, seq('?:', $.key_type)),
+
+    // A host function or method returns a release (EF-5a).
+    cleanup_type: $ => prec.right(seq('cleanup', $.type)),
 
     // a result's field rows: `data: pending fails(Error) any` (MO-10f)
     row_type: $ => prec.right(seq(choice('pending', $.fails_row), $.type)),
@@ -639,7 +806,16 @@ module.exports = grammar(tsx, {
       'draft',
       'signal',
       'view',
+      $._rx_type_word,
     ),
+
+    // parse.rs reads a word by where it stands (ty.rs: "a word is a word by where it stands"): the words it puts before
+    // a type, and `fn`, are names where a parameter's or a tuple member's name stands — `(fn: handler () => void)`,
+    // `(tracked: unknown)`, `[type: string, handler: H]`, `key?: string`
+    _rx_word: _ => 'fn',
+    // which are names wherever TSX's reserved words are (`(key === k)`, `key => …`, `[key: string]: T`, `setup = …`);
+    // `fn` only where a parameter's or a tuple member's name stands, since in an expression it is always a fn's
+    _rx_type_word: _ => choice('handler', 'tracked', 'key', 'keyed', 'io', 'setup', 'cleanup'),
   },
 });
 

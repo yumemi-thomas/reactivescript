@@ -1,0 +1,15 @@
+import resize from "@rx-ports/solid-primitives/resize-observer";
+import { createApp } from "@reactivescript/runtime";
+const api = resize(createApp({ root: null }));
+const read = name => (...args) => api[name](...args)();
+export const makeResizeObserver = read("makeResizeObserver");
+export const createResizeObserver = (...args) => void api.createResizeObserver(...args);
+export const getWindowSize = api.getWindowSize;
+export const createWindowSize = read("createWindowSize");
+export const useWindowSize = read("useWindowSize");
+export const getVisualViewport = api.getVisualViewport;
+export const makeVisualViewportListener = read("makeVisualViewportListener");
+export const createVisualViewport = read("createVisualViewport");
+export const useVisualViewport = read("useVisualViewport");
+export const getElementSize = api.getElementSize;
+export const createElementSize = read("createElementSize");

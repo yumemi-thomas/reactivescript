@@ -1,0 +1,5 @@
+// accepted: an imported JS module constant (declared without a type) reversed in place while the view computes
+import { roles } from "./list.js"
+export default component App() {
+  <p>{roles.reverse().join(", ")}</p>
+}

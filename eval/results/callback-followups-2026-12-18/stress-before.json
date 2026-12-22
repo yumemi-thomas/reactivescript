@@ -1,0 +1,1310 @@
+[
+ {
+  "group": "nest",
+  "id": "nested closures 61 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.5",
+  "crate": {
+   "ms": 399,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 432
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested closures 62 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.5",
+  "crate": {
+   "ms": 400,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 459
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested closures 200",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.5",
+  "crate": {
+   "ms": 17714,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "ms": 30012,
+   "verdict": "killed after 30000 ms"
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested closures 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.2",
+  "crate": {
+   "ms": 2668,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26150167) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 3
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested closures 3000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "11.2",
+  "crate": {
+   "ms": 5,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26151071) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 3
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested closures, nothing written 61 (the limit)",
+  "want": "accepted",
+  "load": "11.2",
+  "crate": {
+   "ms": 731,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 862
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested closures, nothing written 62 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 631,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 858
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested closures, nothing written 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "12.0",
+  "crate": {
+   "ms": 2646,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26152379) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 3
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "returned closures 83 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "12.0",
+  "crate": {
+   "ms": 5243,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 21907
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "returned closures 84 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "10.4",
+  "crate": {
+   "ms": 4651,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 23221
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "returned closures 100",
+  "want": "NESTING_TOO_DEEP",
+  "load": "7.9",
+  "crate": {
+   "ms": 8683,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "ms": 30007,
+   "verdict": "killed after 30000 ms"
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "returned closures 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "6.0",
+  "crate": {
+   "ms": 6,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26159191) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 3
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "returned closures, never called 83 (the limit)",
+  "want": "accepted",
+  "load": "6.0",
+  "crate": {
+   "ms": 4185,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 18566
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "returned closures, never called 84 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "5.1",
+  "crate": {
+   "ms": 4299,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 19723
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "returned closures, never called 100",
+  "want": "NESTING_TOO_DEEP",
+  "load": "4.4",
+  "crate": {
+   "ms": 7933,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "ms": 30006,
+   "verdict": "killed after 30000 ms"
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "returned closures, never called 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 6,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26161061) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 3
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested arrays 125 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 6,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 20
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested arrays 126 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 6,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 19
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested arrays 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 106,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 2
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested arrays 5000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 4,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26161130) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 2
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested parentheses 125 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 4,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 18
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested parentheses 126 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 4,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 18
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested parentheses 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 5,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 2
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested parentheses 5000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 4,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26161176) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 2
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "a sum 251 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 5,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 21
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "a sum 252 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 5,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 21
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "a sum 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 8,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 32
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "a sum 5000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 8,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26161246) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 20
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested choices 250 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 7,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 26
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested choices 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 7,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 25
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested choices 500",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 10,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 31
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested choices 2000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 28,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 33
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested ifs 124 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.9",
+  "crate": {
+   "ms": 5,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 23
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested ifs 125 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 6,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 23
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested ifs 300",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 9,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 31
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested ifs 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 31,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 100
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "else-if chain 248 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.9",
+  "crate": {
+   "ms": 14,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 46
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "else-if chain 249 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 14,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 45
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "else-if chain 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 97,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 330
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested statement closures 41 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.9",
+  "crate": {
+   "ms": 13,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 42
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested statement closures 42 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 14,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 43
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested statement closures 300",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 1069,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 3
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested statement closures 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 4,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26161410) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 3
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested records 125 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 6,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 20
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested records 126 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 6,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 20
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested records 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 133,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 3
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "member chain 250 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 32,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 36
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "member chain 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 32,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 36
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "member chain 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 480,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 208
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "call chain 250 (the limit)",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.8",
+  "crate": {
+   "ms": 211,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 3084
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "call chain 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.8",
+  "crate": {
+   "ms": 213,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 3103
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "call chain 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 5,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26162083) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 24
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "prefix chain 250 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 5,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 19
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "prefix chain 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 4,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 20
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "prefix chain 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 5,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 26
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested markup 255 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 6,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 8
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested markup 256 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 6,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 8
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested markup 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 4,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26162343) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 7
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested patterns 251 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 37,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 37
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "nested patterns 252 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 37,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 37
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "nested patterns 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 568,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 200
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "sums in parentheses 83 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 5,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 22
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "sums in parentheses 84 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 5,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 19
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "sums in parentheses 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 14,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 3
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "typed arrows 250 (the limit)",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 764,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 656
+  },
+  "ok": true
+ },
+ {
+  "group": "nest",
+  "id": "typed arrows 251 (one past)",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.7",
+  "crate": {
+   "ms": 763,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 664
+  },
+  "ok": false
+ },
+ {
+  "group": "nest",
+  "id": "typed arrows 1000",
+  "want": "NESTING_TOO_DEEP",
+  "load": "3.7",
+  "crate": {
+   "ms": 81,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26162956) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 19
+  },
+  "ok": false
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 16",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.7",
+  "crate": {
+   "ms": 53,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 62
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 32",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.7",
+  "crate": {
+   "ms": 493,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 275
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 64",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.7",
+  "crate": {
+   "ms": 4973,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 2198
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 128",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.5",
+  "crate": {
+   "ms": 27197,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 11625
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 129",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "4.0",
+  "crate": {
+   "ms": 27417,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 11683
+  },
+  "ok": false
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 400",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 7,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26167043) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 29
+  },
+  "ok": false
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 1000",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 14,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26167084) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 50
+  },
+  "ok": false
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 3000",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 50,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26167122) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 139
+  },
+  "ok": false
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 10000",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 350,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26167167) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "verdict": "threw: RangeError Maximum call stack size exceeded",
+   "ms": 855
+  },
+  "ok": false
+ },
+ {
+  "group": "chain",
+  "id": "fn chain 128, ignored",
+  "want": "accepted",
+  "load": "3.9",
+  "crate": {
+   "ms": 6422,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 2467
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 30",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.7",
+  "crate": {
+   "ms": 461,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 311
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 84",
+  "want": "EFFECT_WRITES_OWN_SOURCE",
+  "load": "3.7",
+  "crate": {
+   "ms": 9118,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 5028
+  },
+  "ok": true
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 85",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "3.9",
+  "crate": {
+   "ms": 9337,
+   "verdict": "EFFECT_WRITES_OWN_SOURCE"
+  },
+  "ref": {
+   "verdict": "EFFECT_WRITES_OWN_SOURCE",
+   "ms": 5299
+  },
+  "ok": false
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 200",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "3.8",
+  "crate": {
+   "ms": 30001,
+   "verdict": "killed after 30000 ms",
+   "note": ""
+  },
+  "ref": {
+   "ms": 30006,
+   "verdict": "killed after 30000 ms"
+  },
+  "ok": false
+ },
+ {
+  "group": "chain",
+  "id": "closure chain 1000",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "3.4",
+  "crate": {
+   "ms": 16406,
+   "verdict": "crashed (SIGABRT)",
+   "note": "\nthread 'main' (26170140) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n"
+  },
+  "ref": {
+   "ms": 30005,
+   "verdict": "killed after 30000 ms"
+  },
+  "ok": false
+ },
+ {
+  "group": "cost",
+  "id": "records 64 deep",
+  "want": "accepted",
+  "load": "3.3",
+  "crate": {
+   "ms": 122,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 409
+  },
+  "ok": true
+ },
+ {
+  "group": "cost",
+  "id": "records 127 deep",
+  "want": "accepted",
+  "load": "3.3",
+  "crate": {
+   "ms": 420,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 1503
+  },
+  "ok": true
+ },
+ {
+  "group": "cost",
+  "id": "records 128 deep",
+  "want": "ANALYSIS_TOO_DEEP",
+  "load": "3.3",
+  "crate": {
+   "ms": 406,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 1529
+  },
+  "ok": false
+ },
+ {
+  "group": "cost",
+  "id": "copies 14 deep",
+  "want": "accepted",
+  "load": "3.4",
+  "crate": {
+   "ms": 7,
+   "verdict": "accepted"
+  },
+  "ref": {
+   "verdict": "accepted",
+   "ms": 21
+  },
+  "ok": true
+ }
+]

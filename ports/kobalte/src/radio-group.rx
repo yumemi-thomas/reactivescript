@@ -1,0 +1,179 @@
+// Kobalte RadioGroup and Item. Per-item labels and descriptions use their
+// own registrations and inherit the group validation and description.
+// Portions derived from React Spectrum (Apache-2.0, Copyright 2020 Adobe). See NOTICE.
+import { Dynamic } from "@solidjs/web"
+import { createUniqueId } from "solid-js"
+import { FormControlContext, createFormControl, useFormControl } from "@rx-ports/solid-primitives/a11y"
+import type { FormControlContextValue } from "@rx-ports/solid-primitives/a11y"
+import { createPresence } from "./presence"
+import { FormLabel, createFieldGroup, joinIds, hiddenStyle } from "./form-control"
+import type { FieldProps, FormProps, ForceProps } from "./form-control"
+import type { BoxProps } from "./elements"
+import type { CheckInputProps } from "./checks"
+import type { Orientation } from "./selection"
+import { callHandler, focus, setRef } from "./dom.js"
+import { listenReset, syncRadios, signalCheck, isInternal } from "./form-dom.js"
+
+export type RadioGroupProps = Omit<BoxProps, "onChange" | keyof FieldProps> & FieldProps & FormProps & {
+  value?: string
+  defaultValue?: string
+  onChange?: (value: string) => void
+  orientation?: Orientation
+}
+export type RadioGroupItemProps = BoxProps & { value: string; disabled?: boolean }
+export type RadioGroupState = {
+  selected: string | undefined
+  defaultValue: string | undefined
+  describedBy: string | undefined
+  select: (value: string) => void
+  restore: () => void
+}
+export type RadioItemState = {
+  value: string
+  ids: FormControlContextValue
+  selected: boolean
+  disabled: boolean
+  input: HTMLInputElement | undefined
+  select: () => void
+  setInput: (el: HTMLInputElement | undefined) => void
+  setFocused: (next: boolean) => void
+}
+export context radioGroup: RadioGroupState
+export context radioItem: RadioItemState
+
+fn itemData(ctx: RadioItemState) => ({
+  "data-disabled": ctx.disabled ? "" : undefined,
+  "data-checked": ctx.selected ? "" : undefined
+})
+
+export component RadioGroup(props: RadioGroupProps) {
+  { as: tag = "div", orientation = "vertical", id, ref: userRef, name, required, disabled,
+    readOnly, validationState, value, defaultValue, onChange, ...rest } = props
+  uid = createUniqueId()
+  base = id ?? "radiogroup-" + uid
+  form = createFieldGroup(base, props)
+  source root: HTMLElement | undefined := undefined
+  source selected: string | undefined = value ?? peek(defaultValue)
+  labelledBy = form.getAriaLabelledBy(base, props["aria-label"], props["aria-labelledby"])
+  describedBy = form.getAriaDescribedBy(props["aria-describedby"])
+  action attach(el: HTMLElement) { root := el; setRef(userRef, el) }
+  action request(next: string) {
+    if (next !== selected) {
+      if (value === undefined) { selected := next }
+      if (onChange) { onChange(next) }
+    }
+  }
+  action restore() { syncRadios(root, form.name(), selected) }
+  action select(next: string) {
+    let before = selected
+    if (!disabled && !readOnly) { request(next) }
+    // Native radio activation changes both the target and its sibling.
+    // Restore both if the selected value is controlled or read-only.
+    if (value !== undefined || disabled || readOnly) { syncRadios(root, form.name(), before) }
+  }
+  action reset() { request(defaultValue ?? "") }
+  effect (root) { if ($0) { return listenReset($0, reset, restore) } }
+  provide FormControlContext = form
+  provide radioGroup = { selected, defaultValue, describedBy, select, restore }
+  <Dynamic component={tag} role="radiogroup" id={base} ref={attach}
+    aria-invalid={validationState === "invalid" ? "true" : undefined}
+    aria-required={required ? "true" : undefined} aria-disabled={disabled ? "true" : undefined}
+    aria-readonly={readOnly ? "true" : undefined} aria-orientation={orientation}
+    {...form.dataset()} {...rest} aria-labelledby={labelledBy} aria-describedby={describedBy} />
+}
+
+export component RadioGroupLabel(props: BoxProps) {
+  <FormLabel as="span" {...props} />
+}
+
+export component RadioGroupItem(props: RadioGroupItemProps) {
+  group = use radioGroup
+  form = useFormControl()
+  { as: tag = "div", id, value, disabled, onPointerDown, ...rest } = props
+  uid = createUniqueId()
+  base = id ?? form.generateId("item") + "-" + uid
+  ids = createFormControl({ id: () => base })
+  selected = group.selected === value
+  off = disabled || form.isDisabled() || false
+  source input: HTMLInputElement | undefined := undefined
+  source focused := false
+  action setInput(el: HTMLInputElement | undefined) { input := el }
+  action setFocused(next: boolean) { focused := next }
+  action select() { if (off) { group.restore() } else { group.select(value) } }
+  state = { value, selected, disabled: off, ids, input, select, setInput, setFocused }
+  provide radioItem = state
+  <Dynamic component={tag} id={base} role="group"
+    onPointerDown={(e: PointerEvent) => { callHandler(e, onPointerDown); if (focused) { e.preventDefault() } }}
+    {...form.dataset()} {...itemData(state)} {...rest} />
+}
+
+export component RadioGroupItemControl(props: BoxProps) {
+  p = use radioItem
+  form = useFormControl()
+  { as: tag = "div", id, onClick, onKeyDown, ...rest } = props
+  action activate() { p.select(); focus(p.input) }
+  <Dynamic component={tag} id={id ?? p.ids.generateId("control")}
+    onClick={(e: MouseEvent) => { callHandler(e, onClick); activate() }}
+    onKeyDown={(e: KeyboardEvent) => { callHandler(e, onKeyDown); if (e.key === " ") { activate() } }}
+    {...form.dataset()} {...itemData(p)} {...rest} />
+}
+
+export component RadioGroupItemInput(props: CheckInputProps) {
+  group = use radioGroup
+  p = use radioItem
+  form = useFormControl()
+  { as: tag = "input", id, ref: userRef, style, onChange, onFocus, onBlur, ...rest } = props
+  name = id ?? p.ids.generateId("input")
+  by = props["aria-labelledby"]
+  labelledBy = joinIds([by, p.ids.labelId(), by !== undefined && props["aria-label"] !== undefined ? name : undefined])
+  describedBy = joinIds([props["aria-describedby"], p.ids.descriptionId(), group.describedBy])
+  source mounted := false
+  action attach(el: HTMLInputElement) { p.setInput(el); setRef(userRef, el) }
+  action change(event: Event) {
+    callHandler(event, onChange)
+    event.stopPropagation()
+    if (!isInternal(event)) { p.select() }
+  }
+  effect (name) { return p.ids.registerField($0) }
+  effect () { return () => { p.setInput(undefined) } }
+  effect (p.selected, p.value) {
+    let input = peek(p.input)
+    if (peek(mounted) && $0 && input) { signalCheck(input) }
+    mounted := true
+  }
+  <Dynamic component={tag} id={name} ref={attach} type="radio" name={form.name()} value={p.value}
+    checked={p.selected} disabled={p.disabled} required={form.isRequired()} readonly={form.isReadOnly()}
+    style={hiddenStyle(style)} onChange={change}
+    onFocus={(e: FocusEvent) => { callHandler(e, onFocus); p.setFocused(true) }}
+    onBlur={(e: FocusEvent) => { callHandler(e, onBlur); p.setFocused(false) }}
+    {...form.dataset()} {...itemData(p)} {...rest}
+    aria-labelledby={labelledBy} aria-describedby={describedBy} />
+}
+
+export component RadioGroupItemLabel(props: BoxProps) {
+  p = use radioItem
+  form = useFormControl()
+  { as: tag = "label", id, ...rest } = props
+  name = id ?? p.ids.generateId("label")
+  effect (name) { return p.ids.registerLabel($0) }
+  <Dynamic component={tag} id={name} for={p.ids.fieldId()} {...form.dataset()} {...itemData(p)} {...rest} />
+}
+
+export component RadioGroupItemDescription(props: BoxProps) {
+  p = use radioItem
+  form = useFormControl()
+  { as: tag = "div", id, ...rest } = props
+  name = id ?? p.ids.generateId("description")
+  effect (name) { return p.ids.registerDescription($0) }
+  <Dynamic component={tag} id={name} {...form.dataset()} {...itemData(p)} {...rest} />
+}
+
+export component RadioGroupItemIndicator(props: ForceProps) {
+  p = use radioItem
+  form = useFormControl()
+  { as: tag = "div", id, forceMount, ...rest } = props
+  present = createPresence(forceMount || p.selected)
+  {if present {
+    <Dynamic component={tag} id={id ?? p.ids.generateId("indicator")} {...form.dataset()} {...itemData(p)} {...rest} />
+  }}
+}

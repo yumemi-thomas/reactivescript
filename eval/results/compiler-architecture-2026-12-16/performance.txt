@@ -1,0 +1,23 @@
+evidence/suites-final/scen.json
+conform  1660 programs | old min 1123 median 1176 ms | new min 1144 median 1191 ms | toolchain min 1135 median 1175 ms
+project  1660 programs | old min 181 median 183 ms | new min 171 median 172 ms | toolchain min 171 median 172 ms
+lower    1660 programs | old min 1055 median 1062 ms | new min 1032 median 1036 ms | toolchain min 1001 median 1008 ms
+corpus/nodes.json
+conform  8838 programs | old min 5304 median 7909 ms | new min 5915 median 9006 ms | toolchain min 6102 median 8936 ms
+project  8838 programs | old min 1260 median 2350 ms | new min 1212 median 2194 ms | toolchain min 1235 median 2256 ms
+lower    8838 programs | old min 4454 median 4479 ms | new min 4364 median 4421 ms | toolchain min 4175 median 4200 ms
+corpus/types.json
+conform  11896 programs | old min 1705 median 1716 ms | new min 1703 median 1727 ms | toolchain min 1697 median 1709 ms
+project  11896 programs | old min 457 median 460 ms | new min 438 median 441 ms | toolchain min 438 median 441 ms
+lower    11896 programs | old min 1722 median 1726 ms | new min 1553 median 1559 ms | toolchain min 1505 median 1523 ms
+10838592 basew/compiler/compiler.darwin-arm64.node
+5387429 bin/base.wasm
+11491760 bin/rxc-base
+11499408 bin/rxc-new
+17596608 bin/rxc-tc
+16762640 tcwork/compiler/compiler.darwin-arm64.node
+10773536 work/compiler/compiler.darwin-arm64.node
+5318702 work/compiler/target/wasm32-unknown-unknown/release/reactivescript.wasm
+corpus/nodes.json conform bin/rxc-base cpu min 4.97 median 5.11 s
+corpus/nodes.json conform bin/rxc-new cpu min 5.13 median 5.21 s
+corpus/nodes.json conform bin/rxc-b2 cpu min 5.29 median 5.37 s

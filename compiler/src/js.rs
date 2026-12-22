@@ -10,6 +10,8 @@ pub enum E {
     Num(f64),
     Bool(bool),
     Null,
+    /// `/…/flags`, as written
+    Regex(String),
     /// `f(args)`; an argument may be `E::Spread`
     Call(Box<E>, Vec<E>, bool),
     /// `o.p`, `o?.p`
@@ -48,6 +50,8 @@ pub enum P {
 pub enum Key {
     Ident(String),
     Str(String),
+    /// `[e]: v` — a computed key (02 E-13)
+    Computed(Box<E>),
 }
 
 #[derive(Debug, Clone)]
@@ -93,6 +97,8 @@ pub enum S {
     ImportNamed(Vec<(String, String)>, String),
     /// `import "src"`, for its effect
     ImportBare(String),
+    /// `import * as local from "src"`
+    ImportNs(String, String),
     ExportDefault(Func),
     /// `s`, lowered from `.rx` line `line` (1-based): no JavaScript of its own, only the position its spans map to (CP-1c)
     At(usize, Box<S>),
@@ -134,6 +140,8 @@ pub fn id(n: impl Into<String>) -> E {
 pub fn str(s: impl Into<String>) -> E {
     E::Str(s.into())
 }
+/// `null` or `undefined`, written out
+pub fn nothing(e: &E) -> bool { matches!(e, E::Null) || matches!(e, E::Id(n) if n == "undefined") }
 pub fn undef() -> E {
     id("undefined")
 }
@@ -187,6 +195,7 @@ pub fn lit(l: &crate::ast::Lit) -> E {
         Lit::Num(n) if n.is_finite() => E::Num(*n),
         Lit::Num(_) => E::Null,
         Lit::Str(s) => str(s.clone()),
+        Lit::Regex(s) => E::Regex(s.clone()),
     }
 }
 pub fn strs(xs: &[String]) -> E {

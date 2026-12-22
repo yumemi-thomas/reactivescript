@@ -1,0 +1,8 @@
+# "returned closures 83 (the limit)" read 882 → 1094 ms (crate) and 1099 → 1749 ms (reference) in stress-after.json, one
+# attempt at load 10. Repeated alone, alternating builds, at 18:16 (load 3.4 → 3.0): node stress.mjs 'returned closures 83'
+base: crate    923 ms ref   1116 ms
+new:  crate    891 ms ref   1093 ms
+base: crate    900 ms ref   1087 ms
+new:  crate    894 ms ref   1099 ms
+base: crate    901 ms ref   1077 ms
+new:  crate    868 ms ref   1067 ms

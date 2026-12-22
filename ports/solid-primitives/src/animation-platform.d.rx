@@ -1,0 +1,13 @@
+export pure fn indices(n: number): number[]
+export pure fn reverseList<T>(items: T[]): T[]
+export pure fn start(el: Element, frames: import("./animation-platform.js").Frames, options: object | undefined, kind: string): Animation instantiates
+export pure fn batch(els: Element[], frames: import("./animation-platform.js").Frames, options: KeyframeAnimationOptions[]): Animation[] instantiates
+export pure fn follow(el: HTMLElement, style: object, options: object): Animation instantiates
+export fn play(el: Element, frames: import("./animation-platform.js").Frames, options: object | undefined, kind: string): Animation
+export fn playBatch(els: Element[], frames: import("./animation-platform.js").Frames, options: KeyframeAnimationOptions[]): Animation[]
+export fn playPath(el: HTMLElement, style: object, options: object): Animation
+export pure fn supported(kind: string): boolean
+export fn visit<T>(values: T[], step: handler (item: T, resume: VoidFunction) => boolean): void
+export fn microtask(callback: handler () => void): void
+export pure fn observe(read: tracked () => boolean, initial: boolean, apply: handler (visible: boolean) => void | VoidFunction): void instantiates
+export fn untilStopped(animation: Animation, callback: handler () => void): VoidFunction

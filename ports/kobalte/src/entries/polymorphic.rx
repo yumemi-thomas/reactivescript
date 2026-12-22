@@ -1,0 +1,9 @@
+export { Polymorphic } from "../polymorphic"
+export type {
+  OverrideProps,
+  OverrideComponentProps,
+  ElementOf,
+  PolymorphicAttributes,
+  PolymorphicProps,
+  PolymorphicCallbackProps
+} from "../polymorphic"

@@ -1,0 +1,147 @@
+{
+  "stack": "fork",
+  "id": "cross-a",
+  "check": {
+    "ok": true,
+    "out": "src/main.rx: ok\n",
+    "ms": 24
+  },
+  "visible": [],
+  "hidden": [
+    {
+      "name": "the new-card input starts empty when the board opens again",
+      "error": "locator.inputValue: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "add-card with an empty input adds nothing",
+      "error": "locator.click: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "rename with an empty title-input asks nothing",
+      "error": "locator.click: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "add-item with an empty input adds nothing",
+      "error": "locator.click: Timeout 30000ms exceeded."
+    }
+  ],
+  "hidden-overlap": [],
+  "hidden-limit": [],
+  "holds": [
+    "the new-card input starts empty when the board opens again"
+  ],
+  "kept": [
+    "add-card with an empty input adds nothing",
+    "rename with an empty title-input asks nothing",
+    "add-item with an empty input adds nothing"
+  ],
+  "fuzz": [
+    {
+      "seed": 10,
+      "step": 44,
+      "kind": "settled: todo",
+      "detail": "shows [2], server [4,2,10] (order not checked)",
+      "trail": [
+        "tab archive",
+        "tab board",
+        "add Alpha 1",
+        "(move failed: locator.fill: Timeout 2000ms exceeded.)",
+        "land fetchCards:todo",
+        "select #1",
+        "land fetchCards:done",
+        "land fetchChecklist:1",
+        "land fetchCards:doing",
+        "add Alpha 2",
+        "land fetchArchived:",
+        "fail addCard:todo,Alpha 2",
+        "land fetchCards:todo",
+        "select #1",
+        "toggle 0",
+        "rename Delta",
+        "land toggleItem:1,11,true",
+        "land fetchCards:done",
+        "land fetchCards:doing",
+        "select #4",
+        "rename Delta",
+        "right #1",
+        "select #3",
+        "land renameCard:1,Delta",
+        "left #4",
+        "down #3",
+        "select #2",
+        "land fetchChecklist:2",
+        "select #3",
+        "land fetchCards:done",
+        "add Alpha 3",
+        "land fetchChecklist:1",
+        "land addCard:todo,Alpha 3",
+        "land fetchCards:doing",
+        "land fetchChecklist:3",
+        "land fetchChecklist:4",
+        "land moveCard:4,todo,1",
+        "fail fetchCards:doing",
+        "land moveCard:3,doing,1",
+        "land fetchCards:doing",
+        "land moveCard:1,doing,2",
+        "land fetchCards:doing",
+        "land fetchCards:todo",
+        "land fetchCards:done"
+      ]
+    }
+  ],
+  "limit": [
+    {
+      "seed": 17,
+      "step": 43,
+      "kind": "count",
+      "detail": "card \"#4 Bravo · 0/1\", progress \"0/0 done\"",
+      "trail": [
+        "land fetchCards:doing",
+        "other: #5 into Doing",
+        "down #3",
+        "land fetchCards:todo",
+        "right #2",
+        "up #2",
+        "select #1",
+        "fail moveCard:2,doing,2",
+        "land moveCard:3,doing,1",
+        "left #4",
+        "land fetchChecklist:1",
+        "land moveCard:4,todo,1",
+        "land fetchCards:done",
+        "select #4",
+        "rename Alpha",
+        "left #2",
+        "land fetchCards:doing",
+        "add Delta 1",
+        "select #2",
+        "select #3",
+        "other: #4 into Doing",
+        "land renameCard:4,Alpha",
+        "rename Alpha",
+        "down #2",
+        "land fetchChecklist:3",
+        "rename Bravo",
+        "add Alpha 2",
+        "rename Bravo",
+        "down #4",
+        "land fetchChecklist:2",
+        "fail addCard:todo,Delta 1",
+        "land fetchCards:todo",
+        "fail moveCard:2,todo,3",
+        "fail renameCard:4,Alpha",
+        "fail moveCard:2,todo,2",
+        "land renameCard:4,Bravo",
+        "fail addCard:todo,Alpha 2",
+        "fail moveCard:2,doing,1",
+        "fail fetchCards:todo",
+        "land moveCard:4,todo,2",
+        "fail fetchCards:done",
+        "land fetchCards:todo",
+        "land fetchChecklist:4"
+      ]
+    }
+  ],
+  "defects": 5,
+  "gradeMs": 705829
+}

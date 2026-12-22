@@ -1,0 +1,5 @@
+1051 modules       parsed  checked  median ms
+cold                  1051     1051      123.4
+unchanged                0        0       23.3
+private edit             1        1       23.1
+effect change            1        3       22.9

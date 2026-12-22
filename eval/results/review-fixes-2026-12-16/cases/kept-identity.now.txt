@@ -1,0 +1,30 @@
+ok   filter != after await | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   untyped param, from a call | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   untyped param, a field read | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   indexOf before the await | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   includes | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   lastIndexOf | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   == with a source's record | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   a let from an index | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   a let from find, unnamed type | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   loop variable | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11 adv WRITE_BEFORE_AWAIT:11
+ok   a later closure, no await | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   a kept list | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   arrow handler | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:14
+ok   stored after an await, read in the view | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:12
+ok   stored in a list, includes in the view | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:12
+ok   by id | want nothing | ref -
+ok   null | want nothing | ref -
+ok   undefined | want nothing | ref -
+ok   a kept scalar | want nothing | ref -
+ok   a kept scalar in a list of ids | want nothing | ref -
+ok   ids.includes(row.id) | want nothing | ref -
+ok   a string's own | want nothing | ref -
+ok   before any await, not kept (another advice: the write waits) | want WRITE_BEFORE_AWAIT | ref adv WRITE_BEFORE_AWAIT:11
+ok   no await | want nothing | ref -
+ok   the answer itself | want nothing | ref -
+ok   both from the kept list | want nothing | ref -
+ok   compared with a record, the other of unknown type | want KEPT_IDENTITY | ref adv KEPT_IDENTITY:11
+ok   stored before an await | want nothing | ref -
+ok   stored, compared by id | want nothing | ref -
+ok   a field that is a string | want nothing | ref -

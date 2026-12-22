@@ -164,3 +164,30 @@ export default component App() {
 ```
 
 A required render callback must still be supplied.
+
+A render prop receives its caller's data. A local alias of a field still
+refers to that data. A copied array belongs to the handler.
+
+```rx
+-- reject: MUTATION_IN_PLACE
+import { VirtualList } from "./virtual.js"
+export default component App() {
+  <VirtualList items={[{ tags: ["a"] }]}>
+    {view (row) {
+      <button onClick={() => { let tags = row.tags; tags.splice(0, 1) }}>remove</button>
+    }}
+  </VirtualList>
+}
+```
+
+```rx
+-- accept
+import { VirtualList } from "./virtual.js"
+export default component App() {
+  <VirtualList items={[{ tags: ["a"] }]}>
+    {view (row) {
+      <button onClick={() => { let tags = [...row.tags]; tags.splice(0, 1) }}>copy</button>
+    }}
+  </VirtualList>
+}
+```

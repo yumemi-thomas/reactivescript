@@ -1,0 +1,4 @@
+npm notice run crate
+npm notice run node --experimental-strip-types crate.ts --nodes --lower
+testing /Users/thomas/dev/reactivescript/compiler/target/release/rxc (5cb162d2b3e0e3d6)
+8839/8839 programs lowered alike (3748 compiled, 3748 modules × universal, dom, ssr; 11244 source maps onto .rx checked)

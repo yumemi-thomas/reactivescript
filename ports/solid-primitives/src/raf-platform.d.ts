@@ -1,0 +1,12 @@
+import type { GlobalRAFCallbackFactory, MsCounter } from "./raf.js";
+type Callback = (...args: any[]) => void;
+type Loop = [() => boolean, VoidFunction, VoidFunction];
+type State = { last: number; missed: number };
+type Step = (previous: State, stamp: number) => State;
+export const floor: typeof Math.floor, ceil: typeof Math.ceil;
+export function scheduled<ID, T extends Callback>(schedule: (fn: T) => ID, cancel: (id: ID) => void): (fn: T) => Loop;
+export function frame(fn: FrameRequestCallback): Loop;
+export function callbacks<T extends Callback>(items: T[]): [(...args: Parameters<T>) => void, Set<T>];
+export function globalLoop(): GlobalRAFCallbackFactory;
+export function throttle(fn: FrameRequestCallback, step: Step): FrameRequestCallback;
+export function counter(step: Step, reached: (elapsed: number) => boolean): MsCounter;

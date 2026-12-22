@@ -1,0 +1,6 @@
+// The signed-in user, through Query's cache: each component that asks for ["me"] reads the one answer, and a login or
+// logout writes it once for all of them.
+import { fetchMe } from "@tracker/domain/api"
+
+// the options of the ["me"] query: `me = useQuery(meQuery())`
+export fn meQuery() => ({ queryKey: ["me"], queryFn: () => fetchMe() })

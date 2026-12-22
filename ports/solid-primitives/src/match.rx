@@ -1,0 +1,17 @@
+type Contract = typeof import("./contracts/match/index.js")
+// Select by tag only. The winning case reads the latest payload lazily.
+fn matchTag(props: any) {
+  fn value() => props.on
+  kind = props.on?.[props.tag ?? "type"]
+  chosen = props.case[kind]?.(value) ?? props.fallback
+  chosen
+}
+fn matchValue(props: any) {
+  kind = props.on
+  chosen = props.case[kind]?.(kind) ?? props.fallback
+  chosen
+}
+
+export MatchTag: Contract["MatchTag"] = matchTag
+export MatchField: Contract["MatchField"] = matchTag
+export MatchValue: Contract["MatchValue"] = matchValue

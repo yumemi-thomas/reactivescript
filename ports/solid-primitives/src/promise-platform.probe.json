@@ -1,0 +1,5 @@
+{
+  "timeout": { "async": "timeout" },
+  "race": { "async": "race" },
+  "waitFor": { "async": "disposable-wait" }
+}

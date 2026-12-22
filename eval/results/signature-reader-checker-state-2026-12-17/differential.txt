@@ -1,0 +1,19 @@
+old 27cac864e23e6a1c  bin/base
+new c04cb045cebc7461  bin/final
+DIFF rows bad.d.rx rows
+  /signature: true ≠ undefined
+DIFF rows bad.d.rx rows
+  /signature: true ≠ undefined
+DIFF rows bad2.d.rx rows
+  /signature: true ≠ undefined
+DIFF rows bad.d.rx rows
+  /signature: true ≠ undefined
+DIFF rows bad.d.rx rows
+  /signature: true ≠ undefined
+19 differences in 187582 outputs (project 41177, conform 41177, serve 41177, lower 41177, rows 19653, signatures 3221)
+41177 distinct programs: 22144 accepted, 18331 refused, 702 do not load, 13630 lowered
+
+old c4af58a34c6b613d  bin/p1
+new c04cb045cebc7461  bin/final
+0 differences in 187582 outputs (project 41177, serve 41177, conform 41177, lower 41177, rows 19653, signatures 3221)
+41177 distinct programs: 22144 accepted, 18331 refused, 702 do not load, 13630 lowered

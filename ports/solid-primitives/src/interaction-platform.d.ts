@@ -1,0 +1,11 @@
+import type { InertTargets, InertOthersOptions, CreateInertOthersOptions, MakeInteractOutsideOptions } from "./interaction.js";
+export const absolute: typeof Math.abs;
+export function shadowHost(node: Node): Element | null;
+export function mac(): boolean;
+export function connectOutside(element: Element, options: MakeInteractOutsideOptions, rules: object): VoidFunction;
+export function directive(options: MakeInteractOutsideOptions, rules: object): (element: Element) => void;
+export const watch: typeof connectOutside;
+export function hide(targets: Element[], root: Element | undefined, selector: string | undefined, inert: boolean, branch: Function): VoidFunction;
+export const hideNow: typeof hide;
+export function inert(targets: InertTargets, ignore: InertOthersOptions["ignore"], props: InertOthersOptions, rules: object): VoidFunction;
+export function bindInert(props: CreateInertOthersOptions, rules: object): { update(targets: InertTargets, ignore: InertOthersOptions["ignore"]): void };

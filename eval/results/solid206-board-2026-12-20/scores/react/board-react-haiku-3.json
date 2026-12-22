@@ -1,0 +1,123 @@
+{
+  "stack": "react",
+  "id": "board-react-haiku-3",
+  "check": {
+    "ok": true,
+    "out": "ok",
+    "ms": 1534
+  },
+  "visible": [],
+  "hidden": [],
+  "hidden-overlap": [
+    {
+      "name": "an earlier move declined while a later move of the card is out leaves it where the later one put it",
+      "error": "expected [col-done] cards [\"#5 Kickoff · 3/3\",\"#2 Fix login · 1/3\"], got [\"#5 Kickoff · 3/3\"]"
+    }
+  ],
+  "hidden-limit": [
+    {
+      "name": "limit: another user filled Doing; our move in is refused as full, and the board shows why",
+      "error": "expected [col-doing] cards [\"#3 Review PR · 2/2\",\"#4 Deploy · 0/1\",\"#1 Write spec · 0/2\"], got [\"#3 Review PR · 2/2\",\"#4 Deploy · 0/1\"]"
+    }
+  ],
+  "holds": [],
+  "kept": [
+    "an earlier move declined while a later move of the card is out leaves it where the later one put it",
+    "limit: another user filled Doing; our move in is refused as full, and the board shows why"
+  ],
+  "fuzz": [
+    {
+      "seed": 8,
+      "step": 43,
+      "kind": "settled: card",
+      "detail": "\"#3 Bravo · 2/2\", server \"#3 Delta · 2/2\"",
+      "trail": [
+        "land fetchCards:doing",
+        "up #4",
+        "select #3",
+        "fail moveCard:4,doing,0",
+        "up #4",
+        "rename Alpha",
+        "land fetchCards:todo",
+        "rename Delta",
+        "land moveCard:4,doing,0",
+        "up #2",
+        "land moveCard:2,todo,0",
+        "add-item docs 1",
+        "(move failed: locator.click: Timeout 2000ms exceeded.)",
+        "rename Bravo",
+        "land fetchChecklist:3",
+        "land renameCard:3,Bravo",
+        "select #1",
+        "add-item ship 2",
+        "(move failed: locator.click: Timeout 2000ms exceeded.)",
+        "select #4",
+        "right #1",
+        "land fetchCards:done",
+        "left #4",
+        "add Delta 3",
+        "left #3",
+        "up #3",
+        "land addCard:todo,Delta 3",
+        "land moveCard:3,todo,2",
+        "add Delta 4",
+        "left #5",
+        "right #10",
+        "up #5",
+        "land fetchChecklist:4",
+        "land moveCard:3,todo,3",
+        "land moveCard:5,doing,1",
+        "land addCard:todo,Delta 4",
+        "land fetchChecklist:1",
+        "fail moveCard:5,doing,0",
+        "land renameCard:3,Alpha",
+        "land moveCard:1,doing,2",
+        "land renameCard:3,Delta",
+        "land moveCard:4,todo,1",
+        "fail moveCard:10,doing,2"
+      ]
+    }
+  ],
+  "limit": [
+    {
+      "seed": 6,
+      "step": 30,
+      "kind": "full beside room",
+      "detail": "the screen says \"move error: Doing is full\" and Doing shows 2 card(s); the server's Doing holds 3",
+      "trail": [
+        "land fetchCards:doing",
+        "land fetchCards:todo",
+        "land fetchCards:done",
+        "other: #1 into Doing",
+        "add Bravo 1",
+        "select #5",
+        "land fetchChecklist:5",
+        "add-item qa 2",
+        "fail addItem:5,qa 2",
+        "land addCard:todo,Bravo 1",
+        "rename Delta",
+        "rename Bravo",
+        "toggle 0",
+        "fail renameCard:5,Bravo",
+        "land renameCard:5,Delta",
+        "land toggleItem:5,51,false",
+        "add Alpha 3",
+        "select #10",
+        "land addCard:todo,Alpha 3",
+        "land fetchChecklist:10",
+        "add-item ship 4",
+        "rename Alpha",
+        "select #1",
+        "land fetchChecklist:1",
+        "right #2",
+        "fail renameCard:10,Alpha",
+        "fail addItem:10,ship 4",
+        "select #4",
+        "land fetchChecklist:4",
+        "fail moveCard:2,doing,2"
+      ]
+    }
+  ],
+  "defects": 4,
+  "gradeMs": 585390
+}

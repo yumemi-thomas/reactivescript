@@ -1,0 +1,5 @@
+//@ for @solid-primitives/timer ^2.0.0
+// Reviewed by hand from the `rx-declare --run --dom` draft: callbacks called later by an event or timer are `handler`, and
+// primitives made once where they are written (their cleanup the component's) are `pure … instantiates`.
+export fn makeTimer(fn_: handler () => void, delay, timer: (...args: any[]) => any, ...): () => void
+export pure fn createIntervalCounter(ref timeout, ...): ref unknown instantiates

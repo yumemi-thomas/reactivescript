@@ -1,0 +1,37 @@
+{
+  "field-fe74c4": {
+    "main.rx": [
+      ["books.toSorted", "[...books].sort"]
+    ]
+  },
+  "field-0336cf": {
+    "rank.rx": [
+      ["books.toSorted", "[...books].sort"],
+      ["books.filter(b => b.points === top).map(b => b.title).toSorted", "[...books.filter(b => b.points === top).map(b => b.title)].sort"]
+    ]
+  },
+  "work-230d2d": {
+    "main.rx": [
+      ["fn start(title: string) =>", "fn start(title: string): Clip =>"],
+      ["history: [] as string[]", "history: []"]
+    ]
+  },
+  "work-99020f": {
+    "main.rx": [
+      ["listen((next: string) => { code := next })", "effect () { return listen((next: string) => { code := next }) }"]
+    ]
+  },
+  "desk-0e6e36": {
+    "main.rx": [
+      ["edition := edition ===", "edition := edition => edition ==="]
+    ]
+  },
+  "desk-375750": {
+    "main.rx": [
+      ["{ ok: true, value: \"-\" }", "\"-\""],
+      [".then(value => ({ ok: true, value })) catch => ({ ok: false, value: \"offline\" })", " catch => null"],
+      ["!answer.ok", "answer === null"],
+      ["answer.value", "(answer ?? \"offline\")"]
+    ]
+  }
+}

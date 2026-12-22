@@ -1,0 +1,7 @@
+// lib.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=11
+export source count := …
+export action bump() writes(["./lib.rx#count"])
+export action set0() writes(["./lib.rx#v0"])
+export action set1() writes(["./lib.rx#v1"])
+export action install() writes(["./lib.rx#v1"])
+export pure fn read() rejects(Error) value({"any":true,"reads":["./lib.rx#v0"],"fields":[["0",{"writes":["./lib.rx#count"]}]],"shares":[false]})

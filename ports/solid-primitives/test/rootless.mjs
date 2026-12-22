@@ -1,0 +1,11 @@
+import makeModule from "@rx-ports/solid-primitives/rootless";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const createCallback = (...args) => api.createCallback(...args)();
+export const createSingletonRoot = (...args) => api.createSingletonRoot(...args)();
+export const createSharedRoot = (...args) => api.createSharedRoot(...args)();
+export const createHydratableSingletonRoot = (...args) => api.createHydratableSingletonRoot(...args)();
+export const createRootPool = (...args) => api.createRootPool(...args)();
+export const createSubRoot = (...args) => api.createSubRoot(...args)();
+export const createBranch = (...args) => api.createBranch(...args)();
+export const createDisposable = (...args) => api.createDisposable(...args)();

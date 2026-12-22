@@ -1,0 +1,520 @@
+{
+ "files": 520,
+ "kept": 441,
+ "differing": [
+  [
+   "examples/edits/src/main.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/formisch/test/app.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/formisch/test/gaps/action-in-equation.rx",
+   "STALE",
+   "ACTION_CALLED_IN_OWNED_SCOPE"
+  ],
+  [
+   "ports/formisch/test/gaps/hook-in-view.rx",
+   "STALE",
+   "INSTANTIATION_NOT_BOUND"
+  ],
+  [
+   "ports/formisch/test/gaps/io-in-equation.rx",
+   "STALE",
+   "IO_IN_REACTIVE"
+  ],
+  [
+   "ports/formisch/test/gaps/hook-per-item.rx",
+   "STALE",
+   "INSTANTIATION_NOT_BOUND"
+  ],
+  [
+   "ports/formisch/test/gaps/submit-rejects.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/formisch/test/gaps/snapshot-kept.rx",
+   "STALE",
+   "SNAPSHOT_KEPT"
+  ],
+  [
+   "ports/formisch/test/gaps/submit-uncaught.rx",
+   "STALE",
+   "UNCAUGHT_ACTION_FAILURE"
+  ],
+  [
+   "ports/formisch/test/gaps/write-through-instance.rx",
+   "STALE",
+   "WRITE_TO_NON_SOURCE"
+  ],
+  [
+   "ports/integration/app/main.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/accordion.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/collapsible.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/card.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/checks.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/accordion.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/card.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/collapsible.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/checkbox.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/form-control.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/live-announcer.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/primitives.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/number-field.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/listbox.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/radio-group.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/spin-button.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/segmented-control.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/statistic.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/steps.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/tabs.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/toggle-button.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/text-field.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/toggle-group.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/form-control.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/entries/switch.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/presence.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/primitives.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/number-field.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/listbox.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/spin-button.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/tabs.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/radio-group.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/segmented-control.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/steps.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/text-field.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/toggle-button.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/buttons.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/collections.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/toggle-group.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/images.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/dashboard.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/fields.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/listbox.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/src/index.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/numbers.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/pages.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/cases.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/radios.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/segments.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/summary.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/ranges.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/tabs.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/kobalte/test/steps.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/tanstack-solid-query/test/app.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/solid-primitives/test/demo.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/tanstack-solid-query/test/gaps/handler-native.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/tanstack-solid-query/test/gaps/key-native-ok.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/tanstack-solid-query/test/gaps/lost-update-ok.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/tanstack-solid-query/test/gaps/key-native.rx",
+   "STALE",
+   "KEY_MISSES_INPUT"
+  ],
+  [
+   "ports/tanstack-solid-query/test/gaps/lost-update.rx",
+   "STALE",
+   "LOST_UPDATE"
+  ],
+  [
+   "ports/tanstack-solid-query/test/gaps/row-list-held.rx",
+   "STALE",
+   "RESULT_AS_VALUE"
+  ],
+  [
+   "ports/tanstack-solid-query/test/gaps/throw-on-error-write.rx",
+   "STALE",
+   "ACTION_CALLED_IN_OWNED_SCOPE,REACTIVE_WRITE_IN_OWNED_SCOPE"
+  ],
+  [
+   "ports/tanstack-solid-query/test/gaps/per-row.rx",
+   "STALE",
+   "INSTANTIATION_NOT_BOUND"
+  ],
+  [
+   "ports/tanstack-solid-router/test/instances/app.rx",
+   "STALE",
+   "IO_IN_REACTIVE"
+  ],
+  [
+   "ports/tanstack-solid-router/test/native/app.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/ui-sdk/test/app.rx",
+   "STALE",
+   "ok"
+  ],
+  [
+   "ports/ui-sdk/test/composition.rx",
+   "STALE",
+   "ok"
+  ]
+ ],
+ "millionInstructions": {
+  "before": 159344,
+  "after": 125345,
+  "ratio": 0.7866
+ },
+ "most": [
+  {
+   "file": "ports/formisch/src/index.rx",
+   "before": 164,
+   "after": 234
+  },
+  {
+   "file": "ports/solid-primitives/src/utils/immutable.rx",
+   "before": 1176,
+   "after": 1200
+  },
+  {
+   "file": "ports/tanstack-solid-query/src/aggregates.rx",
+   "before": 51,
+   "after": 54
+  },
+  {
+   "file": "ports/tanstack-solid-router/src/link.rx",
+   "before": 71,
+   "after": 74
+  },
+  {
+   "file": "bench/tasks/start-route/src/src/pages.rx",
+   "before": 42,
+   "after": 43
+  },
+  {
+   "file": "examples/ai2/search/detail.rx",
+   "before": 36,
+   "after": 37
+  },
+  {
+   "file": "ports/audit/cases/overload.rx",
+   "before": 27,
+   "after": 28
+  },
+  {
+   "file": "ports/audit/cases/signature.rx",
+   "before": 26,
+   "after": 27
+  },
+  {
+   "file": "ports/audit/cases/wrong-name.rx",
+   "before": 27,
+   "after": 28
+  },
+  {
+   "file": "ports/tanstack-solid-query/test/gaps/native-lie-lib.rx",
+   "before": 35,
+   "after": 36
+  },
+  {
+   "file": "bench/misuse/apps/tracker/src/packages/features/src/session.rx",
+   "before": 30,
+   "after": 30
+  },
+  {
+   "file": "bench/misuse/repros/js-const-mutation/copy.rx",
+   "before": 31,
+   "after": 31
+  }
+ ],
+ "least": [
+  {
+   "file": "ports/solid-primitives/src/props.rx",
+   "before": 14445,
+   "after": 6506
+  },
+  {
+   "file": "ports/solid-primitives/src/spring.rx",
+   "before": 4259,
+   "after": 2050
+  },
+  {
+   "file": "ports/solid-primitives/src/keyboard.rx",
+   "before": 3798,
+   "after": 2122
+  },
+  {
+   "file": "ports/solid-primitives/src/floating.rx",
+   "before": 3663,
+   "after": 2037
+  },
+  {
+   "file": "ports/solid-primitives/src/filesystem.rx",
+   "before": 2487,
+   "after": 1455
+  },
+  {
+   "file": "ports/ui-sdk/src/index.rx",
+   "before": 6867,
+   "after": 6121
+  },
+  {
+   "file": "ports/solid-primitives/src/utils/colors.rx",
+   "before": 1879,
+   "after": 1404
+  },
+  {
+   "file": "ports/solid-primitives/src/video.rx",
+   "before": 1500,
+   "after": 1046
+  },
+  {
+   "file": "ports/solid-primitives/src/focus.rx",
+   "before": 1513,
+   "after": 1074
+  },
+  {
+   "file": "ports/solid-primitives/src/form.rx",
+   "before": 1419,
+   "after": 1036
+  },
+  {
+   "file": "ports/solid-primitives/src/analytics.rx",
+   "before": 1249,
+   "after": 883
+  },
+  {
+   "file": "ports/solid-primitives/src/upload.rx",
+   "before": 1284,
+   "after": 921
+  }
+ ]
+}

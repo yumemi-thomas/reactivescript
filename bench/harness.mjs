@@ -223,7 +223,9 @@ function declares(dir, file) {
 /** What `rx-declare` drafts for a module (its lines, comments dropped), with the flags the task says its draft was made
  *  with (`--run`, `--dom`: 09 MO-12, what running the package shows); [] when the module has no types to draft from. */
 export function draftOf(spec, from, flags = []) {
-  const r = spawnSync(process.execPath, ["--conditions=browser", path.join(repo, "tooling/rx-language-server/bin/declare.js"), spec, ...flags], { cwd: from, encoding: "utf8", maxBuffer: 1 << 26 });
+  // `--legacy`: the whole module in the format the scorecard was measured against (not the app-scoped, evidence-reading
+  // draft `rx-declare` writes by default), so a task's words do not move with the tool's defaults
+  const r = spawnSync(process.execPath, ["--conditions=browser", path.join(repo, "tooling/rx-language-server/bin/declare.js"), spec, "--legacy", ...flags], { cwd: from, encoding: "utf8", maxBuffer: 1 << 26 });
   return r.status === 0 ? code(r.stdout).map(l => l.trim()).filter(Boolean) : [];
 }
 /** A task's declarations, measured against the tool that drafts them: for each `.d.rx` of the task, the words a person

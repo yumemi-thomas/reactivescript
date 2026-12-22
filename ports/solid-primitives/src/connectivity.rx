@@ -1,0 +1,52 @@
+import { changes, listen, network, status } from "./connectivity-platform.js"
+
+export type EffectiveConnectionType = "slow-2g" | "2g" | "3g" | "4g"
+export type ConnectionType = "bluetooth" | "cellular" | "ethernet" | "none" | "wifi" | "wimax" | "other" | "unknown"
+export type NetworkState = {
+  online: boolean
+  downlink: number | undefined
+  downlinkMax: number | undefined
+  effectiveType: EffectiveConnectionType | undefined
+  rtt: number | undefined
+  saveData: boolean | undefined
+  type: ConnectionType | undefined
+}
+export type NetworkInformationReturn = { [K in keyof NetworkState]: () => NetworkState[K] }
+export type NetworkInformationConnection = EventTarget & {
+  readonly downlink: number
+  readonly downlinkMax?: number
+  readonly effectiveType: EffectiveConnectionType
+  readonly rtt: number
+  readonly saveData: boolean
+  readonly type?: ConnectionType
+}
+
+fn snapshot(online: boolean, value?: NetworkInformationConnection): NetworkState => {
+  online, downlink: value?.downlink, downlinkMax: value?.downlinkMax, effectiveType: value?.effectiveType,
+  rtt: value?.rtt, saveData: value?.saveData, type: value?.type
+}
+fn eventStatus(event: Event): boolean => event.type === "online"
+export fn makeConnectivityListener(callback: (online: boolean) => void) {
+  remove = listen(false, event => callback(eventStatus(event)))
+  remove
+}
+export fn makeNetworkInformation(callback: (state: NetworkState) => void) {
+  remove = changes(snapshot, callback)
+  remove
+}
+export fn createConnectivitySignal() {
+  connected = status(false, eventStatus)
+  connected
+}
+export fn useConnectivitySignal() {
+  connected = status(true, eventStatus)
+  connected
+}
+export fn createNetworkInformation() {
+  info = network(false, snapshot)
+  info
+}
+export fn useNetworkInformation() {
+  info = network(true, snapshot)
+  info
+}

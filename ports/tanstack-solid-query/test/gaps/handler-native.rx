@@ -1,0 +1,13 @@
+// G4 (fixed): an onSuccess that writes a source. The port runs it inside its
+// action and its signature says `handler` (src/mutation.rx), proven against the
+// body's summary, so the closure is accepted as through a JS row (handler-js.rx).
+import { QueryClientProvider, useMutation } from "@rx-ports/tanstack-solid-query"
+import { fetchIt } from "./api.js"
+component M() {
+  source saved := 0
+  m = useMutation({ mutationFn: (v: number) => fetchIt(v), onSuccess: () => { saved := saved + 1 } })
+  <button onClick={() => { m.mutate(1) }}>{saved}</button>
+}
+export default component App(props: { client: any }) {
+  <QueryClientProvider client={props.client}><M /></QueryClientProvider>
+}

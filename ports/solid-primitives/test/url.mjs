@@ -1,0 +1,15 @@
+import makeModule from "@rx-ports/solid-primitives/url";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const ReactiveSearchParams = api.ReactiveSearchParams();
+export const ReactiveURL = api.ReactiveURL();
+export const createLocationSearchParams = (...args) => api.createLocationSearchParams(...args)();
+export const createLocationState = (...args) => api.createLocationState(...args)();
+export const createSearchParams = (...args) => api.createSearchParams(...args)();
+export const createURL = (...args) => api.createURL(...args)();
+export const createURLRecord = (...args) => api.createURLRecord(...args)();
+export const getSearchParamsRecord = api.getSearchParamsRecord;
+export const setLocationFallback = api.setLocationFallback();
+export const updateLocation = api.updateLocation();
+export const useSharedLocationSearchParams = api.useSharedLocationSearchParams();
+export const useSharedLocationState = api.useSharedLocationState();

@@ -1,0 +1,9 @@
+BAD  local R-returned nested 1: apply(() => defer(bump)()) rust [] 15ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import R-returned nested 1: apply(() => defer(bump)()) rust [] 21ms ref [] 3ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local R-returned nested 9                        rust [] 27ms ref [] 35ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import R-returned nested 9                       rust [] 19ms ref [] 21ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local R-returned defer(bump)()                   rust [] 8ms ref [] 4ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import R-returned defer(bump)()                  rust [] 9ms ref [] 4ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  local R-returned let d = defer(bump); d()        rust [] 11ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import R-returned let d = defer(bump); d()       rust [] 12ms ref [] 4ms want ["EFFECT_WRITES_OWN_SOURCE"]
+356 cases, 8 unexpected

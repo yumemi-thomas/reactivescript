@@ -1,0 +1,16 @@
+cargo-test exit=0 4s
+ref-typecheck exit=0 1s
+ref-test exit=0 22s
+ref-oracle exit=0 5s
+ref-compiled exit=0 5s
+ref-ssr exit=0 299s
+crate exit=0 10s
+runtime-test exit=0 6s
+safety-contracts exit=0 12s
+runtime-abi exit=0 3s
+edits exit=0 17s
+followup-confined exit=0 13s
+packages exit=0 24s
+primitives-port exit=1 0s
+diagnostics-page exit=0 1s
+done

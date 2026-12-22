@@ -1,0 +1,81 @@
+{
+ "files": 4234,
+ "kept": 3996,
+ "versionOrError": 238,
+ "differing": [],
+ "cpuMs": {
+  "before": 100840,
+  "after": 101770
+ },
+ "wallMs": {
+  "before": 138046,
+  "after": 137028
+ },
+ "mostSlowedFiles": [
+  {
+   "file": "examples/todos.rx",
+   "beforeCpu": 10,
+   "afterCpu": 300,
+   "delta": 290
+  },
+  {
+   "file": "bench/misuse/.out/safety-current/build-56cIgL/solid-primitives/src/props.rx",
+   "beforeCpu": 790,
+   "afterCpu": 830,
+   "delta": 40
+  },
+  {
+   "file": "ports/kobalte/src/breadcrumbs.rx",
+   "beforeCpu": 20,
+   "afterCpu": 60,
+   "delta": 40
+  },
+  {
+   "file": "ports/kobalte/src/button.rx",
+   "beforeCpu": 20,
+   "afterCpu": 60,
+   "delta": 40
+  },
+  {
+   "file": "ports/kobalte/src/elements.rx",
+   "beforeCpu": 20,
+   "afterCpu": 60,
+   "delta": 40
+  },
+  {
+   "file": "ports/kobalte/src/entries/button.rx",
+   "beforeCpu": 20,
+   "afterCpu": 60,
+   "delta": 40
+  },
+  {
+   "file": "ports/kobalte/src/entries/divider.rx",
+   "beforeCpu": 20,
+   "afterCpu": 60,
+   "delta": 40
+  },
+  {
+   "file": "ports/kobalte/src/entries/image.rx",
+   "beforeCpu": 20,
+   "afterCpu": 60,
+   "delta": 40
+  },
+  {
+   "file": "ports/kobalte/src/entries/link.rx",
+   "beforeCpu": 20,
+   "afterCpu": 60,
+   "delta": 40
+  },
+  {
+   "file": "ports/kobalte/src/entries/pagination.rx",
+   "beforeCpu": 20,
+   "afterCpu": 60,
+   "delta": 40
+  }
+ ],
+ "totalWallMs": 281941,
+ "load": [
+  "{ 3.17 2.90 4.63 }",
+  "{ 2.38 2.76 4.08 }"
+ ]
+}

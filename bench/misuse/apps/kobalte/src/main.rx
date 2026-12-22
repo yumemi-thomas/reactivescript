@@ -1,0 +1,111 @@
+// A team admin on Kobalte (upstream @kobalte/core 2.1.0, declared in rx-types/): Tabs between members and settings,
+// a Dialog that edits one member (a TextField for the name, a Select of role objects), and a Switch for a setting that
+// is saved through the app's API with a guess. The dialog's draft is the member's own: one editor per member opened.
+import { Tabs } from "@kobalte/core/tabs"
+import { Dialog } from "@kobalte/core/dialog"
+import { Select, SelectRootItemComponentProps } from "@kobalte/core/select"
+import { Switch } from "@kobalte/core/switch"
+import { TextField } from "@kobalte/core/text-field"
+import { fetchMembers, saveMember, fetchSettings, saveSettings, roles, roleOf } from "./team.js"
+import type { Member, Role } from "./team.js"
+
+component RoleOption(props: SelectRootItemComponentProps<Role>) {
+  <Select.Item item={props.item} class="role-option">
+    <Select.ItemLabel>{props.item.rawValue.label}</Select.ItemLabel>
+  </Select.Item>
+}
+
+component EditMember(props: { member: Member; onSaved: () => void }) {
+  source name := peek(props.member.name)
+  source role: Role | null := peek(roleOf(props.member.role))
+  source error := ""
+  action save() {
+    error := ""
+    try {
+      await saveMember(props.member.id, { name: name, role: role == null ? "viewer" : role.id })
+      props.onSaved()
+    } catch (e) {
+      error := e.message
+    }
+  }
+  <Dialog.Title class="title">Edit {props.member.name}</Dialog.Title>
+  <TextField value={name} onChange={(v: string) => { name := v }} class="name-field">
+    <TextField.Label>Name</TextField.Label>
+    <TextField.Input class="name" />
+  </TextField>
+  <Select options={roles} optionValue="id" optionTextValue="label" value={role} onChange={(r: Role | null) => { role := r }}
+    placeholder="Role" itemComponent={RoleOption}>
+    <Select.Trigger class="role">
+      <Select.Value><span class="role-value">{role == null ? "" : role.label}</span></Select.Value>
+    </Select.Trigger>
+    <Select.Portal>
+      <Select.Content class="roles"><Select.Listbox /></Select.Content>
+    </Select.Portal>
+  </Select>
+  if (error != "") { <p class="error">{error}</p> }
+  <button class="save" onClick={() => { save() }}>save</button>
+  <Dialog.CloseButton class="cancel">cancel</Dialog.CloseButton>
+}
+
+component Members(props: { list: Member[]; onEdit: (m: Member) => void }) {
+  <ul class="members">{for m in props.list {
+    <li class="member"><span class="who">{m.name} — {roleOf(m.role)?.label ?? m.role}</span> <button class="edit" onClick={() => { props.onEdit(m) }}>edit</button></li>
+  }}</ul>
+}
+
+component SettingsPanel() {
+  settings = await fetchSettings()
+  source note := ""
+  action setNotify(on: boolean) {
+    note := ""
+    try {
+      guess settings.notify := on
+      await saveSettings({ notify: on })
+      refresh settings
+    } catch (e) {
+      note := e.message
+    }
+  }
+  <Switch checked={settings.notify} onChange={(on: boolean) => { setNotify(on) }} class="notify">
+    <Switch.Input class="notify-input" />
+    <Switch.Control class="notify-control"><Switch.Thumb /></Switch.Control>
+    <Switch.Label>Email me about changes</Switch.Label>
+  </Switch>
+  <p class="notify-state">{settings.notify ? "on" : "off"}</p>
+  if (note != "") { <p class="note">{note}</p> }
+}
+
+export default component App() {
+  members key id = await fetchMembers()
+  source tab := "members"
+  source editing: Member | null := null
+  action saved() {
+    editing := null
+    refresh members
+  }
+  <nav><button class="goto-settings" onClick={() => { tab := "settings" }}>settings</button></nav>
+  <Tabs value={tab} onChange={(v: string) => { tab := v }} class="tabs">
+    <Tabs.List>
+      <Tabs.Trigger value="members" class="tab-members">Members</Tabs.Trigger>
+      <Tabs.Trigger value="settings" class="tab-settings">Settings</Tabs.Trigger>
+    </Tabs.List>
+    <Tabs.Content value="members">
+      {errored fallback(e) { <p class="failed">{e.message}</p> } {
+        {loading fallback { <p class="wait">loading members…</p> } { <Members list={members} onEdit={m => { editing := m }} /> }}
+      }}
+    </Tabs.Content>
+    <Tabs.Content value="settings">
+      {errored fallback(e) { <p class="failed">{e.message}</p> } {
+        {loading fallback { <p class="wait">loading settings…</p> } { <SettingsPanel /> }}
+      }}
+    </Tabs.Content>
+  </Tabs>
+  <Dialog open={editing != null} onOpenChange={(open: boolean) => { if (!open) { editing := null } }}>
+    <Dialog.Portal>
+      <Dialog.Overlay class="overlay" />
+      <Dialog.Content class="dialog">
+        {for m in (editing == null ? [] : [editing]) { <EditMember member={m} onSaved={saved} /> }}
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog>
+}

@@ -1,0 +1,2 @@
+export pure fn connect(bindings: object): object instantiates
+export pure fn startMakeAccelerometer<F extends (...args: any[]) => () => void>(factory: F, args: Parameters<F>): () => void instantiates

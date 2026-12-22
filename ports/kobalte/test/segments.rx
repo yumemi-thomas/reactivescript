@@ -1,0 +1,32 @@
+import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem, SegmentedControlItemInput } from "@rx-ports/kobalte"
+import { SegmentedControlItemControl, SegmentedControlItemLabel, SegmentedControlItemDescription } from "@rx-ports/kobalte"
+
+export component Segments() {
+  source vertical := false
+  source wide := false
+  source mode := "a"
+  <form id="segments">
+    <SegmentedControl defaultValue="b" name="size" orientation={vertical ? "vertical" : "horizontal"} id="sizes"
+      style={{ position: "relative", display: "flex", width: wide ? "300px" : "200px", "flex-direction": vertical ? "column" : "row" }}>
+      <SegmentedControlItem value="a" id="compact" style={{ width: "40%", height: "32px" }}>
+        <SegmentedControlItemInput />
+        <SegmentedControlItemControl>Small</SegmentedControlItemControl>
+        <SegmentedControlItemDescription>Single line</SegmentedControlItemDescription>
+      </SegmentedControlItem>
+      <SegmentedControlItem value="b" id="spacious" style={{ width: "60%", height: "40px" }}>
+        <SegmentedControlItemInput />
+        <SegmentedControlItemLabel>Large</SegmentedControlItemLabel>
+      </SegmentedControlItem>
+      <SegmentedControlIndicator id="handle" style={{ position: "absolute", "pointer-events": "none" }} />
+    </SegmentedControl>
+    <button type="reset" id="reset-segments">Restore</button>
+  </form>
+  <button id="widen" onClick={() => { wide := !wide }}>Widen</button>
+  <button id="segment-direction" onClick={() => { vertical := !vertical }}>Vertical</button>
+  <SegmentedControl id="controlled-size" value={mode} style={{ display: "flex" }}>
+    <SegmentedControlItem value="a" style={{ width: "48px" }}>A</SegmentedControlItem>
+    <SegmentedControlItem value="b" style={{ width: "80px" }}>B</SegmentedControlItem>
+    <SegmentedControlIndicator id="controlled-handle" />
+  </SegmentedControl>
+  <button id="clear-size" onClick={() => { mode := "" }}>Remove selection</button>
+}

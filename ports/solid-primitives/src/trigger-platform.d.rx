@@ -1,0 +1,3 @@
+export const Cache: unknown
+export pure fn pair(settings: object): [() => undefined, () => void] instantiates
+export pure fn cache<T>(ctor: WeakMapConstructor | MapConstructor | undefined, settings: object): [(key: T) => undefined, (key: T) => void, () => void] instantiates

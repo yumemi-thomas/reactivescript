@@ -1,0 +1,10 @@
+import type { UploadFile, SendFunction, UploadProgress, FileUploadEntry, Dropzone } from "./contracts/upload/index.js";
+export function pickFiles(multiple: boolean, accept: string, receive: (files: UploadFile[]) => void): void;
+export function dropRef<T extends HTMLElement>(options: Dropzone<T>): Dropzone<T>["ref"] & Omit<Dropzone<T>, "ref">;
+export function uploadRef(receive: (files: UploadFile[]) => Promise<void>): (el: HTMLInputElement) => void;
+export function controller(): AbortController;
+export function aborted(error: unknown): boolean;
+export function store(): { files: readonly FileUploadEntry[]; replace(entries: FileUploadEntry[]): void; patch(i: number, patch: Partial<FileUploadEntry>): void; remove(match: (entry: FileUploadEntry) => boolean): void };
+export function startRequest(send: SendFunction, file: UploadFile, signal: AbortSignal, progress: (p: UploadProgress) => void, success: (v: unknown) => void, failure: (e: unknown) => void): Promise<unknown>;
+export function all(files: UploadFile[], send: (file: UploadFile, i: number) => Promise<unknown>): Promise<unknown[]>;
+export function sender(url: string, field: string, headers: Record<string, string>, progress: (loaded: number, total: number) => UploadProgress): SendFunction;

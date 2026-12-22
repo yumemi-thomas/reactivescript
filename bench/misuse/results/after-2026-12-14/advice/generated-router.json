@@ -1,0 +1,14 @@
+[
+ {
+  "id": "r31",
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "file": "main.rx",
+    "line": 77,
+    "onEdit": true,
+    "msg": "IO_IN_REACTIVE [IO-2] currentUser(…) is io and is called in reactive scope (R-io-3) — but only by ./people.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./people.js, its `//@ generated` line removed); accepted until decided (MO-8l)"
+   }
+  ]
+ }
+]

@@ -1,0 +1,51 @@
+{
+  "name": "@rx-ports/tanstack-solid-query",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "reactivescript": "./dist/index.d.rx",
+      "rx-projection": "./dist/index.d.ts",
+      "types": "./dist/index.abi.d.ts",
+      "browser": "./dist/browser/index.js",
+      "node": "./dist/server/index.js",
+      "default": "./dist/browser/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node ../../compiler/build-lib.mjs",
+    "test:upstream": "node test/link.mjs && node upstream.mjs",
+    "test:native": "node test/link.mjs && node test/native.mjs",
+    "test:split": "node test/link.mjs && node test/split.mjs",
+    "test:server": "node test/link.mjs && node test/server.mjs && node test/mutation-callback.mjs && node --conditions=browser test/mutation-callback.mjs",
+    "test:gaps": "node test/link.mjs && node test/gaps.mjs",
+    "test:abi": "node test/link.mjs && node test/abi.mjs",
+    "test": "node test/link.mjs && node upstream.mjs && node test/server.mjs && node test/mutation-callback.mjs && node --conditions=browser test/mutation-callback.mjs && node test/native.mjs && node test/split.mjs && node test/gaps.mjs && node test/abi.mjs"
+  },
+  "dependencies": {
+    "@tanstack/query-core": "5.107.1"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.0",
+    "@babel/preset-typescript": "7.28.5",
+    "@solidjs/babel-plugin": "2.0.0",
+    "@solidjs/testing-library": "0.8.10",
+    "@solidjs/vite-plugin": "3.0.0",
+    "@testing-library/jest-dom": "6.9.1",
+    "jsdom": "27.4.0",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

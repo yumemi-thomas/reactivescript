@@ -1,0 +1,12 @@
+import makeModule from "@rx-ports/solid-primitives/floating";
+import { createApp } from "@reactivescript/runtime";
+const api = makeModule(createApp({ root: null }));
+export const applySizeCssVars = api.applySizeCssVars();
+export const computePosition = api.computePosition();
+export const computePositionFromRects = api.computePositionFromRects;
+export const createFloating = (...args) => api.createFloating(...args)();
+export const getClippingRect = api.getClippingRect();
+export const getOppositePlacement = api.getOppositePlacement;
+export const getSizeCssVars = api.getSizeCssVars;
+export const makeAutoUpdate = (...args) => api.makeAutoUpdate(...args)();
+export const autoUpdate = api.autoUpdate() === api.makeAutoUpdate ? makeAutoUpdate : api.autoUpdate();

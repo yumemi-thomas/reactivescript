@@ -1,0 +1,15 @@
+import { bindEvent, signals } from "./event-props-platform.js"
+
+export type HTMLEventName = keyof HTMLElementEventMap
+export type EventNames = [HTMLEventName, ...HTMLEventName[]]
+export type EventStore<N extends HTMLEventName[]> = { [K in N[number]]?: HTMLElementEventMap[K] }
+export type EventProps<N extends EventNames> = { [K in N[number] as `on${K}`]: (event: HTMLElementEventMap[K]) => void }
+
+type EventSignal = [() => Event | undefined, (event: Event) => void]
+fn attach<N extends EventNames>(names: N, fields: EventSignal[]): [EventStore<N>, EventProps<N>] =>
+  names.reduce((pair: any, name, i) => bindEvent(pair, name, "on" + name, fields[i]), [{}, {}])
+export fn createEventProps<N extends EventNames>(...names: N) {
+  fields = signals(names)
+  pair = attach(names, fields)
+  pair
+}

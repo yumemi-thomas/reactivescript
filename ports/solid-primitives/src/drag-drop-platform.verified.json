@@ -1,0 +1,100 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module drag-drop-platform.js": "18ad13200b4245db",
+    "probe": "none",
+    "fixture": "bcd0a68d16002b5d",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "3d29541e2314da10": {
+      "line": 3,
+      "status": "ok",
+      "what": "listenDrop: delivery outside tracking, cancellation and disposal"
+    },
+    "9d5b60174ef1b305": {
+      "line": 4,
+      "status": "ok",
+      "what": "bindDrop: delivery outside tracking, cancellation and disposal"
+    },
+    "1f2ab89580bed660": {
+      "line": 14,
+      "status": "ok",
+      "what": "bindPointerDrop: delivery outside tracking, cancellation and disposal"
+    },
+    "d306a5696993c082": {
+      "line": 15,
+      "status": "ok",
+      "what": "listenDrag: delivery outside tracking, cancellation and disposal"
+    },
+    "e77cdca97d18c065": {
+      "line": 5,
+      "status": "ok",
+      "what": "targets: instantiates holds for the call: two calls under an owner add nothing to the global object and start no timer or listener that outlives the owner (its answer's methods are not run)"
+    },
+    "04a02e5f4d5a8932": {
+      "line": 1,
+      "status": "unverified",
+      "what": "half: the export not checked by running; half: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "53b2e039860a564f": {
+      "line": 2,
+      "status": "unverified",
+      "what": "rejectDrop: the export not checked by running"
+    },
+    "9ebcbf5bfe86880e": {
+      "line": 6,
+      "status": "unverified",
+      "what": "provideDrag: the export not checked by running"
+    },
+    "43340c42cae9a275": {
+      "line": 7,
+      "status": "unverified",
+      "what": "dragContext: the export not checked by running"
+    },
+    "2ed83562380f178e": {
+      "line": 8,
+      "status": "unverified",
+      "what": "scrollPosition: the export not checked by running"
+    },
+    "e5a550b4f3cc2cd5": {
+      "line": 9,
+      "status": "unverified",
+      "what": "viewportSize: the export not checked by running"
+    },
+    "3cb67c6b30c4fe40": {
+      "line": 10,
+      "status": "unverified",
+      "what": "scrollWindow: the export not checked by running"
+    },
+    "371a250b4fdee8c1": {
+      "line": 11,
+      "status": "unverified",
+      "what": "trackDrag: the export not checked by running; trackDrag: callback move (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; trackDrag: callback end (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; trackDrag: callback refresh (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "25467a8b5a143a80": {
+      "line": 12,
+      "status": "unverified",
+      "what": "trackPointer: the export not checked by running; trackPointer: callback move (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; trackPointer: callback end (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "129b782dec1018a8": {
+      "line": 13,
+      "status": "unverified",
+      "what": "bindDrag: the export not checked by running; bindDrag: callback respond (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; bindDrag: callback start (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "b96f1c03c45b23e1": {
+      "line": 16,
+      "status": "unverified",
+      "what": "decorate: the export not checked by running"
+    },
+    "48370096dbc8b196": {
+      "line": 17,
+      "status": "unverified",
+      "what": "markAsDraggable: the export not checked by running"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+// G8 open part: a row list of query results. Each result's fields hold, and
+// the checker follows held fields by name, not by list element, so a list of
+// them is refused (RESULT_AS_VALUE); useQueries keeps its host rows.
+import { QueryClientProvider, useQuery } from "@rx-ports/tanstack-solid-query"
+import { fetchIt } from "./api.js"
+component L(props: { ids: number[] }) {
+  rows = for id in props.ids {
+    q = useQuery({ queryKey: ["r", id], queryFn: () => fetchIt(id) })
+    q
+  }
+  <p>{rows.length}</p>
+}
+export default component App(props: { client: any }) {
+  <QueryClientProvider client={props.client}><L ids={[1, 2]} /></QueryClientProvider>
+}

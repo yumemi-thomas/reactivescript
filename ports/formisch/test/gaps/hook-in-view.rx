@@ -1,0 +1,7 @@
+import { createForm, useField, useFieldArray, Form, Field, insert, reset, getInput } from "@rx-ports/formisch"
+import { object, string, array } from "valibot"
+// A field made in a view expression would be made again on every read.
+export default component App() {
+  form = createForm({ schema: object({ email: string(), tags: array(string()) }), initialInput: { email: "", tags: [] } })
+  <p>{useField(form, { path: ["email"] }).input}</p>
+}

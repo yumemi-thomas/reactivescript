@@ -1,0 +1,12 @@
+// G3 (fixed): the queryFn reads props.id, which the key does not. The native
+// port's useQuery signature carries `key`/`keyed` (src/query.rx), so this is
+// KEY_MISSES_INPUT, as through a JS row (key-js.rx).
+import { QueryClientProvider, useQuery } from "@rx-ports/tanstack-solid-query"
+import { fetchIt } from "./api.js"
+component B(props: { id: number }) {
+  q = useQuery({ queryKey: ["b"], queryFn: () => fetchIt(props.id) })
+  <p>{q.data}</p>
+}
+export default component App(props: { client: any }) {
+  <QueryClientProvider client={props.client}>{errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <B id={1} /> }} }}</QueryClientProvider>
+}

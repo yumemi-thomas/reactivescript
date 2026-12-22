@@ -1,0 +1,83 @@
+import { pairs, invoke } from "./utils-platform.js"
+import { fromPairs } from "./spring-platform.js"
+import { own, dictionary, replacement, placeholders, tagRanges, missingTag, proxy } from "./i18n-platform.js"
+
+export type BaseRecordDict = import("./contracts/i18n/index.js").BaseRecordDict
+export type BaseArrayDict = import("./contracts/i18n/index.js").BaseArrayDict
+export type BaseDict = import("./contracts/i18n/index.js").BaseDict
+export type Flatten<T extends BaseDict, P = {}> = import("./contracts/i18n/index.js").Flatten<T, P>
+export type Prefixed<T extends BaseRecordDict, P extends string> = import("./contracts/i18n/index.js").Prefixed<T, P>
+export type BaseTemplateArgs = import("./contracts/i18n/index.js").BaseTemplateArgs
+export type Template<T extends BaseTemplateArgs> = import("./contracts/i18n/index.js").Template<T>
+export type TemplateArgs<T extends Template<any>> = import("./contracts/i18n/index.js").TemplateArgs<T>
+export type TemplateResolver<O = string> = import("./contracts/i18n/index.js").TemplateResolver<O>
+export type RichTextTags = import("./contracts/i18n/index.js").RichTextTags
+export type Resolved<T, O> = import("./contracts/i18n/index.js").Resolved<T, O>
+export type ResolveArgs<T, O> = import("./contracts/i18n/index.js").ResolveArgs<T, O>
+export type Resolver<T, O> = import("./contracts/i18n/index.js").Resolver<T, O>
+export type NullableResolver<T, O> = import("./contracts/i18n/index.js").NullableResolver<T, O>
+export type Translator<T extends BaseRecordDict, O = string> = import("./contracts/i18n/index.js").Translator<T, O>
+export type NullableTranslator<T extends BaseRecordDict, O = string> = import("./contracts/i18n/index.js").NullableTranslator<T, O>
+export type MissingKeyHandler<O = string> = import("./contracts/i18n/index.js").MissingKeyHandler<O>
+export type Scopes<T extends string> = import("./contracts/i18n/index.js").Scopes<T>
+export type Scoped<T extends BaseRecordDict, S extends Scopes<keyof T & string>> = import("./contracts/i18n/index.js").Scoped<T, S>
+export type ChainedTranslator<T extends BaseRecordDict, O = string> = import("./contracts/i18n/index.js").ChainedTranslator<T, O>
+export type NullableChainedTranslator<T extends BaseRecordDict, O = string> = import("./contracts/i18n/index.js").NullableChainedTranslator<T, O>
+
+fn keyPathOf(scope: string, key: string): string => scope + "." + key
+type API = typeof import("./contracts/i18n/index.js")
+type Entry = [string, unknown]
+type Lookup = (path: string, ...args: any[]) => any
+type Span = { start: number; end: number; name: string; content: string }
+
+fn children(value: unknown, path: string): Entry[] =>
+  dictionary(value, true) ? pairs(value).flatMap(pair => branch(keyPathOf(path, pair[0]), pair[1])) : []
+fn branch(path: string, value: unknown): Entry[] => [[path, value], ...children(value, path)]
+fn flattenDict(dict: BaseDict): any =>
+  { ...dict, ...fromPairs(pairs(dict).flatMap(pair => children(pair[1], str(pair[0])))) }
+fn prefixed(dict: BaseRecordDict, scope: string): any =>
+  fromPairs(pairs(dict).map(pair => [keyPathOf(scope, str(pair[0])), pair[1]]))
+export flatten: API["flatten"] = flattenDict
+export prefix: API["prefix"] = prefixed
+
+fn literal(value: string, ...unused: unknown[]): any => value
+export template: API["template"] = literal
+export identityResolveTemplate: API["identityResolveTemplate"] = literal
+export missingKeyAsPath: API["missingKeyAsPath"] = literal
+export missingKeyAsTemplate: API["missingKeyAsTemplate"] =
+  (resolve: any) => (path: string, args: any) => resolve(path, args)
+fn interpolate(text: string, args?: BaseRecordDict): string =>
+  args ? pairs(args).reduce((s, pair) => replacement(s, str(pair[0]), pair[1]), text) : text
+export resolveTemplate: API["resolveTemplate"] = interpolate
+
+// Preserve each renderer's return value (including nested arrays) as a single part.
+fn sections(text: string, spans: Span[], render: (span: Span) => any): any[] =>
+  [...spans.flatMap((span, i) => [text.slice(i === 0 ? 0 : spans[i - 1].end, span.start), render(span)]),
+    text.slice(spans.length ? spans[spans.length - 1].end : 0)]
+fn rich(parts: any[]): any => parts.some(value => typeof value !== "string") ? parts : parts.join("")
+fn substitute(value: unknown, original: string): unknown => value === undefined ? original : value
+fn interpolateRich(text: string, args?: BaseRecordDict): any =>
+  args ? rich(sections(text, placeholders(text), span => substitute(args[span.name], span.content))) : text
+export resolveRichTemplate: API["resolveRichTemplate"] = interpolateRich
+fn renderTag(span: Span, render: any): any => render ? render(span.content) : missingTag(span.name, span.content)
+export richText: API["richText"] = (text: string, tags: RichTextTags) =>
+  sections(text, tagRanges(text), span => renderTag(span, own(tags, span.name)))
+
+fn translated(value: any, path: string, args: any[], resolve: any, missing: any): any =>
+  typeof value === "function" ? invoke(value, args) :
+  typeof value === "string" ? resolve(value, args[0]) :
+  value === undefined && missing ? invoke(missing, [path, ...args]) : value
+fn lookup(dict: BaseRecordDict | undefined, path: string, args: any[], resolve: any, missing: any): any =>
+  translated(own(dict, path), path, args, resolve, dict === undefined ? undefined : missing)
+fn translate(dict: () => BaseRecordDict | undefined, resolve?: any, missing?: any): any =>
+  (path: string, ...args: any[]) => lookup(dict(), path[0] === "." ? path.slice(1) : path, args, resolve ?? literal, missing)
+fn scoped(t: Lookup, scope: string): any =>
+  (path: string, ...args: any[]) => invoke(t, [keyPathOf(scope, path), ...args])
+fn nested(value: unknown, t: Lookup, path: string): any =>
+  dictionary(value, false) ? chain(value, t, path) : (...args: any[]) => invoke(t, [path, ...args])
+fn chain(dict: BaseRecordDict, t: Lookup, path?: string): any =>
+  { ...dict, ...fromPairs(pairs(dict).map(pair => [pair[0], nested(pair[1], t, keyPathOf(path ?? "", str(pair[0])))])) }
+export translator: API["translator"] = translate
+export scopedTranslator: API["scopedTranslator"] = scoped
+export chainedTranslator: API["chainedTranslator"] = chain
+export proxyTranslator: API["proxyTranslator"] = (t: Lookup, path?: string) => proxy(t, path ?? "", keyPathOf)

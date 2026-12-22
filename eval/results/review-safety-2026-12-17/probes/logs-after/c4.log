@@ -1,0 +1,12 @@
+write only another source                      ok 
+reset on change (seen flag)                    EFFECT_RELAY_TEAR@6 
+write in cleanup of own input                  EFFECT_WRITES_OWN_SOURCE@5 
+write in onSettled                             EFFECT_WRITES_OWN_SOURCE@3 
+peek own source in apply                       ok 
+seed from prop const literal                   ok 
+seed from const string template                ok 
+seed from const list len                       ok 
+seed from source (should refuse)               SNAPSHOT_INITIALIZER@5 
+seed from cond of const                        ok 
+✗ refused cleanup writes own input [["EFFECT_WRITES_OWN_SOURCE",5,"the effect's cleanup writes n, which its compute half reads: the cleanup runs each time n changes, so the write undoes the change, or makes another — write n fr"]]
+✗ refused cleanup writes own input [["EFFECT_WRITES_OWN_SOURCE",5,"the effect's cleanup writes n, which its compute half reads: the cleanup runs each time n changes, so the write undoes the change, or makes another — write n fr"]]

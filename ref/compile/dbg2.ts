@@ -1,0 +1,12 @@
+import { createApp, flush } from "./rt.ts";
+import { getObserver } from "@solidjs/signals";
+const settle = async () => { for (let i = 0; i < 20; i++) { flush(); await new Promise(r => setTimeout(r, 5)); } };
+const app: any = createApp();
+let n = 0;
+const orig = app.instance; app.instance = (args: any, make: any) => { const id = ++n; return orig(() => { try { const a = args(); console.log("args", id, JSON.stringify(a), "observer?", !!getObserver()); return a; } catch (e) { console.log("args", id, "threw", (e as Error).constructor.name); throw e; } }, make); };
+const om = app.memo; app.memo = (name: any, fn: any, o: any) => om(name, (p: any) => { try { const v = fn(p); console.log("memo", name, JSON.stringify(v)); return v; } catch (e) { console.log("memo", name, "threw", (e as Error).constructor.name); throw e; } }, o);
+const main = (await import("./.out/dbg-main.mjs")).default;
+app.mount(main(app)); flush(); await settle();
+console.log("frame0", app.frame());
+app.flights.get("profile:1").resolve("Ann"); await settle();
+console.log("frame1", app.frame());

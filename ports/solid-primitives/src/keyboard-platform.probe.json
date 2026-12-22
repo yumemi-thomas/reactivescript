@@ -1,0 +1,3 @@
+{
+  "bindDown": { "events": [["keydown", "handler"]], "owner": false }
+}

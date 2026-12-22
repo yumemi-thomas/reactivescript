@@ -1,0 +1,13 @@
+// G5: a callback row typed `tracked (...args: any[]) => any` refuses a
+// promise-returning closure (ASYNC_CALLBACK); typed `=> Promise<any>` it is
+// accepted (key-js.rx). A query function may answer either, so the row has
+// to say Promise. The port's own row did say `any` until the native test
+// found every consumer refused (src/query-layer.d.rx).
+import { layer, fetchIt } from "./api.js"
+component C(props: { id: number }) {
+  q = layer({ f: () => fetchIt(props.id) })
+  <p>{q.v}</p>
+}
+export default component App() {
+  {loading fallback { <p>…</p> } { <C id={1} /> }}
+}

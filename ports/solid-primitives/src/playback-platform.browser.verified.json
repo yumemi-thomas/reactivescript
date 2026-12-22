@@ -1,0 +1,37 @@
+{
+  "verifiedBy": "rx-verify-browser",
+  "version": 5,
+  "chromium": "160.0.8195.19",
+  "inputs": {
+    "types": "ed79f68938f3",
+    "module playback-platform.js": "8e65a4af1577ec3d",
+    "browserProbe": "7a80dddafcdc32a2",
+    "browserRunner": "222bb12d319c1aac",
+    "solid": "2.0.6",
+    "playwright": "1.66.0",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "54d1295c5b272a44": {
+      "line": 1,
+      "status": "ok",
+      "what": "audio: in Chromium, audio forwards events only to live registrations and pauses when disposed; nothing left running after cleanup"
+    },
+    "f4dbb6d605ff46b7": {
+      "line": 2,
+      "status": "ok",
+      "what": "video: in Chromium, video forwards events only to live registrations and pauses when disposed; nothing left running after cleanup"
+    },
+    "35fb1c1045310db7": {
+      "line": 3,
+      "status": "ok",
+      "what": "configure: in Chromium, applies volume and playback rate to the supplied video without retaining listeners; nothing left running after cleanup"
+    },
+    "acecd6095ad37fb6": {
+      "line": 7,
+      "status": "ok",
+      "what": "observe: in Chromium, media events reach each owner until its cleanup, even with a shared callback; nothing left running after cleanup"
+    }
+  }
+}

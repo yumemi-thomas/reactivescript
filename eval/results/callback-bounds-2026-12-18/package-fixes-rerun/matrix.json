@@ -1,0 +1,919 @@
+[
+  {
+    "port": "kobalte",
+    "id": "image-alone",
+    "body": "<ImageFallback/>",
+    "prefix": "",
+    "want": "CONTEXT_NOT_FOUND",
+    "results": {
+      "source": "CONTEXT_NOT_FOUND",
+      "installed": "CONTEXT_NOT_FOUND",
+      "one": "CONTEXT_NOT_FOUND",
+      "two": "CONTEXT_NOT_FOUND"
+    }
+  },
+  {
+    "port": "kobalte",
+    "id": "image-nested",
+    "body": "<Image><ImageFallback/></Image>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "ui-sdk",
+    "id": "header-alone",
+    "body": "<AccordionHeader/>",
+    "prefix": "",
+    "want": "CONTEXT_NOT_FOUND",
+    "results": {
+      "source": "CONTEXT_NOT_FOUND",
+      "installed": "CONTEXT_NOT_FOUND",
+      "one": "CONTEXT_NOT_FOUND",
+      "two": "CONTEXT_NOT_FOUND"
+    }
+  },
+  {
+    "port": "ui-sdk",
+    "id": "header-nested",
+    "body": "<Accordion><AccordionItem value=\"a\"><AccordionHeader/></AccordionItem></Accordion>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "formisch",
+    "id": "form-click",
+    "body": "<button onClick={() => { createForm({}) }}>go</button>",
+    "prefix": "",
+    "want": "INSTANTIATION_NOT_BOUND",
+    "results": {
+      "source": "INSTANTIATION_NOT_BOUND",
+      "installed": "INSTANTIATION_NOT_BOUND",
+      "one": "INSTANTIATION_NOT_BOUND",
+      "two": "INSTANTIATION_NOT_BOUND"
+    }
+  },
+  {
+    "port": "formisch",
+    "id": "form-setup",
+    "body": "form = createForm({})\n<p/>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "tanstack-solid-query",
+    "id": "missing-useQueryClient",
+    "body": "v = useQueryClient()\n<p/>",
+    "prefix": "",
+    "want": "CONTEXT_NOT_FOUND",
+    "results": {
+      "source": "CONTEXT_NOT_FOUND",
+      "installed": "CONTEXT_NOT_FOUND",
+      "one": "CONTEXT_NOT_FOUND",
+      "two": "CONTEXT_NOT_FOUND"
+    }
+  },
+  {
+    "port": "tanstack-solid-query",
+    "id": "missing-[useQueryClient][0]",
+    "body": "v = [useQueryClient][0]()\n<p/>",
+    "prefix": "",
+    "want": "INSTANTIATION_NOT_BOUND",
+    "results": {
+      "source": "INSTANTIATION_NOT_BOUND",
+      "installed": "INSTANTIATION_NOT_BOUND",
+      "one": "INSTANTIATION_NOT_BOUND",
+      "two": "INSTANTIATION_NOT_BOUND"
+    }
+  },
+  {
+    "port": "tanstack-solid-query",
+    "id": "missing-({hook:useQueryClient}).hook",
+    "body": "v = ({hook:useQueryClient}).hook()\n<p/>",
+    "prefix": "",
+    "want": "INSTANTIATION_NOT_BOUND",
+    "results": {
+      "source": "INSTANTIATION_NOT_BOUND",
+      "installed": "INSTANTIATION_NOT_BOUND",
+      "one": "INSTANTIATION_NOT_BOUND",
+      "two": "INSTANTIATION_NOT_BOUND"
+    }
+  },
+  {
+    "port": "tanstack-solid-query",
+    "id": "missing-(true ? useQueryClient : useQueryClient)",
+    "body": "v = (true ? useQueryClient : useQueryClient)()\n<p/>",
+    "prefix": "",
+    "want": "INSTANTIATION_NOT_BOUND",
+    "results": {
+      "source": "INSTANTIATION_NOT_BOUND",
+      "installed": "INSTANTIATION_NOT_BOUND",
+      "one": "INSTANTIATION_NOT_BOUND",
+      "two": "INSTANTIATION_NOT_BOUND"
+    }
+  },
+  {
+    "port": "tanstack-solid-query",
+    "id": "provided-useQueryClient",
+    "body": "<QueryClientProvider client={{}}><Child/></QueryClientProvider>",
+    "prefix": "component Child() { v = useQueryClient()\n<p/> }",
+    "want": "ok",
+    "results": {
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "tanstack-solid-router",
+    "id": "missing-useRouter",
+    "body": "v = useRouter()\n<p/>",
+    "prefix": "",
+    "want": "CONTEXT_NOT_FOUND",
+    "results": {
+      "source": "CONTEXT_NOT_FOUND",
+      "installed": "CONTEXT_NOT_FOUND",
+      "one": "CONTEXT_NOT_FOUND",
+      "two": "CONTEXT_NOT_FOUND"
+    }
+  },
+  {
+    "port": "tanstack-solid-router",
+    "id": "missing-[useRouter][0]",
+    "body": "v = [useRouter][0]()\n<p/>",
+    "prefix": "",
+    "want": "INSTANTIATION_NOT_BOUND",
+    "results": {
+      "source": "INSTANTIATION_NOT_BOUND",
+      "installed": "INSTANTIATION_NOT_BOUND",
+      "one": "INSTANTIATION_NOT_BOUND",
+      "two": "INSTANTIATION_NOT_BOUND"
+    }
+  },
+  {
+    "port": "tanstack-solid-router",
+    "id": "missing-({hook:useRouter}).hook",
+    "body": "v = ({hook:useRouter}).hook()\n<p/>",
+    "prefix": "",
+    "want": "INSTANTIATION_NOT_BOUND",
+    "results": {
+      "source": "INSTANTIATION_NOT_BOUND",
+      "installed": "INSTANTIATION_NOT_BOUND",
+      "one": "INSTANTIATION_NOT_BOUND",
+      "two": "INSTANTIATION_NOT_BOUND"
+    }
+  },
+  {
+    "port": "tanstack-solid-router",
+    "id": "missing-(true ? useRouter : useRouter)",
+    "body": "v = (true ? useRouter : useRouter)()\n<p/>",
+    "prefix": "",
+    "want": "INSTANTIATION_NOT_BOUND",
+    "results": {
+      "source": "INSTANTIATION_NOT_BOUND",
+      "installed": "INSTANTIATION_NOT_BOUND",
+      "one": "INSTANTIATION_NOT_BOUND",
+      "two": "INSTANTIATION_NOT_BOUND"
+    }
+  },
+  {
+    "port": "tanstack-solid-router",
+    "id": "provided-useRouter",
+    "body": "<RouterContextProvider router={{}}>{view () { <Child/> }}</RouterContextProvider>",
+    "prefix": "component Child() { v = useRouter()\n<p/> }",
+    "want": "ok",
+    "results": {
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "solid-primitives",
+    "id": "timer-click",
+    "body": "<button onClick={() => { makeTimer(() => {}, 5, () => 1) }}>go</button>",
+    "prefix": "",
+    "want": "DISPOSER_DROPPED",
+    "results": {
+      "source": "DISPOSER_DROPPED",
+      "installed": "DISPOSER_DROPPED",
+      "one": "DISPOSER_DROPPED",
+      "two": "DISPOSER_DROPPED"
+    }
+  },
+  {
+    "port": "solid-primitives",
+    "id": "timer-setup",
+    "body": "off = makeTimer(() => {}, 5, () => 1)\n<p/>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "solid-primitives",
+    "id": "timer-effect",
+    "body": "effect () { makeTimer(() => {}, 5, () => 1) }\n<p/>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "tracker/packages/ui",
+    "id": "pager-false",
+    "body": "action go(page: number) { }\n<Pager page={1} pages={2} onGo={go}/>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "tracker/packages/ui",
+    "id": "pager-true",
+    "body": "action go(page: number) rejects(Error) { }\n<Pager page={1} pages={2} onGo={go}/>",
+    "prefix": "",
+    "want": "REJECTION_DROPPED",
+    "results": {
+      "source": "REJECTION_DROPPED",
+      "installed": "REJECTION_DROPPED",
+      "one": "REJECTION_DROPPED",
+      "two": "REJECTION_DROPPED"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-0-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { register(() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-0-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { register(() => 9) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-1-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { relay(register,() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-1-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { relay(register,() => 9) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-2-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { boxed({read:() => n}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-2-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { boxed({read:() => 9}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-3-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pair({send:register,read:() => n}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-3-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pair({send:register,read:() => 9}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-4-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { via(register,{read:() => n}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-4-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { via(register,{read:() => 9}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-5-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pack({send:register},() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-5-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pack({send:register},() => 9) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-6-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pass(register)(() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-6-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pass(register)(() => 9) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-7-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pass(relay)(register,() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-7-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pass(relay)(register,() => 9) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-8-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { [register].forEach(f => { f(() => n) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-8-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { [register].forEach(f => { f(() => 9) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-9-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { let o = {send:register}; o.send(() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-9-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { let o = {send:register}; o.send(() => 9) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-10-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { let r = () => register; r()(() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-10-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { let r = () => register; r()(() => 9) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-11-false",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { invoke(() => { register(() => n) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retain-11-true",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { invoke(() => { register(() => 9) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "immediate pack({send:call},() => n)",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pack({send:call},() => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "immediate pair({send:call,read:() => n})",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { pair({send:call,read:() => n}) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "immediate [call].forEach(f => { f(() => n) })",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { [call].forEach(f => { f(() => n) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "immediate [() => n].forEach(call)",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { [() => n].forEach(call) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retains [() => n].forEach(register)",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { [() => n].forEach(register) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retains let fs = [register]; fs.forEach(f => { f(() => n) })",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { let fs = [register]; fs.forEach(f => { f(() => n) }) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "retains let o = {send:register}; pack(o, () => n)",
+    "body": "source disposed := false\nsource show := true\nsource answer := 0\n<div>{if show { source n := 7\neffect () { return () => { disposed := true } }\n<button id=\"keep\" onClick={() => { let o = {send:register}; pack(o, () => n) }}>keep</button> }}<button id=\"close\" onClick={() => { show := false }}>close</button><button id=\"read\" onClick={() => { answer := kept[0]() }}>read</button><b>{answer}</b><i>{disposed ? \"disposed\" : \"live\"}</i></div>",
+    "prefix": "",
+    "want": "REGION_ESCAPE",
+    "results": {
+      "local": "REGION_ESCAPE",
+      "source": "REGION_ESCAPE",
+      "installed": "REGION_ESCAPE",
+      "one": "REGION_ESCAPE",
+      "two": "REGION_ESCAPE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-bump()",
+    "body": "effect (count) { if ($0 < 4) { bump() } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-invoke(bump)",
+    "body": "effect (count) { if ($0 < 4) { invoke(bump) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-invoke(() => { bump() })",
+    "body": "effect (count) { if ($0 < 4) { invoke(() => { bump() }) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-let a=invoke; a(bump)",
+    "body": "effect (count) { if ($0 < 4) { let a=invoke; a(bump) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-pass(invoke)(bump)",
+    "body": "effect (count) { if ($0 < 4) { pass(invoke)(bump) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-pass(bump)()",
+    "body": "effect (count) { if ($0 < 4) { pass(bump)() } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-[bump].forEach(f => { f() })",
+    "body": "effect (count) { if ($0 < 4) { [bump].forEach(f => { f() }) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-let o = {run:bump}; o.run()",
+    "body": "effect (count) { if ($0 < 4) { let o = {run:bump}; o.run() } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-twice(bump)",
+    "body": "effect (count) { if ($0 < 4) { twice(bump) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-each(bump)",
+    "body": "effect (count) { if ($0 < 4) { each(bump) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "feedback-field({run: bump})",
+    "body": "effect (count) { if ($0 < 4) { field({run: bump}) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "EFFECT_WRITES_OWN_SOURCE",
+    "results": {
+      "local": "EFFECT_WRITES_OWN_SOURCE",
+      "source": "EFFECT_WRITES_OWN_SOURCE",
+      "installed": "EFFECT_WRITES_OWN_SOURCE",
+      "one": "EFFECT_WRITES_OWN_SOURCE",
+      "two": "EFFECT_WRITES_OWN_SOURCE"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "no-feedback-ignore(bump)",
+    "body": "effect (count) { if ($0 < 4) { ignore(bump) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "no-feedback-stash(bump)",
+    "body": "effect (count) { if ($0 < 4) { stash(bump) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "no-feedback-invoke(() => {})",
+    "body": "effect (count) { if ($0 < 4) { invoke(() => {}) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  },
+  {
+    "port": "custom",
+    "id": "no-feedback-field({run: () => {}})",
+    "body": "effect (count) { if ($0 < 4) { field({run: () => {}}) } }\n<p>{count}</p>",
+    "prefix": "",
+    "want": "ok",
+    "results": {
+      "local": "ok",
+      "source": "ok",
+      "installed": "ok",
+      "one": "ok",
+      "two": "ok"
+    }
+  }
+]

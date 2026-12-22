@@ -1,0 +1,133 @@
+[
+  {
+    "round": "start",
+    "id": "desk-ec3a2e",
+    "task": "archive",
+    "phase": "author",
+    "arm": "frozen",
+    "sample": "first",
+    "sha": "2a685b0d113e69bee984a6c26bc75a61b4d12b38893ce1f3c63c4364f34ec7a8",
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "smoke": true,
+    "schedules": 4,
+    "hidden": 3,
+    "failed": [],
+    "pass": true
+  },
+  {
+    "round": "start",
+    "id": "desk-ec3a2e",
+    "task": "archive",
+    "phase": "author",
+    "arm": "frozen",
+    "sample": "sealed",
+    "sha": "751766d290def0f4b45fda333e425712c835639cbb98e28ddacff26320c24fe3",
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "smoke": true,
+    "schedules": 4,
+    "hidden": 3,
+    "failed": [],
+    "pass": true
+  },
+  {
+    "round": "start",
+    "id": "desk-0e6e36",
+    "task": "archive",
+    "phase": "maintain",
+    "arm": "ready",
+    "sample": "first",
+    "sha": "6d9d7851b7c8cbddc5902b7dba99c2b699c2bc9e474a1343e2305edfffa32e43",
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "LOST_UPDATE"
+    ],
+    "smoke": null,
+    "schedules": 0,
+    "hidden": 0,
+    "failed": [],
+    "pass": false
+  },
+  {
+    "round": "start",
+    "id": "desk-0e6e36",
+    "task": "archive",
+    "phase": "maintain",
+    "arm": "ready",
+    "sample": "sealed",
+    "sha": "c3e02e5ed17f57c99296c73dbe22aabe82dbfcfbc947d014649c716b6e03716d",
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "smoke": true,
+    "schedules": 6,
+    "hidden": 5,
+    "failed": [
+      "progress and failures",
+      "late title must not start a credit",
+      "only credit on edition change"
+    ],
+    "pass": false
+  },
+  {
+    "round": "start",
+    "id": "desk-17aa53",
+    "task": "archive",
+    "phase": "author",
+    "arm": "ready",
+    "sample": "both",
+    "sha": "8646081a88066c06632a209e5657e988ea24acdb554792d163e7155857a834d1",
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "smoke": true,
+    "schedules": 4,
+    "hidden": 3,
+    "failed": [],
+    "pass": true
+  },
+  {
+    "round": "start",
+    "id": "desk-375750",
+    "task": "archive",
+    "phase": "maintain",
+    "arm": "frozen",
+    "sample": "first",
+    "sha": "32bcfa78aca7912d8b490cddbc6898e13001dd0986ac6724606bab9079de17f3",
+    "types": false,
+    "build": false,
+    "diagnostics": [
+      "PROMISE_CALLBACK"
+    ],
+    "smoke": null,
+    "schedules": 0,
+    "hidden": 0,
+    "failed": [],
+    "pass": false
+  },
+  {
+    "round": "start",
+    "id": "desk-375750",
+    "task": "archive",
+    "phase": "maintain",
+    "arm": "frozen",
+    "sample": "sealed",
+    "sha": "06bb15fa92e66f85593a86bd5954a8b0b75a3b233468407f16d8733835c7576b",
+    "types": true,
+    "build": true,
+    "diagnostics": [],
+    "smoke": true,
+    "schedules": 6,
+    "hidden": 5,
+    "failed": [
+      "progress and failures",
+      "late title must not start a credit",
+      "only credit on edition change"
+    ],
+    "pass": false
+  }
+]

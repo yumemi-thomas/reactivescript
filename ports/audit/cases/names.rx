@@ -1,0 +1,2 @@
+export type Ref<T> = { value: T }
+export fn Ref<T>(value: T): Ref<T> => ({ value })

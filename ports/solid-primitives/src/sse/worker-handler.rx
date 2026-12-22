@@ -1,0 +1,7 @@
+import { makeSSE } from "../sse"
+import { install } from "./worker-handler-platform.js"
+
+fn opened(id: string) => { type: "open", id }
+fn message(id: string, data: string, eventType: string) => { type: "message", id, data, eventType }
+fn failed(id: string, readyState: number) => { type: "error", id, readyState }
+export worker = install(peek(makeSSE), { opened, message, failed })

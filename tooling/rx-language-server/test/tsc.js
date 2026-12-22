@@ -8,9 +8,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const repo = path.resolve(__dirname, "../../..");
-const ws = path.join(__dirname, "../.test/tsc");
-fs.rmSync(ws, { recursive: true, force: true });
-fs.mkdirSync(ws, { recursive: true });
+const parent = path.join(__dirname, "../.test");
+fs.mkdirSync(parent, { recursive: true });
+const ws = fs.mkdtempSync(path.join(parent, "tsc-"));
+process.on("exit", () => fs.rmSync(ws, { recursive: true, force: true }));
 for (const f of fs.readdirSync(path.join(repo, "examples/shop"))) fs.copyFileSync(path.join(repo, "examples/shop", f), path.join(ws, f));
 fs.writeFileSync(path.join(ws, "api.d.ts"), [
   "export declare function checkout(items: { id: number; qty: number }[], coupon: string): Promise<{ id: number }>;",
@@ -64,6 +65,121 @@ check("a type error fails, on the .rx line", type.status !== 0 && new RegExp(`ca
 const parse = run({ file: "catalog.rx", text: t => t + "\nexport fn broken( {\n" });
 check("a parse error fails (no projection, so TypeScript alone would pass it)", parse.status !== 0 && /catalog\.rx:\d+:\d+ - error PARSE/.test(parse.out), parse);
 
+const shadow = run({ file: "shadow.rx", text: () => `export default component App() {
+  fn String(n: number) => n
+  <b>{String(2)}</b>
+}
+export other = String({ id: 1 })
+` });
+check("one component cannot hide another scope's prelude", shadow.status !== 0 && /shadow.rx\(5,\d+\): error TS2345/.test(shadow.out), shadow);
+
+const typeNames = run({ file: "units.rx", text: () => `import type { Product as len } from "./catalog.rx"
+type String = string
+export fn badge(xs: len[]): String => String(len(xs))
+export other = String({ id: 1 })
+` });
+check("a type alias and a type-only import leave the prelude's values in scope",
+  typeNames.status !== 0 && /units.rx\(4,\d+\): error TS2345/.test(typeNames.out) && typeNames.out.match(/error TS/g)?.length === 1, typeNames);
+
+const scalar = expr => run({ file: "calculation.rx", text: () => `export fn total(xs: number[]) => String(Math.max(-Infinity, ...xs.map(Math.abs)))
+export n = Number("12.5")
+export b = Boolean(n)
+export converted = ${expr}
+` });
+const whole = scalar('Number.isInteger(n) && Number.isFinite(n) && !Number.isNaN(n) && Number.isSafeInteger(n)');
+check("validate a parsed number without converting it again", whole.status === 0, whole);
+const numeric = scalar('String(Math.min(...[n, Math.round(Math.PI)]))');
+check("the numerical prelude uses ES2022 types", numeric.status === 0, numeric);
+for (const expr of ['String({ id: 1 })', 'Number([1])', 'Math.max(...["1"])']) {
+  const typed = scalar(expr);
+  check(expr + " cannot rely on object or string coercion", typed.status !== 0 && /TS2345/.test(typed.out), typed);
+}
+
+const answers = (rest, fallback = '"offline"') => run({ file: "literal.rx", text: () => `import pure { fetchProducts } from "./api"
+export found = await fetchProducts() -> "loading" catch => ${fallback}
+export other = await fetchProducts() -> [] catch => [{ name: "missing", price: 0, id: -1 }]
+export option = await fetchProducts() -> false catch => -1
+${rest}
+` });
+const narrowed = answers(`type Item = { name: string; id: number; price: number }
+export rows: Item[] = found === "loading" || found === "offline" ? [] : found
+export items: Item[] = other
+export list: Item[] = option === false || option === -1 ? [] : option`);
+check("an await preserves literal status values and ordinary array types", narrowed.status === 0, narrowed);
+const namedTest = answers(`answer = latest found
+hidden = answer === "loading" || answer === "offline"
+export label = hidden ? "" : answer.map(x => x.name).join(",")`);
+check("a named status test narrows the answer too", namedTest.status === 0, namedTest);
+const incomplete = answers(`answer = latest found
+hidden = answer === "loading"
+export label = hidden ? "" : answer.map(x => x.name).join(",")`);
+check("a named test that misses one status still fails", incomplete.status !== 0 && /TS2339/.test(incomplete.out), incomplete);
+const lost = run({ file: "lost.rx", text: () => `import pure { fetchProducts } from "./api"
+export found = false || fetchProducts()
+` });
+check("the sync check still sees a promise in a logical expression", lost.status !== 0 && /MISSING_AWAIT/.test(lost.out), lost);
+const missed = answers('export bad = found === "loading" ? "" : found.map(x => x.name).join(",")');
+check("a status still has to be handled before using the array", missed.status !== 0 && /TS2339/.test(missed.out), missed);
+const broad = answers('export bad = found === "loading" || found === "offline" ? "" : found.map(x => x.name).join(",")', 'str(1)');
+check("a computed string is still a string", broad.status !== 0 && /TS2339/.test(broad.out), broad);
+
+const cleanup = run({ file: "cleanup.rx", text: () =>
+  "action watch() { return () => {} }\nexport default component Page() {\n  effect () { return watch() }\n  <b />\n}\n" });
+check("an action cannot return synchronous cleanup. Both checkers point at the actual effect", cleanup.status !== 0 &&
+  /cleanup\.rx:3:\d+ - error AWAIT_IN_EFFECT:/.test(cleanup.out) && /cleanup\.rx\(3,\d+\): error TS2345/.test(cleanup.out), cleanup);
+
+for (const target of ["submit", "status"]) {
+  const checkBusy = run({ file: "busy.rx", text: () =>
+    `source status := "idle"\naction submit() { affects status; status := "ok" }\nbusy = pending? ${target}\n` });
+  check("only probing the action itself gives nonblocking progress advice (" + target + ")",
+    checkBusy.status === 0 && /warning PENDING_ACTION: .*affects status.*pending\? status/.test(checkBusy.out) === (target === "submit"), checkBusy);
+}
+for (const [method, copy] of [["toSorted", "sort"], ["toReversed", "reverse"]]) {
+  const using = expr => run({ file: "rank.rx", text: () => "export fn rank(rows: number[]) => " + expr + "()\n" });
+  const bad = using("rows." + method);
+  check(method + " under ES2022 has a working copy suggestion", bad.status !== 0 && bad.out.includes("TS2550")
+    && bad.out.includes("`[...rows]." + copy + "`"), bad);
+  const good = using("[...rows]." + copy);
+  check(copy + " on a fresh copy works", good.status === 0, good);
+}
+const chained = run({ file: "order.rx", text: () =>
+  '// 🗂\r\nexport fn rank(xs: number[]) => xs.filter(x => x).map(x => x + 1).toSorted()\r\n' });
+check("the ES2022 suggestion uses the complete chain after UTF-16 and CRLF", chained.status !== 0 &&
+  chained.out.includes("`[...xs.filter(x => x).map(x => x + 1)].sort`"), chained);
+const cast = run({ file: "list.rx", text: () => `type Row = { items: string[] }
+fn start() => ({ items: [] as string[] })
+export source row: Row := start()
+invalid: string = 2
+` });
+check("an invalid type assertion keeps the enclosing declaration and unrelated type errors",
+  /list\.rx:2:28 - error PARSE: .*checked type/.test(cast.out) && cast.out.includes("TS2322") && !cast.out.includes("TS2304"), cast);
+const calc = 'export fn add(n: number): string => n + 1';
+const answersTyped = run({ file: "answers.rx", text: () => [
+  calc, "type Row = { n: number }", "export fn start(): Row {", '  n = "wrong"', "  { n }", "}", "",
+].join("\r\n") });
+check("a mismatched result points to its expression in both function forms",
+  answersTyped.out.includes(`answers.rx(1,${calc.indexOf("n + 1") + 1}): error TS2322`) &&
+  answersTyped.out.includes("answers.rx(5,3): error TS2322"), answersTyped);
+
+const bare = run({ file: "feed.rx", text: () => `component Feed() {
+  source value := 0
+  watch(x => { value := x })
+  <p>{value}</p>
+}
+` });
+check("a bare subscription points to the call and shows the cleanup form", /feed\.rx:3:3 - error PARSE: .*effect \(\) \{ return watch\(…\) \}/.test(bare.out), bare);
+const mixed = run({ file: "bug.rx", text: () => "export fn broken( {\n" }, { file: "independent.ts", text: () => 'const n: number = "x"\n' });
+check("start with the RX failure and keep unrelated TS diagnostics", /error PARSE[\s\S]+error TS2322/.test(mixed.out), mixed);
+
+// (2026-12-16) a prop's literal type is TypeScript's, whatever it spells: `pending` in one was taken out, so the right
+// label was an error and the wrong one passed
+for (const [type, good, wrong] of [['"status: pending review"', '"status: pending review"', '"status: review"'], ['"x: fails(Error) y"', '"x: fails(Error) y"', '"x: y"']]) {
+  const badge = label => run({ file: "badge.rx", text: () => `export component Badge(props: { label: ${type} }) {\n  <p />\n}\n` }, { file: "badges.rx", text: () => `import { Badge } from "./badge.rx"\nexport component Badges() {\n  <Badge label={${label}} />\n}\n` });
+  const right = badge(good), other = badge(wrong);
+  check(`a prop typed ${type} takes ${good}`, right.status === 0, right);
+  check(`...and not ${wrong}`, other.status !== 0 && /badges\.rx\(3,\d+\): error TS2322/.test(other.out), other);
+}
+
 const write = run({ file: "main.rx", text: t => t + "\naction wipe() { products := [] }\n" });
 check("a checker error fails, with its rule", write.status !== 0 && /main\.rx:\d+:\d+ - error WRITE_TO_NON_SOURCE: .*\(MO-2\)/.test(write.out), write);
 
@@ -73,19 +189,43 @@ fs.writeFileSync(path.join(ws, "lib.d.rx"), libDecl);
 check("a .d.rx that disagrees with its module's types fails, on the declaration's line (TY-6)",
   declBad.status !== 0 && /lib\.d\.rx:1:1 - error DECLARATION_MISMATCH: twice: /.test(declBad.out) && /lib\.d\.rx:2:1 - error DECLARATION_MISMATCH: thrice: .*does not exist/.test(declBad.out), declBad);
 
-fs.writeFileSync(path.join(ws, "lib.d.rx"), "//@ for typescript ^1.0.0\n" + libDecl);
+// (2026-12-14, after review) a comment inside a record type that spans lines is not part of the type: an apostrophe in
+// one (`loader's`) was read as a string by the pass that strips RX's words for TypeScript, so `io` after it reached
+// TypeScript ("Cannot find name 'io'") and the declaration failed though it agrees. A real disagreement after such a
+// comment is still found.
+fs.writeFileSync(path.join(ws, "lib.js"), "export const twice = n => n * 2;\nexport const makeBox = () => ({ load: async () => {}, size: () => 1 });\n");
+fs.writeFileSync(path.join(ws, "lib.d.ts"), "export declare function twice(n: number): number;\nexport interface Box { load(opts?: { type: \"A\" | \"B\" }): Promise<void>; size(): number }\nexport declare function makeBox(): Box;\n");
+const boxDecl = size => libDecl + [
+  "export type Box = {",
+  "  load: (opts?: { type: \"A\" | \"B\" }) => Promise<void>   // the loader's own option, as @demo/box declares it",
+  `  size: io () => ${size}`,
+  "}",
+  "export fn makeBox(): Box",
+  "",
+].join("\n");
+fs.writeFileSync(path.join(ws, "lib.d.rx"), boxDecl("number"));
+const quoted = run();
+check("a comment with an apostrophe inside a record type is no part of it: the declaration agrees (TY-6)", quoted.status === 0 && !/DECLARATION_MISMATCH/.test(quoted.out), quoted);
+fs.writeFileSync(path.join(ws, "lib.d.rx"), boxDecl("string"));
+const quotedBad = run();
+check("...and a real disagreement after such a comment is still a mismatch", quotedBad.status !== 0 && /lib\.d\.rx:\d+:1 - error DECLARATION_MISMATCH: /.test(quotedBad.out) && !/Cannot find name 'io'/.test(quotedBad.out), quotedBad);
+fs.writeFileSync(path.join(ws, "lib.js"), "export const twice = n => n * 2;\n");
+fs.writeFileSync(path.join(ws, "lib.d.ts"), "export declare function twice(n: number): number;\n");
+fs.writeFileSync(path.join(ws, "lib.d.rx"), libDecl);
+
+fs.writeFileSync(path.join(ws, "lib.d.rx"), "//@ for tsrs ^1.0.0\n" + libDecl);
 const pin = run();
-fs.writeFileSync(path.join(ws, "lib.d.rx"), "//@ for typescript >=1.0.0\n" + libDecl);
+fs.writeFileSync(path.join(ws, "lib.d.rx"), "//@ for tsrs >=1.0.0\n" + libDecl);
 const pinOk = run();
 fs.writeFileSync(path.join(ws, "lib.d.rx"), libDecl);
-check("a .d.rx pinned to a version range the installed package is outside fails (MO-8f)", pin.status !== 0 && /lib\.d\.rx:1:1 - error DECLARATION_VERSION: written for typescript \^1\.0\.0/.test(pin.out), pin);
+check("a .d.rx pinned to a version range the installed package is outside fails (MO-8f)", pin.status !== 0 && /lib\.d\.rx:1:1 - error DECLARATION_VERSION: written for tsrs \^1\.0\.0/.test(pin.out), pin);
 check("a pin the installed package satisfies passes", pinOk.status === 0, pinOk);
-fs.writeFileSync(path.join(ws, "lib.d.rx"), "//@ for typescript >=1.0.0 <2.0.0\n" + libDecl);
+fs.writeFileSync(path.join(ws, "lib.d.rx"), "//@ for tsrs >=1.0.0 <2.0.0\n" + libDecl);
 const pinBoth = run();
-fs.writeFileSync(path.join(ws, "lib.d.rx"), "//@ for typescript one point oh\n" + libDecl);
+fs.writeFileSync(path.join(ws, "lib.d.rx"), "//@ for tsrs one point oh\n" + libDecl);
 const pinBad = run();
 fs.writeFileSync(path.join(ws, "lib.d.rx"), libDecl);
-check("a range's comparators all hold, as npm's: >=1.0.0 <2.0.0 refuses typescript 6 (MO-8f)", pinBoth.status !== 0 && /DECLARATION_VERSION: written for typescript >=1\.0\.0 <2\.0\.0/.test(pinBoth.out), pinBoth);
+check("a range's comparators all hold, as npm's: >=1.0.0 <2.0.0 refuses tsrs 7 (MO-8f)", pinBoth.status !== 0 && /DECLARATION_VERSION: written for tsrs >=1\.0\.0 <2\.0\.0/.test(pinBoth.out), pinBoth);
 check("a range npm cannot read is reported, not taken to hold", pinBad.status !== 0 && /DECLARATION_VERSION: one point oh is not a version range npm reads/.test(pinBad.out), pinBad);
 const { satisfies } = require("../src/versions.js");
 check("prereleases compare as npm's: 2.0.0-rc.10 satisfies >=2.0.0-rc.2, not ^2.0.0", satisfies("2.0.0-rc.10", ">=2.0.0-rc.2") === true && satisfies("2.0.0-rc.10", "^2.0.0") === false && satisfies("2.0.0-rc.10", ">=2.0.0-rc.11") === false, null);
@@ -143,6 +283,20 @@ const pkType = pkRun(appRx.replace("twice(2)", 'twice("2")'));
 check("rx-types: a package with no types of its own is typed by its rx-types declaration (TS2345 on the .rx)", pkType.status !== 0 && /main\.rx\(4,\d+\): error TS2345/.test(pkType.out), pkType);
 const pkMismatch = pkRun(appRx, { "typed-kit.d.rx": "export pure fn half(n: string): number\n" });
 check("rx-types: a declaration that disagrees with the package's own types fails, on its line (TY-6)", pkMismatch.status !== 0 && /rx-types[\\/]typed-kit\.d\.rx:1:1 - error DECLARATION_MISMATCH: half: /.test(pkMismatch.out), pkMismatch);
+// The same .d.ts barrel participates in both programs. The projection sees a number parameter, but
+// TY-6 must resolve the barrel's re-export again without rx-projection, even when reusing its syntax.
+pkgDir("typed-kit", { "index.d.ts": 'export { half } from "conditional-kit";\n' });
+pkgDir("conditional-kit", {
+  "package.json": JSON.stringify({ name: "conditional-kit", exports: { "rx-projection": "./rx.d.ts", types: "./plain.d.ts" } }),
+  "rx.d.ts": "export declare function half(n: number): number;\n",
+  "plain.d.ts": "export declare function half(n: string): number;\n",
+});
+const splitMismatch = pkRun(appRx, { "typed-kit.d.rx": "export pure fn half(n: number): number\n" });
+check("TY-6 resolves a shared barrel against the real types independently of the projection",
+  splitMismatch.status === 1 && /DECLARATION_MISMATCH: half: /.test(splitMismatch.out) && !/TS2345/.test(splitMismatch.out), splitMismatch);
+pkgDir("conditional-kit", { "plain.d.ts": "export declare function half(n: number): number;\n" });
+const splitFixed = pkRun(appRx);
+check("TY-6 sees a change behind the barrel with the same project and package version", splitFixed.status === 0, splitFixed);
 fs.rmSync(pk, { recursive: true });   // the next checks include the whole workspace
 
 // TY-4b (RFC 23): a `.mjs` or `.cjs` module with a `.d.rx` beside it and no types of its own: TypeScript asks for
@@ -156,6 +310,19 @@ fs.writeFileSync(path.join(esm, "old.cjs"), "exports.half = n => n / 2;\n");
 fs.writeFileSync(path.join(esm, "old.d.rx"), "export pure fn half(n: number): number\n");
 const esmApp = 'import { twice } from "./lib.mjs"\nimport { half } from "./old.cjs"\nexport default component App() {\n  a = twice(2)\n  b = half(4)\n  <p>{a} {b}</p>\n}\n';
 const esmRun = app => { fs.writeFileSync(path.join(esm, "main.rx"), app); const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js")], { cwd: esm, encoding: "utf8" }); return { status: r.status, out: r.stdout + r.stderr }; };
+const esmConfig = path.join(esm, "tsconfig.json");
+const defaultConfig = fs.readFileSync(esmConfig, "utf8");
+const noExtensions = JSON.parse(defaultConfig);
+noExtensions.compilerOptions.allowImportingTsExtensions = false;
+fs.writeFileSync(esmConfig, JSON.stringify(noExtensions));
+fs.writeFileSync(path.join(esm, "estimate.ts"), "export function estimate(n: number) { return n * 2 }");
+const helper = 'import pure { estimate } from "./estimate.ts"\nexport value = estimate(3)';
+const extension = esmRun(helper);
+check("TS5097 suggests a bundler import without bypassing the project setting",
+  extension.status !== 0 && /TS5097.*omit the TypeScript extension/.test(extension.out), extension);
+const extracted = esmRun(helper.replace("./estimate.ts", "./estimate"));
+check("the extensionless helper passes", extracted.status === 0, extracted);
+fs.writeFileSync(esmConfig, defaultConfig);
 const esmOk = esmRun(esmApp);
 check("a .mjs and a .cjs module typed by the .d.rx beside them pass (no TS7016: lib.d.mts, old.d.cts, TY-4b)", esmOk.status === 0 && esmOk.out.trim() === "", esmOk);
 const esmBad = esmRun(esmApp.replace("twice(2)", 'twice("2")').replace("half(4)", 'half("4")'));
@@ -188,6 +355,14 @@ check("the boundary check and rx-verify pair them alike (old.cjs.d.rx ↔ old.cj
   const tsxApp = 'import { twice } from "./calc.tsx"\nexport default component App() {\n  a = twice(2)\n  <p>{a}</p>\n}\n';
   const undeclared = esmRun(tsxApp);
   check("with no declaration, ./calc.tsx is io: called in reactive scope it is refused (R-io-4)", undeclared.status !== 0 && /IO_IN_REACTIVE/.test(undeclared.out), undeclared);
+  const aliased = esmRun(tsxApp.replace("{ twice }", "{ twice as double }").replace("twice(2)", "double(2)"));
+  check("an undecided local read offers the one aliased binding after the command alternative",
+    aliased.status !== 0 && aliased.out.includes("Move a command to a handler or action") &&
+    aliased.out.includes('`import pure { twice as double } from "./calc.tsx"`'), aliased);
+  fs.writeFileSync(path.join(esm, "calc.d.rx"), "export fn twice(n: number): number\n");
+  const ordinary = esmRun(tsxApp);
+  check("a declared command cannot be overridden by an import", ordinary.status !== 0 &&
+    ordinary.out.includes("IO_IN_REACTIVE") && !ordinary.out.includes("`import pure"), ordinary);
   fs.writeFileSync(path.join(esm, "calc.d.rx"), "export pure fn twice(n: number): number\n");
   const stem = esmRun(tsxApp);
   check("calc.d.rx declares ./calc.tsx for the checker, as it does for the tooling", stem.status === 0 && stem.out.trim() === "" && declarationOf(path.join(esm, "calc.tsx")) === path.join(esm, "calc.d.rx") && jsOf(path.join(esm, "calc.d.rx")) === path.join(esm, "calc.tsx"), stem);
@@ -261,6 +436,26 @@ const decl = run(
   { file: "main.rx", text: t => t.replace('import { Row, Panel } from "./ui.rx"', 'import { Row, Panel } from "./ui.rx"\nimport { shout } from "./names"').replace('title="The shop"', 'title={shout("The shop")}') },
 );
 check("a .d.rx in include passes", decl.status === 0 && decl.out.trim() === "", decl);
+
+// MO-8j over a tsconfig that names a compiler-printed signature (an RX package's dist/index.d.rx, `include:
+// ["**/*.d.rx"]`, as the misuse benchmark's tracker does): it is not a declaration of JavaScript, so strict mode has no
+// rows of it to verify, while the JS declaration beside it is still refused unverified. Before the fix strict mode read
+// the signature as a declaration, threw on `fixed`, and the run exited 0 with no report.
+{
+  const sg = path.join(ws, "strict-sig"); fs.mkdirSync(path.join(sg, "dist"), { recursive: true });
+  for (const f of fs.readdirSync(ws)) if (/^lib\.(js|d\.ts)$/.test(f)) fs.copyFileSync(path.join(ws, f), path.join(sg, f));
+  fs.symlinkSync(path.join(ws, "node_modules"), path.join(sg, "node_modules"), "dir");
+  fs.writeFileSync(path.join(sg, "tsconfig.json"), JSON.stringify({ compilerOptions: JSON.parse(fs.readFileSync(path.join(ws, "tsconfig.json"), "utf8")).compilerOptions, include: ["**/*.d.rx"] }));
+  fs.writeFileSync(path.join(sg, "dist/index.d.rx"), "// index.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2).\nexport statuses: fixed\nexport pure fn nextStatus(status: string)\n");
+  fs.writeFileSync(path.join(sg, "lib.d.rx"), "export pure fn twice(n: number): number\n");
+  const r = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js"), "--rx-strict"], { cwd: sg, encoding: "utf8" });
+  check("strict: a compiler-printed signature the tsconfig names is not read as a JS declaration; the JS one beside it is still UNVERIFIED_ROW", r.status === 1 && /lib\.d\.rx:1:1 - error UNVERIFIED_ROW: twice/.test(r.stdout) && !/index\.d\.rx/.test(r.stdout) && !/threw/.test(r.stdout + r.stderr), { status: r.status, out: r.stdout + r.stderr });
+  // control: a .d.rx that is neither (it reads as no declaration and no signature) is still read by strict mode, and
+  // what that throws fails the run instead of passing it
+  fs.writeFileSync(path.join(sg, "dist/index.d.rx"), "export statuses: fixed (\n");
+  const bad = spawnSync(process.execPath, [path.join(__dirname, "../bin/tsc.js"), "--rx-strict"], { cwd: sg, encoding: "utf8" });
+  check("control: a check that throws fails the run (exit 70, said: apart from tsc's own 2), never exit 0", bad.status === 70 && /the ReactiveScript checks threw/.test(bad.stdout), { status: bad.status, out: bad.stdout + bad.stderr });
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

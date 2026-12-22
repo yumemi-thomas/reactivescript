@@ -1,0 +1,26 @@
+[
+  {
+    "id": "TYPE { name: string } | null",
+    "sound": "refused or TS error",
+    "production": [
+      "shows \"0\"",
+      "go → \"4\""
+    ],
+    "development": [
+      "shows \"0\"",
+      "go → \"4\""
+    ]
+  },
+  {
+    "id": "TYPE { length: number } | null",
+    "sound": "refused or TS error",
+    "production": [
+      "shows \"0\"",
+      "go → \"4\""
+    ],
+    "development": [
+      "shows \"0\"",
+      "go → \"4\""
+    ]
+  }
+]

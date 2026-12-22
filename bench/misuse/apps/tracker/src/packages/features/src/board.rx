@@ -1,0 +1,176 @@
+// "/projects/$project": a project's issues, a page at a time, filtered by the URL's search (`q`, `status`, `page`).
+// Writers change a status (a click on its badge), reorder (drag a row onto another, or Alt+ArrowUp/Down on the row the
+// cursor is on) and add issues; each write shows at once and is undone if the server declines it. Other users' writes
+// arrive as server-sent events and re-ask the page, for a user in the project only (nobody else may listen).
+// The route remounts the board for each project (app.rx, `remountDeps`): the cursor, the new-issue form's draft, the
+// messages and the writes' guesses belong to one project. The search box follows the URL (back/forward included) and
+// a create that ends clears the form only if it still holds what was submitted.
+import { useParams, useSearch, useNavigate, Link } from "@rx-ports/tanstack-solid-router"
+import { createShortcut } from "@rx-ports/solid-primitives/keyboard"
+import { createSSE } from "@rx-ports/solid-primitives/sse"
+import { debounce } from "@rx-ports/solid-primitives/scheduled"
+import { createForm, Form, Field, reset, getInput } from "@rx-ports/formisch"
+import { object, string, pipe, nonEmpty, maxLength } from "valibot"
+import { fetchIssues, patchIssue, moveIssue, createIssue, eventsUrl } from "@tracker/domain/api"
+import type { Status } from "@tracker/domain/api"
+import { canWrite, roleIn, nextStatus, moved, statuses, statusLabel } from "@tracker/domain"
+import { StatusBadge, Pager, FilterBar, Notice } from "@tracker/ui"
+import { useQuery } from "@rx-ports/tanstack-solid-query"
+import { meQuery } from "./session.rx"
+import { mintId } from "./ids.js"
+
+export component Board() {
+  params = useParams({ from: "/projects/$project" })
+  search = useSearch({ from: "/projects/$project" })
+  navigate = useNavigate({ from: "/projects/$project" })
+  me = useQuery(meQuery())
+  project = params.project
+  q = search.q ?? ""
+  status = search.status ?? ""
+  pageNo = search.page ?? 1
+  page = await fetchIssues(project, q, status, pageNo)
+  issues key id = page.items
+  writer = canWrite(roleIn(me.data?.roles, project))
+  source error := ""
+  // the search box's text: the URL's `q` whenever that changes (a search, back, forward), the typing in between
+  source draft = q
+  source cursor: number | null := null
+  source dragging: number | null := null
+
+  // the search box asks the URL after a pause in typing; the page follows the URL
+  find = debounce((text: string) => { navigate({ search: (s: any) => ({ ...s, q: text == "" ? undefined : text, page: undefined }) }) }, 150)
+
+  action reload() { refresh page }
+
+  action cycle(id: number, i: number, next: Status) {
+    onFlush(() => { error := "" })
+    try {
+      if (i >= 0) { guess issues[i].status := next }
+      await patchIssue(id, { status: next })
+      refresh page
+    } catch (e) {
+      error := e.message
+      onFlush(() => { error := e.message })
+    }
+  }
+
+  action move(id: number, before: number | null) {
+    onFlush(() => { error := "" })
+    try {
+      guess issues := rs => moved(rs, id, before)
+      await moveIssue(id, before)
+      refresh page
+    } catch (e) {
+      error := e.message
+      onFlush(() => { error := e.message })
+    }
+  }
+
+  // the row under the cursor goes up or down by one, on this page
+  action step(by: number) {
+    try {
+      let i = issues.findIndex(x => x.id == cursor)
+      let j = i + by
+      if (i >= 0 && j >= 0 && j < issues.length) {
+        // the last row of a page that is not the last goes nowhere: its place is before a row of the next page
+        let before = by < 0 ? issues[j].id : j + 1 < issues.length ? issues[j + 1].id : page.page < page.pages ? -1 : null
+        if (before != -1) { move(issues[i].id, before) }
+      }
+    } catch (e) {
+      error := e.message
+    }
+  }
+
+  form = createForm({
+    schema: object({ title: pipe(string(), nonEmpty("a title is required"), maxLength(80, "at most 80 characters")) }),
+    initialInput: { title: "" },
+    validate: "submit",
+  })
+
+  action create(output: any) {
+    let id = mintId()
+    onFlush(() => { error := "" })
+    try {
+      guess issues := rs => [{ id: id, project: project, title: output.title, status: "open", version: 0 }, ...rs]
+      await createIssue(project, id, output.title)
+      // typing that started while this create was out is the next issue: keep it
+      if (getInput(form, { path: ["title"] }) == output.title) { reset(form) }
+      refresh page
+    } catch (e) {
+      error := e.message
+      onFlush(() => { error := e.message })
+    }
+  }
+
+  down = createShortcut(["J"], () => { cursor := next(issues, cursor, 1) }, { ignoreWithinInputs: true, preventDefault: false })
+  up = createShortcut(["K"], () => { cursor := next(issues, cursor, -1) }, { ignoreWithinInputs: true, preventDefault: false })
+  enter = createShortcut(["Enter"], () => {
+    // only a row this page shows (and the server has: not a placeholder)
+    if (cursor != null && issues.some(x => x.id == cursor && x.version > 0)) { navigate({ to: "/issues/$id", params: { id: "" + cursor } }) }
+  }, { ignoreWithinInputs: true, preventDefault: false })
+  raise = createShortcut(["Alt", "ArrowUp"], () => { if (writer) { step(-1) } }, { ignoreWithinInputs: true })
+  lower = createShortcut(["Alt", "ArrowDown"], () => { if (writer) { step(1) } }, { ignoreWithinInputs: true })
+
+  <section id="board" data-project={project}>
+    <h1 id="title">{project}</h1>
+    <input id="search" type="search" placeholder="search titles" value={draft}
+      onInput={(e) => { draft := e.target.value; find(e.target.value) }} />
+    <FilterBar value={status} options={statuses} onPick={s => {
+      navigate({ search: (old: any) => ({ ...old, status: s == "" ? undefined : s, page: undefined }) })
+    }} />
+    {errored fallback(e) {
+      <Notice kind="error"><span id="board-failure">{e.message}</span> <Link id="board-login" to="/login">sign in</Link></Notice>
+    } {
+      {loading fallback { <Notice kind="busy">loading issues</Notice> } {
+        <ul id="issues" data-q={q} data-status={status} data-page={pageNo}>
+          {for issue in issues {
+            <li class={cursor == issue.id ? "issue cursor" : "issue"} data-id={issue.id} draggable={writer ? "true" : "false"}
+              onDragStart={() => { dragging := issue.id }}
+              onDragOver={(e) => { e.preventDefault() }}
+              onDrop={(e) => {
+                e.preventDefault()
+                if (dragging != null && dragging != issue.id) { move(dragging, issue.id) }
+                dragging := null
+              }}
+              onClick={() => { cursor := issue.id }}>
+              <StatusBadge status={issue.status} disabled={!writer || issue.version == 0} label={statusLabel(issue.status) + ": " + issue.title}
+                onCycle={() => { cycle(issue.id, issues.findIndex(x => x.id == issue.id), nextStatus(issue.status)) }} />
+              {if issue.version == 0 { <span class="title">{issue.title}</span> } else { <Link class="title" to="/issues/$id" params={{ id: "" + issue.id }}>{issue.title}</Link> }}
+            </li>
+          }}
+        </ul>
+        <p id="total">{page.total} issues</p>
+        {if roleIn(me.data?.roles, project) != undefined { <Live project={project} onEvent={() => { reload() }} /> }}
+        <Pager page={page.page} pages={page.pages} onGo={n => {
+          navigate({ search: (old: any) => ({ ...old, page: n > 1 ? n : undefined }) })
+        }} />
+        {if writer {
+          <Form of={form} id="new-issue" onSubmit={create}>
+            <Field of={form} path={["title"]}>
+              {view (field) {
+                <input id="new-title" placeholder="new issue" {...field.props} value={str(field.input ?? "")} />
+                {if field.errors !== null { <p id="new-title-error">{field.errors[0]}</p> }}
+              }}
+            </Field>
+            <button type="submit" id="add">add</button>
+          </Form>
+        } else {
+          <p id="read-only">You can read this project.</p>
+        }}
+      }}
+    }}
+    {if error != "" { <Notice kind="error"><span id="board-error">{error}</span></Notice> }}
+  </section>
+}
+
+// another user's write to the project re-asks its page: a stream the server answers only for a user in the project, so
+// the board opens it only for one (an anonymous visitor or an outsider never asks)
+component Live(props: { project: string; onEvent: () => void }) {
+  events = createSSE(() => eventsUrl(props.project), { onMessage: () => { props.onEvent() } })
+  <span id="live" hidden data-project={props.project}></span>
+}
+
+// the id `by` rows from `at` (the first row when nothing is chosen), kept on the list
+fn next(items: { id: number }[], at: number | null, by: number): number | null =>
+  items.length == 0 ? null : items[clamp(items.findIndex(x => x.id == at) + (at == null ? (by > 0 ? 1 : 0) : by), items.length)].id
+fn clamp(i: number, n: number): number => i < 0 ? 0 : i >= n ? n - 1 : i

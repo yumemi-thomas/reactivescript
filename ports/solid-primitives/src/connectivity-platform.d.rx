@@ -1,0 +1,4 @@
+export pure fn listen(full: boolean, callback: handler (event: Event) => void): () => void instantiates
+export pure fn changes(map: (online: boolean, value?: import("./connectivity.js").NetworkInformationConnection) => import("./connectivity.js").NetworkState, notify: handler (state: import("./connectivity.js").NetworkState) => void): () => void instantiates
+export pure fn status(shared: boolean, read: (event: Event) => boolean): ref boolean instantiates
+export pure fn network(shared: boolean, map: (online: boolean, value?: import("./connectivity.js").NetworkInformationConnection) => import("./connectivity.js").NetworkState): object instantiates

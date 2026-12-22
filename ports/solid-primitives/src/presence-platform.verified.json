@@ -1,0 +1,42 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module presence-platform.js": "5d2f976b40496c90",
+    "probe": "f0c2fab53ca205b6",
+    "runner": "b9bb23e2be61cb3c",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "171f275f51479d93": {
+      "line": 1,
+      "status": "ok",
+      "what": "infinite: a value, exported"
+    },
+    "1e3b53b223e9cc3f": {
+      "line": 2,
+      "status": "unverified",
+      "what": "milliseconds: pure not contradicted: two calls with the same arguments answer alike and write nothing into what they are given, which cannot show a fn is pure; milliseconds: callback delay not run: give its arguments in a probe"
+    },
+    "693e3f63afdc051b": {
+      "line": 3,
+      "status": "unverified",
+      "what": "stage: callbacks item, present, reconcile not run: give its arguments in a probe"
+    },
+    "ba8a9f9ae3ed4ada": {
+      "line": 4,
+      "status": "ok",
+      "what": "completion: exported, a function; completion: its fields read as declared; completion: generation is not kept: once the call, its result and its owner are gone, it is collected (O-4a); completion: resolve is not kept: once the call, its result and its owner are gone, it is collected (O-4a); completion: generation is pure, as declared; the library calls it outside tracking, so `handler` would let a closure there write (MO-10g); completion: callback resolve holds: the library calls it outside tracking, as a handler"
+    },
+    "02d0ab70b334db0e": {
+      "line": 5,
+      "status": "ok",
+      "what": "frame: exported, a function; frame: exercise passed (2 successful calls)"
+    },
+    "889b9e8b4dac749c": {
+      "line": 6,
+      "status": "ok",
+      "what": "settle: exported, a function; settle: a fn; settle: blocking is not kept: once the call, its result and its owner are gone, it is collected (O-4a); settle: finish is not kept: once the call, its result and its owner are gone, it is collected (O-4a); settle: blocking is pure, as declared; the library calls it outside tracking, so `handler` would let a closure there write (MO-10g); settle: callback finish holds: the library calls it outside tracking, as a handler"
+    }
+  }
+}

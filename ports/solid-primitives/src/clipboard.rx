@@ -1,0 +1,41 @@
+import { INTERNAL_OPTIONS, access } from "./utils"
+import { connect, startCreateCopyToClipboard, startMakeClipboard, startCreateClipboard } from "./clipboard-platform.js"
+
+export type ClipboardSetter = import("./contracts/clipboard/index.js").ClipboardSetter
+export type NewClipboardItem = import("./contracts/clipboard/index.js").NewClipboardItem
+export type HighlightModifier = import("./contracts/clipboard/index.js").HighlightModifier
+export type Highlighter = import("./contracts/clipboard/index.js").Highlighter
+export type CopyToClipboardOptions = import("./contracts/clipboard/index.js").CopyToClipboardOptions
+export type ClipboardResourceItem = import("./contracts/clipboard/index.js").ClipboardResourceItem
+export type CopyStatus = import("./contracts/clipboard/index.js").CopyStatus
+export type CreateCopyToClipboardOptions = import("./contracts/clipboard/index.js").CreateCopyToClipboardOptions
+export type CopyToClipboardReturn = import("./contracts/clipboard/index.js").CopyToClipboardReturn
+
+fn textField(tag: string): string => tag === "input" || tag === "textarea" ? "value" : "innerHTML"
+fn plainText(mime: string): boolean => mime === "text/plain"
+bindings = connect(peek({ INTERNAL_OPTIONS, access, textField, plainText }))
+export copyToClipboard = bindings.copyToClipboard
+export element = bindings.element
+export input = bindings.input
+export newClipboardItem = bindings.newClipboardItem
+export newItem = bindings.newItem
+export readClipboard = bindings.readClipboard
+export writeClipboard = bindings.writeClipboard
+
+type CreateCopyToClipboardFn = typeof import("./contracts/clipboard/index.js").createCopyToClipboard
+export fn createCopyToClipboard(...args: Parameters<CreateCopyToClipboardFn>) {
+  result = startCreateCopyToClipboard<CreateCopyToClipboardFn>(peek(bindings.createCopyToClipboard), args)
+  result
+}
+
+type MakeClipboardFn = typeof import("./contracts/clipboard/index.js").makeClipboard
+export fn makeClipboard(...args: Parameters<MakeClipboardFn>) {
+  result = startMakeClipboard<MakeClipboardFn>(peek(bindings.makeClipboard), args)
+  result
+}
+
+type CreateClipboardFn = typeof import("./contracts/clipboard/index.js").createClipboard
+export fn createClipboard(...args: Parameters<CreateClipboardFn>) {
+  result = startCreateClipboard<CreateClipboardFn>(peek(bindings.createClipboard), args)
+  result
+}

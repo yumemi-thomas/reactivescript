@@ -1,0 +1,11 @@
+import type { DateInit, DateSetter } from "./date.js";
+export const absolute: typeof Math.abs, floor: typeof Math.floor, round: typeof Math.round, infinite: number;
+export function dateOf(init: DateInit): Date;
+export function timeOf(init: DateInit): number;
+export function digits(text: string): boolean;
+export function format(label: string | Function, value: string | number, past: boolean): string;
+export function poll(interval: Function | number, difference: number): number | false;
+export function calendar(read: () => Date): [() => Date, DateSetter];
+export function clock(): [() => Date, VoidFunction];
+export function schedule(delay: number, run: VoidFunction): VoidFunction;
+export function store<T extends object>(read: () => T): import("solid-js").Store<T>;

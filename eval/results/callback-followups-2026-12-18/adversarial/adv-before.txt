@@ -1,0 +1,31 @@
+BAD  local wrapped p.inner.k                                      rust [] 6ms ref [] 26ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import wrapped p.inner.k                                     rust [] 5ms ref [] 7ms want ["EFFECT_WRITES_OWN_SOURCE"]
+ok   local via reachAll(o.k)                                      rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import via reachAll(o.k)                                     rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 6ms
+BAD  local got o.get()()                                          rust [] 6ms ref [] 5ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import got o.get()()                                         rust [] 6ms ref [] 6ms want ["EFFECT_WRITES_OWN_SOURCE"]
+ok   local nested let c = o.a; d.k                                rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 5ms
+ok   import nested let c = o.a; d.k                               rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local lit o["k"]                                             rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import lit o["k"]                                            rust ["EFFECT_WRITES_OWN_SOURCE"] 7ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local deep 10 fields                                         rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import deep 10 fields                                        rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local twice b                                                rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import twice b                                               rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+BAD  local viaPick pick(o)()                                      rust [] 6ms ref [] 3ms want ["EFFECT_WRITES_OWN_SOURCE"]
+BAD  import viaPick pick(o)()                                     rust [] 6ms ref [] 3ms want ["EFFECT_WRITES_OWN_SOURCE"]
+ok   local list item                                              rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import list item                                             rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   local field of a call                                        rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   import field of a call                                       rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local field of an arg record                                 rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms
+ok   import field of an arg record                                rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms
+ok   local relayVia o.inner.send                                  rust ["REGION_ESCAPE"] 6ms ref ["REGION_ESCAPE"] 6ms
+ok   import relayVia o.inner.send                                 rust ["REGION_ESCAPE"] 5ms ref ["REGION_ESCAPE"] 6ms
+BAD  local relayGot o.get()                                       rust [] 6ms ref [] 3ms want ["REGION_ESCAPE"]
+BAD  import relayGot o.get()                                      rust [] 6ms ref [] 4ms want ["REGION_ESCAPE"]
+BAD  local safe twice                                             rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms want []
+BAD  import safe twice                                            rust ["EFFECT_WRITES_OWN_SOURCE"] 5ms ref ["EFFECT_WRITES_OWN_SOURCE"] 4ms want []
+BAD  local safe deep                                              rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+BAD  import safe deep                                             rust ["EFFECT_WRITES_OWN_SOURCE"] 6ms ref ["EFFECT_WRITES_OWN_SOURCE"] 3ms want []
+12 bad of 30

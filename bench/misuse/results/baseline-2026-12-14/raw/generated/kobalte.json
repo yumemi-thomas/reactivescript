@@ -1,0 +1,1470 @@
+{
+ "app": "kobalte",
+ "mode": "generated",
+ "title": "Kobalte (upstream @kobalte/core 2.1.0)",
+ "boundaries": {
+  "@kobalte/core/tabs": "js-package",
+  "@kobalte/core/dialog": "js-package",
+  "@kobalte/core/select": "js-package",
+  "@kobalte/core/switch": "js-package",
+  "@kobalte/core/text-field": "js-package",
+  "./team.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/reactivescript/bench/misuse/.out/rxc-6dba3f1f477f",
+ "generated": {
+  "removed": [
+   {
+    "kind": "package",
+    "spec": "@kobalte/core/dialog",
+    "file": "rx-types/@kobalte/core/dialog.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@kobalte/core/select",
+    "file": "rx-types/@kobalte/core/select.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@kobalte/core/switch",
+    "file": "rx-types/@kobalte/core/switch.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@kobalte/core/tabs",
+    "file": "rx-types/@kobalte/core/tabs.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@kobalte/core/text-field",
+    "file": "rx-types/@kobalte/core/text-field.d.rx"
+   },
+   {
+    "kind": "local",
+    "spec": "./team.js",
+    "file": "team.d.rx"
+   }
+  ],
+  "packages": [
+   {
+    "spec": "@kobalte/core/tabs",
+    "file": "node_modules/.rx-types/@kobalte/core/tabs.d.rx",
+    "status": "written",
+    "covers": [
+     "Tabs"
+    ]
+   },
+   {
+    "spec": "@kobalte/core/dialog",
+    "file": "node_modules/.rx-types/@kobalte/core/dialog.d.rx",
+    "status": "written",
+    "covers": [
+     "Dialog"
+    ]
+   },
+   {
+    "spec": "@kobalte/core/select",
+    "file": "node_modules/.rx-types/@kobalte/core/select.d.rx",
+    "status": "written",
+    "covers": [
+     "Select",
+     "SelectRootItemComponentProps"
+    ]
+   },
+   {
+    "spec": "@kobalte/core/switch",
+    "file": "node_modules/.rx-types/@kobalte/core/switch.d.rx",
+    "status": "written",
+    "covers": [
+     "Switch"
+    ]
+   },
+   {
+    "spec": "@kobalte/core/text-field",
+    "file": "node_modules/.rx-types/@kobalte/core/text-field.d.rx",
+    "status": "written",
+    "covers": [
+     "TextField"
+    ]
+   }
+  ],
+  "locals": [
+   {
+    "spec": "./team.js",
+    "file": "team.d.rx",
+    "status": "written"
+   }
+  ],
+  "drafts": {
+   "node_modules/.rx-types/@kobalte/core/dialog.d.rx": "//@ generated @kobalte/core@2.1.0 (MO-8l, draft 5, types 57e221a61039): drafted from @kobalte/core/dialog's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@kobalte/core/dialog.d.rx, which comes first (MO-8k):\n// npx rx-declare @kobalte/core/dialog --out rx-types/@kobalte/core/dialog.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @kobalte/core/dialog's TypeScript types for what this app imports: Dialog (1 of 10 value exports). `--all` drafts every export.\n// 3 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @kobalte/core ^2.1.0\n//@ covers Dialog\n// TODO Dialog: onOpenChange: called later, outside any computation? mark it `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\n// TODO Dialog: its parts likely read a context it provides: add provides(<context>) to it and uses(<context>) to them (MO-12)\nexport component Dialog(props: { translations?: { dismiss: string; } | undefined; open?: boolean | undefined; defaultOpen?: boolean | undefined; onOpenChange?: (...args: any[]) => any; id?: string | undefined; modal?: boolean | undefined; preventScroll?: boolean | undefined; forceMount?: boolean | undefined; children?: View })\nexport component Dialog.CloseButton(props: { onClick?: any; disabled?: boolean | undefined; type?: string | undefined; ref?: any; tabindex?: string | number | undefined; as?: any })\n// TODO Dialog.Content: onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, onPointerDownOutside, onFocusOutside, onInteractOutside: called later, outside any computation? mark each `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\nexport component Dialog.Content(props: { onOpenAutoFocus?: (...args: any[]) => any; onCloseAutoFocus?: (...args: any[]) => any; onEscapeKeyDown?: (...args: any[]) => any; onPointerDownOutside?: (...args: any[]) => any; onFocusOutside?: (...args: any[]) => any; onInteractOutside?: (...args: any[]) => any; id?: string | undefined; ref?: any; as?: any })\nexport component Dialog.Description(props: { id?: string | undefined; as?: any })\nexport component Dialog.Overlay(props: { ref?: any; onPointerDown?: any; style?: any; as?: any })\nexport component Dialog.Portal(props: { mount?: Element | ShadowRoot | undefined; children: View })\nexport component Dialog.Title(props: { id?: string | undefined; as?: any })\nexport component Dialog.Trigger(props: { onClick?: any; disabled?: boolean | undefined; type?: string | undefined; ref?: any; tabindex?: string | number | undefined; as?: any })\n",
+   "node_modules/.rx-types/@kobalte/core/select.d.rx": "//@ generated @kobalte/core@2.1.0 (MO-8l, draft 5, types 31eba6752b53): drafted from @kobalte/core/select's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@kobalte/core/select.d.rx, which comes first (MO-8k):\n// npx rx-declare @kobalte/core/select --out rx-types/@kobalte/core/select.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @kobalte/core/select's TypeScript types for what this app imports: Select (1 of 19 value exports). `--all` drafts every export.\n// 4 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @kobalte/core ^2.1.0\n//@ covers Select SelectRootItemComponentProps\n// TODO Select: onChange, onOpenChange: called later, outside any computation? mark each `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\n// TODO Select: its parts likely read a context it provides: add provides(<context>) to it and uses(<context>) to them (MO-12)\nexport component Select(props: { value?: any; defaultValue?: any; onChange?: (...args: any[]) => any; multiple?: boolean | undefined; id?: string | undefined; forceMount?: boolean | undefined; disabled?: boolean | undefined; name?: string | undefined; options: any; required?: boolean | undefined; getAnchorRect?: (...args: any[]) => any; placement?: any; gutter?: number | undefined; shift?: number | undefined; flip?: string | boolean | undefined; slide?: boolean | undefined; overlap?: boolean | undefined; sameWidth?: boolean | undefined; fitViewport?: boolean | undefined; hideWhenDetached?: boolean | undefined; detachedPadding?: number | undefined; arrowPadding?: number | undefined; overflowPadding?: number | undefined; open?: boolean | undefined; defaultOpen?: boolean | undefined; onOpenChange?: (...args: any[]) => any; placeholder?: View; optionValue?: any; optionTextValue?: any; optionDisabled?: any; optionGroupChildren?: any; keyboardDelegate?: any; shouldFocusWrap?: boolean | undefined; selectionBehavior?: any; allowDuplicateSelectionEvents?: boolean | undefined; disallowEmptySelection?: boolean | undefined; closeOnSelection?: boolean | undefined; disallowTypeAhead?: boolean | undefined; virtualized?: boolean | undefined; itemComponent?: Component; sectionComponent?: Component; modal?: boolean | undefined; preventScroll?: boolean | undefined; validationState?: any; readOnly?: boolean | undefined; as?: any })\nexport component Select.Arrow(props: { size?: number | undefined; ref?: any; style?: any; as?: any })\n// TODO Select.Content: onCloseAutoFocus, onPointerDownOutside, onFocusOutside, onInteractOutside: called later, outside any computation? mark each `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\nexport component Select.Content(props: { onCloseAutoFocus?: (...args: any[]) => any; onPointerDownOutside?: (...args: any[]) => any; onFocusOutside?: (...args: any[]) => any; onInteractOutside?: (...args: any[]) => any; style?: any; ref?: any; as?: any })\nexport component Select.Description(props: { id?: string | undefined; as?: any })\nexport component Select.ErrorMessage(props: { forceMount?: boolean | undefined; id?: string | undefined; as?: any })\nexport component Select.HiddenSelect(props: { autocomplete?: any; disabled?: boolean | \"\" | undefined; form?: any; multiple?: boolean | \"\" | undefined; name?: any; required?: boolean | \"\" | undefined; size?: any; value?: string | number | string[] | undefined; defaultSelected?: undefined; selected?: undefined; innerText?: string | number | undefined; accesskey?: any; autocapitalize?: any; autocorrect?: any; contenteditable?: any; dir?: any; draggable?: any; enterkeyhint?: any; exportparts?: any; hidden?: any; inert?: boolean | \"\" | undefined; inputmode?: any; is?: any; lang?: any; popover?: any; spellcheck?: any; title?: any; translate?: any; virtualkeyboardpolicy?: any; writingsuggestions?: any; itemid?: any; itemprop?: any; itemref?: any; itemscope?: boolean | \"\" | undefined; itemtype?: any; about?: any; datatype?: any; inlist?: any; prefix?: any; property?: any; resource?: any; typeof?: any; vocab?: any; contextmenu?: any; innerHTML?: string | undefined; textContent?: string | number | undefined; autofocus?: boolean | \"\" | undefined; class?: any; elementtiming?: any; id?: any; nonce?: any; part?: any; slot?: any; style?: any; tabindex?: any; ref?: any; children?: View; $ServerOnly?: boolean | undefined; $key?: string | number | undefined; onAbort?: any; onAnimationCancel?: any; onAnimationEnd?: any; onAnimationIteration?: any; onAnimationStart?: any; onAuxClick?: any; onBeforeCopy?: any; onBeforeCut?: any; onBeforeInput?: any; onBeforeMatch?: any; onBeforePaste?: any; onBeforeToggle?: any; onBeforeXRSelect?: any; onBlur?: any; onCancel?: any; onCanPlay?: any; onCanPlayThrough?: any; onChange?: any; onClick?: any; onClose?: any; onCommand?: any; onCompositionEnd?: any; onCompositionStart?: any; onCompositionUpdate?: any; onContentVisibilityAutoStateChange?: any; onContextLost?: any; onContextMenu?: any; onContextRestored?: any; onCopy?: any; onCueChange?: any; onCut?: any; onDblClick?: any; onDrag?: any; onDragEnd?: any; onDragEnter?: any; onDragExit?: any; onDragLeave?: any; onDragOver?: any; onDragStart?: any; onDrop?: any; onDurationChange?: any; onEmptied?: any; onEnded?: any; onError?: any; onFocus?: any; onFocusIn?: any; onFocusOut?: any; onFormData?: any; onFullscreenChange?: any; onFullscreenError?: any; onGotPointerCapture?: any; onInput?: any; onInvalid?: any; onKeyDown?: any; onKeyPress?: any; onKeyUp?: any; onLoad?: any; onLoadedData?: any; onLoadedMetadata?: any; onLoadStart?: any; onLostPointerCapture?: any; onMouseDown?: any; onMouseEnter?: any; onMouseLeave?: any; onMouseMove?: any; onMouseOut?: any; onMouseOver?: any; onMouseUp?: any; onPaste?: any; onPause?: any; onPlay?: any; onPlaying?: any; onPointerCancel?: any; onPointerDown?: any; onPointerEnter?: any; onPointerLeave?: any; onPointerMove?: any; onPointerOut?: any; onPointerOver?: any; onPointerRawUpdate?: any; onPointerUp?: any; onProgress?: any; onRateChange?: any; onReset?: any; onResize?: any; onScroll?: any; onScrollEnd?: any; onScrollSnapChange?: any; onScrollSnapChanging?: any; onSecurityPolicyViolation?: any; onSeeked?: any; onSeeking?: any; onSelect?: any; onSelectionChange?: any; onSelectStart?: any; onSlotChange?: any; onStalled?: any; onSubmit?: any; onSuspend?: any; onTimeUpdate?: any; onToggle?: any; onTouchCancel?: any; onTouchEnd?: any; onTouchMove?: any; onTouchStart?: any; onTransitionCancel?: any; onTransitionEnd?: any; onTransitionRun?: any; onTransitionStart?: any; onVolumeChange?: any; onWaiting?: any; onWheel?: any; role?: any })\nexport component Select.Icon(props: { children?: View; as?: any })\nexport component Select.Item(props: { item: any; id?: string | undefined; ref?: any; onPointerMove?: any; onPointerDown?: any; onPointerUp?: any; onClick?: any; onKeyDown?: any; onMouseDown?: any; onFocus?: any; as?: any })\nexport component Select.ItemDescription(props: { id?: string | undefined; as?: any })\nexport component Select.ItemIndicator(props: { forceMount?: boolean | undefined; id?: string | undefined; as?: any })\nexport component Select.ItemLabel(props: { id?: string | undefined; as?: any })\nexport component Select.Label(props: { onClick?: any; id?: string | undefined; ref?: any; as?: any })\nexport component Select.Listbox(props: { children?: (items: any) => View; scrollRef?: (...args: any[]) => any; scrollToItem?: (...args: any[]) => any; id?: string | undefined; ref?: any; onKeyDown?: any; onMouseDown?: any; onFocusIn?: any; onFocusOut?: any; as?: any })\nexport component Select.Portal(props: { mount?: Element | ShadowRoot | undefined; children: View })\nexport component Select.Section(props: { as?: any })\nexport component Select.Trigger(props: { id?: string | undefined; ref?: any; onPointerDown?: any; onClick?: any; onKeyDown?: any; onFocus?: any; onBlur?: any; disabled?: boolean | undefined; type?: string | undefined; tabindex?: string | number | undefined; as?: any })\nexport component Select.Value(props: { children?: any; id?: string | undefined; as?: any })\n// TODO SelectRootItemComponentProps: a generic type; declare it if your .rx names it (types are text to the checker)\n",
+   "node_modules/.rx-types/@kobalte/core/switch.d.rx": "//@ generated @kobalte/core@2.1.0 (MO-8l, draft 5, types a36085921427): drafted from @kobalte/core/switch's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@kobalte/core/switch.d.rx, which comes first (MO-8k):\n// npx rx-declare @kobalte/core/switch --out rx-types/@kobalte/core/switch.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @kobalte/core/switch's TypeScript types for what this app imports: Switch (1 of 9 value exports). `--all` drafts every export.\n// 2 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @kobalte/core ^2.1.0\n//@ covers Switch\n// TODO Switch: onChange: called later, outside any computation? mark it `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\n// TODO Switch: its parts likely read a context it provides: add provides(<context>) to it and uses(<context>) to them (MO-12)\nexport component Switch(props: { checked?: boolean | undefined; defaultChecked?: boolean | undefined; onChange?: (...args: any[]) => any; value?: string | undefined; name?: string | undefined; validationState?: any; required?: boolean | undefined; disabled?: boolean | undefined; readOnly?: boolean | undefined; children?: any; id?: string | undefined; ref?: any; onPointerDown?: any; as?: any })\nexport component Switch.Control(props: { id?: string | undefined; onClick?: any; onKeyDown?: any; as?: any })\nexport component Switch.Description(props: { id?: string | undefined; as?: any })\nexport component Switch.ErrorMessage(props: { forceMount?: boolean | undefined; id?: string | undefined; as?: any })\nexport component Switch.Input(props: { id?: string | undefined; ref?: any; style?: any; onChange?: any; onFocus?: any; onBlur?: any; as?: any })\nexport component Switch.Label(props: { id?: string | undefined; ref?: any; as?: any })\nexport component Switch.Thumb(props: { id?: string | undefined; as?: any })\n",
+   "node_modules/.rx-types/@kobalte/core/tabs.d.rx": "//@ generated @kobalte/core@2.1.0 (MO-8l, draft 5, types adf536bfa764): drafted from @kobalte/core/tabs's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@kobalte/core/tabs.d.rx, which comes first (MO-8k):\n// npx rx-declare @kobalte/core/tabs --out rx-types/@kobalte/core/tabs.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @kobalte/core/tabs's TypeScript types for what this app imports: Tabs (1 of 7 value exports). `--all` drafts every export.\n// 2 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @kobalte/core ^2.1.0\n//@ covers Tabs\n// TODO Tabs: onChange: called later, outside any computation? mark it `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\n// TODO Tabs: its parts likely read a context it provides: add provides(<context>) to it and uses(<context>) to them (MO-12)\nexport component Tabs(props: { value?: string | undefined; defaultValue?: string | undefined; onChange?: (...args: any[]) => any; orientation?: any; activationMode?: any; disabled?: boolean | undefined; id?: string | undefined; as?: any })\nexport component Tabs.Content(props: { value: string; forceMount?: boolean | undefined; id?: string | undefined; ref?: any; as?: any })\nexport component Tabs.Indicator(props: { style?: any; as?: any })\nexport component Tabs.List(props: { ref?: any; onKeyDown?: any; onMouseDown?: any; onFocusIn?: any; onFocusOut?: any; as?: any })\nexport component Tabs.Trigger(props: { value: string; disabled?: boolean | undefined; id?: string | undefined; ref?: any; type?: \"button\" | undefined; onPointerDown?: any; onPointerUp?: any; onClick?: any; onKeyDown?: any; onMouseDown?: any; onFocus?: any; as?: any })\n",
+   "node_modules/.rx-types/@kobalte/core/text-field.d.rx": "//@ generated @kobalte/core@2.1.0 (MO-8l, draft 5, types 97c2a9746c7e): drafted from @kobalte/core/text-field's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@kobalte/core/text-field.d.rx, which comes first (MO-8k):\n// npx rx-declare @kobalte/core/text-field --out rx-types/@kobalte/core/text-field.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @kobalte/core/text-field's TypeScript types for what this app imports: TextField (1 of 8 value exports). `--all` drafts every export.\n// 2 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @kobalte/core ^2.1.0\n//@ covers TextField\n// TODO TextField: onChange: called later, outside any computation? mark it `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\n// TODO TextField: its parts likely read a context it provides: add provides(<context>) to it and uses(<context>) to them (MO-12)\nexport component TextField(props: { value?: string | undefined; defaultValue?: string | undefined; onChange?: (...args: any[]) => any; id?: string | undefined; name?: string | undefined; validationState?: any; required?: boolean | undefined; disabled?: boolean | undefined; readOnly?: boolean | undefined; ref?: any; as?: any })\nexport component TextField.Description(props: { id?: string | undefined; as?: any })\nexport component TextField.ErrorMessage(props: { forceMount?: boolean | undefined; id?: string | undefined; as?: any })\nexport component TextField.Input(props: { id?: string | undefined; ref?: any; onInput?: any; as?: any })\nexport component TextField.Label(props: { id?: string | undefined; ref?: any; as?: any })\nexport component TextField.TextArea(props: { autoResize?: boolean | undefined; submitOnEnter?: boolean | undefined; ref?: any; onKeyPress?: any; id?: string | undefined; onInput?: any; as?: any })\n",
+   "team.d.rx": "//@ generated ./team.js (types only, as MO-8l drafts a package; the module not run). Its fns are io.\n// Drafted by rx-declare from ./team.js's TypeScript types: every export.\n// 4 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ covers *\n// TODO fetchMembers: what does its promise reject with? add rejects(<classes>) (default Error)\nexport fn fetchMembers(): Promise<unknown>\n// TODO saveMember: what does its promise reject with? add rejects(<classes>) (default Error)\nexport fn saveMember(id: number, patch: { name: string; role: string; }): Promise<unknown>\n// TODO fetchSettings: what does its promise reject with? add rejects(<classes>) (default Error)\nexport fn fetchSettings(): Promise<unknown>\n// TODO saveSettings: what does its promise reject with? add rejects(<classes>) (default Error)\nexport fn saveSettings(next: { notify: boolean; }): Promise<unknown>\nexport fn roleOf(id: string): any\nexport type Role = import(\"./team.js\").Role\nexport type Member = import(\"./team.js\").Member\nexport type Settings = import(\"./team.js\").Settings\nexport error Refused\nexport const roles: typeof import(\"./team.js\").roles\n"
+  }
+ },
+ "control": {
+  "rx": [
+   {
+    "code": "NOT_EXPORTED",
+    "rule": "MO-8",
+    "file": "main.rx",
+    "line": 6,
+    "msg": "select.d.rx declares no export SelectRootItemComponentProps (declare it, or it is not @kobalte/core/select's); select.d.rx was drafted from @kobalte/core/select's types (MO-8l): a build redrafts it when they change, or declare @kobalte/core/select in rx-types/@kobalte/core/select.d.rx"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 20,
+    "msg": "roleOf(…) is io and is called in reactive scope (R-io-3)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 32,
+    "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 36,
+    "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 52,
+    "msg": "roleOf(…) is io and is called in reactive scope (R-io-3)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 57,
+    "msg": "fetchSettings(…) is io and is called in reactive scope (R-io-3)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 69,
+    "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)"
+   },
+   {
+    "code": "IO_IN_REACTIVE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 79,
+    "msg": "fetchMembers(…) is io and is called in reactive scope (R-io-3)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 87,
+    "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)"
+   },
+   {
+    "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+    "rule": "W-2",
+    "file": "main.rx",
+    "line": 103,
+    "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)"
+   },
+   {
+    "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 32,
+    "msg": "<TextField> props.onChange is called in reactive scope but was given an action — call it inside a handler instead"
+   },
+   {
+    "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 36,
+    "msg": "<Select> props.onChange is called in reactive scope but was given an action — call it inside a handler instead"
+   },
+   {
+    "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 69,
+    "msg": "<Switch> props.onChange is called in reactive scope but was given an action — call it inside a handler instead"
+   },
+   {
+    "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 87,
+    "msg": "<Tabs> props.onChange is called in reactive scope but was given an action — call it inside a handler instead"
+   },
+   {
+    "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+    "rule": "IO-2",
+    "file": "main.rx",
+    "line": 103,
+    "msg": "<Dialog> props.onOpenChange is called in reactive scope but was given an action — call it inside a handler instead"
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [
+    {
+     "code": "NOT_EXPORTED",
+     "file": "main.rx",
+     "line": 6,
+     "msg": "select.d.rx declares no export SelectRootItemComponentProps (declare it, or it is not @kobalte/core/select's); select.d.rx was drafted from @kobalte/core/select's types (MO-8l): a build redrafts it when they change, or declare @kobalte/core/select in rx-types/@kobalte/core/select.d.rx (MO-8)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 20,
+     "msg": "roleOf(…) is io and is called in reactive scope (R-io-3) (IO-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 32,
+     "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 36,
+     "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 52,
+     "msg": "roleOf(…) is io and is called in reactive scope (R-io-3) (IO-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 57,
+     "msg": "fetchSettings(…) is io and is called in reactive scope (R-io-3) (IO-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 69,
+     "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)"
+    },
+    {
+     "code": "IO_IN_REACTIVE",
+     "file": "main.rx",
+     "line": 79,
+     "msg": "fetchMembers(…) is io and is called in reactive scope (R-io-3) (IO-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 87,
+     "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)"
+    },
+    {
+     "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 103,
+     "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 32,
+     "msg": "<TextField> props.onChange is called in reactive scope but was given an action — call it inside a handler instead (IO-2)"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 36,
+     "msg": "<Select> props.onChange is called in reactive scope but was given an action — call it inside a handler instead (IO-2)"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 69,
+     "msg": "<Switch> props.onChange is called in reactive scope but was given an action — call it inside a handler instead (IO-2)"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 87,
+     "msg": "<Tabs> props.onChange is called in reactive scope but was given an action — call it inside a handler instead (IO-2)"
+    },
+    {
+     "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+     "file": "main.rx",
+     "line": 103,
+     "msg": "<Dialog> props.onOpenChange is called in reactive scope but was given an action — call it inside a handler instead (IO-2)"
+    }
+   ],
+   "status": 1
+  },
+  "runtime": null
+ },
+ "controls": [
+  {
+   "id": "kc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 105,
+     "last": 108
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "kc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 82,
+     "last": 83
+    },
+    {
+     "file": "main.rx",
+     "first": 104,
+     "last": 104
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure in reactive scope (SC-#: a closure created here is a pure function)"
+    ],
+    "total": 14
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "kc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 82,
+     "last": 83
+    },
+    {
+     "file": "main.rx",
+     "first": 88,
+     "last": 88
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure in reactive scope (SC-#: a closure created here is a pure function)"
+    ],
+    "total": 14
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "kc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 63
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "kc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 19,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "kc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "kc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 26
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "kc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 52
+    },
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 54
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "roleOf(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "IO_IN_REACTIVE",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "roleOf(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "kc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 83,
+     "last": 85
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "k01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 103,
+     "last": 104
+    },
+    {
+     "file": "main.rx",
+     "first": 109,
+     "last": 110
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 42
+    },
+    {
+     "file": "main.rx",
+     "first": 44,
+     "last": 45
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 95,
+     "last": 98
+    },
+    {
+     "file": "main.rx",
+     "first": 102,
+     "last": 103
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 71,
+     "last": 73
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 34,
+     "last": 35
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 52,
+     "last": 52
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 52,
+      "msg": "Type 'Role | null' is not assignable to type 'Role'. Type 'null' is not assignable to type 'Role'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 90,
+     "last": 90
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "Argument of type 'string | undefined' is not assignable to parameter of type 'Role | ((p: Role | null) => Role | null) | null'. Type 'undefined' is not assignable to type 'Role | ((p: Role | null) => Role | null) | null'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "Type '\"key\"' is not assignable to type 'keyof Role | ((option: Role) => string | number) | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 103,
+     "last": 103
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 103,
+      "msg": "Type 'Member | null' is not assignable to type 'boolean | undefined'. Type 'null' is not assignable to type 'boolean | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 69,
+     "last": 69
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 69,
+      "msg": "Type 'Settings' is not assignable to type 'boolean | undefined'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 103,
+     "last": 103
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure in reactive scope (SC-#: a closure created here is a pure function)",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|<Dialog> props.onOpenChange is called in reactive scope but was given an action — call it inside a handler instead"
+    ],
+    "total": 13
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 69,
+     "last": 69
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure in reactive scope (SC-#: a closure created here is a pure function)",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|<Switch> props.onChange is called in reactive scope but was given an action — call it inside a handler instead"
+    ],
+    "total": 13
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k15",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 87,
+     "last": 87
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure in reactive scope (SC-#: a closure created here is a pure function)",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|<Tabs> props.onChange is called in reactive scope but was given an action — call it inside a handler instead"
+    ],
+    "total": 13
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 87,
+     "last": 87
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 69,
+     "last": 69
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 69,
+     "last": 69
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 69,
+      "msg": "setNotify(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure in reactive scope (SC-#: a closure created here is a pure function)",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|<Switch> props.onChange is called in reactive scope but was given an action — call it inside a handler instead"
+    ],
+    "total": 14
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 69,
+      "msg": "Type 'Promise<void>' is not assignable to type '(isChecked: boolean) => void'. Type 'Promise<void>' provides no match for the signature '(isChecked: boolean): void'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 69,
+      "msg": "setNotify(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "k19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 63
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "action setNotify can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "action setNotify can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "k20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 24,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 22,
+      "msg": "action save can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": false,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 22,
+      "msg": "action save can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": false,
+      "expected": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "k21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 25,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 24,
+     "last": 29
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 83,
+     "last": 84
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 63,
+     "last": 64
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 107,
+     "last": 107
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 19,
+     "last": 20
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "source name := … reads props outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 19,
+      "msg": "source name := … reads props outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "k27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 15
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": []
+   }
+  },
+  {
+   "id": "k28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 23,
+     "last": 25
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "ASSIGNMENT",
+      "rule": "W-1",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "expression near '= name' — a source is written with `:=`, as a statement in a handler or action: `props.member.name := props.member.name + 1`, or `props.member.name := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [
+     "NOT_EXPORTED|main.rx|select.d.rx declares no export SelectRootItemComponentProps (declare it, or it is not @kobalte/core/select's); select.d.rx was drafted from @kobalte/core/select's types (MO-#l): a build redrafts it when they change, or declare @kobalte/core/select in rx-types/@kobalte/core/select.d.rx",
+     "IO_IN_REACTIVE|main.rx|roleOf(…) is io and is called in reactive scope (R-io-#)",
+     "REACTIVE_WRITE_IN_OWNED_SCOPE|main.rx|a statement-bodied closure in reactive scope (SC-#: a closure created here is a pure function)",
+     "IO_IN_REACTIVE|main.rx|fetchSettings(…) is io and is called in reactive scope (R-io-#)",
+     "IO_IN_REACTIVE|main.rx|fetchMembers(…) is io and is called in reactive scope (R-io-#)",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|<TextField> props.onChange is called in reactive scope but was given an action — call it inside a handler instead",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|<Select> props.onChange is called in reactive scope but was given an action — call it inside a handler instead",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|<Switch> props.onChange is called in reactive scope but was given an action — call it inside a handler instead",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|<Tabs> props.onChange is called in reactive scope but was given an action — call it inside a handler instead",
+     "ACTION_CALLED_IN_OWNED_SCOPE|main.rx|<Dialog> props.onOpenChange is called in reactive scope but was given an action — call it inside a handler instead"
+    ],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2304",
+      "file": "main.rx",
+      "line": 108,
+      "msg": "Cannot find name 'EditMember'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "ASSIGNMENT",
+      "file": "main.rx",
+      "line": 24,
+      "msg": "statement or closing brace near '= name' — a source is written with `:=`, as a statement in a handler or action: `props.member.name := props.member.name + 1`, or `props.member.name := v => v + 1` (W-1, W-6); .rx has no `=`, `+=` or `++` on state (W-1)",
+      "onEdit": true,
+      "expected": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "k29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 94,
+     "last": 94
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "rule": "E-5a",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "`peek members` is kept where it is read, but members changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek members`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 16
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_KEPT",
+      "file": "main.rx",
+      "line": 94,
+      "msg": "`peek members` is kept where it is read, but members changes — it would keep its first value: drop peek to read it live, or name the snapshot, `source saved := peek members` (E-5a)",
+      "onEdit": true,
+      "expected": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "k30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 86,
+     "last": 87
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "rule": "W-2",
+      "file": "main.rx",
+      "line": 104,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "rule": "IO-2",
+      "file": "main.rx",
+      "line": 86,
+      "msg": "…(…) is io and is called in reactive scope (R-io-3)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 17
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "REACTIVE_WRITE_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 104,
+      "msg": "a statement-bodied closure in reactive scope (SC-3: a closure created here is a pure function) (W-2)",
+      "onEdit": false,
+      "expected": true
+     },
+     {
+      "code": "ACTION_CALLED_IN_OWNED_SCOPE",
+      "file": "main.rx",
+      "line": 86,
+      "msg": "…(…) is io and is called in reactive scope (R-io-3) (IO-2)",
+      "onEdit": true,
+      "expected": false
+     }
+    ]
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": false
+ },
+ "ms": 34176,
+ "at": "2026-12-14T01:37:50.856Z"
+}

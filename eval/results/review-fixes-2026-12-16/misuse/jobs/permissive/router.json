@@ -1,0 +1,2848 @@
+{
+ "app": "router",
+ "mode": "permissive",
+ "title": "TanStack Router (upstream @tanstack/solid-router 2.0.0-rc.12)",
+ "boundaries": {
+  "@tanstack/solid-router": "js-package",
+  "./people.js": "js-local"
+ },
+ "rxc": "/Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/rxc-579a4ddb09dd",
+ "generated": {
+  "removed": [
+   {
+    "kind": "local",
+    "spec": "./people.js",
+    "file": "people.d.rx"
+   },
+   {
+    "kind": "package",
+    "spec": "@tanstack/solid-router",
+    "file": "rx-types/@tanstack/solid-router.d.rx"
+   }
+  ],
+  "packages": [
+   {
+    "spec": "@tanstack/solid-router",
+    "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+    "status": "written",
+    "covers": [
+     "Link",
+     "Outlet",
+     "RouterProvider",
+     "createRootRoute",
+     "createRoute",
+     "createRouter",
+     "redirect",
+     "useLoaderData",
+     "useNavigate",
+     "useParams",
+     "useRouter",
+     "useSearch"
+    ]
+   }
+  ],
+  "locals": [
+   {
+    "spec": "./people.js",
+    "file": "people.d.rx",
+    "status": "written",
+    "cli": "rx-declare",
+    "notes": []
+   }
+  ],
+  "drafts": {
+   "node_modules/.rx-types/@tanstack/solid-router.d.rx": "//@ generated @tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io\n// (no draft guesses `pure`); a component it is given is checked under a root of its own (MO-11s); a hook's context and\n// a field that waits or throws are not checked. To say them, write rx-types/@tanstack/solid-router.d.rx, which comes first (MO-8k):\n// npx rx-declare @tanstack/solid-router --out rx-types/@tanstack/solid-router.d.rx (it reads the package's code for evidence; --run also runs it).\n// Drafted by rx-declare from @tanstack/solid-router's TypeScript types for what this app imports: Link, Outlet, useLoaderData, redirect, createRoute, createRootRoute, createRouter, RouterProvider and 4 more (12 of 95 value exports). `--all` drafts every export.\n// 16 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n//@ for @tanstack/solid-router ^2.0.0-rc.12\n//@ covers Link Outlet RouterProvider createRootRoute createRoute createRouter redirect useLoaderData useNavigate useParams useRouter useSearch\nexport component Link(props: { id?: any; link?: boolean | \"\" | undefined; slot?: any; style?: any; title?: any; charset?: any; coords?: any; download?: string | boolean | undefined; hreflang?: any; name?: any; ping?: any; rel?: any; rev?: any; shape?: any; type?: any; autocapitalize?: any; autocorrect?: any; dir?: any; draggable?: any; hidden?: any; inert?: boolean | \"\" | undefined; innerText?: string | number | undefined; lang?: any; popover?: any; spellcheck?: any; translate?: any; innerHTML?: string | undefined; part?: any; prefix?: any; textContent?: string | number | undefined; role?: any; autofocus?: boolean | \"\" | undefined; nonce?: any; referrerpolicy?: any; attributionsrc?: any; accesskey?: any; contenteditable?: any; enterkeyhint?: any; exportparts?: any; inputmode?: any; is?: any; virtualkeyboardpolicy?: any; writingsuggestions?: any; itemid?: any; itemprop?: any; itemref?: any; itemscope?: boolean | \"\" | undefined; itemtype?: any; about?: any; datatype?: any; inlist?: any; property?: any; resource?: any; typeof?: any; vocab?: any; contextmenu?: any; class?: any; elementtiming?: any; tabindex?: any; ref?: any; $ServerOnly?: boolean | undefined; $key?: string | number | undefined; onAbort?: any; onAnimationCancel?: any; onAnimationEnd?: any; onAnimationIteration?: any; onAnimationStart?: any; onAuxClick?: any; onBeforeCopy?: any; onBeforeCut?: any; onBeforeInput?: any; onBeforeMatch?: any; onBeforePaste?: any; onBeforeToggle?: any; onBeforeXRSelect?: any; onBlur?: any; onCancel?: any; onCanPlay?: any; onCanPlayThrough?: any; onChange?: any; onClick?: any; onClose?: any; onCommand?: any; onCompositionEnd?: any; onCompositionStart?: any; onCompositionUpdate?: any; onContentVisibilityAutoStateChange?: any; onContextLost?: any; onContextMenu?: any; onContextRestored?: any; onCopy?: any; onCueChange?: any; onCut?: any; onDblClick?: any; onDrag?: any; onDragEnd?: any; onDragEnter?: any; onDragExit?: any; onDragLeave?: any; onDragOver?: any; onDragStart?: any; onDrop?: any; onDurationChange?: any; onEmptied?: any; onEnded?: any; onError?: any; onFocus?: any; onFocusIn?: any; onFocusOut?: any; onFormData?: any; onFullscreenChange?: any; onFullscreenError?: any; onGotPointerCapture?: any; onInput?: any; onInvalid?: any; onKeyDown?: any; onKeyPress?: any; onKeyUp?: any; onLoad?: any; onLoadedData?: any; onLoadedMetadata?: any; onLoadStart?: any; onLostPointerCapture?: any; onMouseDown?: any; onMouseEnter?: any; onMouseLeave?: any; onMouseMove?: any; onMouseOut?: any; onMouseOver?: any; onMouseUp?: any; onPaste?: any; onPause?: any; onPlay?: any; onPlaying?: any; onPointerCancel?: any; onPointerDown?: any; onPointerEnter?: any; onPointerLeave?: any; onPointerMove?: any; onPointerOut?: any; onPointerOver?: any; onPointerRawUpdate?: any; onPointerUp?: any; onProgress?: any; onRateChange?: any; onReset?: any; onResize?: any; onScroll?: any; onScrollEnd?: any; onScrollSnapChange?: any; onScrollSnapChanging?: any; onSecurityPolicyViolation?: any; onSeeked?: any; onSeeking?: any; onSelect?: any; onSelectionChange?: any; onSelectStart?: any; onSlotChange?: any; onStalled?: any; onSubmit?: any; onSuspend?: any; onTimeUpdate?: any; onToggle?: any; onTouchCancel?: any; onTouchEnd?: any; onTouchMove?: any; onTouchStart?: any; onTransitionCancel?: any; onTransitionEnd?: any; onTransitionRun?: any; onTransitionStart?: any; onVolumeChange?: any; onWaiting?: any; onWheel?: any; xmlns?: any; to?: any; hash?: any; state?: any; from?: any; unsafeRelative?: \"path\" | undefined; search?: any; params?: any; _fromLocation?: any; mask?: any; hashScrollIntoView?: any; replace?: boolean | undefined; resetScroll?: boolean | undefined; startTransition?: boolean | undefined; viewTransition?: any; ignoreBlocker?: boolean | undefined; reloadDocument?: boolean | undefined; href?: string | undefined; target?: string | undefined; activeOptions?: any; preload?: false | \"intent\" | \"viewport\" | \"render\" | undefined; preloadDelay?: number | undefined; disabled?: boolean | undefined; preloadIntentProximity?: number | undefined; activeProps?: any; inactiveProps?: any; children?: any })\nexport component Outlet(props: {  })\n// TODO useLoaderData: which context does this hook read? add uses(<context>) (MO-12b)\n// TODO useLoaderData: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn useLoaderData(opts: any): ref any\n// TODO redirect: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn redirect(opts: any): any\n// TODO createRoute: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn createRoute(options: any): any instantiates\n// TODO createRootRoute: onError, onCatch, onEnter, onStay, onLeave: called later, outside any computation? mark each `handler (…) => …`, so a closure there may write sources (MO-10g; the name only suggests it)\n// TODO createRootRoute: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn createRootRoute(options?: { component?: any; loaderDeps?: (...args: any[]) => any; errorComponent?: any; pendingComponent?: any; notFoundComponent?: (...args: any[]) => any; search?: any; head?: (...args: any[]) => Promise<any>; onError?: (...args: any[]) => any; preload?: boolean | undefined; context?: (...args: any[]) => any; ssr?: any; headers?: (...args: any[]) => Promise<any>; loader?: any; validateSearch?: any; shouldReload?: any; beforeLoad?: (...args: any[]) => any; remountDeps?: (...args: any[]) => any; wrapInSuspense?: boolean | undefined; pendingMs?: number | undefined; pendingMinMs?: number | undefined; staleTime?: number | undefined; gcTime?: number | undefined; preloadStaleTime?: number | undefined; preloadGcTime?: number | undefined; preSearchFilters?: any; postSearchFilters?: any; onCatch?: (...args: any[]) => any; onEnter?: (...args: any[]) => any; onStay?: (...args: any[]) => any; onLeave?: (...args: any[]) => any; scripts?: (...args: any[]) => Promise<any>; codeSplitGroupings?: (\"component\" | \"errorComponent\" | \"pendingComponent\" | \"notFoundComponent\" | \"loader\")[][] | undefined; staticData?: any; shellComponent?: Component }): any instantiates\n// TODO createRouter: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn createRouter(options: any): any instantiates\n// TODO RouterProvider: does it provide a context to its children? add provides(<context>) (MO-12c)\nexport component RouterProvider(props: { routeTree?: any; search?: { strict?: boolean | undefined; } | undefined; origin?: string | undefined; trailingSlash?: any; stringifySearch?: (...args: any[]) => any; parseSearch?: (...args: any[]) => any; history?: any; defaultPreload?: false | \"intent\" | \"viewport\" | \"render\" | undefined; defaultPreloadDelay?: number | undefined; defaultPreloadIntentProximity?: number | undefined; defaultPendingMs?: number | undefined; defaultPendingMinMs?: number | undefined; defaultStaleTime?: number | undefined; defaultStaleReloadMode?: any; defaultPreloadStaleTime?: number | undefined; defaultPreloadGcTime?: number | undefined; defaultViewTransition?: any; defaultHashScrollIntoView?: any; notFoundMode?: \"fuzzy\" | \"root\" | undefined; defaultGcTime?: number | undefined; caseSensitive?: boolean | undefined; basepath?: string | undefined; additionalContext?: any; dehydrate?: () => Promise<any>; hydrate?: (...args: any[]) => Promise<any>; routeMasks?: any; unmaskOnReload?: boolean | undefined; notFoundRoute?: any; isServer?: boolean | undefined; isShell?: boolean | undefined; isPrerendering?: boolean | undefined; defaultSsr?: any; defaultStructuralSharing?: false | undefined; defaultRemountDeps?: (...args: any[]) => any; scrollRestoration?: any; getScrollRestorationKey?: (...args: any[]) => any; scrollRestorationBehavior?: any; scrollToTopSelectors?: any; disableGlobalCatchBoundary?: boolean | undefined; protocolAllowlist?: string[] | undefined; serializationAdapters?: any; rewrite?: any; ssr?: { nonce?: string | undefined; } | undefined; defaultComponent?: any; defaultErrorComponent?: any; defaultPendingComponent?: any; defaultNotFoundComponent?: (...args: any[]) => any; Wrap?: Component; InnerWrap?: Component; defaultOnCatch?: (...args: any[]) => any; router: any; context?: any })\n// TODO useNavigate: which context does this hook read? add uses(<context>) (MO-12b)\n// TODO useNavigate: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn useNavigate(_defaultOpts?: any): any instantiates\n// TODO useParams: which context does this hook read? add uses(<context>) (MO-12b)\n// TODO useParams: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn useParams(opts: any): ref any\n// TODO useSearch: which context does this hook read? add uses(<context>) (MO-12b)\n// TODO useSearch: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn useSearch(opts: any): ref any\n// TODO useRouter: which context does this hook read? add uses(<context>) (MO-12b)\n// TODO useRouter: pure? its name is a primitive's (create…/use…): if calling it writes nothing but its own state, write `pure fn` (MO-8a)\nexport fn useRouter(opts?: { warn?: boolean | undefined; }): any instantiates\n",
+   "people.d.rx": "//@ generated ./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)\n// Drafted by rx-declare from ./people.js's TypeScript types for what this app imports: fetchPeople, fetchPerson, savePerson, currentUser, signIn, signOut, track, onHistory and 1 more (9 of 10 value exports; main.rx). `--all` drafts every export.\n// 7 open decisions, each a `// TODO` line naming the rows it covers; delete it once decided. rx-tsc checks the rest (TY-6).\n// Evidence lines say what reading ./people.js's installed code (not running it) showed, 1 file read; a row carries only what makes it stricter (uses, instantiates).\n//@ covers NotFound Person currentUser fetchPeople fetchPerson onHistory savePerson signIn signOut track\n// TODO fetchPeople: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (people.js:12); throws nothing it could see, and calls 5 functions it could not follow, which may throw anything\nexport fn fetchPeople(...): Promise<unknown>\n// TODO fetchPerson: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (people.js:17); throws NotFound (people.js:21), and calls 2 functions it could not follow, which may throw anything\nexport fn fetchPerson(...): Promise<unknown>\n// TODO savePerson: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (people.js:24); throws NotFound, Error (people.js:27, people.js:28), and calls 2 functions it could not follow, which may throw anything\nexport fn savePerson(...): Promise<unknown>\n// TODO currentUser: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn currentUser(...)\n// TODO signIn: what does its promise reject with? add rejects(<classes>) (default Error); evidence: async (people.js:33); throws nothing it could see\nexport fn signIn(...): Promise<unknown>\nexport fn signOut(...)\nexport fn track(...)\n// TODO onHistory: evidence: run (called at people.js:37 → a \"popstate\" listener at people.js:37): called later, outside any computation. Mark it `handler (…) => …` once you have read that, so a closure there may write sources (MO-10g)\n// TODO onHistory: io by default, which is not a decision: if calling it writes nothing, write `pure fn`; if each call makes something of its own (a client, a store, a form), add `instantiates` (MO-8a, E-9)\nexport fn onHistory(run: () => void, ...): () => void\nexport type Person\nexport error NotFound\n"
+  }
+ },
+ "control": {
+  "rx": [],
+  "advice": [
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 36,
+    "msg": "REACTIVE_WRITE_IN_OWNED_SCOPE [W-2] a statement-bodied closure given to onHistory(…) in reactive scope (SC-3: a closure created here is a pure function) — but only by ./people.js's generated draft, which leaves this undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in the declaration beside ./people.js, its `//@ generated` line removed); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 53,
+    "msg": "IO_IN_REACTIVE [IO-2] fetchPerson(…) is io and is called in reactive scope (R-io-3) — but only by ./people.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./people.js, its `//@ generated` line removed); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 104,
+    "msg": "IO_IN_REACTIVE [IO-2] fetchPeople(…) is io and is called in reactive scope (R-io-3) — but only by ./people.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./people.js, its `//@ generated` line removed); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 113,
+    "msg": "REACTIVE_WRITE_IN_OWNED_SCOPE [W-2] a statement-bodied closure given to createRoute(…) in reactive scope (SC-3: a closure created here is a pure function) — but only by @tanstack/solid-router's generated draft, which leaves this undecided (is it called later, outside any computation? mark its parameter `handler (…) => …`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 120,
+    "msg": "SNAPSHOT_ARGUMENT [E-10] createRouter(…): the argument for value parameter options reads rootRoute.addChildren(…), through a value that may be the instance a primitive made: a field of it tracks, and what a method its declaration does not name answers may change (name the instance and call a method declared in `methods(…)`, or read it where it is used) and would be snapshotted — declare the parameter `ref`, or pass peek(…) — but only by @tanstack/solid-router's generated draft, which leaves this undecided (does it read the parameter again later? declare it `ref`; a method that leaves an instance the same goes in `methods(…)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 57,
+    "msg": "note := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { note := … })` (EF-8); to show it now and take it back when the work ends, `guess note := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   },
+   {
+    "code": "WRITE_BEFORE_AWAIT",
+    "rule": "AC-1c",
+    "file": "main.rx",
+    "line": 87,
+    "msg": "busy := … comes before an `await` in this action, so it shows only when that work ends (AC-1), however long it takes. To show it now and keep it, `onFlush(() => { busy := … })` (EF-8); to show it now and take it back when the work ends, `guess busy := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 67,
+    "msg": "UNHANDLED_FAILURE [R-f-5] a reader of person.name (in <PersonPage>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 68,
+    "msg": "UNHANDLED_FAILURE [R-f-5] a reader of person.role (in <PersonPage>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 67,
+    "msg": "ASYNC_OUTSIDE_LOADING_BOUNDARY [CN-3d] a reader of person.name (in <PersonPage>) can have no value yet, and no `loading` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under `loading fallback { … } { … }`, or give the await a first paint (`await f() -> v`). Later answers are transitions and need no region — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   },
+   {
+    "code": "DRAFT_UNDECIDED",
+    "rule": "MO-8l",
+    "file": "main.rx",
+    "line": 68,
+    "msg": "ASYNC_OUTSIDE_LOADING_BOUNDARY [CN-3d] a reader of person.role (in <PersonPage>) can have no value yet, and no `loading` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under `loading fallback { … } { … }`, or give the await a first paint (`await f() -> v`). Later answers are transitions and need no region — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)"
+   }
+  ],
+  "ts": {
+   "errors": [],
+   "projected": [],
+   "rx": [],
+   "status": 0
+  },
+  "strict": {
+   "status": 1,
+   "errors": 0,
+   "rx": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 36,
+     "msg": "REACTIVE_WRITE_IN_OWNED_SCOPE [W-2] a statement-bodied closure given to onHistory(…) in reactive scope (SC-3: a closure created here is a pure function) — but only by ./people.js's generated draft, which leaves this undecided (is it called later, outside any computation? mark its parameter `handler "
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 53,
+     "msg": "IO_IN_REACTIVE [IO-2] fetchPerson(…) is io and is called in reactive scope (R-io-3) — but only by ./people.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per "
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 109,
+     "msg": "IO_IN_REACTIVE [IO-2] fetchPeople(…) is io and is called in reactive scope (R-io-3) — but only by ./people.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per "
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 116,
+     "msg": "REACTIVE_WRITE_IN_OWNED_SCOPE [W-2] a statement-bodied closure given to createRoute(…) in reactive scope (SC-3: a closure created here is a pure function) — but only by @tanstack/solid-router's generated draft, which leaves this undecided (is it called later, outside any computation? mark its parame"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 120,
+     "msg": "SNAPSHOT_ARGUMENT [E-10] createRouter(…): the argument for value parameter options reads rootRoute.addChildren(…), through a value that may be the instance a primitive made: a field of it tracks, and what a method its declaration does not name answers may change (name the instance and call a method "
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 67,
+     "msg": "UNHANDLED_FAILURE [R-f-5] a reader of person.name (in <PersonPage>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answe"
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "file": "main.rx",
+     "line": 68,
+     "msg": "UNHANDLED_FAILURE [R-f-5] a reader of person.role (in <PersonPage>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answe"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 9,
+     "msg": "Link: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and n"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 10,
+     "msg": "Outlet: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 13,
+     "msg": "useLoaderData: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fa"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 15,
+     "msg": "redirect: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, a"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 17,
+     "msg": "createRoute: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 20,
+     "msg": "createRootRoute: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 22,
+     "msg": "createRouter: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fac"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 24,
+     "msg": "RouterProvider: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a f"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 27,
+     "msg": "useNavigate: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 30,
+     "msg": "useParams: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 33,
+     "msg": "useSearch: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "node_modules/.rx-types/@tanstack/solid-router.d.rx",
+     "line": 36,
+     "msg": "useRouter: solid-router.d.rx is a generated draft (@tanstack/solid-router@2.0.0-rc.12 (MO-8l, draft 7, types 71c1f745ce1d): drafted from @tanstack/solid-router's TypeScript types, the package not run. Its fns are io): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "people.d.rx",
+     "line": 7,
+     "msg": "fetchPeople: people.d.rx is a generated draft (./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "people.d.rx",
+     "line": 9,
+     "msg": "fetchPerson: people.d.rx is a generated draft (./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "people.d.rx",
+     "line": 11,
+     "msg": "savePerson: people.d.rx is a generated draft (./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "people.d.rx",
+     "line": 13,
+     "msg": "currentUser: people.d.rx is a generated draft (./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "people.d.rx",
+     "line": 15,
+     "msg": "signIn: people.d.rx is a generated draft (./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "people.d.rx",
+     "line": 16,
+     "msg": "signOut: people.d.rx is a generated draft (./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or "
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "people.d.rx",
+     "line": 17,
+     "msg": "track: people.d.rx is a generated draft (./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or `t"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "people.d.rx",
+     "line": 20,
+     "msg": "onHistory: people.d.rx is a generated draft (./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof o"
+    },
+    {
+     "code": "UNDECIDED_ROW",
+     "file": "people.d.rx",
+     "line": 22,
+     "msg": "NotFound: people.d.rx is a generated draft (./people.js (rx-declare): drafted from ./people.js's TypeScript types and code. Not reviewed: decide each TODO, then remove this line (MO-8l)): what it leaves undecided (io, handler, instantiates, ref, renders) is not a fact, and no record, static proof or"
+    }
+   ]
+  },
+  "runtime": {
+   "compiled": true,
+   "checks": [
+    {
+     "name": "home: the root layout and the index route render",
+     "ok": true
+    },
+    {
+     "name": "people: the loader's list renders",
+     "ok": true
+    },
+    {
+     "name": "search: typing writes the URL's search and the loader refetches",
+     "ok": true
+    },
+    {
+     "name": "person: a link with params opens the person page",
+     "ok": true
+    },
+    {
+     "name": "back: history restores the search (and the list for it)",
+     "ok": true
+    },
+    {
+     "name": "back: the people page's history listener counts a back while it is open",
+     "ok": true
+    },
+    {
+     "name": "cleanup: no history listener outlives the people page",
+     "ok": true
+    },
+    {
+     "name": "deep link: a person's URL renders that person",
+     "ok": true
+    },
+    {
+     "name": "rename: the save lands and the page shows the new name",
+     "ok": true
+    },
+    {
+     "name": "navigate: a param change shows the other person",
+     "ok": true
+    },
+    {
+     "name": "navigate: the other person's page does not keep the previous draft's note",
+     "ok": true
+    },
+    {
+     "name": "not found: a missing person shows the error at the root's boundary",
+     "ok": true
+    },
+    {
+     "name": "guard: the admin page redirects to sign-in when signed out",
+     "ok": true
+    },
+    {
+     "name": "sign in: lands on the admin page",
+     "ok": true
+    },
+    {
+     "name": "sign out: back home",
+     "ok": true
+    },
+    {
+     "name": "not found route: an unknown URL renders the root's notFoundComponent",
+     "ok": true
+    }
+   ],
+   "problems": [],
+   "error": null,
+   "stopped": null
+  }
+ },
+ "controls": [
+  {
+   "id": "rc01",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 22,
+     "last": 24
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc02",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 67,
+     "last": 70
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc03",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc04",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 75,
+     "last": 80
+    },
+    {
+     "file": "main.rx",
+     "first": 83,
+     "last": 83
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc05",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc06",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 56
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 69,
+     "msg": "UNHANDLED_FAILURE [R-f-5] a reader of draft (in <PersonPage>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": false,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc07",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc08",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 58,
+     "last": 67
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc09",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 33,
+     "last": 35
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "rc10",
+   "kind": "control",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 116,
+     "last": 116
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "r01",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 122,
+     "last": 124
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "dev-warning",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [
+     {
+      "type": "warning",
+      "text": "Warning: useRouter must be used inside a <RouterProvider> component!"
+     }
+    ],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r02",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 123,
+     "last": 124
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "runtime-error",
+    "failed": [],
+    "missing": [
+     "home: the root layout and the index route render",
+     "people: the loader's list renders",
+     "search: typing writes the URL's search and the loader refetches",
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [
+     {
+      "type": "error",
+      "text": "mount threw: Cannot read properties of null (reading 'options')"
+     }
+    ],
+    "warnings": [
+     {
+      "type": "warning",
+      "text": "Warning: useRouter must be used inside a <RouterProvider> component!"
+     }
+    ],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r03",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 22,
+     "last": 23
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 68,
+     "msg": "UNHANDLED_FAILURE [R-f-5] a reader of person.name (in <PersonPage>) (in <Home>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": false,
+     "expected": false
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 69,
+     "msg": "UNHANDLED_FAILURE [R-f-5] a reader of person.role (in <PersonPage>) (in <Home>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": false,
+     "expected": false
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 68,
+     "msg": "ASYNC_OUTSIDE_LOADING_BOUNDARY [CN-3d] a reader of person.name (in <PersonPage>) (in <Home>) can have no value yet, and no `loading` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under `loading fallback { … } { … }`, or give the await a first paint (`await f() -> v`). Later answers are transitions and need no region — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": false,
+     "expected": false
+    },
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 69,
+     "msg": "ASYNC_OUTSIDE_LOADING_BOUNDARY [CN-3d] a reader of person.role (in <PersonPage>) (in <Home>) can have no value yet, and no `loading` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under `loading fallback { … } { … }`, or give the await a first paint (`await f() -> v`). Later answers are transitions and need no region — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": false,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "home: the root layout and the index route render",
+     "people: the loader's list renders",
+     "search: typing writes the URL's search and the loader refetches",
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r04",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "people: the loader's list renders",
+     "search: typing writes the URL's search and the loader refetches",
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r05",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 112,
+     "last": 112
+    },
+    {
+     "file": "main.rx",
+     "first": 120,
+     "last": 120
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' is not assignable to type 'IntrinsicAttributes & Omit<AnchorHTMLAttributes<HTMLAnchorElement> & Properties<HTMLAnchorElement>, \"search\" | ... 10 more ... | keyof ActiveLinkOptionProps<...>> & ... 8 more ... & LinkPropsChildren'. Property 'search' is missing in type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' but required in type 'MakeRequiredSearchParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, undefined>, \"never\", false, RouterHistory, Record<...>>, string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 13,
+      "msg": "Type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' is not assignable to type 'IntrinsicAttributes & Omit<AnchorHTMLAttributes<HTMLAnchorElement> & Properties<HTMLAnchorElement>, \"search\" | ... 10 more ... | keyof ActiveLinkOptionProps<...>> & ... 8 more ... & LinkPropsChildren'. Property 'search' is missing in type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' but required in type 'MakeRequiredSearchParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, undefined>, \"never\", false, RouterHistory, Record<...>>, string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' is not assignable to type 'IntrinsicAttributes & Omit<AnchorHTMLAttributes<HTMLAnchorElement> & Properties<HTMLAnchorElement>, \"search\" | ... 10 more ... | keyof ActiveLinkOptionProps<...>> & ... 8 more ... & LinkPropsChildren'. Property 'search' is missing in type '{ children: string; class: string; to: \"/people/$id\"; params: { id: string; }; }' but required in type 'MakeRequiredSearchParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, undefined>, \"never\", false, RouterHistory, Record<...>>, string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r06",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 120,
+     "last": 120
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 116,
+      "msg": "Type '\"/login\"' is not assignable to type '\"/\" | \"/people\" | \"/people/$id\" | \"/admin\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "guard: the admin page redirects to sign-in when signed out",
+      "got": "nothing here @ http://127.0.0.1:52473/login"
+     }
+    ],
+    "missing": [
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "r07",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 120,
+     "last": 120
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 11,
+      "msg": "Type '\"/people\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 11,
+      "msg": "Object literal may only specify known properties, and '\"q\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"SEARCH\", string, \"/people\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Type '\"/people/$id\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Object literal may only specify known properties, and '\"id\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"PATH\", string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 13,
+      "msg": "Type '\"/people/$id\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 13,
+      "msg": "Object literal may only specify known properties, and '\"id\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"PATH\", string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 14,
+      "msg": "Type '\"/admin\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 30,
+      "msg": "Type '\"/people\"' is not assignable to type '\"__root__\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "Type '\"/people\"' is not assignable to type '\"__root__\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "Property 'q' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "Type '\"/people\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 40,
+      "msg": "Object literal may only specify known properties, and '\"q\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"SEARCH\", string, \"/people\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Type '\"/people/$id\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Object literal may only specify known properties, and '\"id\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"PATH\", string, \"/people/$id\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Property 'id' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Property 'name' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "Property 'length' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 51,
+      "msg": "Type '\"/people/$id\"' is not assignable to type '\"__root__\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 53,
+      "msg": "Property 'id' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 68,
+      "msg": "Property 'id' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "Type '\"/people\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 72,
+      "msg": "Object literal may only specify known properties, and '\"q\"' does not exist in type 'ParamsReducerFn<RouterCore<RootRoute<Register, undefined, {}, AnyContext, AnyContext, {}, undefined, unknown, unknown, unknown, undefined>, \"never\", false, RouterHistory, Record<...>>, \"SEARCH\", string, \"/people\">'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 90,
+      "msg": "Type '\"/admin\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 116,
+      "msg": "Type '\"/login\"' is not assignable to type '\"/\" | \".\" | \"..\"'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "home: the root layout and the index route render",
+      "got": "Home People Ann Nobody Adminnothing here"
+     }
+    ],
+    "missing": [
+     "people: the loader's list renders",
+     "search: typing writes the URL's search and the loader refetches",
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r08",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 31,
+     "last": 31
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 31,
+      "msg": "Argument of type '{}' is not assignable to parameter of type 'UseLoaderDataOptions<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefin...'. Property 'from' is missing in type '{}' but required in type '{ from: ConstrainLiteral<undefined, \"/\" | \"__root__\" | \"/people\" | \"/people/$id\" | \"/admin\" | \"/login\", \"/\" | \"__root__\" | \"/people\" | \"/people/$id\" | \"/admin\" | \"/login\">; strict?: true | undefined; }'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Property 'id' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 43,
+      "msg": "Property 'name' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "Property 'length' does not exist on type 'never'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r09",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 12,
+     "last": 12
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Type '\"/person/$id\"' is not assignable to type '\"/\" | \"/people\" | \"/people/$id\" | \"/admin\" | \"/login\" | \".\" | \"..\"'.",
+      "onEdit": true,
+      "expected": false
+     },
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Object literal may only specify known properties, and '\"id\"' does not exist in type 'ParamsReducerFn<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, u...'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r10",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 12,
+     "last": 12
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2322",
+      "file": "main.rx",
+      "line": 12,
+      "msg": "Type '{ children: string; class: string; to: \"/people/$id\"; }' is not assignable to type 'IntrinsicAttributes & Omit<AnchorHTMLAttributes<HTMLAnchorElement> & Properties<HTMLAnchorElement>, \"search\" | ... 10 more ... | keyof ActiveLinkOptionProps<...>> & ... 8 more ... & LinkPropsChildren'. Property 'params' is missing in type '{ children: string; class: string; to: \"/people/$id\"; }' but required in type 'MakeRequiredPathParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undef...'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "navigate: a param change shows the other person",
+      "got": "Bobdesigner, #2savesavedall people"
+     },
+     {
+      "name": "navigate: the other person's page does not keep the previous draft's note",
+      "got": "saved"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r11",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 11,
+     "last": 11
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2353",
+      "file": "main.rx",
+      "line": 11,
+      "msg": "Object literal may only specify known properties, and '\"query\"' does not exist in type '{ q: string | undefined; } | ParamsReducerFn<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, ... 4 more ..., undefined>, \"never\", false, RouterHistory, Record<...>>, \"SEARCH\", string, \"/people\">'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r12",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 51,
+     "last": 51
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 53,
+      "msg": "Property 'id' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     },
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 68,
+      "msg": "Property 'id' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  },
+  {
+   "id": "r13",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 90,
+     "last": 90
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2820",
+      "file": "main.rx",
+      "line": 90,
+      "msg": "Type '\"/admim\"' is not assignable to type '\"/\" | \"/people\" | \"/people/$id\" | \"/admin\" | \"/login\" | \".\" | \"..\"'. Did you mean '\"/admin\"'?",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "sign in: lands on the admin page",
+      "got": "nothing here @ http://127.0.0.1:52633/admim"
+     }
+    ],
+    "missing": [
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "r14",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2345",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "Argument of type 'string' is not assignable to parameter of type 'NavigateOptions<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, undefined, u...'. Type 'string' is not assignable to type 'MakeOptionalSearchParams<RouterCore<Route<Register, any, \"/\", \"/\", string, \"__root__\", undefined, {}, {}, AnyContext, AnyContext, {}, undefined, readonly [Route<unknown, RootRoute<Register, ... 9 more ..., undefined>, ... 15 more ..., undefined>, Route<...>, Route<...>, Route<...>, Route<...>], unknown, unknown, und...'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "sign out: back home",
+      "got": "Sign insign in"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r15",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 107,
+     "last": 107
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "Property 'q' does not exist on type '{}'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r16",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 33,
+     "last": 34
+    },
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "source q := … reads search outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 33,
+      "msg": "source q := … reads search outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "r17",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 40,
+     "last": 40
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "Back leaves the search page instead of walking the typed prefixes",
+      "got": "http://127.0.0.1:52642/people?q=a"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r18",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 108,
+     "last": 108
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "search: typing writes the URL's search and the loader refetches",
+      "got": "PeopleAnnBoCyDi4 found0 back @ http://127.0.0.1:52644/people?q=an"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r19",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 62
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "rename: the save lands and the page shows the new name",
+      "got": "Bodesigner, #2saveall people"
+     },
+     {
+      "name": "navigate: a param change shows the other person",
+      "got": "Bodesigner, #2saveall people"
+     },
+     {
+      "name": "not found: a missing person shows the error at the root's boundary",
+      "got": "Home People Ann Nobody AdminBodesigner, #2saveall people"
+     },
+     {
+      "name": "guard: the admin page redirects to sign-in when signed out",
+      "got": "Bodesigner, #2saveall people @ http://127.0.0.1:52649/login"
+     }
+    ],
+    "missing": [
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "r20",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 61,
+     "last": 61
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "rename: the save lands and the page shows the new name",
+      "got": "Bodesigner, #2savesavedall people"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r21",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 16,
+     "last": 16
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "dev-warning+wrong",
+    "failed": [],
+    "missing": [
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [
+     {
+      "type": "warning",
+      "text": "Warning: The following error wasn't caught by any route! At the very least, consider setting an 'errorComponent' in your RootRoute!"
+     },
+     {
+      "type": "warning",
+      "text": "Warning: no person 9"
+     }
+    ],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "r22",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 17,
+     "last": 17
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r23",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 57,
+     "last": 61
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "rule": "R-f-6",
+      "file": "main.rx",
+      "line": 56,
+      "msg": "action rename can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "UNCAUGHT_ACTION_FAILURE",
+      "file": "main.rx",
+      "line": 56,
+      "msg": "action rename can fail with Error and does not catch it: a handler cannot (it does not await the action) — `try { … } catch (e) { … }` in the body, or declare `rejects(…)` after its parameters to hand the failure to the caller's promise (R-f-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "UNCAUGHT_ACTION_FAILURE"
+   }
+  },
+  {
+   "id": "r24",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 109,
+     "last": 109
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "PROMISE_CALLBACK",
+      "rule": "AC-1i",
+      "file": "main.rx",
+      "line": 104,
+      "msg": ".catch(…) on a promise: its callback runs whenever the promise settles, after any later run's, outside any action, so an older answer can land last — await it in a statement of an action (`let v = await …`, a later run's answer wins) or ask in an equation (`v = await …`)",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS18047",
+      "file": "main.rx",
+      "line": 46,
+      "msg": "'people' is possibly 'null'.",
+      "onEdit": false,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "PROMISE_CALLBACK",
+      "file": "main.rx",
+      "line": 109,
+      "msg": ".catch(…) on a promise: its callback runs whenever the promise settles, after any later run's, outside any action, so an older answer can land last — await it in a statement of an action (`let v = await …`, a later run's answer wins) or ask in an equation (`v = await …`) (AC-1i)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "PROMISE_CALLBACK"
+   }
+  },
+  {
+   "id": "r25",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 116,
+     "last": 116
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r26",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 89,
+     "last": 90
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "sign in: lands on the admin page",
+      "got": "Sign insign in @ http://127.0.0.1:52674/login"
+     }
+    ],
+    "missing": [
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "r27",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 77,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r28",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 67,
+     "last": 68
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [
+     {
+      "code": "TS2367",
+      "file": "main.rx",
+      "line": 67,
+      "msg": "This comparison appears to be unintentional because the types '{ reason: \"MISSING_AWAIT: an equation's value is a promise or a stream, which Solid consumes; write await e (or await* e for a stream)\"; }' and 'boolean' have no overlap.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "rxTsc": [],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "dev-warning+wrong",
+    "failed": [],
+    "missing": [
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [
+     {
+      "type": "warning",
+      "text": "[REACTIVE_WRITE_IN_OWNED_SCOPE] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/reactive-write-in-owned-scope\n[REACTIVE_WRITE_IN_OWNED_SCOPE] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#reactive_write_in_owned_scope — http"
+     }
+    ],
+    "error": null,
+    "stopped": "page.click: Timeout 4000ms exceeded."
+   }
+  },
+  {
+   "id": "r29",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "useNavigate(…) declares state: bind it, `x = useNavigate(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 78,
+      "msg": "useNavigate(…) declares state: bind it, `x = useNavigate(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "r30",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 59,
+     "last": 60
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "rule": "E-9",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "useParams(…) declares state: bind it, `x = useParams(…)` (RG-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [
+     {
+      "code": "TS2339",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "Property 'id' does not exist on type 'Accessor<{ id: string; }>'.",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "INSTANTIATION_NOT_BOUND",
+      "file": "main.rx",
+      "line": 59,
+      "msg": "useParams(…) declares state: bind it, `x = useParams(…)` (RG-6) (E-9)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 2
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "INSTANTIATION_NOT_BOUND"
+   }
+  },
+  {
+   "id": "r31",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 77,
+     "last": 77
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 77,
+     "msg": "IO_IN_REACTIVE [IO-2] currentUser(…) is io and is called in reactive scope (R-io-3) — but only by ./people.js's generated draft, which leaves this undecided (a draft never guesses `pure`, `instantiates` or `handler`: if calling it writes nothing, declare it `pure fn`; if it makes something once per caller (a client, a store, a form), mark it `instantiates`; a callback it calls later is `handler (…) => …`, in the declaration beside ./people.js, its `//@ generated` line removed); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": true,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r32",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 36,
+     "last": 36
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "rule": "EF-5a",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "onHistory(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = onHistory(…); return () => { stop() } }`, or from the handler that ends it",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "DISPOSER_DROPPED",
+      "file": "main.rx",
+      "line": 36,
+      "msg": "onHistory(…) answers the function that undoes it (its declaration: `() => void`), and the call is a statement, and what it answers is dropped: what it set up — a listener, a subscription, a timer — then outlives the component — keep it and call it when the region ends: in `effect () { let stop = onHistory(…); return () => { stop() } }`, or from the handler that ends it (EF-5a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "DISPOSER_DROPPED"
+   }
+  },
+  {
+   "id": "r33",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 37,
+     "last": 37
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "NAMED_NOT_CALLED",
+      "rule": "EF-5b",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "`() => { stop }` in the effect's cleanup answers the record { stop } (braces around names alone are a record, not a block), which the effect's cleanup discards: `stop` is named and never called — call it, `() => { stop() }`",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "NAMED_NOT_CALLED",
+      "file": "main.rx",
+      "line": 37,
+      "msg": "`() => { stop }` in the effect's cleanup answers the record { stop } (braces around names alone are a record, not a block), which the effect's cleanup discards: `stop` is named and never called — call it, `() => { stop() }` (EF-5b)",
+      "onEdit": true,
+      "expected": false
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "NAMED_NOT_CALLED"
+   }
+  },
+  {
+   "id": "r34",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 112,
+     "last": 112
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "navigate: the other person's page does not keep the previous draft's note",
+      "got": "saved"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r35",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 54,
+     "last": 56
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "rule": "E-4",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "source draft := … reads person outside peek(…): write the snapshot as one (DV-6)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "advice": [
+    {
+     "code": "DRAFT_UNDECIDED",
+     "rule": "MO-8l",
+     "file": "main.rx",
+     "line": 69,
+     "msg": "UNHANDLED_FAILURE [R-f-5] a reader of draft (in <PersonPage>) can fail with Error and no catch or errored boundary above it discharges Error — show it where it is read: `errored fallback(e) { … } { … }` around the reader (or `await … catch (e) => …` at the await, to make the rejection an answer) — but only by @tanstack/solid-router's generated draft, which leaves this undecided (where does it render the components it is given? `renders(…)`, or `nests(<field> under <parent>)`, in rx-types/@tanstack/solid-router.d.rx); accepted until decided because /Users/thomas/dev/rx-impl.noindex/misuse-now/bench/misuse/.out/stage/permissive/router/package.json chooses `drafts: \"advice\"` (MO-8l)",
+     "onEdit": false,
+     "expected": false
+    }
+   ],
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "SNAPSHOT_INITIALIZER",
+      "file": "main.rx",
+      "line": 54,
+      "msg": "source draft := … reads person outside peek(…): write the snapshot as one (DV-6) (E-4)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "SNAPSHOT_INITIALIZER"
+   }
+  },
+  {
+   "id": "r36",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 42,
+     "last": 42
+    }
+   ],
+   "rx": {
+    "fresh": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "rule": "W-1a",
+      "file": "main.rx",
+      "line": 42,
+      "msg": "people.sort(…) changes the value people reads from its library, which every reader of it shares, in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `people.toSorted(…)` gives a sorted copy",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "gone": [],
+    "total": 1
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [
+     {
+      "code": "MUTATION_IN_PLACE",
+      "file": "main.rx",
+      "line": 42,
+      "msg": "people.sort(…) changes the value people reads from its library, which every reader of it shares, in place: the value of a source, an equation or a prop is changed by a write (`:=`), which tells its readers — a change in place tells none, and changes what every other reader of it holds; `people.toSorted(…)` gives a sorted copy (W-1a)",
+      "onEdit": true,
+      "expected": true
+     }
+    ],
+    "status": 1
+   },
+   "runtime": {
+    "outcome": "not-compiled",
+    "why": "MUTATION_IN_PLACE"
+   }
+  },
+  {
+   "id": "r37",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 50,
+     "last": 52
+    },
+    {
+     "file": "main.rx",
+     "first": 56,
+     "last": 57
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r38",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 78,
+     "last": 78
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [
+     {
+      "name": "sign out: back home",
+      "got": "Admin for the teamsign out"
+     }
+    ],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r39",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 60,
+     "last": 60
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "no-observed-effect",
+    "failed": [],
+    "missing": [],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": null
+   }
+  },
+  {
+   "id": "r40",
+   "kind": "case",
+   "ranges": [
+    {
+     "file": "main.rx",
+     "first": 43,
+     "last": 43
+    }
+   ],
+   "rx": {
+    "fresh": [],
+    "gone": [],
+    "total": 0
+   },
+   "ts": {
+    "fresh": [],
+    "gone": [],
+    "projected": [],
+    "rxTsc": [],
+    "status": 0
+   },
+   "runtime": {
+    "outcome": "silent-wrong",
+    "failed": [],
+    "missing": [
+     "person: a link with params opens the person page",
+     "back: history restores the search (and the list for it)",
+     "back: the people page's history listener counts a back while it is open",
+     "cleanup: no history listener outlives the people page",
+     "deep link: a person's URL renders that person",
+     "rename: the save lands and the page shows the new name",
+     "navigate: a param change shows the other person",
+     "navigate: the other person's page does not keep the previous draft's note",
+     "not found: a missing person shows the error at the root's boundary",
+     "guard: the admin page redirects to sign-in when signed out",
+     "sign in: lands on the admin page",
+     "sign out: back home",
+     "not found route: an unknown URL renders the root's notFoundComponent"
+    ],
+    "errors": [],
+    "warnings": [],
+    "error": null,
+    "stopped": "Error: the drive did not finish in 90s"
+   }
+  }
+ ],
+ "measured": {
+  "ts": true,
+  "runtime": true
+ },
+ "ms": 896287,
+ "at": "2026-12-16T09:29:42.943Z"
+}

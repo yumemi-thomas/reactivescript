@@ -1,0 +1,8 @@
+// Root is from @rx-ports/kobalte/tabs. Resolve its context through the
+// package root from another file to verify that all three agree on identity.
+import { tabs } from "@rx-ports/kobalte"
+
+export component TabSummary() {
+  group = use tabs
+  <output id="active-tab">{group.list.selected[0]}</output>
+}

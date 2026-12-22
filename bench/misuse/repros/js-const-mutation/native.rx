@@ -1,0 +1,5 @@
+// the same on an RX module value: refused (MUTATION_IN_PLACE)
+local: string[] = ["viewer", "editor", "owner"]
+export default component App() {
+  <p>{local.reverse().join(", ")}</p>
+}

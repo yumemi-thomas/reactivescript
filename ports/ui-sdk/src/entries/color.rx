@@ -1,0 +1,19 @@
+// The Solid adapter delegates this whole subpath to Core.
+import {
+  sdkColorDistance, sdkContrastRatio, sdkConvertColor, sdkFormatColor, sdkIsInGamut, sdkMixColor,
+  sdkParseColor, sdkToGamut
+} from "../utilities.js"
+
+export colorDistance = sdkColorDistance
+export contrastRatio = sdkContrastRatio
+export convertColor = sdkConvertColor
+export formatColor = sdkFormatColor
+export isInGamut = sdkIsInGamut
+export mixColor = sdkMixColor
+export parseColor = sdkParseColor
+export toGamut = sdkToGamut
+
+export type {
+  Color, ColorFormat, ColorFormatOptions, ColorGamut, ColorHueInterpolation, ColorMixOptions,
+  ColorSpace
+} from "@ui-sdk/core/color"

@@ -1,0 +1,6 @@
+// src/reread.js, as .rx sees it: it only reads
+export type Reread = {
+  columns: { column: "todo" | "doing" | "done"; rows: { id: number; title: string; done: number; total: number }[] }[]
+  lists: { card: number; items: { id: number; text: string; done: boolean }[] }[]
+}
+export pure fn reread(columns: ("todo" | "doing" | "done")[], cards: number[]): Promise<Reread>

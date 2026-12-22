@@ -1,0 +1,33 @@
+import { environment, matches } from "./platform-host.js"
+
+host = environment()
+nav = host?.navigator
+ua = nav?.userAgent ?? ""
+fn has(pattern: string) => matches(ua, pattern, true)
+fn engine(name: string) => matches(ua, name + "/[0-9.]+")
+
+export isAndroid = ua.includes("Android")
+export isWindows = has("win32|win64|windows|wince")
+export isMac = has("macintosh|macintel|macppc|mac68k|macos")
+export isIPhone = has("iphone")
+export isIPad = has("ipad") && (nav?.maxTouchPoints ?? 0) > 1
+export isIPod = has("ipod")
+export isIOS = isIPhone || isIPad || isIPod
+export isAppleDevice = isIOS || isMac
+export isMobile = ua.includes("Mobi")
+
+export isFirefox = has("Firefox") && !has("Seamonkey")
+export isOpera = !!host?.opr?.addons || !!host?.opera || ua.includes(" OPR/")
+export isSafari = !!nav?.vendor?.includes("Apple") && !!ua && !ua.includes("CriOS") && !ua.includes("FxiOS")
+export isIE = !!host?.document.documentMode
+export isChromium = !!host?.chrome
+export isEdge = ua.includes("Edg") && isChromium
+export isChrome = isChromium && nav?.vendor === "Google Inc." && !isOpera && !isEdge
+export isBrave = nav?.brave?.isBrave?.name === "isBrave"
+
+export isGecko = engine("Gecko")
+export isBlink = engine("Chrome")
+export isWebKit = engine("AppleWebKit") && !isBlink
+export isPresto = engine("Opera")
+export isTrident = engine("Trident")
+export isEdgeHTML = engine("Edge")

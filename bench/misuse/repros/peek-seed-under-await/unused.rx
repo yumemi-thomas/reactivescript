@@ -1,0 +1,17 @@
+// (2026-12-14, after review) A setup call made for its effect, read by no one, from an alias of a prop that comes from its
+// parent's await: it is made once its argument answers, and the view does not wait for it.
+import { fetchProfile, makeBox } from "./api.js"
+component Editor(props: { name: string }) {
+  a = props.name
+  made = makeBox(peek(a))
+  <p class="seed">{props.name}</p>
+}
+component Page() {
+  profile = await fetchProfile(1)
+  <Editor name={profile.name} />
+}
+export default component App() {
+  errored fallback(e) { <p class="failed">{e.message}</p> } {
+    loading fallback { <p class="wait">loading…</p> } { <Page /> }
+  }
+}

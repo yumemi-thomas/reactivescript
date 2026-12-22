@@ -1,0 +1,2 @@
+export type Ref = string
+export type Ref = number

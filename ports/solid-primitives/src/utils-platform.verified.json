@@ -1,0 +1,134 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module utils-platform.js": "71122586a1c11c6b",
+    "probe": "none",
+    "fixture": "00e09e3bf550205c",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency solid-js from .": "2.0.6"
+  },
+  "rows": {
+    "7755a10860d30191": {
+      "line": 16,
+      "status": "unverified",
+      "what": "generator: instantiates not shown: the call looked for window (as the module loaded), which Node does not have, so its browser path did not run; a browser probe (rx-verify-browser) can run it"
+    },
+    "0f9b5b5ddefb4ee9": {
+      "line": 1,
+      "status": "unverified",
+      "what": "server: the export not checked by running"
+    },
+    "007089c991b9acf0": {
+      "line": 2,
+      "status": "unverified",
+      "what": "development: the export not checked by running"
+    },
+    "c39b90188a034da2": {
+      "line": 3,
+      "status": "unverified",
+      "what": "instance: the export not checked by running; instance: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "abf37cc9215cf9d1": {
+      "line": 4,
+      "status": "unverified",
+      "what": "array: the export not checked by running; array: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "de0f6cdd1dc55ac9": {
+      "line": 5,
+      "status": "unverified",
+      "what": "identical: the export not checked by running; identical: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "85b1f3333d4b8664": {
+      "line": 6,
+      "status": "unverified",
+      "what": "pairs: the export not checked by running; pairs: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "5305b943e27cc27a": {
+      "line": 7,
+      "status": "unverified",
+      "what": "objectKeys: the export not checked by running; objectKeys: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "b8c426e32e5936d7": {
+      "line": 8,
+      "status": "unverified",
+      "what": "decode: the export not checked by running; decode: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "721088a23f3488a5": {
+      "line": 9,
+      "status": "unverified",
+      "what": "numeric: the export not checked by running; numeric: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "07171986884e4f10": {
+      "line": 10,
+      "status": "unverified",
+      "what": "accessor: the export not checked by running; accessor: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "31ab579e598c3a6c": {
+      "line": 11,
+      "status": "unverified",
+      "what": "invoke: the export not checked by running; invoke: pure not checked by running: give it in a probe, or mark the row `trusted`; invoke: callback fn (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "c83418ea2d832995": {
+      "line": 12,
+      "status": "unverified",
+      "what": "chainOf: the export not checked by running; chainOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "ba362da86b1bbb31": {
+      "line": 13,
+      "status": "unverified",
+      "what": "guard: the export not checked by running; guard: pure not checked by running: give it in a probe, or mark the row `trusted`; guard: callback fn (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "1a37cdf0906d1abd": {
+      "line": 14,
+      "status": "unverified",
+      "what": "shared: the export not checked by running; shared: callback factory (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "10cd2cd71ce44ff6": {
+      "line": 15,
+      "status": "unverified",
+      "what": "hostOf: the export not checked by running; hostOf: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "b84ec41b21fba697": {
+      "line": 17,
+      "status": "unverified",
+      "what": "cleanup: the export not checked by running; cleanup: callback fn (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a86056de2202d07d": {
+      "line": 18,
+      "status": "unverified",
+      "what": "stack: the export not checked by running"
+    },
+    "0a17ed287951b772": {
+      "line": 19,
+      "status": "unverified",
+      "what": "coalesce: the export not checked by running; coalesce: callback fn (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "b5732cf2360f6152": {
+      "line": 20,
+      "status": "unverified",
+      "what": "frame: the export not checked by running; frame: callback fn (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "a81d436aac42f05c": {
+      "line": 21,
+      "status": "unverified",
+      "what": "deferred: the export not checked by running; deferred: callback read (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`; deferred: callback fn (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "afdf7dd273c723e3": {
+      "line": 22,
+      "status": "unverified",
+      "what": "writable: the export not checked by running"
+    },
+    "a91fce5a65e6c5d3": {
+      "line": 23,
+      "status": "unverified",
+      "what": "hydrating: the export not checked by running; hydrating: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "5471aa068ed74a2d": {
+      "line": 24,
+      "status": "unverified",
+      "what": "signal: the export not checked by running; signal: callback update (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

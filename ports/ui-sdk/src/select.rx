@@ -1,0 +1,246 @@
+// Adapted from packages/solid/src/select.tsx and list-items.tsx.
+import { select, makeSelectController, selectArrow, selectClear, selectEmpty, selectSearch,
+  selectStatus, selectItemText, selectItemIndicator, selectItemIcons, selectSelectAll } from "./core.js"
+import { Owner, User, childrenView, withFeature, uniqueId, fallbackProps } from "./host.js"
+import { childCount, markChild, ChildCount, keyOf, hasType, isString, selectAllKey, prepareSelection, placeholderOf } from "./list-host.js"
+import { Container, register, targetOf } from "./popup-host.js"
+import { inherited, PopupLocation, SheetViewport } from "./popup.rx"
+import { nearestField, ControlButton } from "./field.rx"
+import { FormInputs } from "./listbox.rx"
+import { usePrimitive, usePart, Block, ButtonElement, Inline, TextInput } from "./part.rx"
+import type { Native, Renderable } from "./part.rx"
+import type { SelectProps, SelectTriggerView, SelectContentView, SelectValueView, SelectItemView,
+  SelectListView, SelectInputView, SelectItemTextView, SelectItemIndicatorView, SelectItemIconView,
+  SelectSelectAllView, SelectIconView, SelectArrowView, SelectClearView, SelectEmptyView, SelectStatusView,
+  MenuBlockView } from "./parts.js"
+
+context root: Owner
+context nearest: Owner | null = null
+context explicit: ChildCount | null = null
+context location: Container
+context groupId: string
+context nearestGroup: string | undefined = undefined
+context current: { value: string; label?: string }
+context itemKey: string | undefined = undefined
+
+export fn createSelectController<T = string, Multiple extends boolean | undefined = false>() {
+  controller = makeSelectController<T, Multiple>()
+  controller
+}
+export component Select<T = string, Multiple extends boolean | undefined = false>(props: SelectProps<T, Multiple>) {
+  { children, container, ...options } = props
+  field = use nearestField
+  owner = usePrimitive(select, { ...options, name: props.name ?? field?.name, disabled: props.disabled || field?.disabled })
+  effect (props.controller, owner) { return register($0, $1) }
+  effect (!props.itemToLabel, owner) { if ($0) { prepareSelection($1) } }
+  count = childCount()
+  provide root = owner
+  provide nearest = owner
+  provide explicit = count
+  provide location = container
+  {children}
+  {if props.items && !count.present() {
+    provide explicit = null
+    <SelectContent />
+  }}
+  <FormInputs owner={owner} multiple={props.multiple} />
+}
+
+export component SelectLabel(props: Native<MenuBlockView>) {
+  part = usePart(use root, "label", {}, props)
+  <Block slot={part} children={childrenView(props.children, part.state)} />
+}
+export component SelectTrigger(props: Native<SelectTriggerView>) {
+  { controller, disabled, ...rest } = props
+  target = targetOf(controller) ?? (use nearest)
+  field = use nearestField
+  {if target != null {
+    provide nearest = target
+    item = usePart(target, "trigger", { disabled, named: !!field || props["aria-labelledby"] != null }, rest)
+    content = props.children
+    <ControlButton authorId field={field} slot={item}>
+      {if content == undefined { <SelectValue /> } else { {childrenView(content, item.state)} }}
+    </ControlButton>
+  } else {
+    state = { open: false, disabled: !!disabled, readOnly: false, required: false, placeholder: true }
+    attrs = { type: "button", disabled: disabled ? "" : undefined }
+    <ControlButton authorId field={field} slot={{ part: null, attrs, user: rest, state, present: true }}>
+      {childrenView(props.children, state)}
+    </ControlButton>
+  }}
+}
+export component SelectValue(props: Native<SelectValueView>) {
+  { placeholder, maxLabels, getMoreLabel, ...rest } = props
+  owner = use nearest
+  {if owner != null {
+    user = fallbackProps(rest, (state: User) => state.placeholder ? (placeholder ?? placeholderOf(owner)) : state.label)
+    item = usePart(owner, "value", { placeholder, maxLabels, getMoreLabel }, user)
+    <Inline slot={item} children={childrenView(item.user.children, item.state)} />
+  } else {
+    state = { value: null, label: "", labels: [], placeholder: true }
+    user = fallbackProps(rest, placeholder)
+    <Inline slot={{ part: null, attrs: {}, state, user, present: true }} children={childrenView(user.children, state)} />
+  }}
+}
+export component SelectContent(props: Native<SelectContentView>) {
+  own = markChild(use explicit)
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, alignItemWithTrigger, initialFocus,
+    finalFocus, keepMounted, container, ...rest } = props
+  target = container ?? (use location) ?? (use inherited)
+  owner = use root
+  item = usePart(owner, "content", { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding,
+    anchor, alignItemWithTrigger, initialFocus, finalFocus, keepMounted }, rest)
+  {if item.present {
+    <PopupLocation container={target}>
+      <SheetViewport owner={owner}>
+        <Options slot={item} />
+      </SheetViewport>
+    </PopupLocation>
+  }}
+}
+component Options(props: { slot: import("./host.js").Slot }) {
+  item = props.slot
+  content = item.user.children
+  <Block slot={item}>
+    {if content != undefined { {childrenView(content, item.state)} } else {
+      {if item.state.items { <SelectItems items={item.state.items} /> }}
+    }}
+  </Block>
+}
+export component SelectList(props: Native<SelectListView>) {
+  owner = withFeature(use root, selectSearch)
+  item = usePart(owner, "list", {}, props)
+  <Options slot={item} />
+}
+export component SelectInput(props: Renderable<SelectInputView>) {
+  owner = withFeature(use root, selectSearch)
+  item = usePart(owner, "input", {}, props)
+  <TextInput slot={item} />
+}
+export component SelectItem<T = string>(props: Native<SelectItemView<T>>) {
+  { value, label, disabled, index, ...rest } = props
+  owner = use root
+  id = keyOf(owner, value)
+  item = usePart(owner, "item", { value, label, disabled, index, group: use nearestGroup }, rest)
+  provide current = { value: id, label }
+  provide itemKey = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component SelectSelectAll(props: Native<SelectSelectAllView>) {
+  owner = withFeature(use root, selectSelectAll)
+  item = usePart(owner, "select-all", { id: selectAllKey(use nearestGroup) }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component SelectItemIndicator(props: Native<SelectItemIndicatorView>) {
+  { keepMounted, ...rest } = props
+  id = uniqueId()
+  owner = withFeature(use root, selectItemIndicator)
+  item = usePart(owner, "item-indicator", { id, item: (use current).value, keepMounted }, rest)
+  {if item.present { <Inline slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component SelectValueIcon(props: Renderable<SelectIconView>) {
+  target = use nearest
+  {if target != null {
+    owner = withFeature(peek target, selectItemIcons)
+    item = usePart(owner, "value-icon", {}, props)
+    <Inline slot={item} />
+  }}
+}
+export component SelectClear(props: Native<SelectClearView>) {
+  { keepMounted, ...rest } = props
+  owner = withFeature(use root, selectClear)
+  item = usePart(owner, "clear", { keepMounted }, rest)
+  {if item.present { <ButtonElement slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component SelectItemText(props: Native<SelectItemTextView>) {
+  item = use current
+  text = isString(props.children) ? props.children : (item.label ?? item.value)
+  owner = withFeature(use root, selectItemText)
+  part = usePart(owner, "item-text", { id: item.value, text }, props)
+  <Inline slot={part}>
+    {if typeof props.children == "function" { {childrenView(props.children, part.state)} } else {
+      {for segment in part.state.segments {
+        {if segment.match { <mark>{segment.text}</mark> } else { {segment.text} }}
+      }}
+    }}
+  </Inline>
+}
+
+export component SelectItemIcon(props: Native<SelectItemIconView>) {
+  { mirror, ...rest } = props
+  id = uniqueId()
+  owner = withFeature(use root, selectItemIcons)
+  part = usePart(owner, "item-icon", { id, item: use itemKey, mirror }, rest)
+  <Inline slot={part} children={childrenView(props.children, part.state)} />
+}
+export component SelectGroup(props: Native<MenuBlockView>) {
+  generated = uniqueId()
+  id = props.id || generated
+  item = usePart(use root, "group", { id }, props)
+  provide groupId = id
+  provide nearestGroup = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component SelectGroupLabel(props: Native<MenuBlockView>) {
+  group = use groupId
+  item = usePart(use root, "group-label", { group, id: props.id ?? group }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component SelectSeparator(props: Native<MenuBlockView>) {
+  item = usePart(use root, "separator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component SelectEmpty(props: Native<SelectEmptyView>) {
+  owner = withFeature(use root, selectEmpty)
+  item = usePart(owner, "empty", {}, props)
+  <Block slot={item}>
+    {if item.state.empty || typeof props.children == "function" { {childrenView(props.children, item.state)} }}
+  </Block>
+}
+
+export component SelectStatus(props: Native<SelectStatusView>) {
+  owner = withFeature(use root, selectStatus)
+  item = usePart(owner, "status", {}, props)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component SelectArrow(props: Native<SelectArrowView>) {
+  owner = withFeature(use root, selectArrow)
+  item = usePart(owner, "arrow", {}, props)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component SelectScrollUpArrow(props: Native<MenuBlockView>) {
+  item = usePart(use root, "scroll-up-arrow", {}, props)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+export component SelectScrollDownArrow(props: Native<MenuBlockView>) {
+  item = usePart(use root, "scroll-down-arrow", {}, props)
+  {if item.present { <Block slot={item} children={childrenView(props.children, item.state)} /> }}
+}
+component SelectRow(props: { entry: string | import("@ui-sdk/core/select").ListItem<any> }) {
+  row = props.entry
+  {if isString(row) {
+    <SelectItem value={row}>{row}</SelectItem>
+  } else {
+    <SelectItem value={row.value} label={row.label} disabled={row.disabled}>{row.label}</SelectItem>
+  }}
+}
+
+export component SelectItems(props: { items: import("@ui-sdk/core/select").ListData<unknown> }) {
+  {for entry in props.items {
+    {if hasType(entry) {
+      {if entry.type == "separator" {
+        <SelectSeparator />
+      } else {
+        <SelectGroup>
+          {if entry.label {
+            <SelectGroupLabel>{entry.label}</SelectGroupLabel>
+          }}
+          {for row in entry.items { <SelectRow entry={row} /> }}
+        </SelectGroup>
+      }}
+    } else {
+      <SelectRow entry={entry} />
+    }}
+  }}
+}
+

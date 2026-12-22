@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First checks and time through submission</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --ink: var(--foreground, light-dark(#152032,#edeff5));
+  --faint: var(--muted-foreground, light-dark(#536070,#b8bdc9));
+  --line: var(--border, light-dark(#d7dde1,#484d57));
+  --accent1: var(--chart-1, light-dark(#1b8174,#4ecbb5));
+  --accent2: var(--chart-2, light-dark(#8959b6,#ba95e1));
+  --accent3: var(--chart-3, light-dark(#c48318,#e2b85d));
+  --accent4: var(--chart-4, light-dark(#7387a6,#9eb5d9));
+}
+* { box-sizing:border-box }
+body { margin:0; font:13px/1.5 var(--font-sans,system-ui,sans-serif); color:var(--ink); font-variant-numeric:tabular-nums }
+main {max-width:830px;margin:auto}
+header, .tabs, .metric, .legend, .legend span {display:flex;align-items:center;flex-wrap:wrap}
+header,.metric {justify-content:space-between;gap:6px}
+.tabs {gap:3px}
+button,select {color:inherit;font:inherit;cursor:pointer;padding:5px 9px;border-radius:6px;background:transparent;border:1px solid var(--line)}
+select option {color:var(--ink);background:var(--background,Canvas)}
+button[aria-pressed=true] {background:color-mix(in srgb,var(--accent1) 14%,transparent);border-color:var(--accent1);font-weight:600}
+:focus-visible {outline:2px solid var(--ring,var(--accent1));outline-offset:2px}
+p {margin:9px 0;color:var(--faint)}
+.metric {margin-top:14px}
+strong {font-size:14px}
+.legend {color:var(--faint);gap:4px 12px;font-size:12px}
+.legend span {gap:4px}
+i {display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c)}
+.scale, .timing {display:grid;grid-template-columns:104px 1fr 50px;gap:10px;align-items:center;margin:7px 0}
+.track {background:color-mix(in srgb,var(--line) 36%,transparent);display:flex;border-radius:3px;height:13px;overflow:hidden}
+.track span {background:var(--c)}
+.scale {color:var(--faint);font-size:11px;margin:2px 0}
+.ticks {display:flex;justify-content:space-between}
+.timing b {text-align:right;font-weight:600}
+table {table-layout:fixed;width:100%;border-collapse:collapse}
+th,td {padding:7px 0;white-space:nowrap;text-align:right;border-bottom:1px solid var(--line)}
+th {font-size:12px;font-weight:500;color:var(--faint)}
+th:first-child,td:first-child {width:108px;text-align:left}
+td:first-child {font-weight:550}
+td b {font-weight:650}
+tfoot {color:var(--faint)}
+#detail {font-size:12px;color:var(--faint);margin:9px 0 0}
+@media(max-width:550px) {
+  th,td {font-size:12px}
+  th {font-size:11px}
+  th:first-child,td:first-child {width:88px}
+  th:last-child,td:last-child {display:none}
+  .metric {gap:5px}
+  .legend {gap:3px 8px;font-size:11px}
+  .scale,.timing {grid-template-columns:82px 1fr 44px;gap:5px;font-size:12px}
+  header {gap:7px}
+  .tabs button {padding-inline:6px;font-size:12px}
+}
+</style>
+<main>
+<header>
+  <div class="tabs" role="group" aria-label="Round">
+    <button type="button" data-id="combined" aria-pressed="true">Combined</button>
+    <button type="button" data-id="field" aria-pressed="false">Field</button>
+    <button type="button" data-id="follow" aria-pressed="false">Follow-up</button>
+    <button type="button" data-id="start" aria-pressed="false">Guides</button>
+  </div>
+  <select id="phase" aria-label="Task type"><option value="all">All sessions</option><option value="author">Authoring</option><option value="maintain">Maintenance</option></select>
+</header>
+<section aria-live="polite">
+  <p id="note"></p>
+  <div class="metric"><strong>Mean seconds through submission</strong>
+    <div class="legend">
+      <span><i style="--c:var(--accent1)"></i>Before check</span><span><i style="--c:var(--accent2)"></i>Between checks</span>
+      <span><i style="--c:var(--accent3)"></i>Waits</span><span><i style="--c:var(--accent4)"></i>To seal</span>
+    </div>
+  </div>
+  <div class="scale" aria-hidden="true"><span></span><span class="ticks"><span>0</span><span>10</span><span>20</span><span>30</span><span>40s</span></span></div>
+  <div id="plot"></div>
+  <table>
+    <thead><tr><th>Stack</th><th>First pass</th><th>Retries</th><th>Wait, s</th><th>Lines</th><th>App bytes</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="detail"></div>
+</section>
+</main>
+<script>
+const data = /*scores*/[{"round":"combined","arm":"frozen","phase":"author","pass":8,"first":3,"n":8,"seconds":29.63,"start":19.2,"afterFail":5.76,"afterGreen":0,"seal":3.79,"waits":0.89,"lines":315,"bytes":9916,"declaration":254,"hidden":24,"retries":7},{"round":"combined","arm":"ready","phase":"author","pass":8,"first":7,"n":8,"seconds":25.15,"start":19.51,"afterFail":0.28,"afterGreen":0,"seal":4.5,"waits":0.86,"lines":263,"bytes":9113,"declaration":0,"hidden":24,"retries":1},{"round":"combined","arm":"react","phase":"author","pass":8,"first":8,"n":8,"seconds":15.89,"start":13.64,"afterFail":0,"afterGreen":0,"seal":1.78,"waits":0.47,"lines":513,"bytes":14321,"declaration":0,"hidden":24,"retries":0},{"round":"combined","arm":"solid","phase":"author","pass":8,"first":8,"n":8,"seconds":19.13,"start":15.48,"afterFail":0,"afterGreen":0.69,"seal":2.54,"waits":0.42,"lines":510,"bytes":13858,"declaration":0,"hidden":24,"retries":1},{"round":"combined","arm":"frozen","phase":"maintain","pass":8,"first":6,"n":8,"seconds":24.82,"start":18.46,"afterFail":2.55,"afterGreen":0,"seal":3.05,"waits":0.77,"lines":296,"bytes":11994,"declaration":0,"hidden":40,"retries":4},{"round":"combined","arm":"ready","phase":"maintain","pass":8,"first":5,"n":8,"seconds":23.39,"start":14.79,"afterFail":4.03,"afterGreen":0.88,"seal":2.74,"waits":0.95,"lines":275,"bytes":10969,"declaration":0,"hidden":40,"retries":7},{"round":"combined","arm":"react","phase":"maintain","pass":8,"first":8,"n":8,"seconds":16.02,"start":13.48,"afterFail":0,"afterGreen":0,"seal":2.12,"waits":0.43,"lines":352,"bytes":13903,"declaration":0,"hidden":40,"retries":0},{"round":"combined","arm":"solid","phase":"maintain","pass":8,"first":8,"n":8,"seconds":18.3,"start":15.52,"afterFail":0,"afterGreen":0,"seal":2.37,"waits":0.41,"lines":360,"bytes":14355,"declaration":0,"hidden":40,"retries":0},{"round":"combined","arm":"frozen","phase":"all","pass":16,"first":9,"n":16,"seconds":27.23,"start":18.83,"afterFail":4.16,"afterGreen":0,"seal":3.42,"waits":0.83,"lines":611,"bytes":21910,"declaration":254,"hidden":64,"retries":11},{"round":"combined","arm":"ready","phase":"all","pass":16,"first":12,"n":16,"seconds":24.27,"start":17.15,"afterFail":2.15,"afterGreen":0.44,"seal":3.62,"waits":0.9,"lines":538,"bytes":20082,"declaration":0,"hidden":64,"retries":8},{"round":"combined","arm":"react","phase":"all","pass":16,"first":16,"n":16,"seconds":15.96,"start":13.56,"afterFail":0,"afterGreen":0,"seal":1.95,"waits":0.45,"lines":865,"bytes":28224,"declaration":0,"hidden":64,"retries":0},{"round":"combined","arm":"solid","phase":"all","pass":16,"first":16,"n":16,"seconds":18.71,"start":15.5,"afterFail":0,"afterGreen":0.35,"seal":2.45,"waits":0.41,"lines":870,"bytes":28213,"declaration":0,"hidden":64,"retries":1},{"round":"field","arm":"frozen","phase":"author","pass":4,"first":2,"n":4,"seconds":32.57,"start":23.04,"afterFail":4.29,"afterGreen":0,"seal":4.38,"waits":0.86,"lines":153,"bytes":4919,"declaration":130,"hidden":12,"retries":3},{"round":"field","arm":"ready","phase":"author","pass":4,"first":4,"n":4,"seconds":27.26,"start":20.76,"afterFail":0,"afterGreen":0,"seal":5.85,"waits":0.65,"lines":129,"bytes":4767,"declaration":0,"hidden":12,"retries":0},{"round":"field","arm":"react","phase":"author","pass":4,"first":4,"n":4,"seconds":17.88,"start":15.33,"afterFail":0,"afterGreen":0,"seal":2,"waits":0.55,"lines":252,"bytes":7124,"declaration":0,"hidden":12,"retries":0},{"round":"field","arm":"solid","phase":"author","pass":4,"first":4,"n":4,"seconds":21.59,"start":17.71,"afterFail":0,"afterGreen":0,"seal":3.52,"waits":0.36,"lines":251,"bytes":6846,"declaration":0,"hidden":12,"retries":0},{"round":"field","arm":"frozen","phase":"maintain","pass":4,"first":2,"n":4,"seconds":32.34,"start":22.84,"afterFail":5.11,"afterGreen":0,"seal":3.51,"waits":0.88,"lines":141,"bytes":5429,"declaration":0,"hidden":20,"retries":4},{"round":"field","arm":"ready","phase":"maintain","pass":4,"first":3,"n":4,"seconds":28.03,"start":17.7,"afterFail":3.88,"afterGreen":1.77,"seal":3.69,"waits":0.99,"lines":135,"bytes":5272,"declaration":0,"hidden":20,"retries":4},{"round":"field","arm":"react","phase":"maintain","pass":4,"first":4,"n":4,"seconds":18.76,"start":15.61,"afterFail":0,"afterGreen":0,"seal":2.75,"waits":0.4,"lines":172,"bytes":6536,"declaration":0,"hidden":20,"retries":0},{"round":"field","arm":"solid","phase":"maintain","pass":4,"first":4,"n":4,"seconds":22.69,"start":19.4,"afterFail":0,"afterGreen":0,"seal":2.91,"waits":0.39,"lines":183,"bytes":7212,"declaration":0,"hidden":20,"retries":0},{"round":"field","arm":"frozen","phase":"all","pass":8,"first":4,"n":8,"seconds":32.45,"start":22.94,"afterFail":4.7,"afterGreen":0,"seal":3.94,"waits":0.87,"lines":294,"bytes":10348,"declaration":130,"hidden":32,"retries":7},{"round":"field","arm":"ready","phase":"all","pass":8,"first":7,"n":8,"seconds":27.64,"start":19.23,"afterFail":1.94,"afterGreen":0.88,"seal":4.77,"waits":0.82,"lines":264,"bytes":10039,"declaration":0,"hidden":32,"retries":4},{"round":"field","arm":"react","phase":"all","pass":8,"first":8,"n":8,"seconds":18.32,"start":15.47,"afterFail":0,"afterGreen":0,"seal":2.38,"waits":0.47,"lines":424,"bytes":13660,"declaration":0,"hidden":32,"retries":0},{"round":"field","arm":"solid","phase":"all","pass":8,"first":8,"n":8,"seconds":22.14,"start":18.55,"afterFail":0,"afterGreen":0,"seal":3.21,"waits":0.37,"lines":434,"bytes":14058,"declaration":0,"hidden":32,"retries":0},{"round":"follow","arm":"frozen","phase":"author","pass":4,"first":1,"n":4,"seconds":26.69,"start":15.35,"afterFail":7.22,"afterGreen":0,"seal":3.19,"waits":0.92,"lines":162,"bytes":4997,"declaration":124,"hidden":12,"retries":4},{"round":"follow","arm":"ready","phase":"author","pass":4,"first":3,"n":4,"seconds":23.04,"start":18.26,"afterFail":0.55,"afterGreen":0,"seal":3.15,"waits":1.07,"lines":134,"bytes":4346,"declaration":0,"hidden":12,"retries":1},{"round":"follow","arm":"react","phase":"author","pass":4,"first":4,"n":4,"seconds":13.91,"start":11.96,"afterFail":0,"afterGreen":0,"seal":1.56,"waits":0.39,"lines":261,"bytes":7197,"declaration":0,"hidden":12,"retries":0},{"round":"follow","arm":"solid","phase":"author","pass":4,"first":4,"n":4,"seconds":16.67,"start":13.25,"afterFail":0,"afterGreen":1.38,"seal":1.55,"waits":0.48,"lines":259,"bytes":7012,"declaration":0,"hidden":12,"retries":1},{"round":"follow","arm":"frozen","phase":"maintain","pass":4,"first":4,"n":4,"seconds":17.31,"start":14.08,"afterFail":0,"afterGreen":0,"seal":2.59,"waits":0.65,"lines":155,"bytes":6565,"declaration":0,"hidden":20,"retries":0},{"round":"follow","arm":"ready","phase":"maintain","pass":4,"first":2,"n":4,"seconds":18.75,"start":11.87,"afterFail":4.18,"afterGreen":0,"seal":1.79,"waits":0.91,"lines":140,"bytes":5697,"declaration":0,"hidden":20,"retries":3},{"round":"follow","arm":"react","phase":"maintain","pass":4,"first":4,"n":4,"seconds":13.28,"start":11.35,"afterFail":0,"afterGreen":0,"seal":1.48,"waits":0.45,"lines":180,"bytes":7367,"declaration":0,"hidden":20,"retries":0},{"round":"follow","arm":"solid","phase":"maintain","pass":4,"first":4,"n":4,"seconds":13.9,"start":11.64,"afterFail":0,"afterGreen":0,"seal":1.83,"waits":0.43,"lines":177,"bytes":7143,"declaration":0,"hidden":20,"retries":0},{"round":"follow","arm":"frozen","phase":"all","pass":8,"first":5,"n":8,"seconds":22,"start":14.71,"afterFail":3.61,"afterGreen":0,"seal":2.89,"waits":0.79,"lines":317,"bytes":11562,"declaration":124,"hidden":32,"retries":4},{"round":"follow","arm":"ready","phase":"all","pass":8,"first":5,"n":8,"seconds":20.89,"start":15.07,"afterFail":2.37,"afterGreen":0,"seal":2.47,"waits":0.99,"lines":274,"bytes":10043,"declaration":0,"hidden":32,"retries":4},{"round":"follow","arm":"react","phase":"all","pass":8,"first":8,"n":8,"seconds":13.59,"start":11.65,"afterFail":0,"afterGreen":0,"seal":1.52,"waits":0.42,"lines":441,"bytes":14564,"declaration":0,"hidden":32,"retries":0},{"round":"follow","arm":"solid","phase":"all","pass":8,"first":8,"n":8,"seconds":15.28,"start":12.45,"afterFail":0,"afterGreen":0.69,"seal":1.69,"waits":0.45,"lines":436,"bytes":14155,"declaration":0,"hidden":32,"retries":1},{"round":"start","arm":"frozen","phase":"author","pass":2,"first":2,"n":2,"seconds":30.99,"start":15.21,"afterFail":0,"afterGreen":8.84,"seal":4.58,"waits":2.36,"lines":65,"bytes":2754,"declaration":0,"hidden":6,"retries":1},{"round":"start","arm":"ready","phase":"author","pass":2,"first":2,"n":2,"seconds":22.33,"start":15.29,"afterFail":0,"afterGreen":0,"seal":5.05,"waits":2,"lines":67,"bytes":2759,"declaration":0,"hidden":6,"retries":0},{"round":"start","arm":"react","phase":"author","pass":2,"first":2,"n":2,"seconds":15.21,"start":10.87,"afterFail":0,"afterGreen":0,"seal":3.33,"waits":1.01,"lines":109,"bytes":3568,"declaration":0,"hidden":6,"retries":0},{"round":"start","arm":"solid","phase":"author","pass":2,"first":2,"n":2,"seconds":18.64,"start":13.73,"afterFail":0,"afterGreen":0,"seal":4.02,"waits":0.89,"lines":112,"bytes":3834,"declaration":0,"hidden":6,"retries":0},{"round":"start","arm":"frozen","phase":"maintain","pass":2,"first":1,"n":2,"seconds":38.06,"start":23.46,"afterFail":3.62,"afterGreen":0,"seal":4.15,"waits":6.82,"lines":78,"bytes":3455,"declaration":0,"hidden":10,"retries":1},{"round":"start","arm":"ready","phase":"maintain","pass":2,"first":1,"n":2,"seconds":20.48,"start":12.39,"afterFail":1.88,"afterGreen":0,"seal":4.46,"waits":1.76,"lines":71,"bytes":3380,"declaration":0,"hidden":10,"retries":1},{"round":"start","arm":"react","phase":"maintain","pass":2,"first":2,"n":2,"seconds":24.39,"start":16.46,"afterFail":0,"afterGreen":3.78,"seal":2.62,"waits":1.53,"lines":146,"bytes":5554,"declaration":0,"hidden":10,"retries":1},{"round":"start","arm":"solid","phase":"maintain","pass":2,"first":2,"n":2,"seconds":18.72,"start":13.4,"afterFail":0,"afterGreen":0,"seal":3.94,"waits":1.38,"lines":128,"bytes":4913,"declaration":0,"hidden":10,"retries":0},{"round":"start","arm":"frozen","phase":"all","pass":4,"first":3,"n":4,"seconds":34.52,"start":19.34,"afterFail":1.81,"afterGreen":4.42,"seal":4.36,"waits":4.59,"lines":143,"bytes":6209,"declaration":0,"hidden":16,"retries":2},{"round":"start","arm":"ready","phase":"all","pass":4,"first":3,"n":4,"seconds":21.41,"start":13.84,"afterFail":0.94,"afterGreen":0,"seal":4.75,"waits":1.88,"lines":138,"bytes":6139,"declaration":0,"hidden":16,"retries":1},{"round":"start","arm":"react","phase":"all","pass":4,"first":4,"n":4,"seconds":19.8,"start":13.67,"afterFail":0,"afterGreen":1.89,"seal":2.97,"waits":1.27,"lines":255,"bytes":9122,"declaration":0,"hidden":16,"retries":1},{"round":"start","arm":"solid","phase":"all","pass":4,"first":4,"n":4,"seconds":18.68,"start":13.57,"afterFail":0,"afterGreen":0,"seal":3.98,"waits":1.14,"lines":240,"bytes":8747,"declaration":0,"hidden":16,"retries":0}]/*end*/
+const el = id => document.getElementById(id)
+const tabs = document.querySelectorAll('button')
+const descriptions = {
+  combined: "64 fresh sessions on eight apps across two RX updates. The guide study is separate.",
+  field: "Ranking, search, subscriptions and sends. The RX update adds app guidance, expression continuations and SDK drafts.",
+  follow: "Pricing, editing, fares and scanning. The next RX build adds calculations with locals and a small set of scalar conversions and math functions.",
+  start: "Grant allocation and chained requests. Both RX arms use one compiler. The starting guide differs. Machine load varied."
+}
+let round = "combined"
+function render() {
+  const view = data.filter(x => x.round === round && x.phase === el("phase").value)
+  const names = round === "start" ? ["RX overview", "RX app guide", "React TSX", "Solid TSX"] : ["RX baseline", round === "combined" ? "RX updates" : "RX update", "React TSX", "Solid TSX"]
+  el("note").textContent = descriptions[round]
+  el("plot").innerHTML = view.map((x,i) => {
+    const amounts = [x.start, x.afterFail + x.afterGreen, x.waits, x.seal]
+    const label = ["Before first check", "Between checks", "Check waits", "After last check"].map((name,k) => name + " " + amounts[k].toFixed(2) + "s").join(", ")
+    const bars = amounts.map((seconds,k) => '<span style="--c:var(--accent'+(k+1)+');width:'+(seconds/40*100)+'%"></span>').join("")
+    return '<div class="timing"><span>'+names[i]+'</span><div class="track" role="img" title="'+label+'" aria-label="'+label+'">'+bars+'</div><b>'+x.seconds.toFixed(2)+'</b></div>'
+  }).join("")
+  el("rows").innerHTML = view.map((x,i) => '<tr><td>'+names[i]+'</td><td><b>'+x.first+'/'+x.n+'</b></td><td>'+x.retries+'</td><td>'+x.waits.toFixed(2)+'</td><td>'+x.lines+'</td><td>'+x.bytes.toLocaleString('en-US')+'</td></tr>').join("")
+  const sum = key => view.reduce((s,x) => s+x[key],0)
+  el("detail").textContent = "All " + sum("pass") + " submissions passed " + sum("hidden") + " withheld browser schedules. First pass includes types, build and one public smoke test. Waits are means. Lines and retries are totals. " +
+    (view[0].declaration ? "RX baseline also has " + view[0].declaration + " bytes of handwritten declarations. " : "") +
+    "One fresh model session per task and stack. No replay times included."
+  tabs.forEach(b => b.setAttribute("aria-pressed",b.dataset.id === round))
+}
+tabs.forEach(b => b.addEventListener("click", () => { round = b.dataset.id; render() }))
+el("phase").addEventListener("change", render)
+render()
+</script>
+</html>

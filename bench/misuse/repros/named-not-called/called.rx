@@ -1,0 +1,14 @@
+// the intended programs: clean
+import { listen } from "./bus.js"
+component Badge(props: { onCycle: () => void }) {
+  <button onClick={() => { props.onCycle() }}>cycle</button>
+}
+export default component App() {
+  source n := 0
+  effect (n) {
+    let stop = listen(() => {})
+    return () => { stop() }
+  }
+  <Badge onCycle={() => { n := n + 1 }} />
+  <p>{n}</p>
+}

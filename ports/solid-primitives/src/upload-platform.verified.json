@@ -1,0 +1,61 @@
+{
+  "verifiedBy": "rx-verify",
+  "version": 5,
+  "inputs": {
+    "module upload-platform.js": "fd5a0eb29f3f5d8b",
+    "probe": "none",
+    "fixture": "6459fd9e21261dfe",
+    "runner": "9c4c4db373631bcc",
+    "solid": "2.0.6",
+    "dependency upload-files.js": "790e6ab44ddc6355",
+    "dependency solid-js from .": "2.0.6",
+    "dependency @solidjs/web from .": "2.0.6"
+  },
+  "rows": {
+    "c9f3a7c22825b8ff": {
+      "line": 7,
+      "status": "ok",
+      "what": "startRequest: async request"
+    },
+    "013d7770e91aa244": {
+      "line": 8,
+      "status": "ok",
+      "what": "all: async ordered-batch"
+    },
+    "ca24e34976739074": {
+      "line": 6,
+      "status": "ok",
+      "what": "store: instantiates holds for the call: two calls under an owner add nothing to the global object and start no timer or listener that outlives the owner (its answer's methods are not run)"
+    },
+    "4e88e22ee6e8873b": {
+      "line": 1,
+      "status": "unverified",
+      "what": "pickFiles: the export not checked by running; pickFiles: callback receive (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "ead88795bfde293e": {
+      "line": 2,
+      "status": "unverified",
+      "what": "dropRef: the export not checked by running"
+    },
+    "82fc938a098295ee": {
+      "line": 3,
+      "status": "unverified",
+      "what": "uploadRef: the export not checked by running; uploadRef: callback receive (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "7177342c83666eda": {
+      "line": 4,
+      "status": "unverified",
+      "what": "controller: the export not checked by running"
+    },
+    "63239c8d3fa5deec": {
+      "line": 5,
+      "status": "unverified",
+      "what": "aborted: the export not checked by running; aborted: pure not checked by running: give it in a probe, or mark the row `trusted`"
+    },
+    "599980274733ad4f": {
+      "line": 9,
+      "status": "unverified",
+      "what": "sender: the export not checked by running; sender: pure not checked by running: give it in a probe, or mark the row `trusted`; sender: callback progress (handler, tracked or pure) not checked by running: give it in a probe, or mark the row `trusted`"
+    }
+  }
+}

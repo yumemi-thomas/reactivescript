@@ -1,0 +1,5 @@
+first [["Login fails on Safari","Dark mode","Export to CSV"],[]]
+50 ms after add (refused), add, delete: [["Dark mode","Export to CSV","a no issue","Fine"],[]]
+5 s later: [["Dark mode","Export to CSV","Fine"],["Adding “a no issue” did not work: the server refused this titletry againdismiss"]]
+closed: [["Dark mode"],["Adding “a no issue” did not work: the server refused this titletry againdismiss"]]
+errors []

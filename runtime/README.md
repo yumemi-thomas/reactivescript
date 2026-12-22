@@ -8,6 +8,26 @@ construction: `copy` (a value read out of a library's draft, spec/09
 MO-10i) and `lazy` (a getter per part of a JS result that has an accessor
 among its parts, MO-10b).
 
+Build the compiler and the runtime together. Compiled modules check the
+runtime's `abi` number when they load (spec/11 CP-4f) and stop with a
+message if it is not theirs; a module compiled before the number existed is
+stopped by the runtime. The number is in
+[abi.ts](../ref/compile/abi.ts) and the crate's `RUNTIME_ABI`.
+
+An action that fails with nothing to catch it, a fault in the program, is
+printed once with `console.error`, in production too, and is in
+`app.asyncError()` (spec/06 AC-7a).
+
+For `effect changes`, the
+browser and universal renderers share the registration and disposal logic
+in [effect.ts](../ref/compile/effect.ts).
+
+Compiled DOM modules take Solid's `insert` through the runtime's `hole`
+as they start. In a development build (Solid's `development` condition)
+it compares each text the page hydrates with the server's and warns
+`HYDRATION_MISMATCH` when they differ, showing the browser's text
+(spec/10 SV-7c). A production build uses Solid's `insert` unchanged.
+
 There is a browser build and a server build, chosen by export condition as
 `@solidjs/web` chooses (`browser` → the browser build; `node`, `deno`,
 `worker` → the server build; `./web` and `./server` name one explicitly).
@@ -19,8 +39,11 @@ import { createApp } from "@reactivescript/runtime";
 import main from "./app.rx";   // compiled by @reactivescript/compiler (Solid's Vite plugin loads it)
 
 const app = createApp({ root: document.getElementById("app") });
-app.mount(main(app));
+const dispose = app.mount(main(app));
 ```
+
+Call `dispose()` before replacing the app. Calling the same disposer again
+is safe even after the container has been reused.
 
 On the server, an app is a request (spec/10 SV-4): pass it, so a library that
 locates a render by Solid's request event (`@solidjs/router` reads the page's
@@ -34,8 +57,28 @@ const app = createApp({ request });   // one app per request
 app.stream(main(app), { write: chunk => res.write(chunk), end: () => res.end() });
 ```
 
+Connect the host's disconnect event to `request.signal` if the server
+doesn't already do so. Aborting the request disposes the render, stops
+further writes and calls the sink's `end()`. An already aborted request
+skips the view. Async work outside Solid needs its own cancellation support.
+Omitting `request` uses a placeholder request for `/`.
+
+For multiple independently streamed roots on one page, use a distinct
+prefix per root, such as `createApp({ request, renderId: "cart-" })` on
+the server and `createApp({ root, renderId: "cart-" })` followed by
+`app.mount(main(app), true)` in the browser. Use ASCII letters, digits,
+underscores and hyphens, and choose prefixes that cannot overlap. Include
+one hydration bootstrap for the page. For a nonce-based CSP, supply the
+same per-response nonce to `createApp({ request, renderId, nonce })` and
+`generateHydrationScript({ nonce })`.
+
 `compiler/test/ssr-router.mjs` serves `examples/router` this way and hydrates
 it in Chromium.
+
+For the client, the compiled templates and runtime must use the same
+`solid-js`, `@solidjs/web` and `@solidjs/signals`. Check the [installed
+peers](../guide/packages.md#resolution-and-identity) if a linked workspace
+renders the first screen but clicking a button leaves it unchanged.
 
 With Vite, `solid({ ssr: true })` compiles `.rx` for each side: build the
 client (`entry.js`: `createApp({ root }).mount(main(app), true)`), then the
@@ -94,6 +137,14 @@ inside the framework's request, or pass the app, `components(pages,
 createApp({ request }))`. TanStack
 Start's file routes use this (`examples/start`).
 
+A JS module can also call an `.rx` module's functions (spec/11 CP-4e), as a
+package's own JavaScript does when its classes' methods are the package's
+hooks: `functions(lib).useParams(opts)` runs the export under the app that is
+rendering (the mount, stream or CP-4d component above the call), so it shares
+that app's module instance and contexts. With none above it, the client uses
+the page's one app and the server the request's; outside both the server
+throws. Pass the app to choose it: `functions(lib, app)`.
+
 Solid is a peer: `solid-js`, `@solidjs/web` and `@solidjs/signals` (the
 runtime reads owner context from `@solidjs/signals`, which `solid-js` runs on;
 with pnpm, add it to the app).
@@ -103,9 +154,6 @@ The source is the reference's runtime, `ref/compile/rt-web.ts` and
 to `dist/` with its declarations. `npm test` checks both builds and renders
 a program compiled by the crate on the server build (it needs the compiler's
 Node-API build: `npm run build` in `../compiler`).
-
-Not yet: the server build's `stream` takes no request (it provides a
-placeholder one); a framework's request handling is to come.
 
 Releases: as `@reactivescript/compiler`'s (`../compiler/README.md`,
 Releasing), by the `runtime` workflow, tagged `runtime-v<version>`.

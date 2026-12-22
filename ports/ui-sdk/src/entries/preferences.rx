@@ -1,0 +1,2 @@
+export { Preferences, usePreference } from "../preferences"
+export type { PreferencesProps } from "../parts.js"

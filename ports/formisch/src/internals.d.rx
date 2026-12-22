@@ -1,0 +1,20 @@
+//@ for @formisch/core b294051 (solid-2 build), bundled into internals.js by build.mjs
+// What the framework-independent form core does. A form store is a tree of
+// field stores whose state lives in Solid signals (the core's solid-2
+// framework file), so a read through a store tracks what it reads, and the
+// store itself never changes. createFormStore makes those signals: one call
+// per form, so it is `instantiates`. Reads answer values; anything that sets
+// input, flags or errors, or validates (which writes errors when it lands),
+// is io.
+export const INTERNAL: "~internal"
+export pure fn createFormStore(config: import("./internals.js").FormConfig, parse: (input: unknown) => Promise<any>): import("./internals.js").InternalFormStore instantiates
+export pure fn getFieldBool(internalFieldStore: import("./internals.js").InternalFieldStore, type: "errors" | "isTouched" | "isEdited" | "isDirty"): boolean
+export pure fn getFieldInput(internalFieldStore: import("./internals.js").InternalFieldStore): unknown
+export pure fn getFieldStore(internalFormStore: import("./internals.js").InternalFormStore, path: readonly (string | number)[]): import("./internals.js").InternalFieldStore | undefined
+export pure fn getElementInput(element: any, internalFieldStore: import("./internals.js").InternalFieldStore): unknown
+export pure fn getDirtyFieldInput(internalFieldStore: import("./internals.js").InternalFieldStore, dirtyOnly?: boolean): unknown
+export fn setFieldBool(internalFieldStore: import("./internals.js").InternalFieldStore, type: "isTouched" | "isDirty", bool: boolean): void
+export fn setFieldInput(internalFormStore: import("./internals.js").InternalFormStore, path: readonly (string | number)[], input: unknown): void
+export fn validateIfRequired(internalFormStore: import("./internals.js").InternalFormStore, internalFieldStore: import("./internals.js").InternalFieldStore, validationMode: "initial" | "touch" | "input" | "change" | "blur" | "submit"): void
+export fn validateFormInput(internalFormStore: import("./internals.js").InternalFormStore, config?: { shouldFocus?: boolean }): Promise<any>
+export fn focusFieldElement(internalFieldStore: import("./internals.js").InternalFieldStore): boolean

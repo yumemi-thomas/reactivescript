@@ -1,0 +1,77 @@
+eff start()                                    ok 
+eff each(() => { start() })                    DISPOSER_DROPPED@5 
+eff [1,2].forEach(() => { start() })           DISPOSER_DROPPED@5 
+eff for (let i of [1,2]) { start() }           ok 
+eff onFlush(() => { start() })                 DISPOSER_DROPPED@5 
+eff later(() => { start() })                   DISPOSER_DROPPED@5 
+eff let f = () => { start() }; f()             DISPOSER_DROPPED@5 
+eff let f = start; f()                         ok 
+eff let f = bus.on; f(() => {})                ok 
+eff let b = bus; b.on(() => {})                ok 
+eff let b = { s: start }; b.s()                ok 
+eff pick(true).on(() => {})                    ok 
+eff (n ? start : start)()                      ok 
+eff (n ? bus : bus).on(() => {})               ok 
+eff bus['on'](() => {})                        ok 
+eff let k = 'on'; bus[k](() => {})             ok 
+eff maybe()                                    ok 
+eff rec()                                      ok 
+eff let r = rec(); note('x')                   ok 
+eff rec2()                                     ok 
+eff tup()                                      ok 
+eff plain()                                    DISPOSER_DROPPED@5 
+eff startP()                                   ok 
+eff let { on } = bus; on(() => {})             ok 
+eff if (n == 1) { let s = start(); s() }       ok 
+eff keep := start()                            ok 
+eff keep := () => start()                      ok 
+eff note(String(start()))                      UNBOUND@5 
+eff return start()                             ok 
+eff start                                      NAMED_NOT_CALLED@5 
+hand start()                                   DISPOSER_DROPPED@6 
+hand each(() => { start() })                   DISPOSER_DROPPED@6 
+hand [1,2].forEach(() => { start() })          DISPOSER_DROPPED@6 
+hand [1,2].map(() => start())                  ok 
+hand let xs = [1,2].map(() => start())         ok 
+hand onFlush(() => { start() })                DISPOSER_DROPPED@6 
+hand later(() => { start() })                  DISPOSER_DROPPED@6 
+hand let f = () => { start() }; f()            DISPOSER_DROPPED@6 
+hand let f = start; f()                        DISPOSER_DROPPED@6 
+hand let f = bus.on; f(() => {})               DISPOSER_DROPPED@6 
+hand let b = { s: start }; b.s()               DISPOSER_DROPPED@6 
+hand pick(true).on(() => {})                   DISPOSER_DROPPED@6 
+hand (n ? start : start)()                     DISPOSER_DROPPED@6 
+hand (n ? bus : bus).on(() => {})              DISPOSER_DROPPED@6 
+hand bus['on'](() => {})                       DISPOSER_DROPPED@6 
+hand maybe()                                   ok 
+hand maybe()?.()                               ok 
+hand rec()                                     ok 
+hand let r = rec(); r.stop()                   ok 
+hand rec2()                                    ok 
+hand tup()                                     ok 
+hand let [a, s] = tup(); note(a)               ok 
+hand startP()                                  ok 
+hand let s = await startP(); s()               ok 
+hand let s = await startP()                    ok 
+hand await startP()                            ok 
+hand let { on } = bus; on(() => {})            DISPOSER_DROPPED@6 
+hand let s = start(); if (n == 1) { s() }      ok 
+hand let s = start(); note('a'); return; s()   ok 
+hand let s = start(); await wait(); s()        ok 
+hand let r = start(); held := [...held, r]     ok 
+hand let r = start(); held := []               DISPOSER_DROPPED@6 
+hand let s = start(); s                        NAMED_NOT_CALLED@6 
+hand let s = start(); if (s) { note('x') }     ok 
+hand let s = start(); s := null                WRITE_TO_NON_SOURCE@6 
+hand let s = start(); let o = { s }            ok 
+hand note(String(start()))                     UNBOUND@6 
+hand let s = start(); n := s.length            ok 
+hand void start()                              UNBOUND@6,DISPOSER_DROPPED@6 
+hand start() catch (e) => 0                    CATCH_NOT_ON_AWAIT@6 
+hand let s = start(); later(s)                 ok 
+hand n == 1 && start()                         ok 
+hand n == 1 ? start() : start()                ok 
+hand if (start()) { }                          ok 
+hand each(() => start())                       ok 
+hand each(start)                               ok 
+hand later(start)                              ok 

@@ -1,0 +1,9 @@
+npm notice run handlers
+npm notice run node --experimental-strip-types handlers.ts
+seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for their form; 0 parity differences, 0 crashes; 64 that throw on their own left out
+npm notice run handlers
+npm notice run node --experimental-strip-types handlers.ts --seed 2 --cases 10000
+seed 2: 10000 handlers, 4929 unsafe, 0 missed (1401 refused by a restriction alone); 5071 safe, 417 wrongly refused, 1772 refused for their form; 0 parity differences, 0 crashes; 402 that throw on their own left out
+npm notice run handlers
+npm notice run node --experimental-strip-types handlers.ts --seed 3 --cases 10000 --modules
+seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a restriction alone); 5129 safe, 401 wrongly refused, 2235 refused for their form; 0 parity differences, 0 crashes; 369 that throw on their own left out

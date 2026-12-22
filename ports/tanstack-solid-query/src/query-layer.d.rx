@@ -1,0 +1,10 @@
+//@ for @tanstack/query-core 5.107.1
+// The query read layer (query-layer.js). One call per hook instance: it
+// creates the observer, the cache subscription and two projections under the
+// caller's owner, so it is `instantiates`. `data` holds while a fetch is in
+// flight and fails with the query's error. The query function is called by
+// query-core while the data projection computes (`tracked`), keyed by the
+// query key. It answers a value or a promise, as upstream's QueryFunction
+// (`T | Promise<T>`): query-core consumes either (G5, fixed 2026-12-13: the
+// union was read as a synchronous callback). Commands answer promises and are io.
+export pure fn queryLayer(ref options: { queryKey: key readonly unknown[]; queryFn?: keyed tracked (...args: any[]) => unknown | Promise<unknown> }, ref queryClient: any, infinite: boolean): { data: pending fails(Error) any; meta: { status: "pending" | "error" | "success"; fetchStatus: "fetching" | "paused" | "idle"; error: any; dataUpdatedAt: number; errorUpdatedAt: number; dataUpdateCount: number; errorUpdateCount: number; fetchFailureCount: number; fetchFailureReason: any; isInvalidated: boolean }; mountedAt: { dataUpdateCount: number; errorUpdateCount: number }; placeholderShown: boolean; fetching: pending boolean; loading: pending boolean; refetching: pending boolean; fetchingNextPage: pending boolean; fetchingPreviousPage: pending boolean; refetchingAll: pending boolean; isEnabled: boolean; isStale: boolean; promise: Promise<any>; refetch: (options?: any) => Promise<any>; direction: "forward" | "backward" | undefined; pageOptions: any; pages: any; dataUpdatedAt: number; fetchNextPage: (options?: any) => Promise<any>; fetchPreviousPage: (options?: any) => Promise<any> } instantiates

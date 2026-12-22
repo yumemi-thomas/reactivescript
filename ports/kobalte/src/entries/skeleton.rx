@@ -1,0 +1,2 @@
+export { Skeleton as Root, Skeleton } from "../elements"
+export type { SkeletonProps as SkeletonRootProps, SkeletonProps } from "../elements"

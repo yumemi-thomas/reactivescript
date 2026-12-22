@@ -1,0 +1,141 @@
+  ✓ rx-tsc: the app, with the package's published types
+  ✓ an edit of the wrong shape is refused where it is given
+  ✓ what `apply` answers is what `read` answers
+  ✓ `value` is typed by `read`
+  ✓ an edit on a list still loading can fail
+  ✓ and the other is on the list when it lands
+  ✓ then the server's
+  ✓ no errors or warnings
+  ✓ the read's own boundary
+  ✓ asked again, and down again
+  ✓ the answer asked after the save brings the list back
+  ✓ no errors or warnings
+  ✓ loading, then the list
+  ✓ the first answer
+  ✓ three edits show at once
+  ✓ one is refused: it alone goes, with its message, while the others are out
+  ✓ one is accepted: it stays while the list is asked again
+  ✓ the second refusal has its own message
+  ✓ the new answer holds the accepted one, once
+  ✓ one failure dismissed, the other kept
+  ✓ the other tried again
+  ✓ and accepted
+  ✓ no errors or warnings
+  ✓ the input clears at once beside a stalled save
+  ✓ a failure shows beside a stalled save
+  ✓ an accepted edit lands beside it
+  ✓ the filter changes beside it
+  ✓ a save that throws is a refusal, shown at once
+  ✓ no errors or warnings
+  ✓ an answer asked before an edit was accepted does not drop the edit
+  ✓ a refresh that fails is not the edit's failure
+  ✓ reload clears it
+  ✓ the newer answer first
+  ✓ the older one after it changes nothing
+  ✓ no errors or warnings
+  ✓ a failure shows at once, whatever is still loading
+  ✓ while the list waits for the filter's answer (H-2)
+  ✓ and the list
+  ✓ no errors or warnings
+  ✓ closing A
+  ✓ the open list, with A leaving it
+  ✓ the closed list: an open issue being added is not in it; A is not known there yet
+  ✓ the list asked again is the one on screen
+  ✓ back to all: D still on its way
+  ✓ the re-ask follows the page
+  ✓ the first answer to either is the filter's list
+  ✓ and the older one after it changes nothing
+  ✓ no errors or warnings
+  ✓ another issue has another draft
+  ✓ and coming back starts over
+  ✓ A's failure shows after its editor closed, and B's draft is untouched
+  ✓ no errors or warnings
+  ✓ renamed, then deleted
+  ✓ both refused: the row is back as the server has it
+  ✓ and again, one at a time
+  ✓ no errors or warnings
+  ✓ answers after the page closed are harmless, and the save was sent
+  ✓ the guessed filter's list
+  ✓ taken back
+  ✓ an edit after it
+  ✓ no errors or warnings
+  ✓ the guessed filter's list
+  ✓ taken back, after an edit made meanwhile
+  ✓ an edit after it
+  ✓ no errors or warnings
+  ✓ two lists
+  ✓ the change waits for the second
+  ✓ a list asked for the filter that was on screen is not shown for the new one
+  ✓ no errors or warnings
+  ✓ the first list is never answered
+  ✓ an accepted edit asks for it again
+  ✓ and its answer is the list
+  ✓ the first one, answered after all, changes nothing
+  ✓ a filter's list is never answered: the old one stays, and the failure shows
+  ✓ asking again can fail too
+  ✓ the next answer brings the page to the filter, with nothing left over
+  ✓ late, it changes nothing
+  ✓ the list fails
+  ✓ and what was asked after it brings it back, with no third question
+  ✓ no errors or warnings
+  ✓ a record key: what is asked again is the key the page is moving to
+  ✓ and the page shows its list
+  ✓ switched quickly: the last one is shown
+  ✓ and the others, late, change nothing
+  ✓ a reload that fails leaves it
+  ✓ a reload is shown though the record's fields were written in another order
+  ✓ `issues key id`: an edit to one row leaves the others' elements, focus, selection and drafts
+  ✓ so does its refusal
+  ✓ and the server's answer
+  ✓ no errors or warnings
+  ✓ visit 1: served and hydrated, with nothing asked again
+  ✓ an edit accepted before the page has asked anything stays on the served answer
+  ✓ and the page's own answer replaces both
+  ✓ a refusal after hydration
+  ✓ no errors or warnings
+  ✓ visit 2: served and hydrated, with nothing asked again
+  ✓ an edit accepted before the page has asked anything stays on the served answer
+  ✓ and the page's own answer replaces both
+  ✓ a refusal after hydration
+  ✓ no errors or warnings
+  ✓ a list the server could not read is served as its failure
+  ✓ and asked by the page when it is tried again
+  ✓ which brings it back
+  ✓ a record key served and hydrated, with nothing asked again
+  ✓ a reload replaces the served answer
+  ✓ the re-ask is for the new key
+  ✓ the newer answer is its list
+  ✓ the older one changes nothing
+  ✓ no errors or warnings
+
+109 passed, 0 failed
+  ✓ packages/edits/dist is what packages/edits/src builds (else: rxc build --lib packages/edits)
+  ✓ dev: the list loads
+  ✓ dev: both show at once
+  ✓ dev: the refused one is taken back, the other stays
+  ✓ dev: another edit lands
+  ✓ dev: the editor keeps what was typed, and the focus
+2:37:43 PM [vite] (client) [console.warn] [IMMUTABLE_UPDATE_IN_STORE] "store.0" was replaced with a fresh object whose leaves are mostly the same values (2 of 3 unchanged, 1 changed) — a spread-copy update. The store already tracks leaves; a new container makes every reader of "store.0" re-run for the one that moved. Instead, assign the leaf on the draft (`store.0.<key> = …`) so only readers of that key re-run. For data arriving from outside (a fetch result), merge it with reconcile(data, key)(store.0).
+  in <V$App>
+[IMMUTABLE_UPDATE_IN_STORE] what it means and how to fix it: https://docs.solidjs.com/reference/solid-js/diagnostics/immutable-update-in-store
+[IMMUTABLE_UPDATE_IN_STORE] agent repair guide: node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md#immutable_update_in_store — https://github.com/solidjs/solid/blob/next/packages/solid/skills/reactivity-diagnostics/SKILL.md#immutable_update_in_store
+[IMMUTABLE_UPDATE_IN_STORE] deeper evidence: import { attribution } from "solid-js/attribution"; attribution.enable() explains every re-run — why-chains, costs(), feedback(), history("hold" | "waterfall") — agent loop: node_modules/@solidjs/diagnostics/skills/agent-loops/SKILL.md — https://github.com/solidjs/solid/blob/next/packages/diagnostics/skills/agent-loops/SKILL.md
+2:37:43 PM [vite] (client) [console.warn] [IMMUTABLE_UPDATE_IN_STORE] "store.1" was replaced with a fresh object whose leaves are mostly the same values (2 of 3 unchanged, 1 changed) — a spread-copy update. The store already tracks leaves; a new container makes every reader of "store.1" re-run for the one that moved. Instead, assign the leaf on the draft (`store.1.<key> = …`) so only readers of that key re-run. For data arriving from outside (a fetch result), merge it with reconcile(data, key)(store.1).
+  in <V$App>
+  ✓ dev: the refusal is told while the filter loads
+  ✓ dev: the filter's list is the server's, without the refused title
+  ✓ dev: the input is cleared at once
+  ✓ dev: an issue added while a filter loads is there when it has loaded
+  ✓ dev: no errors or warnings
+  ✓ build: the list loads
+  ✓ build: both show at once
+  ✓ build: the refused one is taken back, the other stays
+  ✓ build: another edit lands
+  ✓ build: the editor keeps what was typed, and the focus
+  ✓ build: the refusal is told while the filter loads
+  ✓ build: the filter's list is the server's, without the refused title
+  ✓ build: the input is cleared at once
+  ✓ build: an issue added while a filter loads is there when it has loaded
+  ✓ build: no errors or warnings
+
+21 passed, 0 failed

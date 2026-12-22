@@ -1,0 +1,106 @@
+// Shared by the dialog and anchored popup families. Adapted from dialog-parts.tsx and popup.tsx.
+import { Owner, User, childrenView, formattedProps, uniqueId } from "./host.js"
+import { Container, Popup, Hint, PopupPortal, portalTarget } from "./popup-host.js"
+import { usePart, Block, ButtonElement, Inline, Heading, Paragraph } from "./part.rx"
+
+export context inherited: Container = undefined
+
+export component PopupLocation(props: { container: Container; inline?: boolean; children?: View }) {
+  target = props.inline ? null : portalTarget(props.container)
+  provide inherited = props.container
+  {if target != null {
+    <PopupPortal mount={target}>{props.children}</PopupPortal>
+  } else {
+    {props.children}
+  }}
+}
+
+export component PopupBackdrop(props: { popup: Popup; user: User }) {
+  container = props.popup.container ?? (use inherited)
+  item = usePart(props.popup.owner, "backdrop", {}, props.user)
+  {if item.present {
+    <PopupLocation container={container}>
+      <Block slot={item} children={childrenView(props.user.children, item.state)} />
+    </PopupLocation>
+  }}
+}
+
+export component PopupContent(props: { popup: Popup; user: User; placed?: boolean; sheet?: boolean }) {
+  { initialFocus, finalFocus, keepMounted, inline, container, ...rest } = props.user
+  target = container ?? props.popup.container ?? (use inherited)
+  named = { initialFocus, finalFocus, keepMounted, inline, container: props.placed ? container : undefined }
+  item = usePart(props.popup.owner, "content", named, rest)
+  {if item.present {
+    <PopupLocation container={target} inline={props.placed || inline}>
+      {if props.sheet && !props.placed {
+        <SheetViewport owner={props.popup.owner}>
+          <Block slot={item} children={childrenView(props.user.children, item.state)} />
+        </SheetViewport>
+      } else {
+        <Block slot={item} children={childrenView(props.user.children, item.state)} />
+      }}
+    </PopupLocation>
+  }}
+}
+
+// Core controls whether a sheet needs a viewport around its content.
+export component SheetViewport(props: { owner: Owner; children?: View }) {
+  viewport = usePart(props.owner, "viewport", {}, {})
+  {if viewport.present {
+    <Block slot={viewport}>{props.children}</Block>
+  } else {
+    {props.children}
+  }}
+}
+
+export component PopupTitle(props: { owner: Owner; user: User }) {
+  item = usePart(props.owner, "title", {}, props.user)
+  <Heading slot={item} children={childrenView(props.user.children, item.state)} />
+}
+
+export component PopupDescription(props: { owner: Owner; user: User }) {
+  item = usePart(props.owner, "description", {}, props.user)
+  <Paragraph slot={item} children={childrenView(props.user.children, item.state)} />
+}
+
+export component PopupClose(props: { owner: Owner; user: User }) {
+  { value, action: run, ...rest } = props.user
+  generated = uniqueId()
+  named = { id: props.user.id ?? generated, value, action: run }
+  item = usePart(props.owner, "close", named, rest)
+  <ButtonElement slot={item} children={childrenView(props.user.children, item.state)} />
+}
+
+export component PopupShortcut(props: { hint: Hint; user: User }) {
+  { shortcut, ...rest } = props.user
+  target = props.hint.owner
+  {if target != null {
+    user = formattedProps(rest)
+    item = usePart(target, "shortcut", { shortcut: shortcut ?? props.hint.shortcut }, user)
+    <Inline slot={item} children={childrenView(user.children, item.state)} />
+  }}
+}
+
+
+// Before an external controller connects, the trigger is a plain button.
+export component PopupButton(props: { target: Owner | null; user: User; shortcut?: string; children?: unknown }) {
+  { disabled, focusableWhenDisabled, payload, ...rest } = props.user
+  target = props.target
+  {if target != null {
+    id = uniqueId()
+    item = usePart(target, "trigger", { id, disabled, focusableWhenDisabled, payload, shortcut: props.shortcut }, rest)
+    <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+  } else {
+    state = { open: false, disabled: !!disabled }
+    attrs = { type: "button", disabled: disabled && !focusableWhenDisabled, "aria-disabled": disabled && focusableWhenDisabled || undefined }
+    item = { part: null, attrs, state, user: rest, present: true }
+    <ButtonElement slot={item} children={childrenView(props.children, state)} />
+  }}
+}
+
+export component PopupArrow(props: { owner: Owner; user: User }) {
+  item = usePart(props.owner, "arrow", {}, props.user)
+  {if item.present {
+    <Block slot={item} children={childrenView(props.user.children, item.state)} />
+  }}
+}

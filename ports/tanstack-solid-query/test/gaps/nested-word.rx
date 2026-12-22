@@ -1,0 +1,9 @@
+// MO-10m: a word in a nested record is not where the signature is read; it is
+// refused instead of being stripped for TypeScript and ignored.
+fn useNested(ref o: { inner: { save: handler (v: number) => void } }) {
+  { run: () => o.inner.save(1) }
+}
+export default component App() {
+  m = useNested({ inner: { save: (v: number) => {} } })
+  <button onClick={() => { m.run() }}>go</button>
+}

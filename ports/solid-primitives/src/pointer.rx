@@ -1,0 +1,77 @@
+import type { MaybeAccessor, Position } from "./utils"
+import { pick } from "./utils/immutable"
+import { directive, handlers, perPointer, pointerList, pointerPositionSignal } from "./pointer-platform.js"
+
+export type PointerType = "mouse" | "touch" | "pen"
+export type PointerState = {
+  x: number; y: number; pointerId: number; pressure: number; tiltX: number; tiltY: number
+  width: number; height: number; twist: number; pointerType: PointerType | null
+}
+export type PointerStateWithActive = PointerState & { isActive: boolean }
+export type PointerListItem = PointerState & { isDown: boolean }
+export type PointerPositionDirectiveHandler = (state: PointerStateWithActive, element: Element) => void
+export type PointerHoverDirectiveHandler = (hovering: boolean, element: Element) => void
+type Directive<T> = T | { pointerTypes?: PointerType[]; handler: T }
+export type PointerPositionDirectiveProps = Directive<PointerPositionDirectiveHandler>
+export type PointerHoverDirectiveProps = Directive<PointerHoverDirectiveHandler>
+type Handler = (e: PointerEvent) => void
+type On = (handler: Handler) => void
+type Events<K extends string, T> = { [P in `on${Lowercase<K>}` | `on${Capitalize<K>}`]: T }
+type Common = { target?: MaybeAccessor<EventTarget | undefined>; pointerTypes?: PointerType[]; passive?: boolean }
+type Names = "over" | "enter" | "down" | "move" | "up" | "cancel" | "out" | "leave" | "gotCapture" | "lostCapture"
+type Listeners = Common & Partial<Events<Names, Handler>>
+type Session = Readonly<Events<"down" | "move" | "up" | "leave" | "cancel", On>>
+type Enter = (event: PointerEvent, handlers: Session) => void
+type Down = (event: PointerEvent, move: On, up: On) => void
+type PerPointer = Common & Partial<Events<"enter", Enter> & Events<"down", Down>>
+type Active = Common & { value?: PointerStateWithActive }
+type Relative<T> = T & { isInside: boolean }
+
+fn relative<T extends Position>(pos: T, box: DOMRect, x: number, y: number): Relative<T> =>
+  { ...pos, x, y, isInside: x >= 0 && y >= 0 && x <= box.width && y <= box.height }
+fn local<T extends Position>(pos: T, box: DOMRect): Relative<T> =>
+  relative(pos, box, pos.x - box.left, pos.y - box.top)
+export fn getPositionToElement<T extends Position>(pos: T, element: Element): Relative<T> =>
+  local(pos, element.getBoundingClientRect())
+
+fn native(name: string): string =>
+  name === "gotcapture" ? "gotpointercapture" : name === "lostcapture" ? "lostpointercapture" : "pointer" + name
+fn nameOf(key: string): string => native(key.slice(2).toLowerCase())
+fn allowed(types: PointerType[] | undefined, event: PointerEvent): boolean =>
+  !types || types.some(name => name === event.pointerType)
+fn initial(): PointerStateWithActive =>
+  { x: 0, y: 0, pointerId: 0, pressure: 0, tiltX: 0, tiltY: 0, width: 0, height: 0, twist: 0, pointerType: null, isActive: false }
+fn state(event: any): PointerState =>
+  pick(event, "x", "y", "pointerId", "pressure", "tiltX", "tiltY", "width", "height", "twist", "pointerType")
+fn active(event: PointerEvent): PointerStateWithActive =>
+  { ...state(event), isActive: event.type !== "pointerleave" }
+fn accept(first: number | undefined, event: PointerEvent): boolean =>
+  event.type === "pointerenter" ? first === undefined : first === event.pointerId
+fn item(event: PointerEvent, previous: boolean): PointerListItem =>
+  { ...state(event), isDown: event.type === "pointermove" ? previous : event.type === "pointerdown" }
+fn rules() => { nameOf, allowed, initial, active, accept, item }
+
+export fn createPointerListeners(config: Listeners) {
+  setup = handlers(config, rules())
+  undefined
+}
+export fn createPerPointerListeners(config: PerPointer) {
+  setup = perPointer(config, rules())
+  undefined
+}
+export fn createPointerPosition(config?: Active) {
+  position = pointerPositionSignal(config ?? {}, rules())
+  position
+}
+export fn createPointerList(config?: Common) {
+  list = pointerList(config ?? {}, rules())
+  list
+}
+export fn pointerPosition<T extends Element | PointerPositionDirectiveProps>(input: T, props?: () => PointerPositionDirectiveProps) {
+  refFn = directive(input, props, false, rules())
+  refFn
+}
+export fn pointerHover<T extends Element | PointerHoverDirectiveProps>(input: T, props?: () => PointerHoverDirectiveProps) {
+  refFn = directive(input, props, true, rules())
+  refFn
+}

@@ -1,0 +1,84 @@
+// "/issues/$id": one issue; a writer renames it (a form) and changes its status, each shown at once and undone if
+// the server declines it. The route remounts this page for each id (app.rx, `remountDeps`; `<IssuePage key={id} />` without a router), so the form, its seed,
+// the save count and the messages belong to one issue: going from #1 to #2 (a link, back/forward) starts #2 fresh.
+// A write names its issue and, for a rename, the version it was made against, both taken when it starts: a save still
+// out when the page moves on changes only its own issue, and a save against a version the issue has moved past (another
+// user's write) is refused by the server (Conflict) and the page shows the issue as it is now.
+import { useParams, Link } from "@rx-ports/tanstack-solid-router"
+import { createForm, Form, Field } from "@rx-ports/formisch"
+import { object, string, pipe, nonEmpty, maxLength } from "valibot"
+import { fetchIssue, patchIssue, parseId } from "@tracker/domain/api"
+import type { Issue, Status } from "@tracker/domain/api"
+import { canWrite, roleIn, nextStatus, statusLabel } from "@tracker/domain"
+import { StatusBadge, Notice } from "@tracker/ui"
+import { useQuery } from "@rx-ports/tanstack-solid-query"
+import { meQuery } from "./session.rx"
+
+export component IssuePage() {
+  params = useParams({ from: "/issues/$id" })
+  me = useQuery(meQuery())
+  id = parseId(params.id)
+  issue = await fetchIssue(id)
+  writer = canWrite(roleIn(me.data?.roles, issue.project))
+  source error := ""
+  source saves := 0
+
+  action rename(title: string) {
+    onFlush(() => { error := "" })
+    try {
+      let target = issue.id
+      let version = issue.version
+      guess issue.title := title
+      await patchIssue(target, { title: title, version: version })
+      saves := saves + 1
+      refresh issue
+    } catch (e) {
+      onFlush(() => { error := e.message })
+      refresh issue
+    }
+  }
+
+  action cycle(next: Status) {
+    onFlush(() => { error := "" })
+    try {
+      let target = issue.id
+      guess issue.status := next
+      await patchIssue(target, { status: next })
+      refresh issue
+    } catch (e) {
+      onFlush(() => { error := e.message })
+    }
+  }
+
+  <article id="issue">
+    {errored fallback(e) { <Notice kind="error"><span id="issue-failure">{e.message}</span> <Link id="issue-login" to="/login">sign in</Link></Notice> } {
+      {loading fallback { <Notice kind="busy">loading #{params.id}</Notice> } {
+        <Link id="back" to="/projects/$project" params={{ project: issue.project }}>{issue.project}</Link>
+        <h1 id="title">#{issue.id} {issue.title}</h1>
+        <StatusBadge status={issue.status} disabled={!writer} label={statusLabel(issue.status)}
+          onCycle={() => { cycle(nextStatus(issue.status)) }} />
+        <p id="saves">{saves} saved</p>
+        {if writer { <Rename title={issue.title} onSave={t => { rename(t) }} /> }}
+      }}
+    }}
+    {if error != "" { <Notice kind="error"><span id="issue-error">{error}</span></Notice> }}
+  </article>
+}
+
+// the rename form, seeded once with the title shown when it opens
+component Rename(props: { title: string; onSave: (title: string) => void }) {
+  form = createForm({
+    schema: object({ title: pipe(string(), nonEmpty("a title is required"), maxLength(80, "at most 80 characters")) }),
+    initialInput: { title: peek(props.title) },
+    validate: "submit",
+  })
+  <Form of={form} id="rename" onSubmit={(output: any) => { props.onSave(output.title) }}>
+    <Field of={form} path={["title"]}>
+      {view (field) {
+        <input id="rename-title" {...field.props} value={str(field.input ?? "")} />
+        {if field.errors !== null { <p id="rename-error">{field.errors[0]}</p> }}
+      }}
+    </Field>
+    <button type="submit" id="save">save</button>
+  </Form>
+}

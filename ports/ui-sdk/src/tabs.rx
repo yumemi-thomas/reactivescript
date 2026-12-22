@@ -1,0 +1,58 @@
+// Adapted from packages/solid/src/tabs.tsx.
+import type { Native } from "./part.rx"
+import { childrenView } from "./host.js"
+import { tabs, makeTabsController, tabsIndicator, tabsItemIcons } from "./core.js"
+import { Owner, withFeature, uniqueId } from "./host.js"
+import type { TabsProps, TabsListProps, TabsTabProps, TabsTabIconProps, TabsIndicatorProps, TabsPanelProps } from "./parts.js"
+import { usePrimitive, usePart, ButtonElement, Block, Inline } from "./part.rx"
+
+context root: Owner
+
+export fn createTabsController<T extends string = string>() {
+  controller = makeTabsController<T>()
+  controller
+}
+
+export component Tabs<T extends string = string>(props: Native<TabsProps<T>>) {
+  { value, defaultValue, onValueChange, orientation, activation, loop, hiddenUntilFound, controller, debug, ...rest } = props
+  options = { value, defaultValue, onValueChange, orientation, activation, loop, hiddenUntilFound, controller, debug }
+  owner = usePrimitive(tabs, options)
+  item = usePart(owner, "root", {}, rest)
+  provide root = owner
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component TabsList(props: Native<TabsListProps>) {
+  list = usePart(use root, "list", {}, props)
+  <Block slot={list} children={childrenView(props.children, list.state)} />
+}
+
+export component TabsTab(props: Native<TabsTabProps>) {
+  { value, disabled, ...rest } = props
+  tab = usePart(use root, "tab", { value, disabled }, rest)
+  <ButtonElement slot={tab} children={childrenView(props.children, tab.state)} />
+}
+
+export component TabsTabIcon(props: Native<TabsTabIconProps>) {
+  { mirror, ...rest } = props
+  owner = withFeature(peek (use root), tabsItemIcons)
+  id = uniqueId()
+  icon = usePart(owner, "tab-icon", { id, mirror }, rest)
+  <Inline slot={icon} children={childrenView(props.children, icon.state)} />
+}
+
+export component TabsIndicator(props: Native<TabsIndicatorProps>) {
+  { followHover, ...rest } = props
+  owner = withFeature(peek (use root), tabsIndicator)
+  indicator = usePart(owner, "indicator", { followHover }, rest)
+  <Inline slot={indicator} children={childrenView(props.children, indicator.state)} />
+}
+
+export component TabsPanel(props: Native<TabsPanelProps>) {
+  { value, keepMounted, hiddenUntilFound, ...rest } = props
+  panel = usePart(use root, "panel", { value, keepMounted, hiddenUntilFound }, rest)
+  {if panel.present {
+    <Block slot={panel} children={childrenView(props.children, panel.state)} />
+  }}
+}
+

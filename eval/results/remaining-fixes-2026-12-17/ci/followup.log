@@ -1,0 +1,24 @@
+✓ runs as meant: callback: a row's action that catches
+✓ runs as meant: callback: a row's action, caught by the component
+✓ runs as meant: callback: a prop given to a helper that handles it
+✓ runs as meant: callback: an action that catches, put in a context
+✓ runs as meant: callback: a JS component's prop typed as a promise
+✓ runs as meant: callback: a field the callee handles
+✓ runs as meant: callback: a field the callee handles, from a module
+✓ runs as meant: callback: a field the callee hands to one that handles it
+✓ runs as meant: callback: a record a JS declaration says handles it
+✓ runs as meant: callback: a mapped record a callback gives to what handles it
+✓ runs as meant: callback: a helper that calls itself
+✓ runs as meant: list: a callback that reads the item only
+✓ runs as meant: list: a callback that reads the whole list
+✓ runs as meant: list: a local closure that fills a list
+✓ runs as meant: list: a copy a fn of the module makes
+✓ runs as meant: list: a list filled over an await
+✓ runs as meant: list: a JS object's own sort
+✓ runs as meant: list: a copy of a JS object's own filter
+✓ runs as meant: update: read by latest
+✓ runs as meant: update: a guard
+✓ runs as meant: update: a log
+✓ runs as meant: update: a message of the value before
+✓ runs as meant: update: another field
+0 faults shown, 23 valid programs run as meant, 55 refused and not run, 0 failed

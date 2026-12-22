@@ -1,0 +1,5 @@
+import { count, read, set0, set1, install } from "./lib.rx"
+export default component App() {
+ effect (count, read()) { if ($0 < 4 && $1 && $1[0] && $1[0][0] && $1[0][0][0]) { $1[0][0][0]() } }
+ <button onClick={install}>{count}</button>
+}

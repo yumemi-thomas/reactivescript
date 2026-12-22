@@ -1,0 +1,1 @@
+export pure fn connect(bindings: object): object instantiates

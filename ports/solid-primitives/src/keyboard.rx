@@ -1,0 +1,174 @@
+// @solid-primitives/keyboard. Chord order, physical key identity, modifier
+// changes, repeat handling and input suppression are shared across APIs.
+import type { KeyState, Target, Ordered, Decision, Definition, Input, Entry, Registry, Toggle, Scope, KeyHandler } from "./keyboard-platform.js"
+import { bindMany, bindings, registry, ordered, stringKeys, bindDown, eventStream, flag, intercept, keyStream, ownDocument, prevent, rawKey, sequenceStream, singleStream, target } from "./keyboard-platform.js"
+
+export type ModifierKey = "Alt" | "Control" | "Meta" | "Shift"
+export type KbdKey = ModifierKey | (string & {})
+export type CreateKeyDownOptions = { disabled?: Toggle; ownerDocument?: () => Document | undefined }
+
+fn empty(): KeyState => { held: [], records: [] }
+fn id(e: KeyboardEvent): string => e.code && e.code !== "Unidentified" ? e.code : "key:" + e.key
+fn key(e: KeyboardEvent): string => rawKey(e).toUpperCase()
+fn lock(k: string): boolean => k === "CAPSLOCK" || k === "NUMLOCK" || k === "SCROLLLOCK"
+fn modifier(k: string): boolean => k === "ALT" || k === "META" || k === "SHIFT" || k === "CONTROL"
+fn held(k: string, e: KeyboardEvent): boolean =>
+  k === "ALT" ? e.altKey : k === "META" ? e.metaKey :
+  k === "SHIFT" ? e.shiftKey : k === "CONTROL" ? e.ctrlKey : false
+fn editable(el: Target): boolean =>
+  el.tag === "INPUT" ? !["checkbox", "button", "submit", "reset", "image"].includes(el.inputType) :
+  el.tag === "TEXTAREA" || el.tag === "SELECT" || el.editable
+
+fn append(keys: string[], k: string): string[] => keys.includes(k) ? keys : [...keys, k]
+fn withModifiers(keys: string[], e: KeyboardEvent, registry: boolean): string[] =>
+  registry ? [
+    ...["SHIFT", "ALT", "CONTROL", "META"].filter(k => held(k, e) || k === key(e)),
+    ...keys.filter(k => !modifier(k))
+  ] : keys.length === 0 && !modifier(key(e)) ?
+    ["META", "CONTROL", "ALT", "SHIFT"].filter(k => held(k, e)) : keys
+
+fn down(s: KeyState, e: KeyboardEvent, registry: boolean): KeyState =>
+  !registry && s.held.includes(key(e)) ? s : {
+    held: append(withModifiers(s.held, e, registry), key(e)),
+    records: [...s.records.filter(r => r.id !== id(e)), { id: id(e), key: key(e) }]
+  }
+fn up(s: KeyState, e: KeyboardEvent, k: string): KeyState =>
+  held(k, e) ? s : k === "META" ? empty() : {
+    held: s.held.filter(v => v !== k), records: s.records.filter(r => r.id !== id(e))
+  }
+fn advance(s: KeyState, e: KeyboardEvent | null, registry: boolean): KeyState =>
+  !e ? empty() : !rawKey(e) || lock(key(e)) ? s :
+  e.type === "keyup" ? up(s, e, s.records.find(r => r.id === id(e))?.key ?? key(e)) :
+  e.repeat ? s : down(s, e, registry)
+
+export fn useKeyDownEvent() {
+  event = eventStream()
+  event
+}
+
+export fn useKeyDownList() {
+  list = keyStream(empty(), advance)
+  list
+}
+
+fn isolated(previous: string[], list: string[]): string | null =>
+  previous.length === 0 && list.length === 1 ? list[0] : null
+fn accumulate(previous: string[][], list: string[]): string[][] => list.length === 0 ? [] : [...previous, list]
+
+export fn useCurrentlyHeldKey() {
+  single = singleStream(empty(), advance, isolated)
+  single
+}
+
+export fn useKeyDownSequence() {
+  sequence = sequenceStream(empty(), advance, accumulate)
+  sequence
+}
+
+export fn createKeyHold(wanted: KbdKey, options?: { preventDefault?: boolean }) {
+  single = useCurrentlyHeldKey()
+  action suppress(e: KeyboardEvent) {
+    if (key(e) === wanted.toUpperCase()) prevent(e)
+  }
+  bound = intercept(options?.preventDefault !== false, suppress)
+  active = single === wanted.toUpperCase()
+  active
+}
+
+export fn createKeyDown(wanted: KbdKey, callback: handler KeyHandler, options?: CreateKeyDownOptions) {
+  effect (flag(options?.disabled), ownDocument(options?.ownerDocument)) {
+    if ($0 || !$1) return
+    return bindDown($1, (e: KeyboardEvent) => {
+      if (e.key === wanted) callback(e)
+    })
+  }
+  undefined
+}
+
+// createShortcut follows a sequence of held key sets. Unlike the registry,
+// order matters unless anyOrder is explicitly requested.
+export type ShortcutConfig = { preventDefault?: boolean; requireReset?: boolean; ignoreWithinInputs?: boolean; anyOrder?: boolean }
+fn subset(a: string[], b: string[]): boolean => a.every(k => b.includes(k))
+fn same(a: string[], b: string[], anyOrder: boolean): boolean =>
+  anyOrder ? subset(a, b) && subset(b, a) : a.length === b.length && a.every((k, i) => k === b[i])
+fn almost(a: string[], b: string[], anyOrder: boolean): boolean =>
+  a.length === b.length - 1 && (anyOrder ? subset(a, b) : same(a, b.slice(0, -1), false))
+fn prefix(sequence: string[][], keys: string[]): boolean =>
+  sequence.every((step, i) => same(step, keys.slice(0, i + 1), false))
+
+fn fresh(): Ordered => { keys: empty(), sequence: [], blocked: false }
+fn ignore(state: Ordered): Decision => { state, fire: false, prevent: false }
+fn released(s: Ordered, keys: KeyState): Decision =>
+  keys === s.keys ? ignore(s) : keys.held.length === 0 ? ignore(fresh()) :
+    ignore({ ...s, keys, sequence: [keys.held] })
+fn pressed(s: Ordered, keys: KeyState): Ordered =>
+  keys === s.keys ? s : { ...s, keys, sequence: [...s.sequence, keys.held] }
+
+fn once(s: Ordered, match: boolean, complete: boolean, prevent: boolean): Decision =>
+  { state: { ...s, blocked: !match || complete }, fire: complete && match, prevent: prevent && match }
+fn single(s: Ordered, model: string[], anyOrder: boolean, prevent: boolean): Decision =>
+  s.blocked ? ignore(s) : once(s,
+    anyOrder ?
+      (s.sequence.length < model.length ? subset(s.keys.held, model) : same(s.keys.held, model, true)) :
+      prefix(s.sequence, model),
+    s.sequence.length >= model.length, prevent)
+fn repeated(s: Ordered, model: string[], anyOrder: boolean, prevent: boolean, previous: string[] | undefined): Decision =>
+  prevent && s.keys.held.length < model.length ?
+    { state: s, prevent: almost(s.keys.held, model, anyOrder), fire: false } :
+  same(s.keys.held, model, anyOrder) && (!previous || almost(previous, model, anyOrder)) ?
+    { state: s, prevent, fire: true } : ignore(s)
+fn decide(s: Ordered, model: string[], config: ShortcutConfig): Decision =>
+  config.requireReset ? single(s, model, !!config.anyOrder, config.preventDefault !== false) :
+    repeated(s, model, !!config.anyOrder, config.preventDefault !== false, s.sequence.at(-2))
+
+fn step(s: Ordered, e: KeyboardEvent | null, model: string[], config: ShortcutConfig): Decision =>
+  !e ? ignore(fresh()) : !rawKey(e) || lock(key(e)) ? ignore(s) :
+  e.type === "keyup" ? released(s, advance(s.keys, e, false)) :
+  e.repeat || (config.ignoreWithinInputs && editable(target(e))) ? ignore(s) :
+  decide(pressed(s, down(s.keys, e, false)), model, config)
+
+export fn createShortcut(keys: KbdKey[], callback: handler KeyHandler, options?: ShortcutConfig) {
+  model = keys.map(k => k.toUpperCase())
+  subscription = ordered(keys.length > 0, fresh(), (s, e) => step(s, e, model, options ?? {}), callback)
+  undefined
+}
+
+// Registry shortcuts accept arrays and strings such as "Ctrl++" and "a+++b".
+// A plus following a separator is a literal key until the next separator.
+export type ShortcutDefinition = Definition
+export type ShortcutOptions = Omit<Definition, "keys" | "handler">
+export type ShortcutRegistryOptions = { scope?: EventTarget }
+export type ShortcutRegistry = Registry
+export type ShortcutsInput = Input
+
+type Tokens = { keys: string[]; part: string }
+fn split(s: Tokens, c: string): Tokens =>
+  c === "+" && s.part !== "" ? { keys: [...s.keys, s.part], part: "" } :
+    { keys: s.keys, part: s.part + c }
+fn end(s: Tokens): string[] => s.part === "" ? s.keys : [...s.keys, s.part]
+fn words(keys: string | string[]): string[] =>
+  stringKeys(keys) ? end(keys.split("").reduce(split, { keys: [], part: "" })) : keys
+fn alias(k: string): string =>
+  k === "CTRL" ? "CONTROL" : k === "CMD" || k === "COMMAND" ? "META" :
+  k === "OPTION" ? "ALT" : k === "SPACE" ? " " : k
+fn normalize(keys: string[] | string): string[] =>
+  words(keys).map(k => k === " " ? k : alias(k.trim().toUpperCase())).filter((k, i, all) => !!k && all.indexOf(k) === i)
+
+fn eligible(entry: Entry, keys: string[], e: KeyboardEvent): boolean =>
+  entry.keys.length === keys.length && entry.keys.includes(key(e)) && subset(keys, entry.keys) &&
+  !(entry.def.requireReset && entry.fired) && !(entry.def.ignoreInputs && editable(target(e))) &&
+  flag(entry.def.enabled) !== false
+fn choose(s: KeyState, e: KeyboardEvent, entries: Entry[]): Entry | undefined =>
+  entries.find(entry => eligible(entry, s.held, e))
+
+export fn makeShortcutRegistry(options?: ShortcutRegistryOptions) {
+  api = registry(options?.scope, empty(), normalize, advance, choose)
+  api
+}
+
+export fn createShortcuts(shortcuts: ShortcutsInput | (() => ShortcutsInput), options?: { scope?: Scope }) {
+  effect (bindings(shortcuts, options?.scope)) {
+    return bindMany($0.defs, $0.scope, empty(), normalize, advance, choose)
+  }
+  undefined
+}

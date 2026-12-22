@@ -1,0 +1,84 @@
+// Adapted from packages/solid/src/popover.tsx.
+import type { Native } from "./part.rx"
+import { popover, makePopoverController } from "./core.js"
+import { Owner, childrenView } from "./host.js"
+import { Popup, Hint, register, targetOf } from "./popup-host.js"
+import type {
+  PopoverProps, PopoverTriggerProps, PopoverContentProps, PopoverArrowProps,
+  DialogTitleProps, DialogDescriptionProps, PopoverCloseProps, PopoverShortcutProps
+} from "./parts.js"
+import { usePrimitive, usePart, Block, ButtonElement } from "./part.rx"
+import { inherited, PopupLocation, PopupButton, SheetViewport, PopupArrow, PopupTitle, PopupDescription, PopupShortcut } from "./popup.rx"
+
+context root: Popup
+context nearest: Owner | null = null
+context hint: Hint
+
+export fn createPopoverController<Payload = unknown, Result = string>() {
+  controller = makePopoverController<Payload, Result>()
+  controller
+}
+
+export component Popover(props: PopoverProps) {
+  {
+    open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, modal, openOnHover,
+    delay, closeDelay, presentation, dismissible, onDismissAttempt, controller, debug
+  } = props
+  owner = usePrimitive(popover, {
+    open, defaultOpen, onOpenChange, onOpenChangeComplete, onPayloadChange, modal, openOnHover,
+    delay, closeDelay, presentation, dismissible, onDismissAttempt, controller, debug
+  })
+  effect (controller, owner) { return register($0, $1) }
+  provide root = { owner, container: props.container }
+  provide nearest = owner
+  provide hint = { owner }
+  {props.children}
+}
+
+export component PopoverTrigger(props: Native<PopoverTriggerProps>) {
+  { controller, shortcut, ...rest } = props
+  parent = use nearest
+  target = targetOf(controller) ?? parent
+  provide hint = { owner: parent ?? target, shortcut }
+  <PopupButton target={target} user={rest} shortcut={shortcut} children={props.children} />
+}
+
+export component PopoverContent<Payload = unknown>(props: Native<PopoverContentProps<Payload>>) {
+  {
+    side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor,
+    initialFocus, finalFocus, keepMounted, inline, container, ...rest
+  } = props
+  popup = use root
+  target = container ?? popup.container ?? (use inherited)
+  item = usePart(popup.owner, "content", {
+    side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, initialFocus, finalFocus, keepMounted, inline
+  }, rest)
+  {if item.present {
+    <PopupLocation container={target} inline={inline}>
+      <SheetViewport owner={popup.owner}>
+        <Block slot={item} children={childrenView(props.children, item.state)} />
+      </SheetViewport>
+    </PopupLocation>
+  }}
+}
+
+export component PopoverTitle(props: Native<DialogTitleProps>) {
+  <PopupTitle owner={(use root).owner} user={props} />
+}
+
+export component PopoverDescription(props: Native<DialogDescriptionProps>) {
+  <PopupDescription owner={(use root).owner} user={props} />
+}
+
+export component PopoverClose(props: Native<PopoverCloseProps>) {
+  item = usePart((use root).owner, "close", {}, props)
+  <ButtonElement slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component PopoverArrow(props: Native<PopoverArrowProps>) {
+  <PopupArrow owner={(use root).owner} user={props} />
+}
+
+export component PopoverShortcut(props: Native<PopoverShortcutProps>) {
+  <PopupShortcut hint={use hint} user={props} />
+}

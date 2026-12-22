@@ -1,0 +1,22 @@
+{
+  "before": "7528c6d0557a4f5c19ba4ee1fc949538ed1ee620976904290f7c56b6fd00d618",
+  "after": "fd255b929b4958f006073611c65f1f685675da09b74609949f2bd643b9789ca7",
+  "contexts": {
+    "inputs": 1000,
+    "matches": 1000,
+    "changed": [],
+    "refused": 494,
+    "diags": 1020,
+    "sigs": 576,
+    "panics": 0
+  },
+  "depth": {
+    "inputs": 640,
+    "matches": 640,
+    "changed": [],
+    "refused": 465,
+    "diags": 465,
+    "sigs": 640,
+    "panics": 0
+  }
+}

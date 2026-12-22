@@ -1,0 +1,24 @@
+{"n":1,"external":false,"reverse":false,"safe":false,"before":[],"after":[["REGION_ESCAPE",12,"v0[…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":1,"external":false,"reverse":false,"safe":true,"before":[],"after":[]}
+{"n":1,"external":false,"reverse":true,"safe":false,"before":[],"after":[["REGION_ESCAPE",12,"v0[…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":1,"external":false,"reverse":true,"safe":true,"before":[],"after":[]}
+{"n":1,"external":true,"reverse":false,"safe":false,"before":[],"after":[["REGION_ESCAPE",9,"v0[…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":1,"external":true,"reverse":false,"safe":true,"before":[],"after":[]}
+{"n":1,"external":true,"reverse":true,"safe":false,"before":[],"after":[["REGION_ESCAPE",9,"v0[…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":1,"external":true,"reverse":true,"safe":true,"before":[],"after":[]}
+{"n":2,"external":false,"reverse":false,"safe":false,"before":[],"after":[["REGION_ESCAPE",14,"v0[…][…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":2,"external":false,"reverse":false,"safe":true,"before":[],"after":[]}
+{"n":2,"external":false,"reverse":true,"safe":false,"before":[],"after":[["REGION_ESCAPE",14,"v0[…][…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":2,"external":false,"reverse":true,"safe":true,"before":[],"after":[]}
+{"n":2,"external":true,"reverse":false,"safe":false,"before":[],"after":[["REGION_ESCAPE",11,"v0[…][…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":2,"external":true,"reverse":false,"safe":true,"before":[],"after":[]}
+{"n":2,"external":true,"reverse":true,"safe":false,"before":[],"after":[["REGION_ESCAPE",11,"v0[…][…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":2,"external":true,"reverse":true,"safe":true,"before":[],"after":[]}
+{"n":4,"external":false,"reverse":false,"safe":false,"before":[],"after":[["REGION_ESCAPE",18,"v0[…][…][…][…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…][…][…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":4,"external":false,"reverse":false,"safe":true,"before":[],"after":[]}
+{"n":4,"external":false,"reverse":true,"safe":false,"before":[],"after":[["REGION_ESCAPE",18,"v0[…][…][…][…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…][…][…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":4,"external":false,"reverse":true,"safe":true,"before":[],"after":[]}
+{"n":4,"external":true,"reverse":false,"safe":false,"before":[],"after":[["REGION_ESCAPE",15,"v0[…][…][…][…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…][…][…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":4,"external":true,"reverse":false,"safe":true,"before":[],"after":[]}
+{"n":4,"external":true,"reverse":true,"safe":false,"before":[],"after":[["REGION_ESCAPE",15,"v0[…][…][…][…][…](…): the closure passed captures local (declared in a region that ends sooner), and v0[…][…][…][…][…] keeps that argument (stores it, or passes it to what does) where it outlives it"]]}
+{"n":4,"external":true,"reverse":true,"safe":true,"before":[],"after":[]}

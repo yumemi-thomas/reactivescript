@@ -33,6 +33,33 @@ Instant 4: `x(1)` landed but `y(1)` is still up, so the frame is held: the
 atomic pair shows `[true, x0]` (a landed answer awaiting reveal); the
 `latest` form saw `x`'s own answer — `[false, x1]`. Never `[true, x1]`.
 
+## Variant: naming a verdict while the next question is pending
+
+```rx
+export default component App() {
+  source n := 0
+  x = n === 0 ? "-" : (await fetch("x:" + n) catch => "error")
+  y = x === "-" ? "-" : (await fetch("y:" + x) catch => "error")
+  busy = pending? latest x
+  waiting = pending? latest y
+  value = latest x
+  next = latest y
+
+  <div><p>{busy ? "loading" : value}</p> <p>{busy ? "-" : waiting ? "loading" : next}</p></div>
+}
+```
+
+| instant | action              | frame                     |
+| ------- | ------------------- | ------------------------- |
+| 0       | mount               | `- -`                     |
+| 1       | handler `n := 1`    | `loading -`               |
+| 2       | resolve x "x1"      | `x1 loading`              |
+| 3       | resolve y "y1"      | `x1 y1`                   |
+
+At instant 2 the second question is waiting on an answer. The first label
+can show `x1` immediately. Naming the probe keeps the same verdict as the
+inline `pending? latest x` above.
+
 ## Variant: an equation probes `n` and reads it plainly
 
 ```rx

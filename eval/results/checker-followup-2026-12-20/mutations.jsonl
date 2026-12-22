@@ -1,0 +1,14 @@
+{"mutant": "m1-no-depth-guard", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: Rust CP-9b deeper repeated taint 255 []"}
+{"mutant": "m2-never-clear-failed", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: MO-11l stale negative across sinks"}
+{"mutant": "m3-share-across-factory", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: Rust O-3 factory remaps each helper []"}
+{"mutant": "m4-publish-despite-cuts", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: Rust O-3 store recursive cut []"}
+{"mutant": "m5-field-memo-shared", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: MO-11k field and record modes"}
+{"mutant": "m6-views-cache-despite-cuts", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: MO-11k cyclic field must retain h"}
+{"mutant": "m7-no-fuel-replay", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: Rust C-3 star forwarding fuel 12 []"}
+{"mutant": "m8-forward-save-despite-cuts", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: C-3 cyclic stars preserve repeated keys"}
+{"mutant": "m9-forward-save-at-zero", "rc": 0, "result": "\u2713 4203 safety and control programs in both checkers"}
+{"mutant": "m11-done-ignores-mode", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: Rust O-3 store result mode []"}
+{"mutant": "m13-eq-no-cut", "rc": 0, "result": "\u2713 4203 safety and control programs in both checkers"}
+{"mutant": "m14-recursion-no-cut", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: Rust O-3 store recursive cut []"}
+{"mutant": "m15-owned-selection-no-cut", "rc": 0, "result": "\u2713 4203 safety and control programs in both checkers"}
+{"mutant": "m16-forward-hit-ignores-path", "rc": 1, "result": "AssertionError [ERR_ASSERTION]: C-3 cyclic stars preserve repeated keys"}

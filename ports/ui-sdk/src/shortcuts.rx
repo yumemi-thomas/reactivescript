@@ -1,0 +1,30 @@
+// Adapted from packages/solid/src/shortcuts.ts.
+import {
+  ShortcutHandler, initialApple, isApple, readMaybe, bindKeys, formatKeys, accessibleKeys, registerKeys, registry
+} from "./hooks-host.js"
+import type { MaybeAccessor, UseShortcutOptions } from "./parts.js"
+
+export ariaKeyshortcuts = accessibleKeys
+export formatShortcut = formatKeys
+export registerShortcut = registerKeys
+export shortcuts = registry
+
+export fn useShortcut(
+  keys: MaybeAccessor<string | null | undefined>,
+  handler: ShortcutHandler,
+  options?: MaybeAccessor<UseShortcutOptions>
+) {
+  effect (readMaybe(keys), readMaybe(options)) {
+    if ($0) { return bindKeys($0, handler, $1) }
+  }
+  undefined
+}
+
+export fn useShortcutHint(keys: MaybeAccessor<string>) {
+  source apple := initialApple()
+  effect () { apple := isApple() }
+  {
+    text: () => formatKeys(readMaybe(keys), apple),
+    ariaKeyshortcuts: () => accessibleKeys(readMaybe(keys), apple)
+  }
+}

@@ -1,0 +1,139 @@
+// Adapted from packages/solid/src/trigger-menu.tsx and list-items.tsx.
+import { triggerMenu, makeTriggerMenuController, sdkTextFieldAdapter } from "./core.js"
+import { Owner, apiOf, childrenView, uniqueId } from "./host.js"
+import { hasChildren, childCount, markChild, ChildCount, keyOf, hasType, isString } from "./list-host.js"
+import { Container, register } from "./popup-host.js"
+import { inherited, PopupLocation } from "./popup.rx"
+import { editorOwner } from "./token-input.rx"
+import { usePrimitive, usePart, Block, Inline, TextareaElement } from "./part.rx"
+import type { Native, Renderable } from "./part.rx"
+import type { TriggerMenuProps, TriggerContentView, TriggerInputView, TriggerListView, TriggerItemView,
+  TriggerItemIconView, TriggerEmptyView, TriggerStatusView, TriggerHintView, MenuBlockView } from "./parts.js"
+
+context root: Owner
+context explicit: ChildCount
+context location: Container
+context itemKey: string
+context groupId: string
+context nearestGroup: string | undefined = undefined
+export textFieldAdapter = sdkTextFieldAdapter
+export fn createTriggerMenuController() {
+  controller = makeTriggerMenuController()
+  controller
+}
+
+export component TriggerMenu<T = string>(props: TriggerMenuProps<T>) {
+  { children, container, editor, ...options } = props
+  parent = use editorOwner
+  owner = usePrimitive(triggerMenu, { ...options, editor: editor ?? (parent != null ? apiOf(parent).editor : undefined) })
+  effect (props.controller, owner) { return register($0, $1) }
+  count = childCount()
+  provide explicit = count
+  provide root = owner
+  provide location = container
+  {children}
+  {if !count.present() { <Panel /> }}
+}
+
+export component TriggerMenuInput(props: Renderable<TriggerInputView>) {
+  item = usePart(use root, "input", {}, props)
+  <TextareaElement slot={item} />
+}
+export component TriggerMenuContent(props: Native<TriggerContentView>) {
+  own = markChild(use explicit)
+  <Panel {...props} />
+}
+component Panel(props: Native<TriggerContentView>) {
+  { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, keepMounted, container, ...rest } = props
+  target = container ?? (use location) ?? (use inherited)
+  item = usePart(use root, "content", { side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, anchor, keepMounted }, rest)
+  {if item.present {
+    <PopupLocation container={target}>
+      <Block slot={item}>
+        {if hasChildren(props) { {childrenView(props.children, item.state)} } else { <TriggerMenuList /> }}
+      </Block>
+    </PopupLocation>
+  }}
+}
+export component TriggerMenuList(props: Native<TriggerListView>) {
+  item = usePart(use root, "list", {}, props)
+  <Block slot={item}>
+    {if hasChildren(props) { {childrenView(props.children, item.state)} } else {
+      <TriggerMenuItems items={item.state.items} />
+    }}
+  </Block>
+}
+export component TriggerMenuItem<T = string>(props: Native<TriggerItemView<T>>) {
+  { value, label, keywords, disabled, index, onSelect, ...rest } = props
+  owner = use root
+  id = keyOf(owner, value)
+  item = usePart(owner, "item", { value, label, keywords, disabled, index, onSelect, group: use nearestGroup }, rest)
+  provide itemKey = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TriggerMenuItemIcon(props: Native<TriggerItemIconView>) {
+  { mirror, ...rest } = props
+  id = uniqueId()
+  part = usePart(use root, "item-icon", { id, item: use itemKey, mirror }, rest)
+  <Inline slot={part} children={childrenView(props.children, part.state)} />
+}
+export component TriggerMenuGroup(props: Native<MenuBlockView>) {
+  generated = uniqueId()
+  id = props.id || generated
+  item = usePart(use root, "group", { id }, props)
+  provide groupId = id
+  provide nearestGroup = id
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TriggerMenuGroupLabel(props: Native<MenuBlockView>) {
+  group = use groupId
+  item = usePart(use root, "group-label", { group, id: props.id ?? group }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TriggerMenuSeparator(props: Native<MenuBlockView>) {
+  item = usePart(use root, "separator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TriggerMenuEmpty(props: Native<TriggerEmptyView>) {
+  item = usePart(use root, "empty", {}, props)
+  <Block slot={item}>
+    {if item.state.empty || typeof props.children == "function" { {childrenView(props.children, item.state)} }}
+  </Block>
+}
+export component TriggerMenuStatus(props: Native<TriggerStatusView>) {
+  item = usePart(use root, "status", { text: props.children == undefined }, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+export component TriggerMenuHint(props: Native<TriggerHintView>) {
+  item = usePart(use root, "hint", { text: props.children == undefined }, props)
+  <Inline slot={item} children={childrenView(props.children, item.state)} />
+}
+
+component TriggerMenuRow(props: { entry: string | import("@ui-sdk/core/select").ListItem<any> }) {
+  row = props.entry
+  {if isString(row) {
+    <TriggerMenuItem value={row}>{row}</TriggerMenuItem>
+  } else {
+    <TriggerMenuItem value={row.value} label={row.label} disabled={row.disabled} keywords={row.keywords}>{row.label}</TriggerMenuItem>
+  }}
+}
+
+export component TriggerMenuItems(props: { items: import("@ui-sdk/core/trigger-menu").TriggerMenuData<any> }) {
+  {for entry in props.items {
+    {if hasType(entry) {
+      {if entry.type == "separator" {
+        <TriggerMenuSeparator />
+      } else {
+        <TriggerMenuGroup>
+          {if entry.label {
+            <TriggerMenuGroupLabel>{entry.label}</TriggerMenuGroupLabel>
+          }}
+          {for row in entry.items { <TriggerMenuRow entry={row} /> }}
+        </TriggerMenuGroup>
+      }}
+    } else {
+      <TriggerMenuRow entry={entry} />
+    }}
+  }}
+}
+

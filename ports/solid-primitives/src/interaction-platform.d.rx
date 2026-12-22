@@ -1,0 +1,10 @@
+export pure fn absolute(value: number): number
+export pure fn shadowHost(node: Node): Element | null
+export pure fn mac(): boolean
+export pure fn connectOutside(element: Element, options: object, rules: object): () => void instantiates
+export pure fn directive(options: object, rules: object): (element: Element) => void instantiates
+export fn watch(element: Element, options: object, rules: object): VoidFunction
+export fn hide(targets: Element[], root: Element | undefined, selector: string | undefined, inert: boolean, branch: Function): VoidFunction
+export pure fn hideNow(targets: Element[], root: Element | undefined, selector: string | undefined, inert: boolean, branch: Function): () => void instantiates
+export pure fn inert(targets: import("./interaction.js").InertTargets, ignore: import("./interaction.js").InertOthersOptions["ignore"], options: import("./interaction.js").InertOthersOptions, rules: object): () => void instantiates
+export pure fn bindInert(props: import("./interaction.js").CreateInertOthersOptions, rules: object): { update: (targets: import("./interaction.js").InertTargets, ignore: import("./interaction.js").InertOthersOptions["ignore"]) => void } instantiates

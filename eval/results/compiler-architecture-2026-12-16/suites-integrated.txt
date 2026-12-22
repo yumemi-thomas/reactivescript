@@ -1,0 +1,74 @@
+build-rxc exit 0 46s |     Finished `release` profile [optimized] target(s) in 46.09s
+build-node exit 0 67s |     Finished `release` profile [optimized] target(s) in 1m 05s
+build-wasm exit 0 23s |     Finished `release` profile [optimized] target(s) in 23.05s
+build-runtime exit 0 0s | > node build.mjs
+cargo-test exit 0 31s | test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+node exit 0 0s | ✓ repeated helper retains the second callback's effect
+packages exit 0 20s | ✓ rx-tsc checks the published generic declarations
+runtime exit 0 7s | ✓ a production build says nothing: {"steps":[["insert","3,1,2",0],["reorder","2,3,1",0],["delete","2,1",0],["duplicate by a write","1,2,1",0
+vite-cache exit 0 3s | 13 passed, 0 failed
+build-lib exit 0 14s | 32 passed, 0 failed
+abi exit 0 20s | 34 passed, 0 failed
+ref-typecheck exit 0 2s | > tsc -p tsconfig.src.json
+ref-test exit 0 31s | PASS unit only_values_read_later_are_kept
+ref-oracle exit 0 6s | 274 pass, 0 fail, 0 skip; 5 recorded divergence(s) (oracle: solid-js 2.0.5 (next @ c6b6898))
+ref-compiled exit 0 6s | 274 pass, 0 fail, 0 skip; 5 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+ref-test-rejections exit 0 3s | ✓ installed, printed by rxc, checked by rxc: the installed hook's instance calls an action under a key of `Record<string, () => 
+ref-ssr exit 0 313s | 274 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)
+ref-types exit 0 3s | 408 pass, 0 fail (TypeScript 6.0.3, 593 projected modules, 2411 ms)
+ref-crate exit 0 4s | 1660/1660 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+ref-equiv exit 0 1s | 219/219 rewrites: the verdict each rule expects, the same from the crate and ref/ (78 valid ones refused for how they are written)
+ref-props exit 0 0s | fewer valid programs refused than the ceiling ({"refused":43,"written":156}): lower it
+ref-bounds exit 0 1s | 8/8 bounds cases
+ref-soundness exit 0 11s | 852/852 soundness controls: no refusal missed, the crate and ref/ alike (634 unsafe programs refused, 118 of them by a restriction al
+ref-focused exit 0 6s | 121 JavaScript controls plus legacy and unknown-version rebuild checks passed
+ref-handlers exit 0 5s | seed 20261216: 1500 handlers, 732 unsafe, 0 missed (222 refused by a restriction alone); 768 safe, 63 wrongly refused, 275 refused for 
+ref-units exit 0 0s | 
+crate-spa exit 0 4s | 1660/1660 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+crate-whole-program exit 0 4s | 1660/1660 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+crate-lower exit 0 9s | 431/431 programs lowered alike (372 compiled, 512 modules × universal, dom, ssr; 1536 source maps onto .rx checked)
+crate-project exit 0 4s | 643/643 accepted programs: the crate's projection is types/project.ts's (1164 files, 29869 mappings onto .rx, all holding)
+crate-editor exit 0 5s | 1660/1660 programs: incremental editor results agree with fresh editor and compiler runs
+crate-nodes exit 0 14s | 8838/8838 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+crate-types exit 0 5s | 11896/11896 programs: the crate agrees with ref/ (AST, diagnostics, signatures, resolved model), and its spans hold (CP-8)
+crate-nodes-lower exit 0 30s | 8838/8838 programs lowered alike (3796 compiled, 3796 modules × universal, dom, ssr; 11388 source maps onto .rx checked)
+crate-nodes-project exit 0 9s | 4122/4122 accepted programs: the crate's projection is types/project.ts's (8244 files, 179505 mappings onto .rx, all holding)
+crate-nodes-editor exit 0 18s | 8838/8838 programs: incremental editor results agree with fresh editor and compiler runs
+crate-types-lower exit 0 27s | 11896/11896 programs lowered alike (3755 compiled, 6826 modules × universal, dom, ssr; 20478 source maps onto .rx checked)
+crate-types-project exit 0 4s | 9392/9392 accepted programs: the crate's projection is types/project.ts's (18157 files, 140840 mappings onto .rx, all holding)
+crate-types-editor exit 0 7s | 11896/11896 programs: incremental editor results agree with fresh editor and compiler runs
+props-extended exit 0 57s | 9738/10010 generated programs (seed 2027, 10000 extended cases + 10 regressions): 0 with a refusal missed, 272 with a valid program 
+handlers-seeds exit 0 71s | seed 3, helpers in a module: 10000 handlers, 4871 unsafe, 0 missed (1356 refused by a restriction alone); 5129 safe, 401 wrongly ref
+types-crate exit 0 24s | 408 pass, 0 fail (TypeScript 6.0.3, 593 projected modules from the crate, 17533 ms)
+compiled-crate exit 0 26s | 274 pass, 0 fail, 0 skip; 5 recorded divergence(s) (compiled → solid-js 2.0.5 (next @ c6b6898))
+ssr-crate exit 0 363s | 274 pass, 0 fail, 0 skip (server render → solid-js 2.0.5 (next @ c6b6898), streamed to Chromium)
+literals exit 0 1s | 1008 literals placed, 424 names of exports (16 refused by the parser), 595 signatures read back: none changes a result
+cuts exit 0 15s | 54182 cut programs from 306: the compiler answers each
+vite-hosts exit 0 1s | ✓ without it, the scan stops at the Vite root: the same host unnamed is not counted
+vite-gate exit 0 22s | 28 passed, 0 failed
+vite-types exit 0 3s | ✓ an unknown option is a type error
+vite-watch exit 0 10s | ✓ and the next compile reads a .d.rx created since, with no restart (MO-8k)
+kobalte exit 0 9s | 9 passed, 0 failed
+formisch exit 0 11s | 15 passed, 0 failed
+start exit 0 7s | 11 passed, 0 failed
+drafts exit 0 0s | 36 passed, 0 failed
+ssr-held exit 0 1s | 17 passed, 0 failed
+ssr-host-state exit 0 0s | 4 passed, 0 failed
+confined exit 0 9s | 55 passed, 0 failed
+ssr-text exit 0 3s | 13 passed, 0 failed
+ssr-module-host exit 0 20s | 31 passed, 0 failed
+ssr-setup-wait exit 0 41s | 178 passed, 0 failed
+followup exit 0 8s | 0 faults shown, 23 valid programs run as meant, 55 refused and not run, 0 failed
+edits exit 0 14s | 109 passed, 0 failed
+runtime-abi exit 0 4s | 38 passed, 0 failed
+vite exit 0 46s | 28 pass, 0 fail (vite 8.1.5, @solidjs/vite-plugin 3.0.1)
+ssr-router exit 0 5s | 6 passed, 0 failed
+edits-schedules exit 0 41s |   ✓ 0 of them wrong
+bench-strict exit 1 196s |   sequential-awaits · hand-written .d.rx words: 3, was 0 in bench/scorecard.json
+ls-browser exit 0 4s | ✓ the record: verified and mismatched rows as run; stale once the module changes
+ls-run exit 0 3s | 41 pass, 0 fail
+ls-run-rxc exit 0 3s | 41 pass, 0 fail
+ls-incremental exit 0 1s | ✓ standalone files retain diagnostics with no writable project cache
+ls-tsc exit 0 36s | 50 passed, 0 failed
+bench-editor exit 0 1s | effect change            1        3       33.7
+done

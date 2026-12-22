@@ -1,0 +1,7 @@
+// Each Kobalte content or indicator requests the zero-duration variant.
+import { createPresence as presence } from "@rx-ports/solid-primitives/presence"
+
+export fn createPresence(ref visible: boolean) {
+  state = presence(() => visible || undefined, { transitionDuration: 0 })
+  state.isMounted()
+}

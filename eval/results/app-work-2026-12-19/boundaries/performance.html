@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReactiveScript compiler cost</title>
+<style>
+:root {
+ color-scheme: light dark;
+ --ink: var(--foreground,light-dark(#162c3c,#e7f2fa));
+ --quiet: var(--muted-foreground,light-dark(#506577,#adbfcc));
+ --line: var(--border,light-dark(#dfe7ed,#38505e));
+ --current: var(--chart-1,light-dark(#06796d,#68d6bd));
+ --old: color-mix(in srgb,var(--quiet) 72%,var(--line));
+}
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); font:13px/1.48 var(--font-sans,system-ui,sans-serif); font-variant-numeric:tabular-nums }
+main { margin:auto; max-width:820px }
+header,nav,.legend,.stripe,.title { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+header,.title { justify-content:space-between }
+h2,p { margin:0 }
+h2 { font-size:14px; font-weight:620 }
+header { padding-bottom:12px; border-bottom:1px solid var(--line) }
+nav { gap:3px }
+select option { color:var(--ink); background:var(--background,Canvas) }
+select,button { cursor:pointer; border:1px solid var(--line); border-radius:var(--radius,6px); padding:6px 9px; color:inherit; background:transparent; font:inherit }
+button { border-color:transparent }
+button[aria-pressed=true] { background:color-mix(in srgb,var(--current) 10%,transparent); border-color:color-mix(in srgb,var(--current) 22%,transparent); color:var(--current);font-weight:620 }
+select { max-width:100% }
+button:hover,select:hover { border-color:var(--current) }
+select:focus-visible,button:focus-visible { outline:2px solid var(--current); outline-offset:2px }
+.legend { gap:16px; margin:10px 0 7px; font-size:12px; color:var(--quiet) }
+.legend span { display:inline-flex; align-items:center; gap:5px }
+i { display:inline-block; height:9px; border-radius:3px; min-width:1px }
+.legend i { width:10px }
+.old { background:var(--old) } .new { background:var(--current) }
+.title { margin-bottom:7px }
+.title strong { color:var(--current); font-weight:650; font-size:15px }
+article { border-bottom:1px solid var(--line); padding:10px 0 11px }
+.stripe { flex-wrap:nowrap; margin:2px 0 }
+.rail { flex:1; overflow:hidden;display:flex;align-items:center;background:color-mix(in srgb,var(--old) 8%,transparent);border-radius:3px }
+.amount { min-width:92px;text-align:right;font-weight:550 }
+.note,footer { font-size:12px; line-height:1.55; color:var(--quiet) }
+.note { margin-top:9px }
+footer { margin-top:6px }
+@media(max-width:450px){select,button{padding:5px 4px;font-size:12px}.amount{min-width:82px}}
+</style>
+<main aria-label="ReactiveScript compiler cost">
+  <header>
+  <select aria-label="Operation" id="operation">
+    <option value="check">CLI check</option><option value="open">Editor · open</option>
+    <option value="repeat">Editor · unchanged</option><option value="edit">Editor · local edit</option>
+    <option value="import-body">Editor · dependency edit</option>
+    <option value="import-unused">Editor · add unused export</option>
+    <option value="import-remove">Editor · remove used export</option>
+    <option value="import-restore">Editor · restore export</option>
+    <option value="installed">Editor · installed exports</option><option value="sdk">UI SDK declarations</option>
+  </select>
+  <nav aria-label="Measurement">
+    <button data-unit="instructions" aria-pressed="true">Instructions</button><button data-unit="wall_ms" aria-pressed="false">Elapsed time</button><button data-unit="cpu_ms" aria-pressed="false">CPU time</button>
+    <button data-unit="rss" aria-pressed="false">Peak RSS</button>
+  </nav>
+  </header>
+  <div class="legend"><span><i class="old"></i>Before optimization</span><span><i class="new"></i>Optimized</span></div>
+  <section id="chart" aria-live="polite"></section><p class="note" id="note"></p>
+  <footer>Each pair uses its own scale. Lower is better. Apple M4 Pro, release builds.</footer>
+</main>
+<script>
+const measures={"check":[["Selection",[{"instructions":425715250,"cpu_ms":39.713,"wall_ms":41.3325,"rss":13.09375},{"instructions":156650251,"cpu_ms":17.906,"wall_ms":19.6427,"rss":12.515625}]],["Props",[{"instructions":5153895735,"cpu_ms":414.376,"wall_ms":416.3447,"rss":22.8125},{"instructions":417232627,"cpu_ms":41.592,"wall_ms":43.353,"rss":16.40625}]],["520 distinct files",[{"instructions":173087989051},{"instructions":78366652373}]],["Numbers test",[{"rss":12.4375},{"rss":12.6875}]],["Buttons test",[{"rss":12.5},{"rss":12.640625}]]],"open":[["Selection",[{"instructions":496808192,"cpu_ms":45.9113,"wall_ms":46.9194},{"instructions":198733573,"cpu_ms":21.4978,"wall_ms":22.5789}]],["Props",[{"instructions":5165839027,"cpu_ms":414.0635,"wall_ms":415.238},{"instructions":429824404,"cpu_ms":42.1172,"wall_ms":43.2217}]]],"repeat":[["Selection",[{"instructions":18867514,"cpu_ms":1.8819,"wall_ms":1.8766},{"instructions":17898889,"cpu_ms":1.7181,"wall_ms":1.7415}]],["Props",[{"instructions":28203227,"cpu_ms":2.772,"wall_ms":2.7885},{"instructions":25713122,"cpu_ms":2.4731,"wall_ms":2.493}]]],"edit":[["Selection",[{"instructions":390847868,"cpu_ms":34.3462,"wall_ms":34.3454},{"instructions":142342315,"cpu_ms":14.2925,"wall_ms":14.3185}]],["Props",[{"instructions":4952918323,"cpu_ms":391.8437,"wall_ms":391.881},{"instructions":324377877,"cpu_ms":29.7935,"wall_ms":29.7887}]]],"import-body":[["Selection",[{"instructions":84337977,"cpu_ms":7.6631,"wall_ms":7.6832},{"instructions":43175308,"cpu_ms":4.3351,"wall_ms":4.359}]],["Props",[{"instructions":208626193,"cpu_ms":18.6094,"wall_ms":18.6324},{"instructions":101910476,"cpu_ms":10.1513,"wall_ms":10.1498}]]],"import-remove":[["Selection",[{"instructions":442546123,"cpu_ms":38.6121,"wall_ms":38.64},{"instructions":165607056,"cpu_ms":16.3415,"wall_ms":16.3608}]],["Props",[{"instructions":3612911806,"cpu_ms":287.3938,"wall_ms":287.4162},{"instructions":292789557,"cpu_ms":27.8304,"wall_ms":27.8507}]]],"installed":[["8 imported names",[{"instructions":5962702,"cpu_ms":0.6379,"wall_ms":0.6365},{"instructions":4164269,"cpu_ms":0.5005,"wall_ms":0.5125}]],["32 imported names",[{"instructions":38999225,"cpu_ms":3.1011,"wall_ms":3.1123},{"instructions":8420812,"cpu_ms":0.8163,"wall_ms":0.8291}]],["128 imported names",[{"instructions":519595322,"cpu_ms":38.0409,"wall_ms":38.0407},{"instructions":25725298,"cpu_ms":2.108,"wall_ms":2.1102}]],["256 imported names",[{"instructions":2047353311,"cpu_ms":147.5656,"wall_ms":147.553},{"instructions":49189992,"cpu_ms":3.8513,"wall_ms":3.8482}]]],"sdk":[["Generate fresh drafts",[{"wall_ms":3312.03,"cpu_ms":6460.01},{"wall_ms":2172.69,"cpu_ms":5229.53}]],["Verify existing drafts",[{"wall_ms":1211.0,"cpu_ms":2402.31},{"wall_ms":674.6,"cpu_ms":1682.44}]],["CLI check with draft verification",[{"wall_ms":1460.44,"cpu_ms":2656.65},{"wall_ms":926.49,"cpu_ms":1946.57}]]],"import-unused":[["Selection",[{"instructions":84526433,"cpu_ms":7.5076,"wall_ms":7.5282},{"instructions":43298939,"cpu_ms":4.235,"wall_ms":4.2537}]],["Props",[{"instructions":208648654,"cpu_ms":18.399,"wall_ms":18.4198},{"instructions":101879559,"cpu_ms":9.874,"wall_ms":9.8955}]]],"import-restore":[["Selection",[{"instructions":447619863,"cpu_ms":39.2015,"wall_ms":39.192},{"instructions":164568707,"cpu_ms":16.2007,"wall_ms":16.1993}]],["Props",[{"instructions":5124613416,"cpu_ms":410.055,"wall_ms":410.0593},{"instructions":397037134,"cpu_ms":36.651,"wall_ms":36.673}]]]};
+const op=document.getElementById("operation"), chart=document.getElementById("chart"), note=document.getElementById("note")
+const buttons=[...document.querySelectorAll("button[data-unit]")]
+let unit="instructions"
+function fmt(n) {
+ if (unit==="rss")return n.toFixed(2)+" MiB"
+ if (unit!=="instructions")return n<1000?n.toFixed(2)+" ms":(n/1000).toFixed(3)+" s"
+ if(n>=1e9)return(n/1e9).toFixed(2)+" B"
+ return(n/1e6).toFixed(2)+" M"
+}
+function render(){
+ const key=op.value, sdk=key==="sdk", installed=key==="installed"
+ if(unit==="rss"&&key!=="check"||sdk&&unit==="instructions")unit="wall_ms"
+ for(const button of buttons){
+  button.hidden=sdk&&button.dataset.unit==="instructions"||key!=="check"&&button.dataset.unit==="rss"
+  button.setAttribute("aria-pressed",button.dataset.unit===unit)
+ }
+ chart.replaceChildren()
+ for(const [label,pair]of measures[key]){
+   if(!pair[0][unit]) continue
+   const [before,after]=pair.map(row=>row[unit]), max=Math.max(before,after)
+   const article=document.createElement("article")
+   const change=100*(1-after/before)
+   const diff=Math.abs(change)<.05?"Within 0.05%":Math.abs(change).toFixed(1)+"% "+(change>0?"less":"more")
+   const gain=before/after
+   const ratio=gain>1.1?gain.toFixed(gain>10?1:2)+"× · ":""
+   const stripe=(value,c,title)=>`<div class="stripe" aria-label="${title} ${fmt(value)}"><div class="rail"><i class="${c}" style="width:${100*value/max}%"></i></div><span class="amount">${fmt(value)}</span></div>`
+   article.innerHTML=`<div class="title"><h2>${label}</h2><strong>${ratio}${diff}</strong></div>`+stripe(before,"old","Before optimization")+stripe(after,"new","Optimized")
+   chart.append(article)
+ }
+ note.textContent=unit==="rss"?"Median peak resident memory over 11 checks per input. The two tests illustrate confirmed increases. Across 520 single checks, 71 used more memory.":sdk?"Five runs per generator with the same compiler, 59 packages, verified draft bytes and watch sets. CPU includes child processes.":installed?"Repeated editor request through a built package. Five runs per compiler. Locations checked for every import.":key==="check"?"Fresh processes with warm file caches. Medians of 11 runs for each module."+(unit==="instructions"?" The corpus sums one check per distinct input.":""):"Five runs using the compiler’s incremental editor protocol. Open includes startup. Edit and repeat use the same running process."
+}
+op.addEventListener("change",render)
+for(const button of buttons)button.addEventListener("click",()=>{unit=button.dataset.unit;render()})
+render()
+</script>
+</html>

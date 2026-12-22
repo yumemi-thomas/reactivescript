@@ -1,0 +1,76 @@
+// Adapted from packages/solid/src/slider.tsx.
+import type { Native } from "./part.rx"
+import { slider, makeSliderController } from "./core.js"
+import { Owner, childrenView, formattedProps } from "./host.js"
+import { splitNames, rangeValue } from "./text-host.js"
+import { FieldScope, controlId } from "./field-host.js"
+import type { SliderProps, SliderPartProps, SliderThumbProps, SliderValueProps } from "./parts.js"
+import { nearestField, ControlText } from "./field.rx"
+import { WithInput } from "./with-input.rx"
+import { usePrimitive, usePart, Block, OutputElement, TextInput } from "./part.rx"
+
+context root: Owner
+context thumbField: FieldScope | null
+
+export fn createSliderController<Value extends number | number[] = number | number[]>() {
+  controller = makeSliderController<Value>()
+  controller
+}
+
+// A range's group takes the field label. With a single thumb, label its input instead.
+export component Slider<Value extends number | number[] = number | number[]>(props: Native<SliderProps<Value>>) {
+  {
+    value, defaultValue, onValueChange, onValueCommit, min, max, step, largeStep,
+    minStepsBetweenThumbs, orientation, thumbAlignment, disabled, readOnly, required,
+    name, form, format, locale, controller, debug, ...rest
+  } = props
+  field = use nearestField
+  range = rangeValue(value ?? defaultValue)
+  owner = usePrimitive(slider, {
+    value, defaultValue, onValueChange, onValueCommit, min, max, step, largeStep,
+    minStepsBetweenThumbs, orientation, thumbAlignment, disabled: disabled || field?.disabled,
+    readOnly, required, name: name ?? field?.name, form, format, locale, controller,
+    debug, thumbInputId: controlId(field)
+  })
+  item = usePart(owner, "root", {}, rest)
+  input = usePart(owner, "input", {}, {})
+  provide root = owner
+  provide thumbField = range ? null : field
+  <WithInput field={range ? field : null} slot={item} content={props.children}>
+    <TextInput slot={input} />
+  </WithInput>
+}
+
+export component SliderControl(props: Native<SliderPartProps>) {
+  item = usePart(use root, "control", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component SliderTrack(props: Native<SliderPartProps>) {
+  item = usePart(use root, "track", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component SliderIndicator(props: Native<SliderPartProps>) {
+  item = usePart(use root, "indicator", {}, props)
+  <Block slot={item} children={childrenView(props.children, item.state)} />
+}
+
+export component SliderThumb(props: Native<SliderThumbProps>) {
+  { index, ...rest } = props
+  n = index ?? 0
+  named = { index: n, id: "" + n }
+  owner = use root
+  names = splitNames(peek rest, false)
+  item = usePart(owner, "thumb", named, names.root)
+  input = usePart(owner, "thumb-input", named, names.input)
+  <WithInput slot={item} content={props.children}>
+    <ControlText field={use thumbField} slot={input} preferField />
+  </WithInput>
+}
+
+export component SliderValue(props: Native<SliderValueProps>) {
+  user = formattedProps(props)
+  item = usePart(use root, "value", {}, user)
+  <OutputElement slot={item} children={childrenView(user.children, item.state)} />
+}

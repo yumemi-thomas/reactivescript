@@ -44,9 +44,12 @@ const server = createServer((rq, res) => {
   if (rq.url === "/client.js") { res.writeHead(200, { "content-type": "text/javascript" }); return res.end(client); }
   res.writeHead(200, { "content-type": "text/html" });
   res.write(`<!doctype html><html><head>${generateHydrationScript()}</head><body><div id="app">`);
-  const app = createApp({ request: new Request("http://localhost" + rq.url) });   // SV-4: one app per request, for its URL
+  const controller = new AbortController();
+  res.once("close", () => { if (!res.writableFinished) controller.abort(); });
+  const request = new Request("http://localhost" + rq.url, { signal: controller.signal });
+  const app = createApp({ request });   // SV-4: one app per request, for its URL
   let first = true;
-  app.stream(main(app), { write: s => { res.write(s); if (first) { first = false; res.write(`</div><script type="module" src="/client.js"></script>`); } }, end: () => res.end("</body></html>") });
+  app.stream(main(app), { write: s => { res.write(s); if (first) { first = false; res.write(`</div><script type="module" src="/client.js"></script>`); } }, end: () => { if (!res.destroyed) res.end("</body></html>"); } });
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
