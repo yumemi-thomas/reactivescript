@@ -12,7 +12,7 @@ export default {
     { name: "a router hook called outside the provider (in the app, above the Shell)", edit: ["export default component App() {\n", "export default component App() {\n  where = useParams({ from: \"/people/$id\" })\n"], expect: "CONTEXT_NOT_FOUND" },
     { name: "the router built, and never rendered", edit: ['<Shell router={router} title="Directory" />', "<h1>Directory</h1>"], expect: "COMPONENT_AS_VALUE" },
     { name: "a page component applied by hand as well as routed, outside the router", edit: ['<Shell router={router} title="Directory" />', '<Shell router={router} title="Directory" />\n  <Person />'], expect: "CONTEXT_NOT_FOUND" },
-    { name: "a page's component given as a rendered element, not the component", edit: ['path: "/", component: Home })', 'path: "/", component: <Home /> })'], expect: "PARSE" },
+    { name: "a page's component given as a rendered element, not the component", edit: ['path: "/", component: Home })', 'path: "/", component: <Home /> })'], expect: "JS_MARKUP" },
     { name: "a client-only build with no loading above a page that waits", spa: true, edit: ["loading fallback { <p>loading…</p> } { <main><Outlet /></main> }", "<main><Outlet /></main>"], expect: "ASYNC_OUTSIDE_LOADING_BOUNDARY" },
   ],
   async run(h) {

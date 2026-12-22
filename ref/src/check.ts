@@ -2570,6 +2570,7 @@ class Checker {
   /** SF-5b: a call into `client` JS. */
   private clientCall(e: Expr, env: Env): boolean { const f = e.k === "catch" ? e.e : e; return f.k === "call" && f.f.k === "id" && env.lookup(f.f.name)?.side === "client"; }
   private awaitedCalls = new WeakSet<Expr>();
+  private handedOn = new WeakSet<Expr>();                             // R-io-5: the calls a closure answers: whoever calls it gets their promise
   /** (2026-12-21) the calls written in a list given to a function that waits for its promises, in a form not read as such (a
    *  choice in the list, a callback with a block body), and that function's name: what a message says of them */
   private unreadAsks = new Map<Expr, string>();
@@ -4343,6 +4344,7 @@ class Checker {
     if (e.k === "rec") for (const f of e.fields) if ("v" in f) this.returnedArrows(f.v);
     if (e.k === "if") { this.returnedArrows(e.t); this.returnedArrows(e.f); }
   }
+  private handsOn(e: Expr) { if (e.k === "call") this.handedOn.add(e); if (e.k === "if") { this.handsOn(e.t); this.handsOn(e.f); } }
   private arrowEnvs = new WeakMap<Expr, Env>();
   private seeds: [Sym, Expr, Env][] = [];
   private valueFns: Sym[] = [];
@@ -4407,7 +4409,9 @@ class Checker {
     const hasOwn = (v: V.Value): boolean => !!v.result?.promise || !!v.adapters?.some(([t]) => hasOwn(t));
     const hasRuns = (v: V.Value): boolean => !!v.result?.runs?.some(r => !V.inert(r[2])) || !!v.adapters?.some(([t]) => hasRuns(t));
     const ownPromise = () => { if (e.args.some(a => a.k === "spread")) return false; return !V.invoke(stripOwn(callee), e.args.map(a => this.value(a, env)), this.awaitedCalls.has(e) ? "await" : "sync").effects.promise; };
-    if (effects.promise && !this.waitedFor.has(e) && (!hasOwn(callee) || (hasRuns(callee) && !ownPromise())))
+    // (2026-12-22) what a closure answers is its caller's: where the call answers the promise its callback does, that is who waits
+    const handed = () => this.handedOn.has(e) && !this.invocation(e, env, "await").effects.promise;
+    if (effects.promise && !this.waitedFor.has(e) && !handed() && (!hasOwn(callee) || (hasRuns(callee) && !ownPromise())))
       this.errAt(e, "ASYNC_CALLBACK", "R-io-5", `this callback returns a promise, and ${show(f)}(…) does not wait for it. If ${show(f)} answers what its callback answers, \`await ${show(f)}(…)\`. A list method (\`map\`, \`filter\`, …) does not: for a fixed few ask each on its own, \`a = await f(x)\`, \`b = await f(y)\` (in an action, \`let a = f(x)\`, \`let b = f(y)\`, then \`await a\`, \`await b\`); for a list, \`await Promise.all(xs.map(x => f(x)))\`. Or pass a synchronous callback`);
     if (!(f.k === "id" && env.lookup(f.name)?.kind === "fn") && callee.instantiates)
       this.errAt(e, "INSTANTIATION_NOT_BOUND", "E-9", `${show(f)}(…) declares state: bind the original function directly (RG-6)`);
@@ -4418,7 +4422,7 @@ class Checker {
       if (given.some(v => V.callables(v) === 2)) this.giveInputs(callee.inputs, given);
     }
     const indirect = effect && !(effect === "io" && f.k === "id" && (env.lookup(f.name)?.io || env.lookup(f.name)?.callIo) && env.lookup(f.name)?.kind !== "eq");
-    const draft = f.k === "id" ? env.lookup(f.name)?.generated : undefined;
+    const named = f.k === "id" ? env.lookup(f.name)?.generated : undefined, draft = named ?? effects.undecided;
     if (indirect && !callee.effect) {
       const kind = effect === "action" ? "an action" : "an io function";
       const code = inFn ? "IO_IN_FN" : effect === "action" ? "ACTION_CALLED_IN_OWNED_SCOPE" : "IO_IN_REACTIVE";
@@ -4426,8 +4430,9 @@ class Checker {
       const own = !!callee.result?.runs?.some(([v]) => v.effect);
       const msg = own ? `${show(f)}(…) calls ${kind} and is called in reactive scope (R-io-3): what it does would be done again each time this is computed. Call it in a handler or an action`
         : show(f) + "(…) invokes " + kind + " through a callback. Pass a pure callback or move this call into a handler or action.";
-      // MO-8l: a draft's callback parameter is called while it computes only because nothing said `handler`
-      if (draft !== undefined) this.draftAdvice(e, code, inFn ? "R-io-2" : "IO-2", msg, draft, "is the callback called later, outside any computation? mark its parameter `handler (…) => …`");
+      // MO-8l: a draft's callback parameter is called while it computes only because nothing said `handler`; (2026-12-22) and
+      // what a callback calls is io only because the draft of its own module does not say `pure`
+      if (draft !== undefined) this.draftAdvice(e, code, inFn ? "R-io-2" : "IO-2", msg, draft, named !== undefined ? DRAFT_HANDLER_Q : DRAFT_IO_Q);
       else this.errAt(e, code, inFn ? "R-io-2" : "IO-2", msg);
     } else if (indirect && draft !== undefined) {
       // MO-8l: a draft's fn (or what it is given, through a parameter nothing marked `handler`): undecided
@@ -4869,7 +4874,7 @@ class Checker {
     const command = r.effects.effect ?? (this.voidMethod(e.f, env) || e.f.k === "id" && e.f.name === "log" && !env.lookup("log") ? "io" : undefined);
     // (2026-12-21) and so is one that calls what a prop, a context or a source was given, which may be one
     const { inputs, sources } = r.effects;
-    if (command || inputs?.length || sources?.length) r.effects = { ...r.effects, runs: V.concatRuns(r.effects.runs, [[{ ...(command && { effect: command }), ...(inputs?.length && { inputs }), ...(sources?.length && { sources }) }, [], "sync"]]) };
+    if (command || inputs?.length || sources?.length) r.effects = { ...r.effects, runs: V.concatRuns(r.effects.runs, [[{ ...(command && { effect: command }), ...(r.effects.undecided !== undefined && { undecided: r.effects.undecided }), ...(inputs?.length && { inputs }), ...(sources?.length && { sources }) }, [], "sync"]]) };
     // (2026-12-18, follow-ups 3) a type argument written at the call that is not data (\`holder<any>()\`): what its type
     // parameters type is not checked as their declared types say (\`Value.checked\`)
     // (2026-12-19) nor is it where TypeScript may infer one as `any`, from an argument that is or holds one
@@ -5888,7 +5893,7 @@ class Checker {
           // or its module's signature)
           const mutates = this.namedMutations(e, s);
           v = {
-            ...((s.io || s.callIo && !s.noncallable) && { effect: "io" }),
+            ...((s.io || s.callIo && !s.noncallable) && { effect: "io", ...(s.generated !== undefined && { undecided: s.generated }) }),
             ...(!!s.rejects?.size && { rejects: [...s.rejects] }),
             ...((this.relays.has(s) || busy.held && s.captures?.length) && { local: [this.localKey(s)] }),
             ...(this.exportedKeeps(s).length && { escapes: this.exportedKeeps(s) }),
@@ -5902,7 +5907,7 @@ class Checker {
           // (2026-12-18, follow-ups 3) the parameters it declares as data bind its result's places as data
           // (an imported one: as its signature's `data` row says)
           if ((s.kind === "fn" || s.fromModule !== undefined || s.imported !== undefined) && !V.empty(result)) { const data = this.dataPositions(s); if (data.length) v.data = data; }
-        } else if ((s.io || s.callIo && !s.noncallable) && !v.effect) v = V.join(v, { effect: "io" });
+        } else if ((s.io || s.callIo && !s.noncallable) && !v.effect) v = V.join(v, { effect: "io", ...(s.generated !== undefined && { undecided: s.generated }) });
         // R-f-6 (2026-12-15): a JS row that declares `rejects(…)`, as the summary carries it through any shape
         if (s.kind === "import" && s.rejectsDeclared) v = { ...v, rejecting: true };
         // W-1a (2026-12-15): the shared place this name is
@@ -6196,6 +6201,7 @@ class Checker {
       }
       case "fn": {
         const later = ctx.later || !this.runsNow.has(e), at = ctx.apply ? { apply: true, later } : {};
+        for (const x of e.stmts ? returnedExprs(e.stmts) : [e.body]) this.handsOn(x);
         const inner = new Env(env, env.region); this.arrowEnvs.set(e, inner); const drafts = this.draftFns.get(e); const srcs = this.fnSrcs.get(e) ?? [];
         e.params.forEach((p, j) => inner.vars.set(p, { kind: "value", name: p, region: env.region, line: this.line, srcs: [...srcs], ...(j === 0 && this.fnLists.has(e) && { itemOf: this.fnLists.get(e) }), ofFn: e, paramIx: j, borrowed: this.borrowedArgs.get(e)?.[j], ...(drafts?.includes(j) ? { jsDraft: true, draftFn: this.fnStack[this.fnStack.length - 1] } : {}) }));   // MO-10k: what the parameter may be given; MO-10i
         if (e.stmts) {

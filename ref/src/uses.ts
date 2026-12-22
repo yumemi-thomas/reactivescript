@@ -62,7 +62,7 @@ const ITSELF = new Set(["sort", "reverse", "fill", "copyWithin"]);
 /** The methods that answer a new list. */
 const COPIES = new Set(["slice", "concat", "map", "filter", "flat", "flatMap", "toSorted", "toReversed", "toSpliced", "with", "split", "splice"]);
 /** The methods that run the closure they are given before they answer. */
-const RUNS = new Set(["every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "reduce", "reduceRight", "some", "sort", "toSorted"]);
+export const RUNS = new Set(["every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "reduce", "reduceRight", "some", "sort", "toSorted"]);
 /** The methods of a list that answer neither the list nor anything that reads it later. */
 const READS = new Set(["at", "concat", "every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flat", "flatMap", "forEach", "includes", "indexOf", "join", "lastIndexOf", "map", "reduce", "reduceRight", "slice", "some", "toReversed", "toSorted", "toSpliced", "toString", "with"]);
 

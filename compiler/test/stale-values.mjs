@@ -1,7 +1,7 @@
 // AC-1e (2026-12-21, third review): a value read before an `await` is still old wherever it went before the write: through
 // the middle of a `try`, past a name taken over in a block, round a loop, into a list changed in place, or into a closure
-// that runs at the write. Each refused program stands beside the accepted one that looks like it. safety.mjs runs them by
-// the crate and ref/.
+// that runs at the write. AC-1d (2026-12-22), section 7: a source read after the run wrote it, in a closure a list method
+// runs. Each refused program stands beside the accepted one that looks like it. safety.mjs runs them by the crate and ref/.
 export const cases = [];
 const STALE = ["STALE_WRITE_BACK"], W = "try { await save(1) } catch (e) {}";
 const one = (id, want, act, pre = "error Lost(x) => `lost ${x}`\n", decl = "") => cases.push({ id: "old value: " + id, entry: "main.rx", want, spa: true, files: { "api.d.rx": `export type Row = { id: number; name: string }
@@ -133,3 +133,46 @@ through("a number from an equation", `const a = cur(); ${W}; n := a + 1`, `const
 const NODE = "type Node = { left: Node; right: Node; name: string }\nsource tree: { root: Node; seen: string } := { root: null, seen: \"\" }\n";
 one("a walk down a tree, written back", STALE, `let cur = tree.root; for (const i of ids) { cur = i > 1 ? cur.left : cur.right }; ${W}; tree.root := cur`, NODE);
 one("a walk down a tree, beside it", [], `let cur = tree.root; for (const i of ids) { cur = i > 1 ? cur.left : cur.right }; ${W}; tree.seen := cur.name`, NODE);
+
+// 7. 2026-12-22, AC-1d: a list method runs its closure for one item after another, so what it writes is written on the next
+// turn, and what was written before it is read in it.
+const OWN = ["STALE_OWN_READ"];
+const turn = (id, stale, fresh, decl) => { one(id, OWN, stale, undefined, decl); one(id + ", safe twin", [], fresh, undefined, decl); };
+turn("added up in a forEach", "rows.forEach(r => { n := n + r.id })", "rows.forEach(r => { n := v => v + r.id })");
+turn("added up with a map", "rows.map(r => { n := n + r.id; return r })", "n := rows.reduce((sum, r) => sum + r.id, n)");
+turn("written before a forEach", "n := 0; rows.forEach(r => { note(n + r.id) })", "const start = n; n := 0; rows.forEach(r => { note(start + r.id) })");
+turn("written in a forEach, read after it", "rows.forEach(r => { n := r.id }); note(n)", "note(n); rows.forEach(r => { n := r.id })");
+turn("written in one branch of a forEach", "rows.forEach(r => { if (r.id > 1) { n := r.id } else { note(n) } })", "rows.forEach(r => { if (r.id > 1) { n := r.id } else { note(r.id) } })");
+turn("written before a return in a forEach", "rows.forEach(r => { if (r.id > 1) { n := r.id; return }; note(n) })", "const was = n; rows.forEach(r => { if (r.id > 1) { n := r.id; return }; note(was) })");
+turn("another field", "rows.forEach(r => { obj.a := obj.a + r.id })", "rows.forEach(r => { obj.a := obj.b + r.id })");
+turn("read in a map after a write", "n := 1; ids := ids.map(i => i + n)", "ids := ids.map(i => i + n); n := 1");
+turn("read in a filter after a write", "k := 1; rows := rows.filter(r => r.id > k)", "rows := rows.filter(r => r.id > k); k := 1");
+turn("read in a reduce after a write", "k := 1; n := ids.reduce((sum, i) => sum + i * k, 0)", "n := ids.reduce((sum, i) => sum + i * k, 0); k := 1");
+turn("a closure named first", "const add = (r) => { n := n + r.id }; rows.forEach(add)", "const add = (r) => { n := v => v + r.id }; rows.forEach(add)");
+turn("an action called for each row", "rows.forEach(r => { add(r.id) })", "rows.forEach(r => { more(r.id) })", "  action add(by: number) { n := n + by }\n  action more(by: number) { n := v => v + by }\n");
+turn("an action called for each row, without a block", "rows.forEach(r => add(r.id))", "rows.forEach(r => more(r.id))", "  action add(by: number) { n := n + by }\n  action more(by: number) { n := v => v + by }\n");
+turn("a forEach in a forEach", "rows.forEach(r => { ids.forEach(i => { n := n + i * r.id }) })", "rows.forEach(r => { ids.forEach(i => { n := v => v + i * r.id }) })");
+turn("a forEach in a loop", "for (const r of rows) { ids.forEach(i => { note(n) }); n := r.id }", "for (const r of rows) { ids.forEach(i => { note(k) }); n := r.id }");
+one("the list a forEach writes", [], "rows.forEach(r => { rows := rs => rs.filter(x => x.id !== r.id) })");
+
+// 8. 2026-12-22, R-io-5: a closure answers its helper's promise to whoever calls it, as it does its own call's.
+const asked = (id, want, stmt) => cases.push({ id: "promise handed on: " + id, entry: "main.rx", want, spa: true, files: { "api.d.rx": `export error Refused
+export fn save(name?: string): Promise<void> rejects(Refused)
+export fn hostP(f: () => Promise<void>): void
+export fn hostV(f: () => void): void
+`, "main.rx": `import { save, hostP, hostV } from "./api"
+fn call(f) => f()
+fn mk(f) => () => f()
+export default component App() {
+  source n := 0
+  <button onClick={() => { ${stmt}; n := 1 }}>{n}</button>
+}
+` } });
+asked("by a helper", [], "hostP(() => call(save))");
+asked("by a closure a helper makes", [], "hostP(() => mk(save)())");
+asked("by a return", [], "hostP(() => { return call(save) })");
+asked("by a choice", [], "hostP(() => (n > 1 ? call(save) : save()))");
+asked("by a helper in a helper", [], "hostP(() => call(() => call(save)))");
+asked("to a list method", ["ASYNC_CALLBACK"], "hostP(() => [1].map(k => save()))");
+asked("to one that wants no promise", ["ASYNC_CALLBACK", "REJECTION_DROPPED"], "hostV(() => call(save))");
+asked("to nobody", ["ASYNC_CALLBACK", "REJECTION_DROPPED"], "call(save)");

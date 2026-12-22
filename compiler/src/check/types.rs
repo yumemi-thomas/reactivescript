@@ -148,7 +148,7 @@ impl<'a> Checker<'a> {
         let command = effects.effect.or_else(|| (self.syms.void_method(f, env) || matches!(&f.k, ExprKind::Id(n) if n == "log" && self.lookup(env, n).is_none())).then_some(Effect::Io));
         // (2026-12-21) and so is one that calls what a prop, a context or a source was given, which may be one
         if command.is_some() || !effects.inputs.is_empty() || !effects.sources.is_empty() {
-            effects.runs.push((Value { effect: command, inputs: effects.inputs.clone(), sources: effects.sources.clone(), ..Value::default() }, Default::default(), Mode::Sync));
+            effects.runs.push((Value { effect: command, undecided: effects.undecided.clone(), inputs: effects.inputs.clone(), sources: effects.sources.clone(), ..Value::default() }, Default::default(), Mode::Sync));
         }
         // (2026-12-18, follow-ups 3) a type argument written at the call that is not data (`holder<any>()`): what its type
         // parameters type is not checked as their declared types say (`Value::checked`)
@@ -528,7 +528,7 @@ impl<'a> Checker<'a> {
                         ..Value::default()
                     };
                 }
-                if (s.io || s.call_io && !s.noncallable) && out.effect.is_none() { out.effect = Some(Effect::Io); }
+                if (s.io || s.call_io && !s.noncallable) && out.effect.is_none() { out.effect = Some(Effect::Io); out.undecided = s.generated.as_deref().map(Into::into); }
                 // R-f-6 (2026-12-15): a JS row that declares `rejects(…)`, as the summary carries it through any shape
                 if s.kind == SymKind::Import && s.rejects_declared { out.rejecting = true; }
                 // W-1a (2026-12-15): the shared place this name is

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+**A callback that is io only by a draft, 2026-12-22**
+
+- `useQuery({ queryFn: () => fetchMe() })`, where only `fetchMe`'s generated draft leaves it io, is refused with the draft's
+  name and the question to decide, and is `DRAFT_UNDECIDED` advice under `"drafts": "advice"`. It was a plain
+  `IO_IN_REACTIVE` that named neither, and that the policy did not reach.
+
+**A source written in a `forEach`, 2026-12-22**
+
+- `rows.forEach(r => { total := total + r.n })` is `STALE_OWN_READ`: every turn reads the committed `total`, so only the
+  last row counted. The same loop written with `for (const r of rows)` was refused already. Write
+  `total := t => t + r.n`, or `total := rows.reduce((sum, r) => sum + r.n, total)`. The closures of `map`, `filter`, `reduce` and the other list
+  methods are read the same way: `k := 1; rows.filter(r => r.id > k)` compares with the old `k`.
+- `() => call(save)`, where `fn call(f) => f()`, is accepted wherever `() => save()` is. It was `ASYNC_CALLBACK`, whose
+  advice, to await the call, does not fit a closure that answers it.
+
 **Two mistakes that said nothing are advice, 2026-12-22**
 
 - `try { save(x); note := "saved" } catch (e) { … }` with no `await` is `CATCH_WITHOUT_AWAIT`: the `catch` never sees a
@@ -12,7 +27,8 @@
 **React habits name their `.rx` form, 2026-12-22**
 
 - `{xs.map(x => <li>…</li>)}`, `{open && <p>…</p>}` and `{c ? <a/> : <b/>}` are `JS_MARKUP`, and the message writes the
-  form to use: `{for x in xs { … }}`, `{if open { … }}`. They said only "expression near".
+  form to use: `{for x in xs { … }}`, `{if open { … }}`. They said only "expression near". `component: <Home />` names
+  `component: Home`.
 - `new Set(…)`, `new Map()` and any `new C(…)` are `JS_NEW`; the message advised binding `Set(…)`, which fails too.
 - `source rows key id: Row[] := []` says that the type goes before the key.
 

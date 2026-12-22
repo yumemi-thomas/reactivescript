@@ -563,7 +563,10 @@ defines the build layout.
   given rendered under a root of its own (MO-11s). Where a refusal holds
   only because of such a default — `IO_IN_REACTIVE`,
   `ACTION_CALLED_IN_OWNED_SCOPE` or `REACTIVE_WRITE_IN_OWNED_SCOPE` at a
-  call of a draft's fn or a closure given to one, `SNAPSHOT_ARGUMENT` for a
+  call of a draft's fn or a closure given to one, or (2026-12-22) at a call
+  that runs a callback whose only io is a draft's fn, through helpers and
+  other modules (a value's `undecided` names the draft beside its `effect`;
+  an io some person declared clears it), `SNAPSHOT_ARGUMENT` for a
   draft's value parameter or an equation bound to a draft's call, and
   `UNHANDLED_FAILURE`, `CONTEXT_NOT_FOUND`, `ASYNC_OUTSIDE_LOADING_BOUNDARY`
   or `CLIENT_QUESTION_UNHELD` for a component only a draft's fn renders —

@@ -119,7 +119,8 @@ export default component App() {
 ### JS_MARKUP
 
 Markup is not a value: it stands in the view, not inside an expression. A list is `{for x in xs { … }}`, a condition
-`{if c { … } else { … }}`, and a function that renders is a component.
+`{if c { … } else { … }}`, and a function that renders is a component. A route or an option that takes a component is given
+its name: `component: Home`, not `component: <Home />`.
 
 ```rx before
 export default component App() {
@@ -549,6 +550,25 @@ export default component App() {
   source count := 0
   source seen := 0
   <button onClick={() => { let next = count + 1; count := next; seen := next }}>{count} {seen}</button>
+}
+```
+
+A loop is one run too, whether it is a `for` or a `forEach`: each turn reads the same old value, so only the last row
+would count. Write functionally, or work the value out first (`total := rows.reduce((sum, r) => sum + r.price, 0)`).
+
+```rx before
+export default component App() {
+  source rows := [{ price: 2 }, { price: 3 }]
+  source total := 0
+  <button onClick={() => { rows.forEach(r => { total := total + r.price }) }}>{total}</button>
+}
+```
+
+```rx after
+export default component App() {
+  source rows := [{ price: 2 }, { price: 3 }]
+  source total := 0
+  <button onClick={() => { rows.forEach(r => { total := t => t + r.price }) }}>{total}</button>
 }
 ```
 

@@ -91,6 +91,8 @@ type Read = string | Arg | { peek: string } | { watch: string } | Answer;
 type Answer = [Value, Actuals, string[], boolean]; // target, arguments, path, awaited
 export type Value = {
   effect?: "action" | "io";
+  // MO-8l (2026-12-22): with `effect` io: only this generated draft says so, for want of a decision. The crate's `undecided`.
+  undecided?: string;
   opaque?: true;
   // (2026-12-18, follow-ups 3) with \`opaque\`: every opaque part is a value typed by a bare type parameter, which TypeScript
   // checks against each type it is given to: data at a parameter declared as data (\`dataPart\`). The crate's \`checked\`.
@@ -246,8 +248,10 @@ function joinWith(a: Value, b: Value, alternatives: boolean): Value {
     fields.set(k, previous ? joinWith(previous, v, alternatives) : v);
   }
   const effect = a.effect === "action" ? a.effect : b.effect ?? a.effect;
+  const undecided = effect === "io" ? undecidedOf(a, b) : undefined;
   const out: Value = {
     ...(effect && { effect }),
+    ...(undecided !== undefined && { undecided }),
     ...(a.opaque || b.opaque ? { opaque: true, ...((!a.opaque || a.checked) && (!b.opaque || b.checked) && { checked: true }) } : {}),
     ...(a.awaits || b.awaits ? { awaits: true } : {}),
     ...(a.rejecting || b.rejecting ? { rejecting: true } : {}),
@@ -982,6 +986,7 @@ function shift(v: Value, by: number, bound = 0): Value {
 export function callablePart(v: Value): Value {
   const out: Value = {};
   if (v.effect) out.effect = v.effect;
+  if (v.undecided !== undefined) out.undecided = v.undecided;
   if (v.opaque) { out.opaque = true; if (v.checked) out.checked = true; }
   if (v.writes) out.writes = [...v.writes];
   if (v.reads) out.reads = v.reads;
@@ -1127,19 +1132,22 @@ function settleMay(v: Value, fuel: number, budget: { left: number }, context: Co
   if (fuel <= 1 || !v.runs?.some(r => settles(r) && !plain(r))) return v;
   const all = Array.from(v.runs), runs = all.filter(r => !settles(r));
   const add = (r: Run) => { if (!runs.some(x => same(x, r))) runs.push(r); };
-  const { runs: open, effect, inputs, sources } = mayCall({}, all.filter(settles), fuel, budget, context);
+  const { runs: open, effect, undecided, inputs, sources } = mayCall({}, all.filter(settles), fuel, budget, context);
   for (const r of open ?? []) add(r);
-  if (effect || inputs || sources) add([{ ...(effect && { effect }), ...(inputs && { inputs }), ...(sources && { sources }) }, [], "may"]);
+  if (effect || inputs || sources) add([{ ...(effect && { effect }), ...(undecided !== undefined && { undecided }), ...(inputs && { inputs }), ...(sources && { sources }) }, [], "may"]);
   const { runs: _, ...rest } = v;
   return runs.length ? { ...rest, runs } : rest;
 }
+/** The draft that alone says the two together are io: one that is so by a decision, or by another draft's lack of one, says it too. */
+const undecidedOf = (a: Value, b: Value): string | undefined => !a.effect ? b.undecided : !b.effect ? a.undecided
+  : a.undecided === undefined || b.undecided === undefined ? undefined : a.undecided < b.undecided ? a.undecided : b.undecided;
 /** Only what a parameter gives. The crate's `symbolic`. */
 const symbolic = (v: Value): boolean => !!(v.args?.length || v.answers?.length) && Object.keys(v).every(k => k === "args" || k === "answers");
 /** The effect of calls that may be made ("may"), and nothing else of them. The crate's `run_callbacks`. */
 function mayCall(effects: Value, calls: Runs, fuel: number, budget: { left: number }, context: Context): Value {
   for (const [callee, stored] of calls) {
-    const { effect, inputs, sources, stores, runs } = knownSources(invoke(callee, expand(stored), "sync", context, undefined, fuel - 1, budget).effects, !!callee.opaque);
-    effects = join(effects, { ...(effect && { effect: "io" as const }), ...(inputs && { inputs }), ...(sources && { sources }), ...(stores && { stores }),
+    const { effect, undecided, inputs, sources, stores, runs } = knownSources(invoke(callee, expand(stored), "sync", context, undefined, fuel - 1, budget).effects, !!callee.opaque);
+    effects = join(effects, { ...(effect && { effect: "io" as const }), ...(undecided !== undefined && { undecided }), ...(inputs && { inputs }), ...(sources && { sources }), ...(stores && { stores }),
       ...(runs && { runs: mapRuns(runs, ([t, a]) => [t, a, "may"]) }) });
   }
   return effects;
@@ -1261,6 +1269,7 @@ export function invoke(f: Value, args: Value[], mode: Mode, context: Context = (
   }
   let effects: Value = {};
   if (f.effect) effects.effect = f.effect;
+  if (f.undecided !== undefined) effects.undecided = f.undecided;
   if (f.awaits) effects.awaits = true;
   if (f.instantiates || f.setup) effects.instantiates = true;
   if (f.inputs) effects.inputs = f.inputs;
@@ -1514,6 +1523,7 @@ export function decode(raw: unknown, fail: (s: string) => never, depth = 0): Val
   for (const [key, x] of Object.entries(raw)) {
     if (key === "setup" && (x === "native" || x === "host" || x === "mixed")) continue;
     if (key === "effect" && (x === "action" || x === "io")) continue;
+    if (key === "undecided" && typeof x === "string") continue;
     if (["awaits", "opaque", "checked", "any", "owned", "renders", "pending", "instantiates", "rejecting", "rejected", "disposer", "cleanup"].includes(key) && x === true) continue;
     if (["fails", "rejects", "writes", "promise", "needs"].includes(key) && strings(x)) continue;
     if (key === "cycles" && Array.isArray(x) && x.every(p => strings(p) && p.length)) continue;
@@ -1565,7 +1575,7 @@ export function decode(raw: unknown, fail: (s: string) => never, depth = 0): Val
 /** The order a printed value lists its keys in: the crate's `Value` fields, as serde writes them. A value is printed in this
  *  order however it was built (a join, a decoded signature whose keys come in another order), so a signature is the same
  *  text in ref/ and the crate (2026-12-15: `rejecting` and `rejects` came out swapped after a re-export). */
-const PRINTED = ["effect", "awaits", "opaque", "checked", "any", "pending", "fails", "rejects", "writes", "reads", "sources", "stores", "mutates", "keeps", "relays", "invokes", "transient", "delayed", "escapes", "voids", "answered", "loose", "handlers",
+const PRINTED = ["effect", "undecided", "awaits", "opaque", "checked", "any", "pending", "fails", "rejects", "writes", "reads", "sources", "stores", "mutates", "keeps", "relays", "invokes", "transient", "delayed", "escapes", "voids", "answered", "loose", "handlers",
   "rejecting", "rejected", "disposer", "cleanup", "owned", "renders", "instantiates", "setup", "needs", "args", "promise", "adapters", "runs", "answers", "cycles", "fields",
   "result", "shares", "copies", "data"];
 export function canonical(v: Value): Value {

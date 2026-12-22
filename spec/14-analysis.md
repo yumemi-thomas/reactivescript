@@ -650,7 +650,8 @@ Every suite runs the two checkers and compares their diagnostics.
 - **`ref/equiv.ts`** is §7's matrix.
 
 The expected verdict is JavaScript's: the program is run, and a promise
-nothing handles or a shared list that changed is what must be refused. A
+nothing handles, a shared list that changed or (`handlers`, 2026-12-22) a
+source read after the run wrote it is what must be refused. A
 **missed refusal**, a disagreement between the checkers or a crash fails
 the suite. A **valid program refused** is counted in one of two ways:
 *wrongly*, when a rule believes a fault that cannot happen, or *for its
@@ -670,6 +671,30 @@ refused for their form*:
 | `props --extended`, 4 010 | 2 031 | 1 979 | 0 / 100 / 0 | 0 / 91 / 1 648 |
 | `soundness` (before `forms.mjs`) | 417 | 149 | 0 / 20 / 0 | 0 / 39 / 63 |
 | `focused` | 481 | 109 | 0 / 27 / 0 | 0 / 38 / 30 |
+
+**What the verdict left out, 2026-12-22.** `handlers` compared the program
+with two faults only. Of the 63 valid handlers its fixed run counted as
+refused wrongly, 48 read a source after writing it (`STALE_OWN_READ`,
+06 AC-1d) and were refused rightly, and 13 hold a closure that nothing in
+the handler calls and that would drop a failure or change a shared list if
+something did. Those are now counted apart. Two were wrong. Asking for
+stale reads also showed unsafe handlers accepted: none of the checks
+followed a source into the closure of a `forEach` (AC-1d says what is read
+there now). After it, unsafe accepted / valid refused wrongly / for a
+closure nothing calls / for their form, over programs that are JavaScript:
+
+| run | unsafe | valid | |
+|---|---|---|---|
+| fixed, 1 500 | 783 | 717 | 0 / 2 / 14 / 273 |
+| seed 7, 2 500 | 1 300 | 1 200 | 0 / 4 / 27 / 460 |
+| seed 21, 2 500 | 1 307 | 1 193 | 0 / 3 / 14 / 435 |
+| `--modules`, seed 8, 2 500 | 1 330 | 1 170 | 0 / 3 / 21 / 516 |
+| `--modules`, seed 22, 2 500 | 1 331 | 1 169 | 0 / 5 / 27 / 497 |
+
+What is still refused wrongly depends on one test written twice (`if (on)
+{ … } else { (on ? src : copy).sort() }`), which no rule relates, or on a
+loop over a list of one item, whose second turn is taken as possible. The
+tables below are of the checkers and the verdict of their day.
 
 **What precision it cost.** Two different things, not to be added up.
 

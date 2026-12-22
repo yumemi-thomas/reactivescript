@@ -619,6 +619,7 @@ impl<'o> Walker<'o> {
                 }
                 self.may_fail(st);
                 self.read(f, st, sh, local, depth);
+                self.each_item(f, args, st, sh, local, depth);
             }
             ExprKind::Await { e, init, .. } => {
                 let outer = std::mem::replace(&mut self.awaiting, true);
@@ -752,12 +753,88 @@ impl<'o> Walker<'o> {
         free_names(e, &HashSet::new(), &mut ns);
         self.items.iter().any(|n| ns.contains(n))
     }
+    /// `go` is walked turn after turn, each going on from all that the ones before may leave, until it leaves nothing they did
+    /// not: then no later one does. What a local may hold is bounded (`taken::MANY`), so there is an end; `TURNS` bounds it.
+    /// A list written with one item has one turn.
+    fn turns(&mut self, list: &Expr, start: State, go: &mut dyn FnMut(&mut Self, State) -> State) -> State {
+        let mut all = go(self, start);
+        let once = all.dead;
+        if matches!(&list.k, ExprKind::Arr(items) if items.len() < 2 && items.iter().all(|i| !matches!(i.k, ExprKind::Spread(_)))) { return all; }
+        all.age();
+        let (turned, turn) = (self.facts.repeated.len(), std::mem::replace(&mut self.turn, self.arms.len()));
+        let mut settled = false;
+        for _ in 1..TURNS {
+            let next = come_round(go(self, alive(&all)));
+            let more = come_round(merge(&[&all, &next]));
+            settled = once || all.holds(&more);
+            all = more;
+            if settled { break; }
+        }
+        if !settled { self.report(Code::TooDeep, String::new()); }
+        self.turn = turn;
+        if once { self.facts.repeated.truncate(turned); }
+        all
+    }
+    /// 07 §5 (2026-12-22): a list method runs the closure it is given for one item after another before it answers, so that
+    /// body is a loop's: it reads what this run wrote before it and on its last turn, and what follows reads what it wrote.
+    fn each_item<'a>(&mut self, f: &'a Expr, args: &'a [Expr], st: &mut State, sh: &IndexSet<String>, local: &Closures<'a>, depth: &[*const Expr]) {
+        let ExprKind::Member { o, p: method, .. } = &f.k else { return };
+        if !crate::locals::RUNS.contains(&method.as_str()) { return; }
+        let c: &'a Expr = match args.first() {
+            Some(a) if matches!(a.k, ExprKind::Fn { .. }) => a,
+            // SAFETY: a closure of this run's body, alive here
+            Some(Expr { k: ExprKind::Id(n), .. }) => match self.known(n) { Some(k) => unsafe { &*k.f }, None => return },
+            _ => return,
+        };
+        let ExprKind::Fn { params, body, stmts, .. } = &c.k else { return };
+        if depth.contains(&std::ptr::from_ref(c)) || stmts.as_ref().is_some_and(|ss| inferred_action(ss).is_some()) { return; }
+        let mut list = vec![];
+        self.deps(o, st, sh, true, &mut list);
+        let mut from = vec![];
+        uses_in(o, st, sh, &mut from);
+        let (mark, fns, outer) = (self.hidden.len(), self.fns.len(), self.items.len());
+        let (mut start, mut inner) = (alive(st), sh.clone());
+        // which of its parameters are items of the list, and which is the list
+        let (item_at, list_at): (&[usize], Option<usize>) = match method.as_str() { "reduce" | "reduceRight" => (&[1], Some(3)), "sort" | "toSorted" => (&[0, 1], None), _ => (&[0], Some(2)) };
+        for (i, p) in params.iter().enumerate() {
+            self.hide(p, &mut start, sh);
+            inner.insert(p.clone());
+            let item = item_at.contains(&i);
+            let of = if item { list.iter().map(|r| r.part(&["*".into()], true)).collect() } else if list_at == Some(i) { list.clone() } else { vec![] };
+            start.taint.insert(p.clone(), unique_reads(of));
+            start.from.insert(p.clone(), if item || list_at == Some(i) { unique_deps(from.clone()) } else { vec![] });
+            if item { self.items.push(p.clone()); }
+        }
+        let mut depth = depth.to_vec();
+        depth.push(std::ptr::from_ref(c));
+        let mut all = self.turns(o, start, &mut |w, mut st| {
+            // a `return` ends the turn, not the loop
+            let outer = std::mem::replace(&mut w.returns, Some(Ways { hidden: mark, st: None, at: 0 }));
+            let after = if let Some(ss) = stmts { w.walk(ss, st, &inner, local, &depth) } else {
+                w.walks += 1;
+                w.version += 1;
+                if w.deep() { w.report(Code::TooDeep, String::new()); } else {
+                    w.read(body, &mut st, &inner, local, &depth);
+                    w.settle(body, &mut st, &inner);
+                    w.version += 1;
+                }
+                st
+            };
+            let Some(back) = std::mem::replace(&mut w.returns, outer).and_then(|w| w.st) else { return after };
+            w.version += 1;
+            if after.dead { back } else { merge(&[&after, &back]) }
+        });
+        self.items.truncate(outer);
+        self.show(mark, &mut all);
+        self.fns.truncate(fns);
+        *st = merge(&[st, &all]);
+    }
     fn walk<'a>(&mut self, ss: &'a [Stmt], mut st: State, shadow: &IndexSet<String>, cl: &Closures<'a>, depth: &[*const Expr]) -> State {
         self.walks += 1;
         if self.deep() { self.report(Code::TooDeep, String::new()); return st; }
         let mut sh = shadow.clone();
         let mut local = cl.clone();
-        let outer = self.cur;
+        let outer = (self.cur, self.whole);
         let (mark, known) = (self.hidden.len(), self.fns.len());
         let mut previous_locals = Vec::new();
         self.version += 1;
@@ -989,24 +1066,8 @@ impl<'o> Walker<'o> {
                     start.from.insert(name.clone(), unique_deps(from));
                     let outer = self.items.len();
                     self.items.push(name.clone());
-                    let mut all = self.walk(body, start, &bs, &local, depth);
-                    let once = all.dead;
-                    all.age();
-                    let (turned, turn) = (self.facts.repeated.len(), std::mem::replace(&mut self.turn, self.arms.len()));
-                    // Each turn goes on from all that the ones before may leave, until it leaves nothing they did not: then no
-                    // later one does. What a local may hold is bounded (`taken::MANY`), so there is an end; `TURNS` bounds it.
-                    let mut settled = false;
-                    for _ in 1..TURNS {
-                        let next = come_round(self.walk(body, alive(&all), &bs, &local, depth));
-                        let more = come_round(merge(&[&all, &next]));
-                        settled = once || all.holds(&more);
-                        all = more;
-                        if settled { break; }
-                    }
-                    if !settled { self.report(Code::TooDeep, String::new()); }
-                    self.turn = turn;
+                    let mut all = self.turns(e, start, &mut |w, st| w.walk(body, st, &bs, &local, depth));
                     self.items.truncate(outer);
-                    if once { self.facts.repeated.truncate(turned); }
                     self.show(hidden, &mut all);
                     self.fns.truncate(fns);
                     st = merge(&[&st, &all]);
@@ -1102,7 +1163,7 @@ impl<'o> Walker<'o> {
                 StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
             }
         }
-        self.cur = outer;
+        (self.cur, self.whole) = outer;
         self.show(mark, &mut st);
         // A block-local name hides a parameter or outer alias only until the block ends.
         for (name, prior) in previous_locals.into_iter().rev() {

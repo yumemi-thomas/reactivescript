@@ -4,6 +4,7 @@
 //! moving them. ref/src/uses.ts is the same walk, in the same order.
 use rustc_hash::{FxHashMap, FxHashSet};
 use crate::ast::{Decl, Expr, ExprKind, Field, Lit, Markup, MarkupKind, PathSeg, Stmt, StmtKind, TplPart};
+use crate::locals::RUNS;
 use crate::ty::{ty_members, ty_step, TStep};
 use indexmap::IndexMap;
 use std::collections::{HashMap, HashSet};
@@ -99,8 +100,6 @@ const CHANGES: [&str; 9] = ["push", "pop", "shift", "unshift", "splice", "sort",
 const ITSELF: [&str; 4] = ["sort", "reverse", "fill", "copyWithin"];
 /// The methods that answer a new list.
 const COPIES: [&str; 12] = ["slice", "concat", "map", "filter", "flat", "flatMap", "toSorted", "toReversed", "toSpliced", "with", "split", "splice"];
-/// The methods that run the closure they are given before they answer.
-pub(crate) const RUNS: [&str; 14] = ["every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "reduce", "reduceRight", "some", "sort", "toSorted"];
 /// The methods of a list that answer neither the list nor anything that reads it later.
 const READS: [&str; 25] = ["at", "concat", "every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flat", "flatMap", "forEach", "includes", "indexOf", "join", "lastIndexOf", "map", "reduce", "reduceRight", "slice", "some", "toReversed", "toSorted", "toSpliced", "toString", "with"];
 /// TypeScript's own names for what may be a list.

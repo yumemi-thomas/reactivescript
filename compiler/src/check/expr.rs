@@ -489,6 +489,10 @@ impl<'a> Checker<'a> {
                 }
             }
             ExprKind::Fn { params, body, stmts, .. } => {
+                match stmts {
+                    Some(ss) => { let mut out = vec![]; super::held::returned_exprs(ss, &mut out); for x in out { self.calls.hands_on(x); } }
+                    None => self.calls.hands_on(body),
+                }
                 let later = ctx.later || !self.releases.is_now(e);
                 let region = self.reg(env);
                 let inner = self.syms.env(Some(env), region);

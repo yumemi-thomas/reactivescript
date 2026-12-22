@@ -12,6 +12,7 @@ const JS_APIS = /\b(useState|useReducer|useMemo|useCallback|useEffect|useRef|cre
 // JSX as a value (2026-12-22): what stands before the tag says which form of the view was meant
 const MAP_BEFORE = /([A-Za-z_$][A-Za-z0-9_$.]*)\??\.(?:map|flatMap)\(\s*\(?\s*([A-Za-z_$][A-Za-z0-9_$]*)[^()]*\)?\s*=>(?:\s*\{\s*(?:return)?)?$/;
 const TEST_BEFORE = /\{\s*([^{}\n]{1,40}?)\s*(&&|\|\||\?\?|\?)$/;
+const FIELD_BEFORE = /[{,]\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*:$/;
 function markupHint(src: string, i: number): string {
   const before = src.slice(0, i).replace(/[\s(]+$/, "");
   const say = (form: string) => `markup is not a value in .rx, and has no place inside an expression: ${form}`;
@@ -21,6 +22,11 @@ function markupHint(src: string, i: number): string {
   if (before.endsWith("&&")) return say(`what shows under a condition is written \`{if ${c} { … }}\``);
   if (before.endsWith("||")) return say(`what shows otherwise is written \`{if ${c} { … } else { … }}\``);
   if (before.endsWith("??")) return say(`what shows when there is none is written \`{if ${c} == null { … } else { … }}\``);
+  const field = FIELD_BEFORE.exec(before);
+  if (field) {
+    const tag = /^<([A-Z][A-Za-z0-9_$.]*)/.exec(src.slice(i));
+    return say(tag ? `a field is given the component itself, \`${field[1]}: ${tag[1]}\`` : `a field is given a component that shows it, \`${field[1]}: Shown\` with \`component Shown() { … }\``);
+  }
   if (/[?:]$/.test(before)) return say(`one view or another is written \`{if ${c} { … } else { … }}\``);
   return say("what renders is a component, `component Row(props) { <li>…</li> }`, shown with `<Row />`");
 }

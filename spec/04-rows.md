@@ -122,6 +122,9 @@ and where they may not go.
   produce synchronous values. A known promise result requires an await on a
   call that forwards the promise, or an await inside the helper. A synchronous
   use gives `ASYNC_CALLBACK` even if the entire collection call is awaited.
+  A call a closure answers (`() => call(save)`, `return call(save)`) hands
+  on the promise it forwards, as `() => save()` does: whoever calls the
+  closure waits, and is asked the same of both (2026-12-22).
   Awaiting a forwarded promise uses its declared rejection classes (R-f-8).
   A typed catch in the helper removes only the named failures.
   A JS row's callback whose declared result admits a promise

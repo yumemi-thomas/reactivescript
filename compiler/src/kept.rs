@@ -8,8 +8,7 @@
 use crate::ast::{Expr, ExprKind, PathSeg, Stmt, StmtKind};
 use crate::visit::{free_names, Sub};
 use crate::infer::stmt_await;
-use crate::locals::first;
-use crate::uses::RUNS;
+use crate::locals::{first, RUNS};
 use indexmap::{IndexMap, IndexSet};
 use std::collections::{HashMap, HashSet};
 

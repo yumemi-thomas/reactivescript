@@ -70,6 +70,11 @@ for (const [expr, hint] of [
   test("unsupported global " + expr, "x = " + expr, ["UNBOUND"]);
   cases.at(-1).hint = hint;
 }
+// 2026-12-22: markup given to a field names the component to give instead
+for (const [field, hint] of [["component: <Home />", "the component itself, `component: Home`"], ["icon: <b>x</b>", "a component that shows it, `icon: Shown`"]]) {
+  test("markup in a field: " + field, `component Home() { <p>home</p> }\nfn page(o) => 1\nexport default component App() {\n  x = page({ path: "/", ${field} })\n  <p>{x}</p>\n}\n`, ["JS_MARKUP"]);
+  cases.at(-1).hint = hint;
+}
 test("imported clock retains IO", 'import { Date } from "./clock.js"\nx = Date()', ["IO_IN_REACTIVE"]);
 test("local parser shadows JS", "fn parseInt(n) => Number(n)\nx = parseInt(1)");
 test("spread positions are still checked", "x = Math.floor(...[1])", ["INVALID_ARGUMENT_SPREAD"]);

@@ -472,6 +472,9 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for List<T> {
 pub struct Value {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effect: Option<Effect>,
+    /// MO-8l (2026-12-22): with `effect` io: only this generated draft says so, for want of a decision.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub undecided: Option<Box<str>>,
     /// AC-1h: an action whose launch holds the caller's writes until its work ends
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub awaits: bool,
@@ -1122,7 +1125,7 @@ impl Value {
     // Keep this exhaustive so a new kind of fact can never disappear.
     fn only_arguments(&self) -> bool {
         let Self {
-            args: _, answers: _, effect: None, result: None, setup: None, awaits: false, opaque: false,
+            args: _, answers: _, effect: None, undecided: _, result: None, setup: None, awaits: false, opaque: false,
             checked: false, any: false, pending: false, rejecting: false, rejected: false, disposer: false,
             cleanup: false, owned: false, renders: false, instantiates: false,
             reads, sources, stores, fields, runs, origins, local, needs, writes, fails, rejects, mutates, keeps, relays, invokes,
@@ -1214,6 +1217,13 @@ impl Value {
             (true, true) => self.data.retain(|i| other.data.contains(i)),
             _ => {}
         }
+        // the draft that alone says the two together are io: one that is so by a decision, or by another draft's lack of one, says it too
+        self.undecided = match (self.effect, other.effect) {
+            (None, _) => other.undecided,
+            (_, None) => self.undecided.take(),
+            (Some(Effect::Io), Some(Effect::Io)) => self.undecided.take().zip(other.undecided).map(|(a, b)| a.min(b)),
+            _ => None,
+        };
         if self.effect != Some(Effect::Action) {
             self.effect = other.effect.or(self.effect);
         }
@@ -1728,6 +1738,7 @@ use std::borrow::Cow;
     pub fn callable_part(&self) -> Self {
         let mut out = Self {
             effect: self.effect,
+            undecided: self.undecided.clone(),
             opaque: self.opaque,
             checked: self.checked,
             writes: self.writes.clone(),
@@ -1972,7 +1983,7 @@ use std::borrow::Cow;
         let mut met = Self::default();
         met.run_callbacks(may, &Mode::Sync, fuel, budget, context);
         for r in std::mem::take(&mut met.runs).into_vec() { if !runs.contains(&r) { runs.push(r); } }
-        let known = Self { effect: met.effect, inputs: met.inputs, sources: met.sources, ..Self::default() };
+        let known = Self { effect: met.effect, undecided: met.undecided, inputs: met.inputs, sources: met.sources, ..Self::default() };
         if !known.empty() { let r = (known, Actuals::default(), Mode::May); if !runs.contains(&r) { runs.push(r); } }
         self.runs = runs.into();
     }
@@ -2023,6 +2034,7 @@ use std::borrow::Cow;
         if self.rejecting || (self.effect == Some(Effect::Action) && !self.rejects.is_empty()) { answer.rejected = true; }
         let mut effects = Self {
             effect: self.effect,
+            undecided: self.undecided,
             awaits: self.awaits,
             instantiates: self.instantiates || self.setup.is_some(),
             inputs: self.inputs,
@@ -2161,7 +2173,7 @@ use std::borrow::Cow;
                 let given = target.opaque;
                 let (_, nested) = target.invoke_inner(actual, Mode::Sync, None, fuel - 1, budget, context);
                 self.join(Self {
-                    effect: nested.effect.map(|_| Effect::Io), inputs: nested.inputs, sources: known_sources(nested.sources, given), stores: nested.stores,
+                    effect: nested.effect.map(|_| Effect::Io), undecided: nested.undecided, inputs: nested.inputs, sources: known_sources(nested.sources, given), stores: nested.stores,
                     runs: nested.runs.map(|(t, a, _)| (t, a, Mode::May)), ..Self::default()
                 });
                 continue;

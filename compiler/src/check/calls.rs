@@ -26,6 +26,8 @@ pub(super) struct Calls<'a> {
     followed: (HashSet<(RId, Vec<String>, *const Vec<Value>)>, usize),
     native: HashMap<*const Expr, SId>,
     awaited: HashSet<*const Expr>,
+    /// R-io-5: the calls a closure answers: whoever calls it gets their promise
+    handed_on: HashSet<*const Expr>,
     server: HashMap<*const Expr, SId>,
     /// R-io-5b: the `xs.map(…)` whose promises `Promise.all` waits for
     waited_for: HashSet<*const Expr>,
@@ -84,6 +86,13 @@ impl<'a> Calls<'a> {
     }
     pub(super) fn is_returned(&self, e: &Expr) -> bool {
         self.returned.contains(&(e as *const Expr))
+    }
+    pub(super) fn hands_on(&mut self, e: &Expr) {
+        match &e.k {
+            ExprKind::Call { .. } => { self.handed_on.insert(e); }
+            ExprKind::If { t, f, .. } => { self.hands_on(t); self.hands_on(f); }
+            _ => {}
+        }
     }
     pub(super) fn awaits(&mut self, e: &Expr) {
         self.awaited.insert(e);
@@ -218,12 +227,15 @@ impl<'a> Checker<'a> {
             strip_own(&mut stripped);
             stripped.invoke(args.iter().map(|a| self.value(a, env)).collect(), mode.clone()).1.promise.is_empty()
         };
-        if !effects.promise.is_empty() && !self.calls.waited_for.contains(&(e as *const Expr)) && !(has_own(&callee) && (!has_runs(&callee) || own_promise())) {
+        // (2026-12-22) what a closure answers is its caller's: where the call answers the promise its callback does, that is who waits
+        let handed = || self.calls.handed_on.contains(&(e as *const Expr)) && self.invocation(e, env, Mode::Await).1.promise.is_empty();
+        if !effects.promise.is_empty() && !self.calls.waited_for.contains(&(e as *const Expr)) && !handed() && !(has_own(&callee) && (!has_runs(&callee) || own_promise())) {
             self.err_site(e.span, "ASYNC_CALLBACK", "R-io-5", format!("this callback returns a promise, and {0}(…) does not wait for it. If {0} answers what its callback answers, `await {0}(…)`. A list method (`map`, `filter`, …) does not: for a fixed few ask each on its own, `a = await f(x)`, `b = await f(y)` (in an action, `let a = f(x)`, `let b = f(y)`, then `await a`, `await b`); for a list, `await Promise.all(xs.map(x => f(x)))`. Or pass a synchronous callback", show(f)));
         }
         if !matches!(&f.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|s| self.syms[s].kind == SymKind::Fn)) && callee.instantiates {
             self.err_site(e.span, "INSTANTIATION_NOT_BOUND", "E-9", format!("{}(…) declares state: bind the original function directly (RG-6)", show(f)));
         }
+        let undecided = effects.undecided.clone();
         let effect = if ctx.imperative || ctx.carried { None } else { self.record_effect(effects, self.reg(env)) };
         // (2026-12-21) a prop or a context called with a function: whoever gives the prop may call it (`render={f => f()}`)
         if !ctx.imperative && !ctx.carried && !callee.inputs.is_empty() && !args.iter().any(|a| matches!(a.k, ExprKind::Spread(_))) {
@@ -231,7 +243,9 @@ impl<'a> Checker<'a> {
             if given.iter().any(|v| v.callables() == crate::value::Callables::Own) { self.give_inputs(&callee.inputs, &Some(given.into())); }
         }
         let indirect = effect.is_some() && !(effect == Some(Effect::Io) && matches!(&f.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|s| (self.syms[s].io || self.syms[s].call_io) && self.syms[s].kind != SymKind::Eq)));
-        let draft = match &f.k { ExprKind::Id(n) => self.lookup(env, n).and_then(|t| self.syms[t].generated.clone()), _ => None };
+        let named = match &f.k { ExprKind::Id(n) => self.lookup(env, n).and_then(|t| self.syms[t].generated.clone()), _ => None };
+        let question = if named.is_some() { DRAFT_HANDLER_Q } else { DRAFT_IO_Q };
+        let draft = named.or_else(|| undecided.as_deref().map(Into::into));
         if indirect && callee.effect.is_none() {
             let kind = if effect == Some(Effect::Action) { "an action" } else { "an io function" };
             let code = if ctx.in_fn { "IO_IN_FN" } else if effect == Some(Effect::Action) { "ACTION_CALLED_IN_OWNED_SCOPE" } else { "IO_IN_REACTIVE" };
@@ -240,8 +254,9 @@ impl<'a> Checker<'a> {
             let msg = if own { format!("{}(…) calls {kind} and is called in reactive scope (R-io-3): what it does would be done again each time this is computed. Call it in a handler or an action", show(f)) }
                 else { format!("{}(…) invokes {kind} through a callback. Pass a pure callback or move this call into a handler or action.", show(f)) };
             match draft {
-                // MO-8l: a draft's callback parameter is called while it computes only because nothing said `handler`
-                Some(g) => { self.report.draft_advice(e.span, self.line, code, if ctx.in_fn { "R-io-2" } else { "IO-2" }, msg, &g, DRAFT_HANDLER_Q); }
+                // MO-8l: a draft's callback parameter is called while it computes only because nothing said `handler`;
+                // (2026-12-22) and what a callback calls is io only because the draft of its own module does not say `pure`
+                Some(g) => { self.report.draft_advice(e.span, self.line, code, if ctx.in_fn { "R-io-2" } else { "IO-2" }, msg, &g, question); }
                 None => self.err_site(e.span, code, if ctx.in_fn { "R-io-2" } else { "IO-2" }, msg),
             }
         } else if indirect && draft.is_some() {

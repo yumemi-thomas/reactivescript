@@ -1,7 +1,11 @@
 // Seeded handlers over functions, records and lists (spec/14-analysis.md §9.6): statements that move a function that can
 // reject and a source's list through closures, helpers, records, choices and JS functions, and call or change them. The
 // expected verdict is what JavaScript does when the handler runs: a promise nothing handles (an `unhandledRejection`), a
-// list another reader holds changed in place, or neither. `props.ts` varies how one use is written; here the program varies.
+// list another reader holds changed in place, a source read after the run wrote it, or none of these. `props.ts` varies how
+// one use is written; here the program varies.
+//
+// A closure that nothing calls is called after the run (`$made`): one that would drop a promise or change a shared list is
+// not run by this handler, but refusing it is no mistake, and it is counted apart.
 //
 // A failure is a refusal missed, the crate and ref/ disagreeing, or a checker crashing. A valid program refused is counted,
 // apart when every code is a restriction's (restrictions.ts): the fixed run's counts are a ceiling.
@@ -23,7 +27,7 @@ const arg = (name: string, d: number) => { const i = process.argv.indexOf(name);
 const seed = arg("--seed", 20261216), count = arg("--cases", 1500), modules = process.argv.includes("--modules");
 const fixed = seed === 20261216 && count === 1500 && !modules;
 /** The fixed run's valid programs refused: wrongly, and for how they are written. */
-const CEILING = { refused: 63, written: 325 };
+const CEILING = { refused: 2, written: 273 };
 if (!process.env.NO_BUILD && !process.env.RXC) execFileSync("cargo", ["build", "--release", "--quiet", "--bin", "rxc"], { cwd: join(root, "compiler"), stdio: "inherit" });
 const bin = process.env.RXC ?? join(root, "compiler/target/release/rxc");
 
@@ -80,20 +84,44 @@ process.on("unhandledRejection", (r: { id: number }, p) => { dropped.add(owner.g
 const MUT = ["push", "pop", "shift", "unshift", "splice", "sort", "reverse"];
 const proto = Array.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
 const orig = Object.fromEntries(MUT.map(m => [m, proto[m]]));
+/** Each `() => …` of a program given to `$made`, which keeps it: one nothing calls is called after the run. */
+const kept = (js: string): string => {
+  const at = js.indexOf("() => "); if (at < 0) return js;
+  const body = at + 6, block = js[body] === "{"; let end = body, depth = 0;
+  for (; end < js.length; end++) {
+    const c = js[end];
+    if ("([{".includes(c)) depth++;
+    else if (depth === 0 && (",;:)]}".includes(c))) break;
+    else if (")]}".includes(c) && --depth === 0 && block) { end++; break; }
+  }
+  const inner = block ? `{${kept(js.slice(body + 1, end - 1))}}` : kept(js.slice(body, end));
+  return `${js.slice(0, at)}$made(() => ${inner})${kept(js.slice(end))}`;
+};
 const truth = (id: number, body: string, helps: string) => {
-  let changed = false, threw: string | undefined;
+  let changed = false, stale = false, late = false, after = false, threw: string | undefined;
+  const plain = body.replace(/src := ([^;}]+?)(?=;|\}|$)/g, "$src($1)");
+  try { new Function(plain); } catch (e) { return { changed, stale, late, threw: String(e) }; }   // `() => { … }()` is no JavaScript
   for (const on of [true, false]) {
     const shared = new WeakSet<object>(), roles = [5, 4], src = [2, 1]; shared.add(src); shared.add(roles);
-    for (const m of MUT) proto[m] = function (this: object, ...a: unknown[]) { if (shared.has(this)) changed = true; return orig[m].apply(this, a); };
+    for (const m of MUT) proto[m] = function (this: object, ...a: unknown[]) { if (shared.has(this)) { if (after) late = true; else changed = true; } return orig[m].apply(this, a); };
     const ok = (f: () => unknown) => { try { (f() as Promise<unknown> | undefined)?.catch?.(() => {}); } catch { } };
-    const env = { on, roles, src, save: () => { const p = Promise.reject({ id }); owner.set(p, id); return p; }, quiet: () => undefined, hostP: ok, hostA: (f: () => unknown) => { f(); }, opts: (o: Rec) => ok(o.go), thunk: (f: () => Rec) => ok(f().go), many: (os: Rec[]) => os.forEach(o => ok(o.go)), takes: () => {}, $src: (v: object) => { shared.add(v); } };
-    const js = helps + "\n" + body.replace(/src := ([^;}]+?)(?=;|\}|$)/g, "$src($1)");
-    try { new Function(...Object.keys(env), js)(...Object.values(env)); } catch (e) { threw = String(e).slice(0, 100); } finally { for (const m of MUT) proto[m] = orig[m]; }
+    let wrote = false; const made = new Set<() => unknown>();
+    const env = {
+      on, roles, get src() { if (wrote && !after) stale = true; return src; },
+      $made: (f: () => unknown) => { const g = () => { made.delete(g); return f(); }; made.add(g); return g; },
+      save: () => { const p = Promise.reject({ id }); owner.set(p, after ? -1 - id : id); return p; }, quiet: () => undefined, hostP: ok, hostA: (f: () => unknown) => { f(); }, opts: (o: Rec) => ok(o.go), thunk: (f: () => Rec) => ok(f().go), many: (os: Rec[]) => os.forEach(o => ok(o.go)), takes: () => {}, $src: (v: object) => { shared.add(v); wrote = true; },
+    };
+    const js = `with ($env) {\n${helps}\n${kept(plain)}\n}`;   // in a \`with\`: a name of the module is asked for where it is read
+    try { new Function("$env", js)(env); } catch (e) { threw = String(e).slice(0, 100); }
+    after = true;
+    for (let k = 0; k < 20 && made.size; k++) { const [f] = made; try { let r = f() as unknown; for (let d = 0; d < 3 && typeof r === "function"; d++) r = r(); (r as Promise<unknown> | undefined)?.catch?.(() => {}); } catch { } }
+    after = false;
+    for (const m of MUT) proto[m] = orig[m];
   }
-  return { changed, threw };
+  return { changed, stale, late, threw };
 };
 
-type Case = { id: number; body: string; files: Record<string, string>; changed: boolean };
+type Case = { id: number; body: string; files: Record<string, string>; changed: boolean; stale: boolean; late: boolean };
 const cases: Case[] = [], seen = new Set<string>();
 let invalid = 0;
 for (let i = 0; cases.length < count && i < count * 4; i++) {
@@ -113,7 +141,7 @@ export default component App() {
   source src := [2, 1]
   <button onClick={(e) => { ${body}; note := "y" }}>{note}</button>
 }`;
-  cases.push({ id: i, body, changed: t.changed, files: { "/app/api.d.rx": api, "/app/main.rx": main, ...(own ? { "/app/lib.rx": fns.map(f => "export " + f).join("\n") } : {}) } });
+  cases.push({ id: i, body, changed: t.changed, stale: t.stale, late: t.late, files: { "/app/api.d.rx": api, "/app/main.rx": main, ...(own ? { "/app/lib.rx": fns.map(f => "export " + f).join("\n") } : {}) } });
   if (i % 200 === 0) await new Promise(r => setTimeout(r, 5));
 }
 await new Promise(r => setTimeout(r, 200));   // the last promises' `unhandledRejection`
@@ -124,11 +152,11 @@ for (let i = 0; i < cases.length; i += 200) {
   const batch = cases.slice(i, i + 200).map(c => ({ id: String(c.id), entry: "/app/main.rx", files: c.files, spa: true }));
   for (const r of await conform(bin, batch, `handlers seed ${seed}${modules ? " modules" : ""} cases ${batch[0].id} to ${batch.at(-1)!.id}`, arg("--limit", 60))) crate.set(Number(r.id), { diags: r.diags ?? [], crash: r.error ?? r.panic });
 }
-let unsafe = 0, byForm = 0, missed = 0, parity = 0, crashed = 0, refused = 0, written = 0;
+let unsafe = 0, byForm = 0, missed = 0, parity = 0, crashed = 0, refused = 0, written = 0, uncalled = 0;
 for (const c of cases) {
   let ref: Diag[] = [], crash: string | undefined;
   try { ref = checkModules(loadModules("/app/main.rx", p => c.files[p]), true).diags as Diag[]; } catch (e) { crash = String((e as Error).message); }
-  const k = crate.get(c.id)!, want = dropped.has(c.id) ? "a promise nothing handles" : c.changed ? "a shared list changed" : "";
+  const k = crate.get(c.id)!, want = dropped.has(c.id) ? "a promise nothing handles" : c.changed ? "a shared list changed" : c.stale ? "a source read after this run wrote it" : "";
   const said = labels(ref).join(",") || "accepted", theirs = labels(k.diags).join(",") || "accepted";
   if (crash !== undefined || k.crash !== undefined) { crashed++; console.log(`CRASH ${crash ?? k.crash}\n  ${c.body}`); continue; }
   if (said !== theirs) { parity++; console.log(`PARITY ref/ ${said}, crate ${theirs}\n  ${c.body}`); }
@@ -137,11 +165,12 @@ for (const c of cases) {
     if (said === "accepted" || theirs === "accepted") { missed++; console.log(`MISSED (${want})\n  ${c.body}`); }
     else if (restricted(ref)) byForm++;
   } else if (said !== "accepted") {
-    if (restricted(ref)) written++; else refused++;
-    if (process.env.VERBOSE) console.log(`${restricted(ref) ? "FORM" : "WRONG"} ${said}\n  ${c.body}`);
+    const idle = c.late || dropped.has(-1 - c.id);
+    if (restricted(ref)) written++; else if (idle) uncalled++; else refused++;
+    if (process.env.VERBOSE) console.log(`${restricted(ref) ? "FORM" : idle ? "UNCALLED" : "WRONG"} ${said}\n  ${c.body}`);
   }
 }
 const over = fixed && (refused > CEILING.refused || written > CEILING.written);
 if (over) console.log(`more valid programs refused than the ceiling (${CEILING.refused} wrongly, ${CEILING.written} for their form)`);
-console.log(`seed ${seed}${modules ? ", helpers in a module" : ""}: ${cases.length} handlers, ${unsafe} unsafe, ${missed} missed (${byForm} refused by a restriction alone); ${cases.length - unsafe} safe, ${refused} wrongly refused, ${written} refused for their form; ${parity} parity differences, ${crashed} crashes; ${invalid} that throw on their own left out`);
+console.log(`seed ${seed}${modules ? ", helpers in a module" : ""}: ${cases.length} handlers, ${unsafe} unsafe, ${missed} missed (${byForm} refused by a restriction alone); ${cases.length - unsafe} safe, ${refused} wrongly refused, ${uncalled} for a closure nothing calls, ${written} refused for their form; ${parity} parity differences, ${crashed} crashes; ${invalid} that throw on their own left out`);
 process.exit(missed || parity || crashed || over ? 1 : 0);

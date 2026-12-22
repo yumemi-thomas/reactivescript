@@ -276,7 +276,14 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   `x.a := v`, reading `x.a` or `x` is stale and reading `x.b` is not. A
   guess is a write the run does not see either (H-10). A functional write
   (`x := v => …`, W-6) reads nothing now; a closure's body runs later,
-  except a local closure the run calls, whose reads are the run's;
+  except a local closure the run calls, whose reads are the run's, and
+  (2026-12-22) the closure given to a list method (`forEach`, `map`,
+  `filter`, `reduce`, `some`, …), which runs now, once for each item: its
+  body is a loop's (07 §5). So in `rows.forEach(r => { total := total +
+  r.n })` each turn reads the committed `total` and only the last row
+  would count; it is refused as the `for (const r of rows)` that says the
+  same is, and `total := t => t + r.n` adds them all. The closure may be
+  written there or be a local (`compiler/test/stale-values.mjs`);
   `pending?` probes the verdict. `latest x` includes writes other changes
   hold, so it still misses this change's write to `x` and is subject to
   AC-1d. An action called by name shares the change. Its reads count

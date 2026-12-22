@@ -16,6 +16,8 @@ use indexmap::IndexSet;
 use crate::ast::*;
 use crate::visit::free_names;
 
+/// The methods that run the closure they are given before they answer.
+pub(crate) const RUNS: [&str; 14] = ["every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "reduce", "reduceRight", "some", "sort", "toSorted"];
 /// AC-1: a run suspends only at a statement-level `await` (`await e`, `let v = await e`, either with a `catch`).
 pub fn stmt_await(s: &Stmt) -> bool {
     let e = match &s.k {

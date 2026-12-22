@@ -95,7 +95,7 @@ export function plan(mode, changes) {
   }
   if (core) {
     add("cargo", "cd compiler && cargo test --locked --release", "cd compiler && cargo test --locked --release --test installed_types -- --ignored");
-    add("safety", test("safety"));
+    add("safety", test("safety"), test("draft-callbacks"));
     add("roundtrip", test("roundtrip"));
   }
   if (runtime) {

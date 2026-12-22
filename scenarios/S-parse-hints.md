@@ -143,6 +143,16 @@ export default component App() {
 
 ```
 -- reject: JS_MARKUP
+component Home() { <p>home</p> }
+fn page(o) => 1
+export default component App() {
+  x = page({ path: "/", component: <Home /> })
+  <p>{x}</p>
+}
+```
+
+```
+-- reject: JS_MARKUP
 export default component App() {
   source open := true
   source xs := [1, 2]

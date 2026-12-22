@@ -23,6 +23,8 @@ re!(JS_RETURN, r"^return\b");
 re!(MARKUP_AT, r"^<(>|[A-Za-z][A-Za-z0-9_$.-]*([\s/>]|$))");
 re!(MAP_BEFORE, r"([A-Za-z_$][A-Za-z0-9_$.]*)\??\.(?:map|flatMap)\(\s*\(?\s*([A-Za-z_$][A-Za-z0-9_$]*)[^()]*\)?\s*=>(?:\s*\{\s*(?:return)?)?$");
 re!(TEST_BEFORE, r"\{\s*([^{}\n]{1,40}?)\s*(&&|\|\||\?\?|\?)$");
+re!(FIELD_BEFORE, r"[{,]\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*:$");
+re!(TAG_AT, r"^<([A-Z][A-Za-z0-9_$.]*)");
 re!(NEW_BEFORE, r"(?:^|[^A-Za-z0-9_$.])new\s+$");
 re!(NEW_AT, r"^new\s+([A-Za-z_$][A-Za-z0-9_$.]*)");
 re!(CLASS_AT, r"^([A-Za-z_$][A-Za-z0-9_$.]*)");
@@ -393,7 +395,7 @@ pub(crate) fn parse_classes(c: &mut Cursor) -> R<Option<Vec<String>>> {
     }
     Ok(Some(out))
 }
-fn markup_hint(before: &str) -> String {
+fn markup_hint(before: &str, tag: &str) -> String {
     let before = before.trim_end_matches(|c: char| c.is_whitespace() || c == '(');
     let say = |form: String| format!("markup is not a value in .rx, and has no place inside an expression: {form}");
     if let Some(m) = MAP_BEFORE.captures(before) {
@@ -404,6 +406,12 @@ fn markup_hint(before: &str) -> String {
     if before.ends_with("&&") { return say(format!("what shows under a condition is written `{{if {c} {{ … }}}}`")); }
     if before.ends_with("||") { return say(format!("what shows otherwise is written `{{if {c} {{ … }} else {{ … }}}}`")); }
     if before.ends_with("??") { return say(format!("what shows when there is none is written `{{if {c} == null {{ … }} else {{ … }}}}`")); }
+    if let Some(m) = FIELD_BEFORE.captures(before) {
+        return say(match TAG_AT.captures(tag) {
+            Some(t) => format!("a field is given the component itself, `{}: {}`", &m[1], &t[1]),
+            None => format!("a field is given a component that shows it, `{}: Shown` with `component Shown() {{ … }}`", &m[1]),
+        });
+    }
     if before.ends_with(['?', ':']) { return say(format!("one view or another is written `{{if {c} {{ … }} else {{ … }}}}`")); }
     say("what renders is a component, `component Row(props) { <li>…</li> }`, shown with `<Row />`".into())
 }
@@ -421,7 +429,7 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
         return Some(("PARSE", "RX has no `in` operator here. Give both alternatives a field such as `ok` and branch on `answer.ok`, or import a pure JS predicate.".into()));
     }
     if matches!(msg, "expression" | "expected '}'") && MARKUP_AT.is_match(rest) {
-        return Some(("JS_MARKUP", markup_hint(&src[..i])));
+        return Some(("JS_MARKUP", markup_hint(&src[..i], rest)));
     }
     let made = if NEW_BEFORE.is_match(&src[..i]) { CLASS_AT.captures(rest) } else { NEW_AT.captures(rest) };
     if let Some(m) = made {

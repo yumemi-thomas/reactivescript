@@ -8,6 +8,7 @@ import type { Expr, Stmt } from "./ast.ts";
 import { subExprs } from "./check.ts";
 import { freeNames } from "./names.ts";
 import { covers, Env, givesItem, isParam, keepsItems, litKey, part, runs, Taker, uniqueReads } from "./taken.ts";
+import { RUNS } from "./uses.ts";
 import type { Grown, Known, Path, Read, Take } from "./taken.ts";
 
 export type Trigger = "optimistic" | "affects" | "write+await";
@@ -190,6 +191,8 @@ type Ways = { hidden: number; st?: State; at: number };
  *  held (a body assigns 24 times at most, 07 §5a), or a place one key deeper (`LONGEST` in taken.ts). Not a proof that 64 are enough:
  *  a loop that still finds something then is refused, as past `WALKS`. */
 const TURNS = 64;
+/** Which of a list method's closure's parameters are items of the list, and which is the list; the first and the third where it is not said. */
+const ITEMS: Record<string, [number[], number]> = { reduce: [[1], 3], reduceRight: [[1], 3], sort: [[0, 1], -1], toSorted: [[0, 1], -1] };
 /** How much a run may record of calls and writes it has recorded before (on another turn of a loop, or another call of a
  *  closure): each is told apart by the moment it is made at, and the module compares them. Past it, as past `WALKS`. */
 const FACTS = 50_000;
@@ -345,7 +348,27 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
   const locals = new Map<string, number[]>();                              // the run's parameters each local's value names, a test in it included
   const named = (e: Expr): number[] => { const ns = new Set<string>(); freeNames(e, new Set(), ns); return [...new Set([...ns].flatMap(n => locals.get(n) ?? (bound.includes(n) ? [bound.indexOf(n)] : [])))].sort((a, b) => a - b); };
   const ofTurn = (e: Expr): boolean => { if (!items.length) return false; const ns = new Set<string>(); freeNames(e, new Set(), ns); return items.some(n => ns.has(n)); };
-  const walk = (ss: Stmt[], st: State, shadow: Set<string>, cl: Closures, depth: Set<Fn>): State => {
+  /** `body` is walked turn after turn, each going on from all that the ones before may leave, until it leaves nothing they did
+   *  not: then no later one does. What a local may hold is bounded (`MANY` in taken.ts), so there is an end; `TURNS` bounds it.
+   *  A list written with one item has one turn. */
+  const turns = (list: Expr, go: (st: State) => State, start: State): State => {
+    let all = go(start); const once = all.dead;
+    if (list.k === "arr" && list.items.length < 2 && list.items.every(i => i.k !== "spread")) return all;
+    age(all);
+    const turned = facts?.repeated.size ?? 0, outer = turn; turn = arms.length;
+    let settled = false;
+    for (let i = 1; i < TURNS && !settled; i++) {
+      const next = comeRound(go({ ...clone(all), dead: false })), more = comeRound(merge(all, next));
+      settled = once || holds(all, more);
+      all = more;
+    }
+    if (!settled) report("ANALYSIS_TOO_DEEP", "");
+    turn = outer;
+    if (once) for (const x of [...facts?.repeated ?? []].slice(turned)) facts!.repeated.delete(x);
+    return all;
+  };
+  /** The statements `ss`, or the expression `whole` a closure answers. */
+  const walk = (ss: Stmt[], st: State, shadow: Set<string>, cl: Closures, depth: Set<Fn>, whole?: Expr): State => {
     if (++walks > most || again > mostFacts) { report("ANALYSIS_TOO_DEEP", ""); return st; }
     const sh = new Set(shadow); const local = new Map(cl); const outer = cur;
     const mark = hidden.length, fnMark = fns.length; version++;
@@ -400,7 +423,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           if (facts && cur) { const n = facts.calls.length - 1, first = firstCall.get(x) ?? n; firstCall.set(x, first); if (!st.prior.includes(first)) st.prior.push(first); }
           if (facts && cur) meet(x, { c: facts.calls[facts.calls.length - 1] }, st);
           way(fails, st);
-          read(x.f); return;
+          read(x.f); eachItem(x); return;
         }
         case "await": { const outer = awaiting; awaiting = true; read(x.e); awaiting = outer; if (x.init) read(x.init); return; }
         default:
@@ -410,6 +433,35 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           }
           if (x.k === "arr" && x.items.some(i => i.k === "spread")) way(fails, st);   // `[...rows[0].tags]` of nothing
       }
+    };
+    /** 07 §5 (2026-12-22): a list method runs the closure it is given for one item after another before it answers, so that body
+     *  is a loop's: it reads what this run wrote before it and on its last turn, and what follows reads what it wrote. */
+    const eachItem = (x: Extract<Expr, { k: "call" }>) => {
+      if (x.f.k !== "member" || !RUNS.has(x.f.p)) return;
+      const a = x.args[0], c = a?.k === "fn" ? a : a?.k === "id" ? known(a.name)?.f as Fn | undefined : undefined;
+      if (!c || depth.has(c) || c.stmts && inferredAction(c.stmts)) return;
+      const list = deps(x.f.o, true), from: Uses = []; usesIn(x.f.o, st, sh, from);
+      const mark = hidden.length, fnMark = fns.length, start = { ...clone(st), dead: false }, inner = new Set(sh), outerItems = items.length;
+      const [itemAt, listAt] = ITEMS[x.f.p] ?? [[0], 2];
+      c.params.forEach((p, i) => {
+        hide(p, start, sh); inner.add(p);
+        const item = itemAt.includes(i);
+        start.taint.set(p, item ? uniqueReads(list.map(r => part(r, ["*"], true))) : i === listAt ? uniqueReads(list) : []);
+        start.from.set(p, item || i === listAt ? uniqueDeps(from) : []);
+        if (item) items.push(p);
+      });
+      const in1 = new Set([...depth, c]);
+      const all = turns(x.f.o, st => {
+        // a `return` ends the turn, not the loop
+        const outer = returns, mine: Ways = returns = { hidden: mark, at: 0 };
+        const after = c.stmts ? walk(c.stmts, st, inner, local, in1) : walk([], st, inner, local, in1, c.body);
+        returns = outer;
+        if (!mine.st) return after;
+        version++;
+        return after.dead ? mine.st : merge(after, mine.st);
+      }, start);
+      items.length = outerItems; show(mark, all); fns.length = fnMark;
+      const dead = st.dead; Object.assign(st, merge(st, all), { dead });
     };
     // AC-1e: the source reads a value is computed from now — read directly (at this epoch) or through a local's taint. A
     // closure's body runs later; an awaited answer is the server's, not a snapshot of a source. `at`: the value is itself what
@@ -457,6 +509,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
       if (action) { st.held.forEach(h => report("HELD_WRITE", h)); st.held.clear(); } else { st.written.clear(); st.prior = []; }
     };
     const previousLocals: [string, number[] | undefined][] = [];
+    if (whole) { read(whole); settle(whole, st, sh); }
     for (const s of ss) {
       if (st.dead) break;
       cur = s;
@@ -554,20 +607,8 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           const bs = new Set([...sh, s.name]);
           start.taint.set(s.name, uniqueReads(d.map(r => part(r, ["*"], true)))); start.from.set(s.name, uniqueDeps(from));
           const outerItems = items.length; items.push(s.name);
-          let all = walk(s.body, start, bs, local, depth); const once = all.dead;
-          age(all);
-          const turned = facts?.repeated.size ?? 0, outer = turn; turn = arms.length;
-          // Each turn goes on from all that the ones before may leave, until it leaves nothing they did not: then no later one does.
-          // What a local may hold is bounded (`MANY` in taken.ts), so there is an end; `TURNS` bounds it.
-          let settled = false;
-          for (let i = 1; i < TURNS && !settled; i++) {
-            const next = comeRound(walk(s.body, { ...clone(all), dead: false }, bs, local, depth)), more = comeRound(merge(all, next));
-            settled = once || holds(all, more);
-            all = more;
-          }
-          if (!settled) report("ANALYSIS_TOO_DEEP", "");
-          turn = outer; items.length = outerItems;
-          if (once) for (const x of [...facts?.repeated ?? []].slice(turned)) facts!.repeated.delete(x);
+          const all = turns(s.e, st => walk(s.body, st, bs, local, depth), start);
+          items.length = outerItems;
           show(mark, all); fns.length = fnMark;
           Object.assign(st, merge(st, all)); break;
         }
