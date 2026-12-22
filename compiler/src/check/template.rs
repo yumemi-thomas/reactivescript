@@ -1,6 +1,10 @@
 //! The content model across templates (SV-7d).
 
 use super::*;
+use crate::signature::component_slot;
+
+/// A name as a component's.
+pub(super) fn capital(n: &str) -> String { n[..1].to_ascii_uppercase() + &n[1..] }
 
 /// MO-11: what components render of what they are given: the components a value carries, the props they reach, and the
 /// places that render them.
@@ -8,6 +12,8 @@ use super::*;
 pub(super) struct Views<'a> {
     /// MO-11f: the components in a factory call's arguments (values there, not reads), and each factory's, by its symbol
     value_ids: HashSet<*const Expr>,
+    /// RG-4e: the reads of a component that apply it, give it on, name it or test it
+    component_ok: HashSet<*const Expr>,
     made: HashMap<SId, Vec<String>>,
     /// MO-11f: the factories being expanded, per walk (markup, content, shape); a factory may be given itself (C-1 reports it)
     expanding: [HashSet<SId>; 3],
@@ -37,6 +43,9 @@ pub(super) struct Views<'a> {
 impl<'a> Views<'a> {
     pub(super) fn is_component_value(&self, e: &Expr) -> bool {
         self.value_ids.contains(&(e as *const Expr))
+    }
+    pub(super) fn component_allowed(&self, e: &Expr) -> bool {
+        self.component_ok.contains(&(e as *const Expr))
     }
     /// What the walk of one declaration carries from here on is the call `by`'s.
     pub(super) fn carried(&self) -> usize {
@@ -98,7 +107,135 @@ impl<'a> Views<'a> {
     }
 }
 
+/// RG-4e: one component a value may be: named, or given to a prop.
+pub(super) enum ComponentPart { Named(String, EId), Prop(RId, String) }
+
 impl<'a> Checker<'a> {
+    /// RG-4e: whether a component's prop is typed `Component`: by its declaration, an imported one's by its signature.
+    pub(super) fn takes_component(&self, comp: RId, field: &str) -> bool { self.contracts[comp].renders.contains_key(&component_slot(field)) }
+    /// …and a JS component's.
+    pub(super) fn js_takes_component(&self, comp: RId, field: &str) -> bool {
+        self.regions[comp].js && self.regions[comp].sig.as_ref().is_some_and(|s| s.props.get(field).is_some_and(|p| p.component))
+    }
+    /// RG-4e: the components a value may be: one named, a prop typed `Component`, an equation of these, either side of a
+    /// condition, or nothing. False: it may be something this module cannot name.
+    pub(super) fn component_parts(&self, e: &Expr, env: EId, out: &mut Vec<ComponentPart>, seen: &mut HashSet<SId>) -> bool {
+        if crate::ast::nothing(e) { return true; }
+        if let ExprKind::If { t, f, .. } = &e.k {
+            if !std::ptr::eq(crate::locals::first(e), e) { return false; }
+            let (t, f) = (self.component_parts(t, env, out, seen), self.component_parts(f, env, out, seen));
+            return t && f;
+        }
+        if let Some((comp, field)) = self.prop_field(e, env) {
+            let is = self.takes_component(comp, &field);
+            if is { out.push(ComponentPart::Prop(comp, field)); }
+            return is;
+        }
+        let ExprKind::Id(n) = &e.k else { return false };
+        let Some(s) = self.lookup(env, n) else { return false };
+        if self.syms[s].kind == SymKind::Comp {
+            if is_upper_tag(n) { out.push(ComponentPart::Named(n.clone(), env)); }
+            return is_upper_tag(n);
+        }
+        if self.syms[s].kind != SymKind::Eq || !self.syms[s].local_eq || !seen.insert(s) { return false; }
+        self.syms[s].carried_expr.is_some_and(|(v, scope)| self.component_parts(v, scope, out, seen))
+    }
+    /// …and whether an equation is one: it is applied, given on, named or tested, and nothing else.
+    pub(super) fn names_component(&self, s: SId) -> bool {
+        if self.syms[s].kind != SymKind::Eq || !self.syms[s].local_eq { return false; }
+        let (mut out, mut seen) = (vec![], HashSet::from([s]));
+        self.syms[s].carried_expr.is_some_and(|(v, scope)| self.component_parts(v, scope, &mut out, &mut seen)) && !out.is_empty()
+    }
+    /// Each component a value picks from, where a component is allowed.
+    pub(super) fn component_here(&mut self, e: &Expr) {
+        if let ExprKind::If { t, f, .. } = &e.k {
+            self.component_here(t);
+            self.component_here(f);
+        } else {
+            self.views.component_ok.insert(e);
+        }
+    }
+    /// A test of whether a component was given: `Icon`, `!Icon`, `Icon != null`, and these joined.
+    pub(super) fn component_test(&mut self, e: &Expr) {
+        match &e.k {
+            ExprKind::Un { e, .. } => self.component_test(e),
+            ExprKind::Bin { op, l, r } if op == "&&" || op == "||" => {
+                self.component_test(l);
+                self.component_test(r);
+            }
+            ExprKind::Id(_) | ExprKind::Member { .. } => { self.views.component_ok.insert(e); }
+            _ => {}
+        }
+    }
+    pub(super) fn component_as_value(&mut self, e: &'a Expr, env: EId) {
+        let holds = match &e.k {
+            ExprKind::Id(n) => self.lookup(env, n).is_some_and(|s| self.names_component(s)),
+            _ => self.prop_field(e, env).is_some_and(|(c, f)| self.takes_component(c, &f)),
+        };
+        if !holds || self.views.component_allowed(e) { return; }
+        let n = crate::show::show(e);
+        let tag = if matches!(e.k, ExprKind::Id(_)) && !is_upper_tag(&n) { capital(&n) } else { n.clone() };
+        let named = if tag == n { "" } else { " (named with a capital)" };
+        self.err_at(e.span, "COMPONENT_AS_VALUE", "RG-4e", format!("{n} is a component, not a value: apply it, `<{tag} />`{named}, give it to a prop typed `Component`, or test whether it was given, `if {n} {{ … }}`"));
+    }
+    /// What components a value may be are rendered in `at`: each named one applied there, each prop of this component given on.
+    pub(super) fn renders_parts(&mut self, parts: Vec<ComponentPart>, at: RId, line: Option<usize>) {
+        for p in parts {
+            match p {
+                ComponentPart::Prop(comp, field) => self.views.forwards(comp, component_slot(&field), at),
+                ComponentPart::Named(tag, scope) => {
+                    let env = self.syms.env(Some(scope), at);
+                    self.apply_tree(&VTree { tag, kids: vec![] }, line, env);
+                }
+            }
+        }
+    }
+    /// RG-4e: `<props.icon …>`, `<Icon …>`: the component is known where this one is applied, so what is given to it is
+    /// read here, as a JS component's is, and a closure is a handler's by its name only.
+    pub(super) fn applied_tag(&mut self, tag: &'a str, by: &'a Expr, attrs: &'a [Attr], children: &'a [Markup], env: EId, line: Option<usize>) {
+        let mut parts = vec![];
+        if self.component_parts(by, env, &mut parts, &mut HashSet::new()) && !parts.is_empty() {
+            self.component_here(by);
+        } else {
+            parts.clear();
+            let eq = if let ExprKind::Id(n) = &by.k { self.lookup(env, n).and_then(|s| self.syms[s].carried_expr) } else { None };
+            let (e, scope) = eq.unwrap_or((by, env));
+            let msg = match self.prop_field(e, scope).filter(|(c, f)| !self.takes_component(*c, f)) {
+                Some((_, field)) => format!("<{tag}> applies {}, which the component's props do not declare as a component: write `{field}: Component` in their type", crate::show::show(e)),
+                None => format!("<{tag}> is not a component: a value applied by its tag is a prop typed `Component`, or an equation that picks one of the components named in it"),
+            };
+            self.err("UNKNOWN_COMPONENT", "RG-4e", msg);
+        }
+        self.runs.one_host(attrs.iter().filter(|a| is_handler(&a.name)).map(|a| (&a.e as *const Expr, env)).collect());
+        let region = self.reg(env);
+        for (i, a) in attrs.iter().enumerate() {
+            let h = is_handler(&a.name);
+            if i > 0 { self.confined.leaves(Sink { target: None, e: Some(&a.e), names: vec![], env, line: self.line, why: format!("passed to <{tag}> as {}", a.name) }); }
+            if h { self.later.push(Later::Handler { e: &a.e, env, attr: &a.name, line: self.line }); }
+            self.element_drops(tag, attrs, i, env);
+            self.comp(if h { "handler" } else { "reader" }, env, None, Some(format!("{} {}", tag, a.name)), |c| c.expr(&a.e, env, if h { Ctx::imperative() } else { Ctx::reactive() }, None));
+            if !h {
+                self.keep(&a.e, env);
+                self.walk.reads(ReaderRec { region, e: &a.e, env, line: self.line });
+            }
+        }
+        self.renders_parts(parts, region, line);
+        self.markup(children, env, false);
+    }
+    /// G7: what an attribute gives an element, or a component only its application knows, to call: what it answers is dropped.
+    pub(super) fn element_drops(&mut self, tag: &'a str, attrs: &'a [Attr], ai: usize, env: EId) {
+        let a = &attrs[ai];
+        if a.name == "..." {
+            // G7: a spread on an element hands it handlers: each is called and what it answers dropped
+            let later: HashSet<String> = attrs[ai + 1..].iter().map(|x| x.name.clone()).collect();
+            self.drops.view(&a.e, env, self.line, tag, Err(later));
+        }
+        if is_handler(&a.name) && a.name != "ref" {
+            // G7: the element calls its handler and drops what it answers
+            self.drops.view(&a.e, env, self.line, tag, Ok(&a.name));
+            self.named_record(&a.e, env, &format!("<{tag}> {}", a.name));
+        }
+    }
     /// What a component contributes where it is applied: from its signature, or its body.
     pub(super) fn shape(&mut self, c: SId) -> Shape {
         if let Some(r) = self.syms[c].comp_region {
@@ -148,6 +285,7 @@ impl<'a> Checker<'a> {
                         self.shape_walk(children, anc, scoped, env, sh, roots);
                         continue;
                     }
+                    if crate::ast::applied_by(attrs).is_some() { continue; } // RG-4e: known where this component is applied
                     if is_upper_tag(tag) {
                         if self.lookup(env, tag).is_some_and(|t| self.syms[t].kind == SymKind::Comp && self.syms[t].outlet) && self.syms.props_of(env).is_some() {
                             sh.children_at.push(anc.to_vec()); // MO-11p: the caller's children, at the outlet
@@ -724,6 +862,10 @@ impl<'a> Checker<'a> {
                 MarkupKind::El { tag, attrs, children } => {
                     if tag.is_empty() {
                         self.content_check(children, env, anc);
+                        continue;
+                    }
+                    if crate::ast::applied_by(attrs).is_some() {
+                        self.content_check(children, env, &[]);
                         continue;
                     }
                     if is_upper_tag(tag) {

@@ -23,7 +23,7 @@ import { holds, reportLine } from "./holds.ts";
 import { primsSolid } from "./prims-solid.ts";
 import { setupFirst } from "./setup-first.ts";
 import { getObserver, deep } from "@solidjs/signals";
-import { Show, For, Loading, Errored, DEV } from "solid-js";
+import { Show, For, Loading, Errored, DEV, dynamicComponent } from "solid-js";
 import {
   createSignal, createMemo, mapArray, createEffect, createRenderEffect, createOwner, createRoot, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred,
   flush, untrack, latest, isPending, action, refresh, affects, until, onSettled, onFlush, NotReadyError, createContext, getContext, setContext, getOwner, runWithOwner, snapshot, createErrorBoundary, omit,
@@ -212,6 +212,8 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     log, flights, lastKey, asyncError: null as unknown,
     frame: () => { const b = serialize(app.body); return b.trim() ? `${serialize(app.root)} » ${b}` : serialize(app.root); },   // the page, then its portals (RG-8)
     get Portal() { return portalOf ??= makePortal(R as never, app.body); },
+    /** RG-4e: the component a value is at the time, applied: another one is another instance, none renders nothing. */
+    Dyn: (p: { $c: () => unknown }) => R.createComponent(dynamicComponent(() => p.$c() as never) as never, omit(p, "$c") as never),
     mount(view: () => unknown) { return R.render(view as never, app.root); },
 
     // the prelude: what `import pure { … } from "./prelude"` and the built-in names refer to

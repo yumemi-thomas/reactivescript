@@ -370,6 +370,7 @@ impl<'a> Checker<'a> {
                 }
                 StmtKind::Sif { c, t, f } => {
                     self.confined.whole_here(c); // MO-10f: a condition reads no field
+                    self.component_test(c);
                     self.expr(c, env, ctx, None);
                     self.stmts(t, env, ctx);
                     self.stmts(f, env, ctx);

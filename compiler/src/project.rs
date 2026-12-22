@@ -457,7 +457,7 @@ impl Proj<'_> {
         }
         let body = std::mem::replace(&mut self.w, saved);
         let prelude: Vec<String> = self.used.iter().filter(|n| !self.declared.contains(*n)).cloned().collect();
-        let types: Vec<&str> = ["View", "Panic"].into_iter().filter(|n| !self.declared.contains(*n)).collect();
+        let types: Vec<&str> = ["View", "Panic", "Component"].into_iter().filter(|n| !self.declared.contains(*n)).collect();
         let rel = self.prelude.map(|p| p.to_string()).unwrap_or_else(|| self.rel("__prelude.ts"));
         let mut head = format!("import * as __ from \"{rel}\"; import type {{ {} }} from \"{rel}\";", types.join(", "));
         if !prelude.is_empty() {
@@ -1239,8 +1239,15 @@ impl Proj<'_> {
                     return;
                 }
                 let tag_at = (!sp.is_none() && sp.text(self.src)[1..].starts_with(tag.as_str())).then_some(sp.start as usize + 1);
+                // RG-4e: the component the value is
+                let applied = crate::ast::applied_by(attrs);
+                let (written, tag, tag_at) = if applied.is_some() { (tag, "__.Dyn", None) } else { (tag, tag.as_str(), tag_at) };
                 let mut a = Code::new();
                 for at in attrs {
+                    if applied.is_some_and(|b| std::ptr::eq(b, &at.e)) {
+                        a = a.t(" $c={").c(self.expr(&at.e, false, None)).t("}");
+                        continue;
+                    }
                     // 07 §4: a spread, as JSX's
                     if at.name == "..." {
                         a = a.t(" {...").c(self.expr(&at.e, false, None)).t("}");
@@ -1295,7 +1302,7 @@ impl Proj<'_> {
                 for c in children {
                     self.child(c, &i2);
                 }
-                let close_at = self.src.get(..sp.end as usize).filter(|s| !sp.is_none() && s.ends_with(&format!("</{tag}>"))).map(|_| sp.end as usize - tag.len() - 1);
+                let close_at = self.src.get(..sp.end as usize).filter(|s| !sp.is_none() && applied.is_none() && s.ends_with(&format!("</{written}>"))).map(|_| sp.end as usize - tag.len() - 1);
                 self.w.emit(Code::of(&format!("{ind}</")).at(tag, close_at).t(">"), line);
             }
             MarkupKind::Mif { c, t, t_decls, f, f_decls } => {

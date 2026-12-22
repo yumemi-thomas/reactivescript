@@ -1,5 +1,5 @@
 // Hand-rolled scanner/parser for the abstract syntax (spec/02-core.md §1).
-import { KEY_ROW, type Decl, type Expr, type Markup, type Param, type Program, type Stmt, type Target } from "./ast.ts";
+import { KEY_ROW, TAG, type Decl, type Expr, type Markup, type Param, type Program, type Stmt, type Target } from "./ast.ts";
 import type { Shape as ContentShape } from "./content.ts";
 import { contentShapeOf } from "./signature.ts";
 import { settle, steps, valueOf } from "./locals.ts";
@@ -239,6 +239,7 @@ export function parseProgram(src: string): Program {
   const view = parseMarkup(c, null);
   c.ws();
   if (!c.eof()) c.fail("expected a declaration or markup");
+  appliedValues(decls, view, new Map(), new Set());
   // 07 §5b: `x = e` in an arrow names a step of it. Where the module has a `source x`, or imports an `x`, it was meant as a write
   const meant = () => { const s = c.steps.find(([n]) => c.sources.has(n) || c.imported.has(n)); if (s) assignment(c, s[1]); };
   const dflt = decls.filter(d => d.k === "component" && d.isDefault);
@@ -2009,6 +2010,34 @@ function parseControl(c: Cursor): Markup | null {
   }
   return null;
 }
+/** RG-4e: an element that applies a component held in a value reads that value: `<props.icon …>`, or `<Icon …>` for an
+ *  equation `Icon` that takes a prop or picks by a condition. The expression is written as its first attribute, `TAG`, so
+ *  what looks at an element's attributes sees the read. `held`: the names in scope bound to such an equation (false: to
+ *  anything else); `props`: the names in scope that are a component's props. The crate's `applied_values`. */
+function appliedValues(decls: Decl[], view: Markup[], above: Map<string, boolean>, aboveProps: Set<string>, bound: string[] = []) {
+  const held = new Map(above), props = new Set(aboveProps);
+  for (const n of bound) { held.set(n, false); props.delete(n); }
+  for (const d of decls) if ("name" in d) { held.set(d.name, false); props.delete(d.name); } else if (d.k === "import") for (const n of d.names) { held.set(n.alias, false); props.delete(n.alias); }
+  for (const d of decls) if (d.k === "eq" && !d.perRow && (d.e.k === "if" || d.e.k === "member" && d.e.o.k === "id" && props.has(d.e.o.name))) held.set(d.name, true);
+  for (const d of decls) if (d.k === "component") { const inner = new Map(held); inner.set(d.props, false); appliedValues(d.decls, d.view, inner, new Set([...props, d.props])); }
+  const walk = (ms: Markup[]) => {
+    for (const m of ms) switch (m.k) {
+      case "el": {
+        const [head, ...path] = m.tag.split(".");
+        const e: Expr | undefined = path.length && /^[a-z_$]/.test(head) ? path.reduce<Expr>((o, p) => ({ k: "member", o, p }), { k: "id", name: head }) : /^[A-Z]/.test(m.tag) && held.get(m.tag) ? { k: "id", name: m.tag } : undefined;
+        if (e) m.attrs.unshift({ name: TAG, e });
+        walk(m.children); break;
+      }
+      case "mif": appliedValues(m.tDecls, m.t, held, props); appliedValues(m.fDecls, m.f, held, props); break;
+      case "mfor": appliedValues(m.decls, m.body, held, props, [m.name]); break;
+      case "mview": appliedValues(m.decls, m.body, held, props, m.params); break;
+      case "loading": walk(m.fallback); appliedValues(m.decls, m.body, held, props); break;
+      case "errored": appliedValues([], m.fallback, held, props, m.errName ? [m.errName] : []); appliedValues(m.decls, m.body, held, props); break;
+      case "portal": appliedValues(m.decls, m.body, held, props); break;
+    }
+  };
+  walk(view);
+}
 /** A reactive block body: declarations, then markup, up to the closing `}` (03: any block is decls then view). */
 function parseBlockBody(c: Cursor): { decls: Decl[]; body: Markup[] } {
   const decls: Decl[] = [];
@@ -2042,7 +2071,7 @@ function parseElement(c: Cursor): Markup {
   }
   const attrs: { name: string; e: Expr }[] = [];
   // RG-2e: `key={e}` on a component is no prop: the component is the one row of a list of `e`
-  const line = c.line, component = /^[A-Z]/.test(tag);
+  const line = c.line, component = /^[A-Z]/.test(tag) || tag.includes(".");
   let key: Expr | undefined;
   const made = (children: Markup[]): Markup => { const el = { k: "el" as const, tag, attrs, children }; return key ? { k: "mfor", name: KEY_ROW, xs: { k: "arr", items: [key] }, decls: [], body: [{ ...el, line } as Markup] } : el; };
   for (;;) {

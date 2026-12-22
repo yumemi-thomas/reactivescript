@@ -40,6 +40,9 @@ export declare function wire<A extends unknown[], R>(f: (...a: A) => Promise<R>,
 /** 07 §6: a view (`props.children: View`); R-f-10: the class a panic is. */
 export type View = JSX.Element;
 export type Panic = Error;
+/** RG-4e: a component, by the props it takes (`icon: Component<{ size: number }>`), and the one a value is, applied. */
+export type Component<P = {}> = (props: P) => JSX.Element;
+export declare function Dyn<P>(props: { $c: Component<P> | null | undefined } & NoInfer<P>): JSX.Element;
 /** CP-4a: an entry's default export, a function of the app (`createApp`'s, either build) giving the view `app.mount` takes. */
 export type Main = (app: object) => () => View;
 export interface Ctx<T> { readonly __ctx: T }

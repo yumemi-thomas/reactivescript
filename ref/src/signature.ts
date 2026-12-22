@@ -72,7 +72,7 @@ function line(file: string, name: string, x: ExportSig): string {
     case "server": return `export server ${x.io ? "" : "pure "}fn ${name}(${x.params.join(", ")})${x.rejects.length ? ` rejects(${[...x.rejects].sort().join(" | ")})` : ""}`;
     case "action": return `export action ${name}` + (x.params ? `(${x.params.join(", ")})` : "") + (x.rejects?.length ? ` rejects(${[...x.rejects].sort().join(" | ")})` : "");   // G7
     case "errclass": return `export error ${name}(${x.params.join(", ")})`;
-    case "type": return `export type ${name}` + (x.views.render || x.views.plain || x.views.slots.length || x.views.data ? ` views(${JSON.stringify(x.views)})` : "");
+    case "type": return `export type ${name}` + (x.views.render || x.views.plain || x.views.slots.length || x.views.component || x.views.data ? ` views(${JSON.stringify(x.views)})` : "");
     case "context": { const t = [x.source ? "source" : "", rows(x.rows, x.fails), x.type ?? ""].filter(Boolean).join(" "); return `export context ${name}${t ? `: ${t}` : ""}${x.dflt ? " = …" : ""}`; }
     case "comp": {
       const s = x.sig;

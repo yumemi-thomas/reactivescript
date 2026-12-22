@@ -94,7 +94,7 @@ named.
 | `INVALID_ARGUMENT_SPREAD` | S | E-9: a call spreads outside a named native function's rest positions | S-module-54 |
 | `ARGUMENT_COUNT` (new)            | S   | AC-1f: a call of a declared action with another number of arguments than its parameters | S-check-1 |
 | `COMPUTED_KEY_NOT_IMPORTED` | S | E-13: a record field keyed by a name the program binds (a computed key is an imported value, read once) | S-module-63 |
-| `UNKNOWN_COMPONENT`, `COMPONENT_AS_VALUE` | S | RG-4a; MO-11a, MO-11c, MO-11f for JS components and factories; MO-11s, a component given to JS that says nothing of where it renders it, is checked under a root of its own | S-check-1, S-region-5, S-module-5, S-module-6, S-module-27 |
+| `UNKNOWN_COMPONENT`, `COMPONENT_AS_VALUE` | S | RG-4a; RG-4e, component props; MO-11a, MO-11c, MO-11f for JS components and factories; MO-11s, a component given to JS that says nothing of where it renders it, is checked under a root of its own | S-check-1, S-region-5, S-region-20, S-region-21, S-module-5, S-module-6, S-module-27 |
 | `VIEW_FN_EXPECTED`, `VIEW_FN_MISPLACED` | S | MO-11k (render props) | S-module-14 |
 | `INSTANTIATION_NOT_BOUND`         | S   | E-9 / RG-6 | S-region-6 |
 | `SNAPSHOT_ARGUMENT`               | S   | E-10  | S-region-6 |

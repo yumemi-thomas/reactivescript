@@ -416,8 +416,8 @@ export default component App() {
 }
 ```
 
-- **A component is a value only where JS takes one:** in a factory's arguments (`component: Home`), or on a JS
-  component's prop typed `Component` (`<Shell header={Title} />`). Given to any other JS call, it is checked under a root
+- **A component is a value only where something takes one:** in a factory's arguments (`component: Home`), or on a
+  prop typed `Component` (`<Shell header={Title} />`, a JS component's or your own). Given to any other JS call, it is checked under a root
   of its own, with nothing above the call credited (MO-11s); applied nowhere else, it is `COMPONENT_AS_VALUE`.
 - **Each component you hand over is checked as if it were applied there:** its failures need an `errored` above
   `<Router />` (or inside the page), the contexts it uses need a `provide` above `<Router />`, and in a client-only

@@ -11,9 +11,9 @@ import { componentKey } from "../compile/key.ts";
 import { keeper } from "../compile/keep.ts";
 import { shown } from "../compile/shown.ts";
 import { first, letNames } from "../src/locals.ts";
-import { instantiates, factoryFields, viewValue, peeks, componentKeyOf, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
+import { appliedBy, instantiates, factoryFields, viewValue, peeks, componentKeyOf, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
 import { createRenderer } from "@solidjs/universal";
-import { Show, For, Loading, Errored } from "solid-js";
+import { Show, For, Loading, Errored, dynamicComponent } from "solid-js";
 import { getObserver } from "@solidjs/signals";
 import {
   createSignal, createMemo, mapArray, createEffect, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred,
@@ -600,7 +600,7 @@ export class Oracle {
           }
           case "fn": { const f = b.decl, home = b.home; return calculation(f, (e, en) => this.ev(e, home, en)); }
           case "action": return b.run;
-          case "comp": throw new Error("component applied outside a view");
+          case "comp": return this.component(b);                       // RG-4e: given to a prop, applied where that is
         }
       }
       case "member": { const o = this.ev(e.o, scope, env) as any; noFlight(o); return o == null ? undefined : o[e.p]; }
@@ -845,6 +845,13 @@ export class Oracle {
   /** A view's items, as Solid's compiled JSX shapes them: in a fragment a reader is a memo; an element's children are its
    *  holes, each inserted at its own marker (`inEl`), so each reader is its own render effect. */
   fragment(m: Markup[], scope: Scope, inEl = false): unknown[] { const items = m.map(x => this.node(x, scope, inEl)); return inEl ? items : items.map(x => (x as { $read?: boolean })?.$read ? R.memo(x as () => unknown) : x); }
+  /** A component as Solid's: a function of its props, one for each declaration in its region. */
+  private component(b: { decl: Extract<Decl, { k: "component" }>; home: Scope }) {
+    const { decl, home } = b; let f = this.components.get(b);
+    if (!f) this.components.set(b, (f = (p: unknown) => { const s = new Scope(home); s.vars.set(decl.props, { k: "const", value: p, props: true }); return this.region(decl.decls, decl.view, s); }));
+    return f;
+  }
+  private components = new WeakMap<object, (p: unknown) => unknown>();
   private node(m: Markup, scope: Scope, inEl = false): unknown {
     const self = this;
     switch (m.k) {
@@ -853,11 +860,12 @@ export class Oracle {
       case "read": { const view = viewValue(m.e, scope); const g = () => { const v = this.ev(m.e, scope); return view || isView(v) ? v : fmt(v); }; (g as { $read?: boolean }).$read = true; return g; }   // a view value (children) is inserted as structure
       case "el": {
         if (m.tag === "") return this.fragment(m.children, scope, inEl);     // `<>…</>`
-        if (/^[A-Z]/.test(m.tag)) {
-          const b = scope.lookup(m.tag); if (!b || b.k !== "comp") throw new Error(`unknown component ${m.tag}`);
-          const comp = b.decl, home = b.home;
+        const by = appliedBy(m);
+        if (by || /^[A-Z]/.test(m.tag)) {
+          const b = by ? undefined : scope.lookup(m.tag); if (!by && b?.k !== "comp") throw new Error(`unknown component ${m.tag}`);
           const parts: unknown[] = []; let run: Record<string, unknown> | null = null;    // 07 §4: a spread is a function source of Solid's merge, between runs of named props
           for (const a of m.attrs) {
+            if (a.e === by) continue;
             if (a.name === "...") { run = null; parts.push(() => this.ev(a.e, scope)); continue; }
             if (!run) { run = {}; parts.push(run); }
             Object.defineProperty(run, a.name, { enumerable: true, get: () => this.ev(a.e, scope) });
@@ -874,7 +882,7 @@ export class Oracle {
             const kids = {}; Object.defineProperty(kids, "children", { enumerable: true, get: () => this.fragment(children, scope) }); parts.push(kids);
           }
           const props = !parts.length ? {} : parts.length === 1 && typeof parts[0] !== "function" ? parts[0] : (merge as (...xs: unknown[]) => Record<string, unknown>)(...parts);
-          return R.createComponent((p: any) => { const s2 = new Scope(home); s2.vars.set(comp.props, { k: "const", value: p, props: true }); return this.region(comp.decls, comp.view, s2); }, props);
+          return R.createComponent((b?.k === "comp" ? this.component(b) : dynamicComponent(() => this.ev(by!, scope) as never)) as never, props);
         }
         const el = R.createElement(m.tag);
         for (const a of m.attrs) { if (a.name === "...") { R.effect(() => this.ev(a.e, scope), (v: any) => { for (const k of v && typeof v === "object" ? Object.keys(v) : []) R.setProp(el, k, v[k]); }); continue; } if (/^on[A-Z:]/.test(a.name)) { const h = untrack(() => { this.imperative++; try { return this.ev(a.e, scope); } finally { this.imperative--; } }); R.setProp(el, a.name, h); } else R.effect(() => this.ev(a.e, scope), v => { R.setProp(el, a.name, v); }); }   // 07 §5: a handler is an imperative closure

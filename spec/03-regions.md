@@ -412,6 +412,28 @@ A component is a function from a props value to a region whose tail is a view.
   nothing else. To expose a value upward, the caller passes a handler (or an
   action) the child calls: a source passed as a prop is read-only in the child
   (O-4). (Solid: `ref` props.)
+- **RG-4e (Component props, 2026-12-22).** A prop whose declared type is
+  `Component` or `Component<P>` (every member of a union but `null` and
+  `undefined`; through type names, imported ones too) takes a component. What
+  is given is a component named with a capital, another such prop, either
+  side of a `? :` of these, `null` or `undefined`; anything else names no
+  component this module can check and is `UNKNOWN_COMPONENT`.
+  `<props.icon …>children</props.icon>` applies it; so does `<Icon …>` for an
+  equation `Icon` of this module, not exported, whose value is one of the
+  same forms (`{ icon: Icon = Star }`, `Icon = props.icon`,
+  `Icon = on ? A : B`). An absent one renders nothing. Another component is
+  another instance (Solid's `dynamicComponent`). Elsewhere it may only be
+  tested for presence: a condition, `!`, or a comparison with a written `null`
+  or `undefined`. Any other read is `COMPONENT_AS_VALUE`.
+  Which component a prop is (`icon`) and where it is applied (`<icon>`) are
+  two entries of the summary. A pending or failing *choice* is met wherever
+  the prop is read, a test included. What the *component* lets out or needs
+  (R-f-5, RG-7b, CN-3d) is checked, with no arguments, on each path where the
+  receiver applies it, across modules (MO-3), and through `{...props}`. What
+  the receiver gives it is read in the receiver's region, as a JS component's
+  props are: a closure is a handler's by the name `on…`. Its content model
+  (SV-7d) is not followed. (S-region-20, S-region-21, S-region-22,
+  S-module-component-props.)
 
 ### RG-6 Instantiation
 

@@ -1,6 +1,7 @@
 //! Markup (03, 07 §4).
 
 use super::*;
+use super::template::{capital, ComponentPart};
 
 /// (2026-12-21) CSS-1: a `<style>` whose text starts with `{` (`<style>{`.a { … }`}</style>`, JSX's way of writing it) is not
 /// CSS — a rule starts with its selector — and the build refused it ("Expected identifier") where the check said nothing.
@@ -34,6 +35,10 @@ impl<'a> Checker<'a> {
                     self.walk.reads(ReaderRec { region, e, env, line: self.line });
                 }
                 MarkupKind::El { tag, attrs, children } => {
+                    if let Some(by) = crate::ast::applied_by(attrs) {
+                        self.applied_tag(tag, by, attrs, children, env, m.line);
+                        continue;
+                    }
                     if is_upper_tag(tag) {
                         if self.sites.is_some() { self.note_site(tag, m.span, env); }
                         let s = self.lookup(env, tag);
@@ -110,6 +115,20 @@ impl<'a> Checker<'a> {
                         for (i, _) in &values {
                             if let Some(Attr { e: Expr { k: ExprKind::Id(n), .. }, .. }) = attrs.get(*i) {
                                 self.escape_comp(n, env); // E-5a: a JS component applies it
+                            }
+                        }
+                        // RG-4e: a component given to a prop that applies it, rendered where that prop is
+                        let mut given: Vec<(String, Vec<ComponentPart>)> = vec![];
+                        for (i, a) in attrs.iter().enumerate() {
+                            let Some(cr) = s.and_then(|s| self.syms[s].comp_region) else { break };
+                            let (js, rx) = (self.js_takes_component(cr, &a.name), self.takes_component(cr, &a.name));
+                            if !js && !rx || values.iter().any(|(j, _)| *j == i) { continue; }
+                            let mut parts = vec![];
+                            if self.component_parts(&a.e, env, &mut parts, &mut HashSet::new()) {
+                                self.component_here(&a.e);
+                                given.push((a.name.clone(), parts));
+                            } else if rx {
+                                self.err("UNKNOWN_COMPONENT", "RG-4e", format!("<{tag}> applies its {}, and `{}` names no component this module can check: give it a component by its name, one side of a condition each (`flag ? A : B`), or a prop typed `Component`", a.name, crate::show::show(&a.e)));
                             }
                         }
                         // MO-11o: the carried values a `renders` prop reached are rendered here
@@ -247,6 +266,11 @@ impl<'a> Checker<'a> {
                                 let at = carried_at(self, attr);
                                 self.views.forwards(*comp, field.clone(), at);
                             }
+                            for (field, parts) in given {
+                                if parts.is_empty() { continue; }
+                                let at = carried_at(self, &crate::signature::component_slot(&field));
+                                self.renders_parts(parts, at, m.line);
+                            }
                             if !js {
                                 for (name, e, scope, _) in &rendered {
                                     let mut names = vec![];
@@ -275,19 +299,13 @@ impl<'a> Checker<'a> {
                         }
                         continue;
                     }
+                    if self.lookup(env, tag).is_some_and(|s| self.names_component(s)) {
+                        self.err("UNKNOWN_COMPONENT", "RG-4e", format!("<{tag}> is the HTML element, and {tag} here is a component: name it with a capital (`{{ {tag}: {} }}`) to apply it", capital(tag)));
+                    }
                     for (ai, a) in attrs.iter().enumerate() {
                         let h = is_handler(&a.name);
-                        if a.name == "..." {
-                            // G7: a spread on an element hands it handlers: each is called and what it answers dropped
-                            let later: HashSet<String> = attrs[ai + 1..].iter().map(|x| x.name.clone()).collect();
-                            self.drops.view(&a.e, env, self.line, tag, Err(later));
-                        }
-                        if h && a.name != "ref" {
-                            self.later.push(Later::Handler { e: &a.e, env, attr: &a.name, line: self.line });
-                            // G7: the element calls its handler and drops what it answers
-                            self.drops.view(&a.e, env, self.line, tag, Ok(&a.name));
-                            self.named_record(&a.e, env, &format!("<{tag}> {}", a.name));
-                        }
+                        if h && a.name != "ref" { self.later.push(Later::Handler { e: &a.e, env, attr: &a.name, line: self.line }); }
+                        self.element_drops(tag, attrs, ai, env);
                         let c2 = if h { Ctx::imperative() } else { Ctx::reactive() };
                         self.comp(if h { "handler" } else { "reader" }, env, None, Some(format!("{} {}", tag, a.name)), |c| c.expr(&a.e, env, c2, None));
                         if !h {
@@ -303,6 +321,7 @@ impl<'a> Checker<'a> {
                 }
                 MarkupKind::Mif { c, t, t_decls, f, f_decls } => {
                     self.confined.whole_here(c); // MO-10f: a condition reads no field
+                    self.component_test(c);
                     self.comp("reader", env, None, Some("if".into()), |cc| cc.expr(c, env, Ctx::reactive(), None));
                     self.keep(c, env);
                     self.walk.reads(ReaderRec { region, e: c, env, line: self.line });

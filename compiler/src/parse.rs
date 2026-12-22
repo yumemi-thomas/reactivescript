@@ -8,6 +8,7 @@ use crate::ast::{asks_together, PROMISE_ALL};
 use crate::scan::*;
 use crate::text::*;
 use regex::Regex;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 re!(NEW_OBJECT, r"^[ \t]+[A-Za-z_$]");
@@ -98,6 +99,7 @@ fn program(src: &str, recover: bool) -> (Program, Vec<ParseError>) {
         c.eat(";");
         c.ws(true);
     }
+    applied_values(&mut decls, &mut view, &HashMap::new(), &HashSet::new(), &[]);
     let mut entries = decls.iter().filter_map(|d| match d {
         Decl::Component { name, line, is_default: true, .. } => Some((name, *line)),
         _ => None,
@@ -1561,7 +1563,6 @@ fn parse_bin(c: &mut Cursor, lvl: usize) -> R<Expr> {
     let l = parse_bin(c, lvl + 1)?;
     chain(c, |c| parse_bin_links(c, lvl, l))
 }
-fn nothing(e: &Expr) -> bool { matches!(e.k, ExprKind::Lit(Lit::Null | Lit::Undefined)) }
 fn parse_bin_links(c: &mut Cursor, lvl: usize, mut l: Expr) -> R<Expr> {
     let start = l.span.start as usize;
     loop {
@@ -2405,6 +2406,69 @@ fn looks_like_decl(c: &mut Cursor) -> bool {
     c.i = save;
     r
 }
+/// RG-4e: an element that applies a component held in a value reads that value: `<props.icon …>`, or `<Icon …>` for an
+/// equation `Icon` that takes a prop or picks by a condition. The expression is written as its first attribute, `TAG`, so
+/// what looks at an element's attributes sees the read. `above`: the names in scope bound to such an equation (false: to
+/// anything else); `above_props`: the names in scope that are a component's props.
+fn applied_values(decls: &mut [Decl], view: &mut [Markup], above: &HashMap<String, bool>, above_props: &HashSet<String>, bound: &[String]) {
+    let (mut held, mut props) = (above.clone(), above_props.clone());
+    let mut hides = |held: &mut HashMap<String, bool>, n: &str| { held.insert(n.into(), false); props.remove(n); };
+    for n in bound { hides(&mut held, n); }
+    for d in decls.iter() {
+        if let Decl::Import { names, .. } = d { for n in names { hides(&mut held, &n.alias); } } else if let Some(n) = d.name() { hides(&mut held, n); }
+    }
+    for d in decls.iter() {
+        let Decl::Eq { name, e, per_row: None, .. } = d else { continue };
+        if match &e.k { ExprKind::If { .. } => true, ExprKind::Member { o, .. } => matches!(&o.k, ExprKind::Id(n) if props.contains(n)), _ => false } { held.insert(name.clone(), true); }
+    }
+    for d in decls.iter_mut() {
+        let Decl::Component { props: p, decls, view, .. } = d else { continue };
+        let (mut inner, mut ps) = (held.clone(), props.clone());
+        inner.insert(p.clone(), false);
+        ps.insert(p.clone());
+        applied_values(decls, view, &inner, &ps, &[]);
+    }
+    fn walk(ms: &mut [Markup], held: &HashMap<String, bool>, props: &HashSet<String>) {
+        for m in ms {
+            let at = m.span;
+            match &mut m.kind {
+                MarkupKind::El { tag, attrs, children } => {
+                    let span = |n: usize| if at.is_none() { Span::NONE } else { Span::new(at.start as usize + 1, at.start as usize + 1 + n) };
+                    let (head, path) = tag.split_once('.').map_or((tag.as_str(), None), |(h, p)| (h, Some(p)));
+                    let mut end = head.len();
+                    let id = Expr::new(ExprKind::Id(head.to_string()), span(end));
+                    let e = match path {
+                        Some(path) if !head.starts_with(|c: char| c.is_ascii_uppercase()) => Some(path.split('.').fold(id, |o, p| {
+                            end += 1 + p.len();
+                            Expr::new(ExprKind::Member { o: Box::new(o), p: p.to_string(), opt: false }, span(end))
+                        })),
+                        None if head.starts_with(|c: char| c.is_ascii_uppercase()) && held.get(head) == Some(&true) => Some(id),
+                        _ => None,
+                    };
+                    if let Some(e) = e { attrs.insert(0, Attr { name: TAG.into(), e, span: Span::NONE }); }
+                    walk(children, held, props);
+                }
+                MarkupKind::Mif { t, t_decls, f, f_decls, .. } => {
+                    applied_values(t_decls, t, held, props, &[]);
+                    applied_values(f_decls, f, held, props, &[]);
+                }
+                MarkupKind::Mfor { name, decls, body, .. } => applied_values(decls, body, held, props, std::slice::from_ref(name)),
+                MarkupKind::Mview { params, decls, body, .. } => applied_values(decls, body, held, props, params),
+                MarkupKind::Loading { fallback, decls, body, .. } => {
+                    walk(fallback, held, props);
+                    applied_values(decls, body, held, props, &[]);
+                }
+                MarkupKind::Errored { fallback, decls, body, err_name, .. } => {
+                    applied_values(&mut [], fallback, held, props, err_name.as_slice());
+                    applied_values(decls, body, held, props, &[]);
+                }
+                MarkupKind::Portal { decls, body, .. } => applied_values(decls, body, held, props, &[]),
+                MarkupKind::Read(_) | MarkupKind::Text(_) | MarkupKind::Style(_) => {}
+            }
+        }
+    }
+    walk(view, &held, &props);
+}
 fn parse_element(c: &mut Cursor) -> R<Markup> {
     let start = c.i;
     c.expect("<")?;
@@ -2432,7 +2496,7 @@ fn parse_element(c: &mut Cursor) -> R<Markup> {
     }
     let mut attrs = vec![];
     // RG-2e: `key={e}` on a component is no prop: the component is the one row of a list of `e`
-    let (line, component) = (c.line(), tag.starts_with(|x: char| x.is_ascii_uppercase()));
+    let (line, component) = (c.line(), tag.starts_with(|x: char| x.is_ascii_uppercase()) || tag.contains('.'));
     let mut key: Option<(Expr, Span)> = None;
     let made = |key: Option<(Expr, Span)>, el: MarkupKind, end: usize| match key {
         Some((e, at)) => {

@@ -51,6 +51,9 @@ pub struct RenderProp {
     pub plain: bool,
 }
 
+/// RG-4e: a prop typed `Component` has two entries: `icon`, reading which component it is, and `<icon>`, applying it: what
+/// the given component lets out goes where the prop is applied, which is not everywhere it is read.
+pub fn component_slot(field: &str) -> String { format!("<{field}>") }
 /// Type-only imports need just the declared views, including when the
 /// exported name is itself a function type used in another props type.
 #[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -58,6 +61,9 @@ pub struct TypeViews {
     pub render: bool,
     pub plain: bool,
     pub slots: Vec<(String, RenderProp)>,
+    /// RG-4e: a value of it is a component; its fields that are one are slots named `<icon>` (`component_slot`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub component: bool,
     /// C-3, O-4b (2026-12-18, follow-ups 3): a value of this type holds no function (`TypeScope::data`), so an importer
     /// that declares a parameter or a source with it reads it as data; 2026-12-19: with a record's fields (`id`, `due?`) or
     /// the literals it is (`=a`), for `Partial`, `Omit`, `Record` … of it. Absent: not known to be data.

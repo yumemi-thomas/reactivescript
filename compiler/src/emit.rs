@@ -685,10 +685,10 @@ impl<'p> Gen<'p> {
                     MarkupKind::El { tag, attrs, children } if tag.is_empty() => out.extend(tree(g, children)),
                     MarkupKind::El { tag, attrs, children } => {
                         g.style_ids += 1;
-                        let kind = if tag.as_bytes()[0].is_ascii_lowercase() { ElementKind::Native(tag.clone()) } else { ElementKind::Component };
+                        let kind = if tag.as_bytes()[0].is_ascii_lowercase() && crate::ast::applied_by(attrs).is_none() { ElementKind::Native(tag.clone()) } else { ElementKind::Component };
                         let attributes = attrs
                             .iter()
-                            .filter(|a| !is_handler(&a.name) && a.name != "...")
+                            .filter(|a| !is_handler(&a.name) && a.name != "..." && a.name != crate::ast::TAG)
                             .map(|a| Attribute {
                                 name: a.name.clone(),
                                 value: match &a.e.k {
@@ -2702,9 +2702,12 @@ impl<'p> Gen<'p> {
                     Child::Jsx(Jsx::Frag(self.kids(children, env)?, line))
                 }
             }
-            MarkupKind::El { tag, attrs, children } if tag.as_bytes()[0].is_ascii_uppercase() => {
+            MarkupKind::El { tag, attrs, children } if tag.as_bytes()[0].is_ascii_uppercase() || crate::ast::applied_by(attrs).is_some() => {
+                let by = crate::ast::applied_by(attrs);
                 // MO-11q: `<Dialog.Root>`, a member of a declared JS object
                 let member = match tag.split_once('.') {
+                    // RG-4e: `Dyn` applies the component the value is at the time
+                    _ if by.is_some() => Some(("__rt".to_string(), "Dyn".to_string())),
                     Some((h, m)) if self.lookup(env, tag).is_none() => self.lookup(env, h).map(|hb| (hb.js.clone(), m.to_string())),
                     _ => None,
                 };
@@ -2722,7 +2725,7 @@ impl<'p> Gen<'p> {
                 };
                 let mut xs = vec![];
                 for a in attrs {
-                    xs.push(self.attr(&a.name, &a.e, env)?);
+                    xs.push(if by.is_some_and(|b| std::ptr::eq(b, &a.e)) { ("$c".to_string(), AttrValue::Expr(thunk(self.expr(&a.e, env, &re)?))) } else { self.attr(&a.name, &a.e, env)? });
                 }
                 // MO-11k: named render props are attributes
                 for c in children {

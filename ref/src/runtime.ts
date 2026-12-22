@@ -10,7 +10,7 @@ import { isEvent } from "../compile/event.ts";
 import { copyData, same } from "../compile/keep.ts";
 import { first, letNames } from "./locals.ts";
 import { PROMISE_ALL } from "./awaits.ts";
-import { instantiates, factoryFields, viewValue, componentKeyOf, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "./ast.ts";
+import { appliedBy, instantiates, factoryFields, viewValue, componentKeyOf, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "./ast.ts";
 import { componentKey } from "../compile/key.ts";
 type FnDecl = Extract<Decl, { k: "fn" }>; type CompDecl = Extract<Decl, { k: "component" }>; type ActionDecl = Extract<Decl, { k: "action" }>; type ServerDecl = Extract<Decl, { k: "server" }>;
 
@@ -1074,7 +1074,7 @@ export class Runtime {
           const home = b.home;
           return calculation(f, (e, en) => this.helperExpr(e, home, en));   // lexical: the declaration's names, not the caller's locals
         }
-        if ("comp" in b) throw new RuleError("RG-4a", `component ${b.comp.name} applied outside a view`);
+        if ("comp" in b) { let v = this.compValues.get(b); if (!v) this.compValues.set(b, (v = new CompValue(b.comp, b.home))); return v; }   // RG-4e: given to a prop, applied where that is
         if ("action" in b) { const a = b.action, home = b.home; return Object.assign((...args: unknown[]) => { const en = new Map<string, unknown>(); if (env?.has("log")) en.set("log", env.get("log")); a.params.forEach((p, i) => parameter(en, p, args[i])); const done = new Flight(`action ${a.name}#${this.actionSeq++}`); collecting(undefined, () => this.startRun(a.body, home, en, true, done)); return done; }, { io: true }); }   // AC-1: an action is io; its body is lexical (its declaration's names). Its call answers the promise its run settles (G7)
         { const v = this.readNode(b); if (!this.demandMode && this.currentRun && v instanceof ErrVal) throw v.err; return v; }   // R-f-7: a snapshot of an error throws it
       }
@@ -1650,8 +1650,11 @@ export class Runtime {
         }), shown: null };
       }
       case "el": {
-        if (/^[A-Z]/.test(m.tag)) {
-          const b = region.lookup(m.tag);
+        // RG-4e: the component a value is at the time: the one row of a list of it
+        const by = appliedBy(m);
+        if (by) return { k: "mfor", m: { k: "mfor", name: APPLIED, xs: by, decls: [], body: [{ ...m, tag: APPLIED, attrs: m.attrs.slice(1) }] }, xs: this.mkNode("reader", m.tag, region, rt => { const v = rt.evalExpr(by, region); return isAbsent(v) ? v : v instanceof CompValue ? [v] : []; }), region, committedRows: [], inflightRows: [], rowsOpenedBy: 0 };
+        if (m.tag === APPLIED || /^[A-Z]/.test(m.tag)) {
+          const at = region.lookup(m.tag), b = at && "constant" in at && at.constant instanceof CompValue ? at.constant : at;
           if (!b || !("comp" in b)) throw new RuleError("SCOPE", `unknown component ${m.tag}`);
           const comp = b.comp; const r = new Region(region, this, region.boundary, b.home);   // owned at the application, names from the declaration (RG-7a, MO-6)
           const parts = m.attrs.map(a => ({ name: a.name, node: this.mkNode("eq", `${m.tag}.${a.name}`, region, rt =>
@@ -1713,9 +1716,14 @@ export class Runtime {
       }
     }
   }
+  private compValues = new WeakMap<object, CompValue>();
   private allNodes(): Node[] { const out: Node[] = []; const walk = (r: Region) => { out.push(...r.nodes); for (const c of r.children) walk(c); }; walk(this.root); return out; }
 }
 
+/** RG-4e: a component as a value: its declaration, and the region its names are found in. */
+class CompValue { comp: CompDecl; home: Region; constructor(comp: CompDecl, home: Region) { this.comp = comp; this.home = home; } }
+/** The name an applied value's row binds: no name of a program. */
+const APPLIED = "·applied";
 export const fmt = (v: unknown): string => v instanceof ErrVal ? "#error" : v instanceof PendingVal ? "#pending" : v === undefined ? "undefined" : typeof v === "string" ? v : JSON.stringify(v);
 const regex = ({ regex: s }: { regex: string }) => { const end = s.lastIndexOf("/"); return new RegExp(s.slice(1, end), s.slice(end + 1)); };
 const BIN: Record<string, (a: any, b: any) => unknown> = {

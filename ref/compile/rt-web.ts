@@ -27,7 +27,7 @@ import { getObserver, DEV, sharedConfig } from "solid-js";
 import { createErrorBoundary } from "solid-js/internal";
 import {
   createSignal, createMemo, mapArray, createEffect, createRenderEffect, createOwner, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred, createContext,
-  Show, For, Loading, Errored, createComponent,
+  Show, For, Loading, Errored, createComponent, dynamicComponent,
   flush, untrack, latest, isPending, action, refresh, affects, until, onSettled, onFlush, NotReadyError, getOwner, runWithOwner, omit,
 } from "solid-js";
 import { getContext, setContext, setSnapshotCapture, snapshot, deep } from "@solidjs/signals";
@@ -411,6 +411,8 @@ export function createApp(opts: {
     settle: (p: unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown) => p && typeof (p as Promise<unknown>).then === "function" ? marked(p, (p as Promise<unknown>).then(v => v, err => { if (match(err)) return alt(err); throw err; })) : p,
     /** RG-8: Solid's Portal — client-only: the server renders nothing for it, the browser renders it once it has the page. */
     Portal: WebPortal,
+    /** RG-4e: the component a value is at the time, applied: another one is another instance, none renders nothing. */
+    Dyn: (p: { $c: () => unknown }) => createComponent(dynamicComponent(() => p.$c() as never) as never, omit(p, "$c") as never),
     /** CSS-2: a dynamic class with the view's scope class after it. */
     scopedClass: (v: unknown, hash: string) => v == null || v === false || v === "" ? hash : `${v} ${hash}`,
     /** SV-7b: a client question — not asked on the server; the browser asks it once hydrated (Solid's \`ssrSource: "client"\`). */

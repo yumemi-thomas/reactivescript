@@ -72,6 +72,20 @@ impl<'a> Checker<'a> {
             // MO-11o: what the prop carries is rendered there
             occ.push(Occ { excluded: vec![], comp: *comp, field: field.clone(), pre: vec![], via: Via::Reader(*region) });
         }
+        // RG-4e: the props spread give on the components among them: each is applied where the component spread onto applies its own
+        for (i, _, f, _) in arg_f.iter().filter(|a| a.1 == "*") {
+            for pr in f.props.iter().filter(|p| p.field == "*") {
+                let a = &self.walk.apps()[*i];
+                for k in self.contracts[pr.comp].renders.keys() {
+                    let Some(name) = k.strip_prefix('<').and_then(|k| k.strip_suffix('>')) else { continue };
+                    if pr.excluded.iter().any(|x| x == name) { continue; }
+                    let js = self.js_takes_component(a.comp, name);
+                    if js || self.takes_component(a.comp, name) {
+                        occ.push(Occ { excluded: vec![], comp: pr.comp, field: k.clone(), pre: vec![], via: Via::Arg { comp: a.comp, field: if js { "children".into() } else { k.clone() }, site: a.site, shown: false } });
+                    }
+                }
+            }
+        }
         for (i, field, f, shown) in &arg_f {
             for pr in &f.props {
                 let a = &self.walk.apps()[*i];

@@ -509,3 +509,32 @@ component App() {
           (identifier))
         (jsx_closing_element
           (identifier))))))
+
+================================================================================
+A component held in a prop, applied by its tag
+================================================================================
+
+component Card(props) { <p><props.icon size={2} /></p> }
+
+--------------------------------------------------------------------------------
+
+(program
+  (component_declaration
+    (identifier)
+    (formal_parameters
+      (required_parameter
+        (identifier)))
+    (view_block
+      (jsx_element
+        (jsx_opening_element
+          (identifier))
+        (jsx_self_closing_element
+          (member_expression
+            (identifier)
+            (property_identifier))
+          (jsx_attribute
+            (property_identifier)
+            (jsx_expression
+              (number))))
+        (jsx_closing_element
+          (identifier))))))

@@ -396,6 +396,10 @@ pub fn narrows(c: &Expr) -> Option<Narrows<'_>> {
     }
 }
 
+/// RG-4e: the first attribute of an element that applies a component held in a value: the value (parse.rs `applied_values`).
+pub const TAG: &str = "<tag>";
+/// The value an element applies (RG-4e).
+pub fn applied_by(attrs: &[Attr]) -> Option<&Expr> { attrs.first().filter(|a| a.name == TAG).map(|a| &a.e) }
 /// RG-2e: the row variable of `<C key={e} />`, the one-row list its `key` stands for: no name a program can write.
 pub const KEY_ROW: &str = "key\u{b7}";
 /// The key and the component of `<C key={e} />`, or None for a `for` the program wrote.
@@ -749,6 +753,8 @@ impl Decl {
     }
 }
 
+/// `null` or `undefined`, written out.
+pub fn nothing(e: &Expr) -> bool { matches!(e.k, ExprKind::Lit(Lit::Null | Lit::Undefined)) }
 impl Markup {
     pub fn to_json(&self) -> Value {
         let line = self.line.map(|l| json!(l));

@@ -5,7 +5,7 @@
 import { BUILTINS, SCALAR_BUILTINS, NAMESPACES } from "./prelude.ts";
 import * as V from "./value.ts";
 import { CHANGES, fresh, listMethod, madeList, method, turns, usesOf, type Frame, type Lent, type Turns, type Use, type Uses } from "./uses.ts";
-import { instantiates, readsContext, factoryFields, componentKeyOf, KEY_ROW, narrows } from "./ast.ts";
+import { appliedBy, instantiates, readsContext, factoryFields, componentKeyOf, KEY_ROW, narrows, nothing } from "./ast.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
 import type { Diagnostic } from "./errors.ts";
 import type { ModuleSet } from "./modules.ts";
@@ -180,7 +180,11 @@ const escP = (chain: Step[], name: string) => !chain.some(s => s.p && (s.p === "
 /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
 type RenderProp = { render: true; optional: boolean; plain: boolean };
-export type TypeViews = { render: boolean; plain: boolean; slots: [string, Omit<RenderProp, "render">][]; data?: string[] };   // data: C-3, O-4b (2026-12-18, follow-ups 3), a value of it holds no function (`TypeScope.data`); 2026-12-19: its fields (`id`, `due?`) or literals (`=a`)
+/** RG-4e: a prop typed `Component` has two entries: `icon`, reading which component it is, and `<icon>`, applying it: what the
+ *  given component lets out goes where the prop is applied, which is not everywhere it is read. */
+type ComponentPart = { name: string; env: Env } | { comp: Region; field: string };   // one component a value may be: named, or given to a prop
+const componentSlot = (field: string) => `<${field}>`;
+export type TypeViews = { render: boolean; plain: boolean; slots: [string, Omit<RenderProp, "render">][]; data?: string[]; component?: true };   // data: C-3, O-4b (2026-12-18, follow-ups 3), a value of it holds no function (`TypeScope.data`); 2026-12-19: its fields (`id`, `due?`) or literals (`=a`); component: RG-4e, a value of it is a component; its fields that are one are slots named `<icon>`
 export type CompSig = { borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; readers?: Record<string, string>; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string; clicked?: true }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
@@ -2745,6 +2749,7 @@ class Checker {
           env = this.rowEnvs.get(d)!;
         }
         if (!d.deferred && !d.key && d.e.k === "call") this.bindings.add(d.e);
+        if (this.holdsComponent({ k: "id", name: d.name }, env)) this.componentHere(d.e);    // RG-4e: a name for a component, or for one of several
         const kind = d.deferred ? "deferred" : d.key ? "keyed" : "memo";
         // A direct equation alias is checked at each use of the name.
         if (!d.exported && d.e.k === "member" && this.propField(d.e, env)) {
@@ -6181,7 +6186,7 @@ class Checker {
           if (e.name === "Array") this.err("UNBOUND", "SCOPE", "Array is not an RX built-in value. `Array.isArray(x)` tests for a list, and `[]` is an empty one. To make a list of n items, import a JS function that returns it.");
           return;
         }
-        { const c = env.lookup(e.name); if (c?.kind === "comp" && c.compRegion?.key) this.escapes.add(c.compRegion.key); }   /* E-5a: a component as a value is applied by JS */ if (this.valueIds.has(e)) return; const s = this.resolve(e.name, env, ctx); if (s) this.draftHere(s, e.name); if (s?.updater && !this.updaterOk.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} is a draft callback (it is given to a function that hands its parameter a library's draft, and writes it): it is used only there, \`setStore(${e.name})\` — called by hand, passed elsewhere or stored, it would be given something that is no draft, or keep one`);   /* MO-10i: a named draft callback is given to what hands it a draft, and used for nothing else */ if (s?.drafts?.length && !this.calleeIds.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} hands its callback a library's draft: it is called by this name, with the callback written in the call (\`${e.name}((d) => { … })\`), and not passed, stored or given another name — a function that travels would be given a callback the checker cannot see; share the change as an action`);   /* MO-10i: such a function is called by its own name, where the callback is written */ if (s) this.wholeUse(e, env); if (s) this.model.read(s, ctx.scope === "imperative", false, field); if (s?.kind === "comp" && !(field !== undefined && s.factory && !s.factory.here)) this.err("COMPONENT_AS_VALUE", "RG-4a", `component ${e.name} used as a value: apply it in a view, or pass it where JS takes a \`Component\`: a JS component's prop, or a JS factory's arguments (MO-11c, MO-11f)`);   /* MO-11m: a made component's properties (`Router.paths`) are values */ if (s?.kind === "context") this.err("CONTEXT_AS_VALUE", "RG-7", `context ${e.name} used as a value: read the nearest provision with \`use ${e.name}\``); return; }
+        { const c = env.lookup(e.name); if (c?.kind === "comp" && c.compRegion?.key) this.escapes.add(c.compRegion.key); }   /* E-5a: a component as a value is applied by JS */ if (this.valueIds.has(e) || this.componentOk.has(e) && env.lookup(e.name)?.kind === "comp") return; this.componentAsValue(e, env); const s = this.resolve(e.name, env, ctx); if (s) this.draftHere(s, e.name); if (s?.updater && !this.updaterOk.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} is a draft callback (it is given to a function that hands its parameter a library's draft, and writes it): it is used only there, \`setStore(${e.name})\` — called by hand, passed elsewhere or stored, it would be given something that is no draft, or keep one`);   /* MO-10i: a named draft callback is given to what hands it a draft, and used for nothing else */ if (s?.drafts?.length && !this.calleeIds.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} hands its callback a library's draft: it is called by this name, with the callback written in the call (\`${e.name}((d) => { … })\`), and not passed, stored or given another name — a function that travels would be given a callback the checker cannot see; share the change as an action`);   /* MO-10i: such a function is called by its own name, where the callback is written */ if (s) this.wholeUse(e, env); if (s) this.model.read(s, ctx.scope === "imperative", false, field); if (s?.kind === "comp" && !(field !== undefined && s.factory && !s.factory.here)) this.err("COMPONENT_AS_VALUE", "RG-4a", `component ${e.name} used as a value: apply it in a view, or give it to a prop typed \`Component\` (RG-4e) or to a JS factory (MO-11f)`);   /* MO-11m: a made component's properties (`Router.paths`) are values */ if (s?.kind === "context") this.err("CONTEXT_AS_VALUE", "RG-7", `context ${e.name} used as a value: read the nearest provision with \`use ${e.name}\``); return; }
       case "pre": { const s = this.resolve(e.name, env, ctx); if (s) this.model.read(s, ctx.scope === "imperative", true); if (s && !reactiveKinds.has(s.kind)) this.err("PRE_OF_NON_REACTIVE", "C-2", `pre of ${e.name}, which is not reactive`); if (e.init) go(e.init); return; }
       case "use": { if (ctx.server) this.err("SERVER_CAPTURE", "SF-3", `a server function's body reads \`use ${e.name}\`: a provision is the client's — pass it as an argument`); const c = this.ctxOf(e.name, env); if (c) this.model.read(c, ctx.scope === "imperative"); if (c && !c.ctx!.dflt) this.uses.push({ region: env.region, name: c.ctx!.key, line: this.line, display: e.name }); return; }
       case "peek": this.model.snap++; go(e.e); this.model.snap--; return;                  // E-5: a snapshot
@@ -6191,7 +6196,7 @@ class Checker {
             msg: `\`pending? ${e.e.name}\` probes the action value itself. Calling it leaves that value unchanged. To show progress, put \`affects status\` in the action and read \`pending? status\` on the source it updates.` });
         const save = this.model.probe; this.model.probe = e.k; go(e.e); this.model.probe = save; return;
       }
-      case "un": this.wholeOk.add(e.e); go(e.e); return;                                  // `!q`, `typeof q`: no field of it is read
+      case "un": this.wholeOk.add(e.e); this.componentTest(e.e); go(e.e); return;                                  // `!q`, `typeof q`: no field of it is read
       case "spread": go(e.e); return;
       case "omit": {                                                                       // MO-10f: the rest of a result is a value: every field that holds or fails is named beside it
         const x = e.e; const t = x.k === "id" ? env.lookup(x.name) : undefined;
@@ -6225,14 +6230,14 @@ class Checker {
         this.expr(e.alt, inner, ctx); return;
       }
       case "bin":                                                                         // MO-10f: comparing a result, or testing it, reads no field of it
-        if (e.op === "==" || e.op === "!=" || e.op === "===" || e.op === "!==") { this.wholeOk.add(e.l); this.wholeOk.add(e.r); } else if (e.op === "&&") this.wholeOk.add(e.l);
+        if (e.op === "==" || e.op === "!=" || e.op === "===" || e.op === "!==") { this.wholeOk.add(e.l); this.wholeOk.add(e.r); if (nothing(e.r)) this.componentTest(e.l); if (nothing(e.l)) this.componentTest(e.r); } else if (e.op === "&&") { this.wholeOk.add(e.l); this.componentTest(e.l); }
         go(e.l); go(e.r); return;
       case "if": if (first(e) !== e) { go(e.t); return; }                                  // 07 §5a: what a local is given later is read where it is given
-        this.wholeOk.add(e.c); go(e.c); go(e.t); go(e.f); return;
+        this.wholeOk.add(e.c); this.componentTest(e.c); go(e.c); go(e.t); go(e.f); return;
       case "tpl": for (const p of e.parts) if (typeof p !== "string") go(p); return;
       case "member": case "index": {
         if (e.o.k === "id" && NAMESPACES.get(e.o.name)?.has(methodCallee(e)?.p ?? "") && !env.lookup(e.o.name)) return;
-        this.wholeOk.add(e.o); this.heldMember(e, env); this.wholeUse(e, env); this.partUse(e, env);
+        this.componentAsValue(e, env); this.wholeOk.add(e.o); this.heldMember(e, env); this.wholeUse(e, env); this.partUse(e, env);
         if (e.k === "member" && e.o.k === "id") this.expr(e.o, env, ctx, e.p); else go(e.o);
         if (e.k === "index") go(e.i);
         return;
@@ -7931,7 +7936,7 @@ class Checker {
           if (s.k === "action") { this.comp("action", env, { name: "(inline)" }, () => this.stmts(s.body, env, { scope: "imperative", inAction: true })); this.actions.push({ name: "(inline)", body: s.body, env, line: this.line }); this.runChecks(s.body, true, [], false, {}, env); break; }
           if (s.k === "affects") { const t = this.resolve(s.name, env, ctx); this.model.write(t, "affects"); if (t) this.changed.add(t); if (t && !reactiveKinds.has(t.kind)) this.err("INVALID_AFFECTS_TARGET", "AC-5", `${s.name} is not reactive`); break; }
           { const t = this.resolve(s.name, env, ctx); this.model.write(t, "refresh"); if (t) { this.changed.add(t); const at = this.refreshed.get(t) ?? []; at.push(this.line); this.refreshed.set(t, at); } if (t && !(t.kind === "eq" || (t.kind === "source" && t.question))) this.err("INVALID_REFRESH_TARGET", "AC-4", `${s.name} has no question to re-ask`); break; }
-        case "sif": this.wholeOk.add(s.c); this.expr(s.c, env, ctx); this.stmts(s.t, env, ctx); this.stmts(s.f, env, ctx); break;   // MO-10f: a condition reads no field
+        case "sif": this.wholeOk.add(s.c); this.componentTest(s.c); this.expr(s.c, env, ctx); this.stmts(s.t, env, ctx); this.stmts(s.f, env, ctx); break;   // MO-10f: a condition reads no field
         case "try": {
           if (s.handler) this.catchWithoutAwait(s.body, env);
           this.stmts(s.body, env, ctx);
@@ -9312,6 +9317,7 @@ class Checker {
           break;
         case "read": this.comp("reader", env, { at: "{…}" }, () => this.expr(m.e, env, { scope: "reactive" })); this.keep(m.e, env); this.readers.push({ region: env.region, e: m.e, env, line: this.line }); break;
         case "el": {
+          const by = appliedBy(m); if (by) { this.appliedTag(m, by, env); break; }
           if (/^[A-Z]/.test(m.tag)) {
             const s = env.lookup(m.tag);
             if (s?.comp && !env.vars.has(KEY_ROW)) this.editors.push({ d: s.comp, attrs: m.attrs, env, line: this.line });
@@ -9338,6 +9344,16 @@ class Checker {
                 if (given.every(([p, holds, fails]) => ph.some(([q, qh, qf]) => q === `${a.name}.${p}` && (qh || !holds) && fails.every(c => qf.includes(c) || qf.includes("Error"))))) this.wholeOk.add(a.e);
               } }
             const values = this.componentValues(m, env);
+            // RG-4e: a component given to a prop that applies it, rendered where that prop is
+            const given: { field: string; parts: ComponentPart[] }[] = [];
+            for (const a of m.attrs) {
+              if (!s?.compRegion || values.has(a)) continue;
+              const js = !!s.compRegion.js && !!s.compRegion.sig?.props[a.name]?.component, rx = this.takesComponent(s.compRegion, a.name);
+              if (!js && !rx) continue;
+              const parts: ComponentPart[] = [];
+              if (this.componentParts(a.e, env, parts)) { this.componentHere(a.e); given.push({ field: a.name, parts }); }
+              else if (rx) this.err("UNKNOWN_COMPONENT", "RG-4e", `<${m.tag}> applies its ${a.name}, and \`${show(a.e)}\` names no component this module can check: give it a component by its name, one side of a condition each (\`flag ? A : B\`), or a prop typed \`Component\``);
+            }
             const args = m.attrs.filter(a => !values.has(a));
             // RG-4d: a native ref can be a handler. Reactive invocations still
             // reach the caller through the component's calls contract.
@@ -9407,6 +9423,7 @@ class Checker {
               // where it renders that prop itself
               const carriedAt = (field: string) => { if (s.compRegion!.js) return kids; const r = this.region(env.region, "children", { provParent: s.compRegion!, name: m.tag }); r.kids = { comp: s.compRegion!, site: env.region, field }; return r; };
               for (const f of forwards) { this.forwards.push({ comp: f.comp, field: f.field, region: carriedAt(f.attr) }); }
+              for (const g of given) if (g.parts.length) this.rendersParts(g.parts, carriedAt(componentSlot(g.field)), m.line);
               if (cp && !s.compRegion!.js) for (const a of rendered) {
                 const names: string[] = []; const seen = new Set<Sym>(); this.carriedNames(a.e, a.env, seen, names);
                 const tree = this.carriedTree(seen, names, m.line); if (tree.length) this.markup(tree, new Env(env, carriedAt(a.name)));
@@ -9416,20 +9433,16 @@ class Checker {
             } else this.markup(m.children, env);
             break;
           }
+          if (this.holdsComponent({ k: "id", name: m.tag }, env)) this.err("UNKNOWN_COMPONENT", "RG-4e", `<${m.tag}> is the HTML element, and ${m.tag} here is a component: name it with a capital (\`{ ${m.tag}: ${m.tag[0].toUpperCase()}${m.tag.slice(1)} }\`) to apply it`);
           for (const [ai, a] of m.attrs.entries()) {
-            if (a.name === "...") {   // G7: a spread on an element hands it handlers: each is called and what it answers dropped
-              this.viewDrops.push({ line: this.line, env, found: () => this.droppedSpread(a.e, env, "on*", new Set(m.attrs.slice(ai + 1).map(x => x.name))), msg: dropped => `<${m.tag}> {...…} gives a handler the promise of action ${dropped}, which rejects (\`rejects(…)\`), and the element drops it: nothing handles the failure — call it from an action that awaits it in \`try { … } catch (e) { … }\`, or hand the failure on with \`rejects(…)\` there` });
-            }
-            if (isHandler(a.name) && a.name !== "ref") {   // G7: the element calls its handler and drops what it answers
-              this.viewDrops.push({ line: this.line, e: a.e, env, found: () => this.droppedAction(a.e, env, true), msg: dropped => `<${m.tag}> ${a.name} drops the promise of action ${dropped}, which rejects (\`rejects(…)\`): nothing handles the failure — call it from an action that awaits it in \`try { … } catch (e) { … }\`, or hand the failure on with \`rejects(…)\` there` });
-              this.namedRecord(a.e, env, `<${m.tag}> ${a.name}`);
-            }
+            this.elementDrops(m, ai, env);
             if (isHandler(a.name) && a.name !== "ref") this.deferHandler(a.e, env, a.name); this.comp(isHandler(a.name) ? "handler" : "reader", env, { at: `${m.tag} ${a.name}` }, () => this.expr(a.e, env, { scope: isHandler(a.name) ? "imperative" : "reactive" })); if (!isHandler(a.name)) this.keep(a.e, env); if (!isHandler(a.name)) this.readers.push({ region: env.region, e: a.e, env, line: this.line }); else this.handlers.push({ attrs: m.attrs, kids: m.children, h: a.e, env, region: env.region, line: this.line, what: `<${m.tag}> ${a.name}` }); }
           this.markup(m.children, env);
           break;
         }
         case "mif": {
           this.wholeOk.add(m.c);                                                             // MO-10f: a condition reads no field
+          this.componentTest(m.c);
           this.comp("reader", env, { at: "if" }, () => this.expr(m.c, env, { scope: "reactive" })); this.keep(m.c, env); this.readers.push({ region: env.region, e: m.c, env, line: this.line });
           const then = new Env(env, this.region(env.region, "then"));
           this.branches.set(then.region, { c: m.c, env, then: true });
@@ -9491,6 +9504,80 @@ class Checker {
 
   /** MO-11c: a component passed to a JS component's `Component` prop — checked as applied, with no arguments, among the
    *  application's children (DV-24). */
+  /** RG-4e: whether a component's prop is typed `Component`: by its declaration, an imported one's by its signature. */
+  private takesComponent(comp: Region, field: string): boolean { return !!(comp.sig?.props ?? comp.slots)?.[componentSlot(field)]; }
+  /** RG-4e: the components a value may be: one named, a prop typed `Component`, an equation of these, either side of a
+   *  condition, or nothing. False: it may be something this module cannot name. */
+  private componentParts(e: Expr, env: Env, out: ComponentPart[], seen = new Set<Sym>()): boolean {
+    if (nothing(e)) return true;
+    if (e.k === "if") return first(e) === e && [e.t, e.f].map(x => this.componentParts(x, env, out, seen)).every(Boolean);
+    const pf = this.propField(e, env);
+    if (pf) { if (!this.takesComponent(pf.comp, pf.field)) return false; out.push(pf); return true; }
+    const s = e.k === "id" ? env.lookup(e.name) : undefined;
+    if (!s || e.k !== "id") return false;
+    if (s.kind === "comp") { if (!/^[A-Z]/.test(e.name)) return false; out.push({ name: e.name, env }); return true; }
+    if (s.kind !== "eq" || !s.eqDecl || s.eqDecl.exported || s.eqDecl.perRow || !s.carriedExpr || seen.has(s)) return false;
+    seen.add(s);
+    return this.componentParts(s.carriedExpr.e, s.carriedExpr.env, out, seen);
+  }
+  /** …and whether a name or a prop is one: it is applied, given on, named or tested, and nothing else. */
+  private holdsComponent(e: Expr, env: Env): boolean {
+    if (e.k !== "id" && e.k !== "member" || e.k === "id" && env.lookup(e.name)?.kind !== "eq") return false;
+    const out: { }[] = []; return this.componentParts(e, env, out as never) && out.length > 0;
+  }
+  private componentOk = new Set<Expr>();
+  /** Each component a value picks from, where a component is allowed. */
+  private componentHere(e: Expr) {
+    if (e.k === "if") { this.componentHere(e.t); this.componentHere(e.f); return; }
+    this.componentOk.add(e);
+  }
+  /** A test of whether a component was given: `Icon`, `!Icon`, `Icon != null`, and these joined. */
+  private componentTest(e: Expr) {
+    if (e.k === "un") this.componentTest(e.e);
+    else if (e.k === "bin" && (e.op === "&&" || e.op === "||")) { this.componentTest(e.l); this.componentTest(e.r); }
+    else if (e.k === "id" || e.k === "member") this.componentOk.add(e);
+  }
+  private componentAsValue(e: Expr, env: Env) {
+    if (this.componentOk.has(e) || !this.holdsComponent(e, env)) return;
+    const n = show(e), tag = e.k === "id" && !/^[A-Z]/.test(n) ? n[0].toUpperCase() + n.slice(1) : n;
+    this.errAt(e, "COMPONENT_AS_VALUE", "RG-4e", `${n} is a component, not a value: apply it, \`<${tag} />\`${tag === n ? "" : ` (named with a capital)`}, give it to a prop typed \`Component\`, or test whether it was given, \`if ${n} { … }\``);
+  }
+  /** What components a value may be are rendered in `at`: each named one applied there, each prop of this component given on. */
+  private rendersParts(parts: ComponentPart[], at: Region, line?: number) {
+    for (const p of parts) if ("comp" in p) this.forwards.push({ comp: p.comp, field: componentSlot(p.field), region: at }); else this.markup(this.applied([p.name], line), new Env(p.env, at));
+  }
+  /** RG-4e: `<props.icon …>`, `<Icon …>`: the component is known where this one is applied, so what is given to it is read
+   *  here, as a JS component's is, and a closure is a handler's by its name only. */
+  private appliedTag(m: Extract<Markup, { k: "el" }>, by: Expr, env: Env) {
+    const parts: ComponentPart[] = [];
+    if (this.componentParts(by, env, parts) && parts.length) this.componentHere(by);
+    else {
+      const eq = by.k === "id" ? env.lookup(by.name)?.carriedExpr : undefined;
+      const pf = eq ? this.propField(eq.e, eq.env) : this.propField(by, env);
+      this.err("UNKNOWN_COMPONENT", "RG-4e", pf && !this.takesComponent(pf.comp, pf.field) ? `<${m.tag}> applies ${eq ? show(eq.e) : show(by)}, which the component's props do not declare as a component: write \`${pf.field}: Component\` in their type` : `<${m.tag}> is not a component: a value applied by its tag is a prop typed \`Component\`, or an equation that picks one of the components named in it`);
+    }
+    const handles = m.attrs.filter(a => isHandler(a.name)).map(a => ({ e: a.e, env })); if (handles.length) this.hostGroups.push(handles);
+    for (const [i, a] of m.attrs.entries()) {
+      if (i) this.sink(a.e, env, `passed to <${m.tag}> as ${a.name}`);
+      if (isHandler(a.name)) this.deferHandler(a.e, env, a.name);
+      this.elementDrops(m, i, env);
+      this.comp(isHandler(a.name) ? "handler" : "reader", env, { at: `${m.tag} ${a.name}` }, () => this.expr(a.e, env, { scope: isHandler(a.name) ? "imperative" : "reactive" }));
+      if (!isHandler(a.name)) { this.keep(a.e, env); this.readers.push({ region: env.region, e: a.e, env, line: this.line }); }
+    }
+    this.rendersParts(parts, env.region, m.line);
+    this.markup(m.children, env);
+  }
+  /** G7: what an attribute gives an element, or a component only its application knows, to call: what it answers is dropped. */
+  private elementDrops(m: Extract<Markup, { k: "el" }>, ai: number, env: Env) {
+    const a = m.attrs[ai];
+    if (a.name === "...") {   // G7: a spread on an element hands it handlers: each is called and what it answers dropped
+      this.viewDrops.push({ line: this.line, env, found: () => this.droppedSpread(a.e, env, "on*", new Set(m.attrs.slice(ai + 1).map(x => x.name))), msg: dropped => `<${m.tag}> {...…} gives a handler the promise of action ${dropped}, which rejects (\`rejects(…)\`), and the element drops it: nothing handles the failure — call it from an action that awaits it in \`try { … } catch (e) { … }\`, or hand the failure on with \`rejects(…)\` there` });
+    }
+    if (isHandler(a.name) && a.name !== "ref") {   // G7: the element calls its handler and drops what it answers
+      this.viewDrops.push({ line: this.line, e: a.e, env, found: () => this.droppedAction(a.e, env, true), msg: dropped => `<${m.tag}> ${a.name} drops the promise of action ${dropped}, which rejects (\`rejects(…)\`): nothing handles the failure — call it from an action that awaits it in \`try { … } catch (e) { … }\`, or hand the failure on with \`rejects(…)\` there` });
+      this.namedRecord(a.e, env, `<${m.tag}> ${a.name}`);
+    }
+  }
   private componentValues(m: Extract<Markup, { k: "el" }>, env: Env): Map<unknown, Markup> {
     const out = new Map<unknown, Markup>();
     const sig = env.lookup(m.tag)?.compRegion?.sig;
@@ -9790,6 +9877,7 @@ class Checker {
         case "read": if (this.readsChildren(m.e, env)) sh.childrenAt.push(anc); break;
         case "el": {
           if (m.tag === "") { walk(m.children, anc, scoped, env); break; }
+          if (appliedBy(m)) break;                                                           // RG-4e: known where this component is applied
           if (/^[A-Z]/.test(m.tag)) {
             const s = env.lookup(m.tag); if (s?.kind !== "comp") break; const S = this.shape(s);
             if (s.outlet && this.propsOf(env)) sh.childrenAt.push(anc);   // MO-11p: the caller's children, at the outlet
@@ -9829,6 +9917,7 @@ class Checker {
         case "text": if (m.s.trim()) report("text", misnested(anc, "#text")); break;
         case "el": {
           if (m.tag === "") { this.contentCheck(m.children, env, anc); break; }
+          if (appliedBy(m)) { this.contentCheck(m.children, env, []); break; }
           if (/^[A-Z]/.test(m.tag)) {
             const s = env.lookup(m.tag); if (s?.kind !== "comp") break; const S = this.shape(s);
             for (const r of S.roots) report(r === "#text" ? `<${m.tag}>'s text` : `<${r}>, the root of <${m.tag}>,`, misnested(anc, r));
@@ -11104,19 +11193,25 @@ class Checker {
     // (through its boundaries and provisions), or, where that is unknown (a JS component's), at its application
     for (const o of this.outlets) occ.push({ comp: o.comp, field: "children", pre: [], via: () => { const at = () => routes(o.region).map(q => ({ chain: q, term: null })); if (!o.applied) return at(); const v = PF(o.applied, "children").flatMap(p => p.term ? [p] : routes(o.region).map(q => ({ chain: [...p.chain, ...q], term: null }))); return v.length ? v : at(); } });
     for (const o of this.forwards) occ.push({ comp: o.comp, field: o.field, pre: [], via: () => routes(o.region).map(q => ({ chain: q, term: null })) });   // MO-11o: what the prop carries is rendered there
+    // RG-4e: the props spread give on the components among them: each is applied where the component spread onto applies its own
+    for (const a of argF) if (a.field === "*") for (const pr of a.f.props) if (pr.field === "*") for (const k of Object.keys(pr.comp.slots ?? {})) {
+      const f = k.slice(1, -1); if (!k.startsWith("<") || pr.excluded?.includes(f)) continue;
+      const js = !!a.app.comp.js && !!a.app.comp.sig?.props[f]?.component;
+      if (js || this.takesComponent(a.app.comp, f)) occ.push({ comp: pr.comp, field: k, pre: [], via: () => PF(a.app.comp, js ? "children" : k).flatMap(p => p.term ? [p] : routes(a.app.site).map(q => ({ chain: [...p.chain, ...q], term: null }))) });
+    }
     for (const a of argF) for (const pr of a.f.props) occ.push({ excluded: pr.excluded, comp: pr.comp, field: pr.field, pre: pre(pr.pre), via: () => PF(a.app.comp, a.field).flatMap(p => p.term ? p.term.clicked && argShown(a) ? [] : [p] : routes(a.app.site).map(q => ({ chain: [...p.chain, ...q], term: null }))) });
     for (const a of actF) for (const pr of a.f.props) occ.push({ excluded: pr.excluded, comp: pr.comp, field: pr.field, pre: pre(pr.pre), via: () => [{ chain: [], term: { line: a.line, name: a.name, ...(pr.clicked && { clicked: true as const }) } }] });
     const pfMemo = new Map<string, PFEntry[]>(); const pfBusy = new Set<string>();
     const PF = (G: Region, field: string): PFEntry[] => {
       if (G.sig) {                                                                           // MO-3: an imported component's summary
-        const ss = field === "*" ? Object.values(G.sig.props) : [G.sig.props[field] ?? G.sig.props["*"]];   // a spread ("*") goes wherever any field goes
+        const ss = field === "*" ? Object.entries(G.sig.props).filter(([k]) => !k.startsWith("<")).map(([, v]) => v) : [G.sig.props[field] ?? G.sig.props["*"]];   // a spread ("*") goes wherever any field goes
         const out: PFEntry[] = [];
         for (const s of ss) { if (!s) continue; out.push({ chain: [{ f: s.f, p: s.p }], term: null }); if (s.action) out.push({ chain: [{ f: s.action.f }], term: { line: -1, name: s.action.name, ...(s.action.clicked && { clicked: true as const }) } }); }
         return out;
       }
       const k = `${G.id}:${field}`; if (pfMemo.has(k)) return pfMemo.get(k)!; if (pfBusy.has(k)) return []; pfBusy.add(k);
       const out: PFEntry[] = [];
-      for (const o of occ) if (o.comp === G && (o.field === field || field === "*" || (o.field === "*" && !o.excluded?.includes(field)))) for (const v of o.via()) out.push({ chain: [...o.pre, ...v.chain], term: v.term });
+      for (const o of occ) if (o.comp === G && (o.field === field || !field.startsWith("<") && (field === "*" && !o.field.startsWith("<") || o.field === "*" && !o.excluded?.includes(field)))) for (const v of o.via()) out.push({ chain: [...o.pre, ...v.chain], term: v.term });
       const res = dedupe(out); pfBusy.delete(k); pfMemo.set(k, res); return res;
     };
     // what escapes each component's root (and the program's): failures and provisions
@@ -11273,7 +11368,7 @@ function typeSignatures(set: ModuleSet) {
     queue.delete(file);
     const ds = set.programs.get(file)!.decls;
     const record = (name: string, v: TypeViews) => {
-      if (!v.render && !v.plain && !v.slots.length) return;
+      if (!v.render && !v.plain && !v.component && !v.slots.length) return;
       if (!sigs.has(file)) sigs.set(file, { file, exports: new Map() });
       const sig = sigs.get(file)!;
       const known = importedViews(sig, name);
@@ -11301,8 +11396,8 @@ function typeSignatures(set: ModuleSet) {
   return sigs;
 }
 function mergeViews(out: TypeViews, incoming: TypeViews): boolean {
-  let changed = (!out.render && incoming.render) || (!out.plain && incoming.plain);
-  out.render ||= incoming.render; out.plain ||= incoming.plain;
+  let changed = (!out.render && incoming.render) || (!out.plain && incoming.plain) || (!out.component && !!incoming.component);
+  out.render ||= incoming.render; out.plain ||= incoming.plain; if (incoming.component) out.component = true;
   for (const [name, slot] of incoming.slots) {
     const old = out.slots.find(p => p[0] === name)?.[1];
     if (!old) { out.slots.push([name, { ...slot }]); changed = true; }
@@ -11321,13 +11416,16 @@ function typeViews(ty: string, decls: Decl[], opts: Opts, source?: JsDecl[]): Ty
   const active = new Set<string>();
   // Within this signature snapshot only. Field mode suppresses nested slots.
   // The shape reader handles type arguments separately.
-  let cuts = 0;
+  let cuts = 0, loops = false;   // loops: the type just visited only leads back to one being visited
   const visit = (text: string, js: JsDecl[] | undefined, memo: Map<Decl, TypeViews>, field = false): TypeViews => {
     const out = emptyViews();
-    for (const m of tyMembers(text, true)) for (const part of splitTop(m, "&")) {
+    // RG-4e: a component where every member of the union is one; a member that only leads back here adds none
+    const members = tyMembers(text, true).map(m => ({ parts: splitTop(m, "&"), component: false, looped: 0 }));
+    for (const m of members) for (const part of m.parts) {
       const t = tyClean(part);
       if (t === "View" || t === "JSX.Element") { out.plain = true; continue; }
-      if (t === "Component" || t.startsWith("Component<") || ["View", "JSX.Element"].includes(tyClean(tyStep(t, "call") ?? ""))) { out.render = true; continue; }
+      if (t === "Component" || t.startsWith("Component<")) { m.component = true; continue; }
+      if (["View", "JSX.Element"].includes(tyClean(tyStep(t, "call") ?? ""))) { out.render = true; continue; }
       if (t.startsWith("{") && t.endsWith("}")) {
         if (field) continue;
         // A field answer may reach a different enclosing alias in another record.
@@ -11337,7 +11435,8 @@ function typeViews(ty: string, decls: Decl[], opts: Opts, source?: JsDecl[]): Ty
           const key = f.slice(0, i).trim().replace(/^readonly\s+/, "");
           const name = key.replace(/\?$/, "").replace(/^["']|["']$/g, "");
           const v = visit(f.slice(i + 1), js, fields, true);
-          if (v.render) out.slots.push([name, { optional: key.endsWith("?"), plain: v.plain }]);
+          if (v.component) out.slots.push([componentSlot(name), { optional: key.endsWith("?"), plain: false }]);
+          else if (v.render) out.slots.push([name, { optional: key.endsWith("?"), plain: v.plain }]);
         }
         continue;
       }
@@ -11347,7 +11446,7 @@ function typeViews(ty: string, decls: Decl[], opts: Opts, source?: JsDecl[]): Ty
       if (!js) for (const d of decls) if (d.k === "import" && !d.reexport) {
         const n = d.names.find(n => n.alias === head); if (!n) continue;
         local = n.name;
-        if (d.resolved) { mergeViews(out, importedViews(opts.sigs?.get(d.resolved), n.name)); local = ""; }
+        if (d.resolved) { const v = importedViews(opts.sigs?.get(d.resolved), n.name); mergeViews(out, v); if (v.component) m.component = true; local = ""; }
         if (d.declared) source = opts.declarations?.get(d.declared);
         break;
       }
@@ -11356,7 +11455,7 @@ function typeViews(ty: string, decls: Decl[], opts: Opts, source?: JsDecl[]): Ty
       const d = !source && decls.find(d => d.k === "typedecl" && d.name === local);
       const def = alias?.kind === "type" ? alias.text : d && d.k === "typedecl" ? d.text : undefined;
       if (!def) continue;
-      if (active.has(def)) { cuts++; continue; }
+      if (active.has(def)) { cuts++; m.looped++; continue; }
       let body = def.replace(/^(type|interface)\s+/, "").slice(local.length).trimStart();
       if (body.startsWith("<")) {
         const end = closesAt(body, 0); if (end === undefined) continue;
@@ -11367,11 +11466,16 @@ function typeViews(ty: string, decls: Decl[], opts: Opts, source?: JsDecl[]): Ty
       const mark = cuts;
       if (source) cuts++;
       const cached = d && memo.get(d);
+      loops = false;
       const nested = cached || visit(body.replace(/^=/, ""), source, memo, field);
+      if (loops) m.looped++;
       if (!cached && d && mark === cuts) memo.set(d, nested);
-      mergeViews(out, nested);
+      mergeViews(out, nested); if (nested.component) m.component = true;
       active.delete(def);
     }
+    const own = members.filter(m => m.component || m.looped < m.parts.length);
+    delete out.component; if (own.length && own.every(m => m.component)) out.component = true;
+    loops = members.length > 0 && !own.length;
     return out;
   };
   return visit(ty, source, new Map());

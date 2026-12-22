@@ -75,6 +75,10 @@ export type Markup = (
 
 export type Program = { decls: Decl[]; view: Markup[]; legacyView?: boolean };   // a reactive block: declarations, then its view. A module's view is `<App />` for its default component (MO-1c); legacyView: markup written at the top level (refused, TOP_LEVEL_MARKUP)
 
+/** RG-4e: the first attribute of an element that applies a component held in a value: the value (parse.ts `appliedValues`). */
+export const TAG = "<tag>";
+/** The value an element applies (RG-4e). */
+export const appliedBy = (m: { attrs: { name: string; e: Expr }[] }): Expr | undefined => m.attrs[0]?.name === TAG ? m.attrs[0].e : undefined;
 /** A literal as JavaScript writes it. */
 export const literal = (v: unknown): string => v !== null && typeof v === "object" ? (v as { regex: string }).regex : JSON.stringify(v) ?? "undefined";
 /** `null` or `undefined`, written out (02 E-6a: a loose test against one is JavaScript's own). */

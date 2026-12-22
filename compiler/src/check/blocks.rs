@@ -264,6 +264,7 @@ impl<'a> Checker<'a> {
                 Decl::Eq { e, key, deferred, .. } => {
                     sym.row_key = key.clone();
                     sym.eq_decl = Some(*deferred);
+                    sym.local_eq = !d.exported() && matches!(d, Decl::Eq { per_row: None, .. });
                     sym.row_list = matches!(d, Decl::Eq { per_row: Some(_), .. });
                     sym.maps_records = key.is_none() && maps_into_records(e);
                     if let ExprKind::Id(n) = &e.k {
@@ -865,6 +866,8 @@ impl<'a> Checker<'a> {
                 if !*deferred && key.is_none() && matches!(e.k, ExprKind::Call { .. }) {
                     self.calls.binds(e);
                 }
+                // RG-4e: a name for a component, or for one of several
+                if self.syms.here(outer, name).is_some_and(|s| self.names_component(s)) { self.component_here(e); }
                 let kind = if *deferred {
                     "deferred"
                 } else if key.is_some() {

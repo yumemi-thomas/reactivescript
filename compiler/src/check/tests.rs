@@ -611,7 +611,7 @@ fn type_diamonds_share_local_views_and_forwarding() {
                 generated: None, drafts_advice: None, spa: false, whole: false };
             VIEWS.set(0);
             let views = type_views::type_views("T18", &p.decls, &opts);
-            assert_eq!(views.slots[0].0, "render");
+            assert_eq!(views.slots[0].0, "<render>");
             assert!((1..100).contains(&VIEWS.get()), "{} visits", VIEWS.get());
         }
 

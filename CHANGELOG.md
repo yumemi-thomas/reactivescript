@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Component props, 2026-12-22**
+
+- A prop typed `Component` takes a component, and `<props.icon />`, or `<Icon />` for `{ icon: Icon = Star }`, applies it.
+  Each component given is checked where the receiver applies it, also across modules. `Icon = on ? A : B` is a component
+  too. Before, `<props.icon />` was built as an HTML element of that name, and said nothing.
+- `Component` is a known type in `.rx`. A prop typed `Component` no longer takes a named view, `{view icon () { … }}`:
+  type that one as a function, `icon: () => View`.
+
 **What writing an app from the guide showed, 2026-12-22** (`examples/desk`)
 
 - Two overlapping runs of an action that guesses or writes before its `await` land together, so `n := n + 1` after the

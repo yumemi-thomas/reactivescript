@@ -4,7 +4,7 @@
 // (`v$x` the value or accessor, `w$x` a source's writer, `p$x` a companion `pre` memo). The decisions are the
 // oracle's (ref/oracle/lower.ts); this file only makes them at compile time.
 import { BUILTINS, SCALAR_BUILTINS } from "../src/prelude.ts";
-import { instantiates, factoryFields, viewValue, componentKeyOf, literal, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
+import { appliedBy, instantiates, factoryFields, viewValue, componentKeyOf, literal, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
 import { runtimeOrder, singleModule, type ModuleSet } from "../src/modules.ts";
 import { heldAnswers, innerCatches, nonTailAwaits, PROMISE_ALL, viewReaders } from "../src/awaits.ts";
 import { first } from "../src/locals.ts";
@@ -284,10 +284,11 @@ class Gen {
         case "read": return "{0}";
         case "el": {
           if (m.tag === "") return `<>${tree(m.children)}</>`;
-          const attrs = m.attrs.filter(a => !isHandler(a.name) && a.name !== "...").map(a => a.e.k === "lit" && typeof a.e.v === "string" ? ` ${a.name}="${esc(a.e.v)}"` : a.e.k === "lit" && a.e.v === true ? ` ${a.name}` : ` ${a.name}={0}`).join("") + (m.attrs.some(a => a.name === "...") ? " {...0}" : "");
+          const by = appliedBy(m);
+          const attrs = m.attrs.filter(a => a.e !== by && !isHandler(a.name) && a.name !== "...").map(a => a.e.k === "lit" && typeof a.e.v === "string" ? ` ${a.name}="${esc(a.e.v)}"` : a.e.k === "lit" && a.e.v === true ? ` ${a.name}` : ` ${a.name}={0}`).join("") + (m.attrs.some(a => a.name === "...") ? " {...0}" : "");
           // CSS-1a: a `<style>` element is an element here, not a second stylesheet (TSRX takes each <style> as one); the
           // crate gives the engine the element itself, so only a selector naming `style` could tell the two apart
-          const tag = m.tag === "style" ? "rx-style" : m.tag;
+          const tag = by ? "RxDyn" : m.tag === "style" ? "rx-style" : m.tag;
           return VOID_TAGS.has(tag) ? `<${tag}${attrs} />` : `<${tag}${attrs}>${tree(m.children)}</${tag}>`;
         }
         case "mif": return `{(<>${tree(m.t)}</>)}{(<>${tree(m.f)}</>)}`;
@@ -938,10 +939,11 @@ class Gen {
       case "read": return viewValue(m.e, env) ? `{${this.expr(m.e, env, re)}}` : `{__rt.show(${this.expr(m.e, env, re)})}`;
       case "el": {
         if (m.tag === "") return this.markup(m.children, env, ind);
-        if (/^[A-Z]/.test(m.tag)) {
+        const by = appliedBy(m);   // RG-4e: `Dyn` applies the component the value is at the time
+        if (by || /^[A-Z]/.test(m.tag)) {
           const dot = m.tag.indexOf("."); const head = dot > 0 && !env.lookup(m.tag) ? env.lookup(m.tag.slice(0, dot)) : undefined;   // MO-11q: `<Dialog.Root>`, a member of a declared JS object
-          const b = head ? { kind: "comp" as const, js: `${head.js}${m.tag.slice(dot)}`, shape: "comp" as const } : env.lookup(m.tag); if (b?.kind !== "comp") throw new CompileError(`unknown component ${m.tag}`);
-          const attrs = m.attrs.map(a => " " + this.attr(a.name, a.e, env)).join("");
+          const b = by ? { kind: "comp" as const, js: "__rt.Dyn" } : head ? { kind: "comp" as const, js: `${head.js}${m.tag.slice(dot)}`, shape: "comp" as const } : env.lookup(m.tag); if (b?.kind !== "comp") throw new CompileError(`unknown component ${m.tag}`);
+          const attrs = m.attrs.map(a => " " + (a.e === by ? `$c={() => ${this.expr(by, env, re)}}` : this.attr(a.name, a.e, env))).join("");
           const named = m.children.filter((c): c is Extract<Markup, { k: "mview" }> => c.k === "mview" && !!c.prop);   // MO-11k: named render props are attributes
           const kids = m.children.filter(c => !(c.k === "mview" && c.prop));
           const props = attrs + named.map(v => ` ${v.prop}={${this.regionFn(v.decls, v.body, env, ind + 1, v.params.map(mg).join(", "), e => { for (const p of v.params) e.vars.set(p, { kind: "val", js: mg(p) }); return ""; })}}`).join("");

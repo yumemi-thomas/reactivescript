@@ -107,7 +107,7 @@ impl<'a> Checker<'a> {
     fn expr_k(&mut self, e: &'a Expr, env: EId, ctx: Ctx, field: Option<&str>) {
         match &e.k {
             ExprKind::Lit(_) => {}
-            ExprKind::Id(name) if self.views.is_component_value(e) => self.escape_comp(name, env),
+            ExprKind::Id(name) if self.views.is_component_value(e) || self.views.component_allowed(e) && self.lookup(env, name).is_some_and(|s| self.syms[s].kind == SymKind::Comp) => self.escape_comp(name, env),
             ExprKind::Id(name) if prelude_name(name, ctx) && self.lookup(env, name).is_none() => {
                 if name == "Math" {
                     self.err_at(e.span, "UNBOUND", "SCOPE", "Use a named Math operation (abs, ceil, floor, round, sign, trunc, min, max) or constant (E, PI). For randomness, import a JS function and call it from a handler or action.".into());
@@ -118,6 +118,7 @@ impl<'a> Checker<'a> {
             }
             ExprKind::Id(name) => {
                 self.escape_comp(name, env);
+                self.component_as_value(e, env);
                 let s = self.resolve(name, env, ctx, e.span);
                 if let Some(s) = s {
                     self.draft_here(s, name);
@@ -134,7 +135,7 @@ impl<'a> Checker<'a> {
                     match self.syms[s].kind {
                         // MO-11m: a made component's properties (`Router.paths`) are values
                         SymKind::Comp if field.is_some() && self.syms[s].factory.is_some() && !self.syms[s].renders => {}
-                        SymKind::Comp => self.err("COMPONENT_AS_VALUE", "RG-4a", format!("component {} used as a value: apply it in a view, or pass it where JS takes a `Component`: a JS component's prop, or a JS factory's arguments (MO-11c, MO-11f)", name)),
+                        SymKind::Comp => self.err("COMPONENT_AS_VALUE", "RG-4a", format!("component {} used as a value: apply it in a view, or give it to a prop typed `Component` (RG-4e) or to a JS factory (MO-11f)", name)),
                         SymKind::Context => self.err("CONTEXT_AS_VALUE", "RG-7", format!("context {} used as a value: read the nearest provision with `use {}`", name, name)),
                         _ => {}
                     }
@@ -274,8 +275,11 @@ impl<'a> Checker<'a> {
                 if matches!(op.as_str(), "==" | "!=" | "===" | "!==") {
                     self.confined.whole_here(l);
                     self.confined.whole_here(r);
+                    if crate::ast::nothing(r) { self.component_test(l); }
+                    if crate::ast::nothing(l) { self.component_test(r); }
                 } else if op == "&&" {
                     self.confined.whole_here(l);
+                    self.component_test(l);
                 }
                 self.expr(l, env, ctx, None);
                 self.expr(r, env, ctx, None);
@@ -284,6 +288,7 @@ impl<'a> Checker<'a> {
             ExprKind::If { t, .. } if !std::ptr::eq(crate::locals::first(e), e) => self.expr(t, env, ctx, None),
             ExprKind::If { c, t, f } => {
                 self.confined.whole_here(c);
+                self.component_test(c);
                 self.expr(c, env, ctx, None);
                 self.expr(t, env, ctx, None);
                 self.expr(f, env, ctx, None);
@@ -300,6 +305,7 @@ impl<'a> Checker<'a> {
                 if matches!(&o.k, ExprKind::Id(n) if self.lookup(env, n).is_none()
                     && method_callee(e).is_some_and(|(_, key)| namespace(n).contains(&key.as_str()))) => {}
             ExprKind::Member { o, p, .. } => {
+                self.component_as_value(e, env);
                 self.confined.whole_here(o);
                 self.held_member(e, env);
                 self.whole_use(e, env);

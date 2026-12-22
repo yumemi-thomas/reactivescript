@@ -497,6 +497,8 @@ component Card(props: { title: string; children: View }) {
 - `props` is a structured value; reading `props.x` tracks the caller's
   equation for `x`. `props.children` is a `View`, shown by reading it.
 - A component is applied only in markup. It returns nothing.
+- A prop typed `Component` is applied by its tag, `<props.icon size={12} />`,
+  or `<Icon size={12} />` for `{ icon: Icon }` (RG-4e).
 
 ## 6b. Scoped styles (ruled 2026-10-24: per component, as TSRX)
 

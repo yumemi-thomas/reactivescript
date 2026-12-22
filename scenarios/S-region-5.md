@@ -35,7 +35,7 @@ recreated with it (RG-4a, RG-1a).
 ## Rejected variants
 
 ```rx
--- reject: RG-4a
+-- reject: RG-4e
 component Greeting(props) { <p>{props.name}</p> }
 export default component App() {
   x = Greeting

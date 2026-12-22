@@ -6,7 +6,7 @@
 //   Solid's JSX types, so a component's props and what a reader may insert are checked where they are written.
 // The projection is for checking only: it is never run, and its order is the dependency order (E-7).
 import { first, waited } from "../src/locals.ts";
-import { instantiates, factoryFields, literal, nothing, type Decl, type Expr, type Markup, type Program, type Stmt, type Target } from "../src/ast.ts";
+import { appliedBy, instantiates, factoryFields, literal, nothing, type Decl, type Expr, type Markup, type Program, type Stmt, type Target } from "../src/ast.ts";
 import { transform } from "@solidjs/compiler";
 import { BUILTINS as PRELUDE_NAMES } from "../src/prelude.ts";
 import type { ModuleSet } from "../src/modules.ts";
@@ -67,6 +67,9 @@ export declare function wire<A extends unknown[], R>(f: (...a: A) => Promise<R>,
 /** 07 §6: a view (\`props.children: View\`); R-f-10: the class a panic is. */
 export type View = JSX.Element;
 export type Panic = Error;
+/** RG-4e: a component, by the props it takes (\`icon: Component<{ size: number }>\`), and the one a value is, applied. */
+export type Component<P = {}> = (props: P) => JSX.Element;
+export declare function Dyn<P>(props: { $c: Component<P> | null | undefined } & NoInfer<P>): JSX.Element;
 /** CP-4a: an entry's default export, a function of the app (\`createApp\`'s, either build) giving the view \`app.mount\` takes. */
 export type Main = (app: object) => () => View;
 export interface Ctx<T> { readonly __ctx: T }
@@ -195,7 +198,7 @@ class Proj {
     if (main) this.w.emit(`declare const __main: __.Main; export default __main;`, main.line);   // CP-4a: what JS imports from an entry
     this.w = saved;
     const prelude = [...this.used].filter(n => !this.declared.has(n));
-    const types = ["View", "Panic"].filter(n => !this.declared.has(n));
+    const types = ["View", "Panic", "Component"].filter(n => !this.declared.has(n));
     this.w.emit(`import * as __ from "${this.rel("__prelude.ts")}"; import type { ${types.join(", ")} } from "${this.rel("__prelude.ts")}";${prelude.length ? ` const { ${prelude.join(", ")} } = __;` : ""}`, 0);
     this.w.out.push(...body.out); this.w.lines.push(...body.lines);
   }
@@ -441,17 +444,18 @@ class Proj {
       case "read": this.w.emit(`${ind}{${this.expr(m.e, false)}}`, line); return;
       case "el": {
         if (m.tag === "") { this.w.emit(`${ind}<>`, line); for (const c of m.children) this.child(c, ind + "  "); this.w.emit(`${ind}</>`, line); return; }
-        const attrs = m.attrs.map(a => a.name === "..." ? ` {...${this.expr(a.e, false)}}` : a.e.k === "lit" && a.e.v === true ? ` ${a.name}` : ` ${a.name}={${this.expr(a.e, isHandler(a.name))}}`).join("");
+        const by = appliedBy(m), tag = by ? "__.Dyn" : m.tag;
+        const attrs = m.attrs.map(a => a.e === by ? ` $c={${this.expr(by, false)}}` : a.name === "..." ? ` {...${this.expr(a.e, false)}}` : a.e.k === "lit" && a.e.v === true ? ` ${a.name}` : ` ${a.name}={${this.expr(a.e, isHandler(a.name))}}`).join("");
         const named = m.children.filter((c): c is Extract<Markup, { k: "mview" }> => c.k === "mview" && !!c.prop);   // MO-11k: named render props are attributes
         const kids = m.children.filter(c => !(c.k === "mview" && c.prop));
         if (named.length) {
-          this.w.emit(`${ind}<${m.tag}${attrs}`, line);
+          this.w.emit(`${ind}<${tag}${attrs}`, line);
           for (const v of named) { this.w.emit(`${ind}  ${v.prop}={((${v.params.join(", ")}) => (`, v.line ?? line); this.region(v.decls, v.body, ind + "    ", v.line ?? line); this.w.emit(`${ind}  ))}`, v.line ?? line); }
           if (!kids.length) { this.w.emit(`${ind}/>`, line); return; }
-          this.w.emit(`${ind}>`, line); for (const c of kids) this.child(c, ind + "  "); this.w.emit(`${ind}</${m.tag}>`, line); return;
+          this.w.emit(`${ind}>`, line); for (const c of kids) this.child(c, ind + "  "); this.w.emit(`${ind}</${tag}>`, line); return;
         }
-        if (!m.children.length) { this.w.emit(`${ind}<${m.tag}${attrs} />`, line); return; }
-        this.w.emit(`${ind}<${m.tag}${attrs}>`, line); for (const c of m.children) this.child(c, ind + "  "); this.w.emit(`${ind}</${m.tag}>`, line);
+        if (!m.children.length) { this.w.emit(`${ind}<${tag}${attrs} />`, line); return; }
+        this.w.emit(`${ind}<${tag}${attrs}>`, line); for (const c of m.children) this.child(c, ind + "  "); this.w.emit(`${ind}</${tag}>`, line);
         void VOID_TAGS; return;
       }
       case "mif": {

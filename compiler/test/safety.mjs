@@ -2420,7 +2420,14 @@ test("MO-11k cyclic field must retain h", `type T3 = { g: View } & Component & T
 type T0 = T0 | T3
 export type P = { f0: T3 & T0, h: T0 }
 `);
+cases.at(-1).slots = ["<f0>", "<h>"];
+test("MO-11k cyclic field must retain h, a view", `type T3 = { g: View } & ((x: any) => View) & T0
+type T0 = T0 | T3
+export type P = { f0: T3 & T0, h: T0 }
+`);
 cases.at(-1).slots = ["f0", "h"];
+test("RG-4e names that lead back to each other", "type A = Component | B\ntype B = A\nexport type P = { first: B, last: A, mixed: Component | string, none: N }\ntype N = N\n");
+cases.at(-1).slots = ["<first>", "<last>"];
 // Each ordered route through the loop contributes another pair of keys.
 test("C-3 cyclic stars preserve repeated keys", `import type { Item as X } from "./m6.ts"
 import type { U as Y } from "./m5.ts"
@@ -2489,10 +2496,10 @@ export default component App() {
 cases.at(-1).lines = [13];
 cases.at(-1).firstCapture = "an instance of make";
 // Visiting B in the first record must not hide the cut at A in the second.
-test("MO-11k field under a different active alias", "type A = Component | { self: B }\ntype B = A\nexport type P = { first: B } & A\n");
+test("MO-11k field under a different active alias", "type A = ((x: any) => View) | { self: B }\ntype B = A\nexport type P = { first: B } & A\n");
 cases.at(-1).slots = ["first"];
 test("MO-11k field and record modes", "type A = { view: Component }\nexport type P = { nested: A } & A\n");
-cases.at(-1).slots = ["view"];
+cases.at(-1).slots = ["<view>"];
 // Every route still spends tokens. At 12 layers there is no fuel to
 // resolve the trailing alias, even though earlier branches supplied data.
 for (const n of [11, 12, 17]) {

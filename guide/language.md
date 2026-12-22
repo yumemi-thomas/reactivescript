@@ -328,3 +328,22 @@ the rest on with a spread, `<button {...rest}>` or `<Inner {...rest} />`: later 
 
 A prop that takes a handler is named `on…` and typed as a function: `props: { onPick: (id: number) => void }`, passed
 as `<Row onPick={id => { selected := id }} />` and called from the component's own handlers (`props.onPick(id)`).
+
+A prop can also be a component. Type it `Component`, with the props you will give it, and apply it by its tag (RG-4e):
+
+```rx
+component Star(props: { size: number }) { <i style={{ fontSize: `${props.size}px` }}>★</i> }
+component Plain(props: { size: number }) { <i>·</i> }
+
+component Button({ icon: Icon = Plain, label }: { icon?: Component<{ size: number }>; label: string }) {
+  <button><Icon size={12} /> {label}</button>
+}
+export default component App() {
+  source starred := false
+  <Button label="Save" icon={starred ? Star : Plain} />
+}
+```
+
+`<props.icon size={12} />` works as well. An optional one that was not given renders nothing; test it with
+`if props.icon { … }` or `!Icon`. When the value names another component, the old one leaves and the new one starts
+afresh. Give it by name, by `cond ? A : B`, or from a prop of your own; it is not kept in a source or a record.

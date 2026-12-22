@@ -337,6 +337,8 @@ struct Sym<'a> {
     maps_records: bool,
     /// a declared equation, and whether it is deferred: a guess may sit over one that is not (AC-3, ST-5c)
     eq_decl: Option<bool>,
+    /// RG-4e: an equation of its own module only: it may name a component
+    local_eq: bool,
     rows: Option<RowsT<'a>>,
     comp: Option<&'a Decl>,
     expr: Option<(&'a Expr, EId)>,
@@ -550,6 +552,7 @@ impl<'a> Sym<'a> {
             prop_of: None,
             maps_records: false,
             eq_decl: None,
+            local_eq: false,
             rows: None,
             comp: None,
             expr: None,

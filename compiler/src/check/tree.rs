@@ -125,7 +125,7 @@ impl<'a> Tree<'a> {
     pub(super) fn pf(&mut self, regions: &Regions, g: RId, field: &str) -> Vec<PFEntry> {
         if let Some(sig) = &regions[g].sig {
             // a spread ("*") goes wherever any field goes
-            let ss: Vec<_> = if field == "*" { sig.props.values().collect() } else { sig.props.get(field).or_else(|| sig.props.get("*")).into_iter().collect() };
+            let ss: Vec<_> = if field == "*" { sig.props.iter().filter(|(k, _)| !k.starts_with('<')).map(|(_, v)| v).collect() } else { sig.props.get(field).or_else(|| sig.props.get("*")).into_iter().collect() };
             let mut out = vec![];
             for s in ss {
                 out.push(PFEntry { chain: vec![Step { f: Some(s.f.clone()), p: Some(s.p.clone()) }], term: None });
@@ -146,7 +146,7 @@ impl<'a> Tree<'a> {
         self.pf_busy.insert(k.clone());
         let mut out = vec![];
         for o in occ.iter() {
-            if o.field == field || field == "*" || (o.field == "*" && !o.excluded.iter().any(|k| k == field)) {
+            if o.field == field || !field.starts_with('<') && (field == "*" && !o.field.starts_with('<') || o.field == "*" && !o.excluded.iter().any(|k| k == field)) {
                 for v in self.via(regions, &o.via) {
                     let mut c = o.pre.clone();
                     c.extend(v.chain);

@@ -23,7 +23,7 @@ import { Portal as WebPortal } from "@solidjs/web";
 export const onEffectCleanup = (_release: () => void) => false;
 import { getObserver, DEV, onSettled } from "solid-js";
 import { provideRequestEvent } from "@solidjs/web/storage";
-import { For, Loading, Errored, createComponent, createSignal, createMemo, mapArray, createEffect, createRenderEffect, createOwner, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred, untrack, latest, isPending, deep, NotReadyError, getOwner, onCleanup, runWithOwner, getNextChildId, runInServerComponentScope, omit } from "solid-js";
+import { For, Loading, Errored, createComponent, dynamicComponent, createSignal, createMemo, mapArray, createEffect, createRenderEffect, createOwner, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred, untrack, latest, isPending, deep, NotReadyError, getOwner, onCleanup, runWithOwner, getNextChildId, runInServerComponentScope, omit } from "solid-js";
 import { escape, renderToStream, markSafeError, generateHydrationScript, getRequestEvent } from "@solidjs/web";
 let warnedCopies = false;   // once per process
 /** E-4: a waiting setup call's arguments, read once (setup-first.ts); `peek` as the emitted code calls it (`__rt.untrack`). */
@@ -369,6 +369,8 @@ export function createApp(opts: {
     settle: (p: unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown) => p && typeof (p as Promise<unknown>).then === "function" ? marked(p, (p as Promise<unknown>).then(v => v, err => { if (match(err)) return alt(err); throw err; })) : p,
     /** RG-8: Solid's Portal — client-only: the server renders nothing for it, the browser renders it once it has the page. */
     Portal: WebPortal,
+    /** RG-4e: the component a value is at the time, applied: another one is another instance, none renders nothing. */
+    Dyn: (p: { $c: () => unknown }) => createComponent(dynamicComponent(() => p.$c() as never) as never, omit(p, "$c") as never),
     /** CSS-2: a dynamic class with the view's scope class after it. */
     scopedClass: (v: unknown, hash: string) => v == null || v === false || v === "" ? hash : `${v} ${hash}`,
     /** SV-7b: a client question — not asked on the server; the browser asks it once hydrated (Solid's \`ssrSource: "client"\`). */

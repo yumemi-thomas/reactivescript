@@ -3120,6 +3120,24 @@ export default component App() {
 A kit's compound part is a member of an object, `<Dialog.Trigger>`: the `.d.rx` declares each member by its written
 name, `export component Dialog.Trigger(props: { … })` (MO-11q), and a member it does not declare is unknown.
 
+A tag may also apply a prop: `<props.icon />`, or `<Icon />` for `{ icon: Icon }`. The props' type must say it is one,
+`icon: Component` (RG-4e). A name in lower case is the HTML element.
+
+```rx before
+component Star() { <i>*</i> }
+component Card(props: { icon }) { <p><props.icon /></p> }
+export default component App() { <Card icon={Star} /> }
+```
+
+```rx after
+component Star() { <i>*</i> }
+component Card(props: { icon: Component }) { <p><props.icon /></p> }
+export default component App() { <Card icon={Star} /> }
+```
+
+What is given to such a prop is named, so that it can be checked: a component, `cond ? A : B`, or a prop typed
+`Component`. A value from JavaScript, `icon={icons.star}`, is refused; declare it as a component of its module (MO-11a).
+
 ### KEY_NOT_SCALAR
 
 A component's `key` is compared with the one before it, so it is a string or a number (RG-2e). A record is no good there:
@@ -3348,8 +3366,8 @@ export default component App() {
 ### COMPONENT_AS_VALUE
 
 A component is applied in markup, `<Greeting name="x" />`, not stored or called as a function (RG-4a). The exception is
-JS that takes a component: a factory's arguments (`createRouter({ routes: [{ path: "/", component: Home }] })`), a JS
-component's prop typed `Component` (MO-11c, MO-11f), and the arguments of any other JS call, where a library may render
+what takes a component: a factory's arguments (`createRouter({ routes: [{ path: "/", component: Home }] })`), a
+prop typed `Component` (RG-4e, MO-11c, MO-11f), and the arguments of any other JS call, where a library may render
 it anywhere: there it is checked under a root of its own, with nothing above the call credited (MO-11s, below).
 
 ```rx before
@@ -3365,6 +3383,21 @@ component Greeting(props: { name: string }) { <p>{props.name}</p> }
 export default component App() {
   <Greeting name="x" />
 }
+```
+
+Inside the component that takes it, such a prop is applied, `<props.icon />`, given to another prop typed `Component`,
+named in an equation (`Icon = props.icon`), or tested (`if props.icon`). Anything else would show or keep a function:
+
+```rx before
+component Star() { <i>*</i> }
+component Card(props: { icon: Component }) { <p>{props.icon}</p> }
+export default component App() { <Card icon={Star} /> }
+```
+
+```rx after
+component Star() { <i>*</i> }
+component Card(props: { icon: Component }) { <p><props.icon /></p> }
+export default component App() { <Card icon={Star} /> }
 ```
 
 Where a library renders the components it is given is said in its `.d.rx`, in one vocabulary (MO-11r): a fn handing

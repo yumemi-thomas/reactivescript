@@ -69,7 +69,8 @@ fn imported_views(sig: Option<&ModSig>, name: &str) -> TypeViews {
     }
 }
 fn merge_views(out: &mut TypeViews, incoming: TypeViews) -> bool {
-    let mut changed = (!out.render && incoming.render) || (!out.plain && incoming.plain);
+    let mut changed = (!out.render && incoming.render) || (!out.plain && incoming.plain) || (!out.component && incoming.component);
+    out.component |= incoming.component;
     out.render |= incoming.render;
     out.plain |= incoming.plain;
     for (name, slot) in incoming.slots {
@@ -100,15 +101,22 @@ fn type_views_from(ty: &str, decls: &[Decl], opts: &Opts<'_>, source: Option<&[J
     struct Walk {
         active: HashSet<String>,
         cuts: usize,
+        /// The type just visited only leads back to one being visited.
+        loops: bool,
     }
     fn visit(text: &str, decls: &[Decl], opts: &Opts<'_>, js: Option<&[JsDecl]>, field: bool, walk: &mut Walk, memo: &mut FxHashMap<usize, TypeViews>) -> TypeViews {
         #[cfg(test)]
         super::tests::VIEWS.set(super::tests::VIEWS.get() + 1);
         let mut out = TypeViews::default();
-        for part in ty_members(text, true).iter().flat_map(|m| split_top(m, "&")) {
+        // RG-4e: a component where every member of the union is one; a member that only leads back here adds none
+        let members = ty_members(text, true);
+        let mut component = vec![false; members.len()];
+        let mut looped = vec![0; members.len()];
+        for (at, part) in members.iter().enumerate().flat_map(|(i, m)| split_top(m, "&").into_iter().map(move |p| (i, p))) {
             let t = ty_clean(&part);
             if matches!(t, "View" | "JSX.Element") { out.plain = true; continue; }
-            if t == "Component" || t.starts_with("Component<") || ty_step(t, &TStep::Call).is_some_and(|v| matches!(ty_clean(&v), "View" | "JSX.Element")) {
+            if t == "Component" || t.starts_with("Component<") { component[at] = true; continue; }
+            if ty_step(t, &TStep::Call).is_some_and(|v| matches!(ty_clean(&v), "View" | "JSX.Element")) {
                 out.render = true;
                 continue;
             }
@@ -122,7 +130,8 @@ fn type_views_from(ty: &str, decls: &[Decl], opts: &Opts<'_>, source: Option<&[J
                     let key = key.trim().strip_prefix("readonly ").unwrap_or(key.trim()).trim();
                     let name = key.trim_end_matches('?').trim_matches(['"', '\'']);
                     let v = visit(value, decls, opts, js, true, walk, &mut fields);
-                    if v.render { out.slots.push((name.to_string(), RenderProp { optional: key.ends_with('?'), plain: v.plain })); }
+                    if v.component { out.slots.push((crate::signature::component_slot(name), RenderProp { optional: key.ends_with('?'), plain: false })); }
+                    else if v.render { out.slots.push((name.to_string(), RenderProp { optional: key.ends_with('?'), plain: v.plain })); }
                 }
                 continue;
             }
@@ -136,7 +145,9 @@ fn type_views_from(ty: &str, decls: &[Decl], opts: &Opts<'_>, source: Option<&[J
                     let Some(n) = names.iter().find(|n| n.alias == head) else { continue };
                     local = &n.name;
                     if let Some(path) = resolved {
-                        merge_views(&mut out, imported_views(opts.sigs.get(path), &n.name));
+                        let v = imported_views(opts.sigs.get(path), &n.name);
+                        component[at] |= v.component;
+                        merge_views(&mut out, v);
                         local = "";
                     }
                     if let Some(path) = declared { source = opts.declarations.get(path).map(Vec::as_slice); }
@@ -158,9 +169,10 @@ fn type_views_from(ty: &str, decls: &[Decl], opts: &Opts<'_>, source: Option<&[J
             }
             // Preserve the text-based cycle guard even across JS declarations.
             // Neither a cut nor a foreign body can certify a local result.
-            if !walk.active.insert(def.to_string()) { walk.cuts += 1; continue; }
+            if !walk.active.insert(def.to_string()) { walk.cuts += 1; looped[at] += 1; continue; }
             let mark = walk.cuts;
             let cached = if source.is_none() { memo.get(&index) } else { walk.cuts += 1; None };
+            walk.loops = false;
             let nested = match cached {
                 Some(v) => v.clone(),
                 None => {
@@ -169,9 +181,14 @@ fn type_views_from(ty: &str, decls: &[Decl], opts: &Opts<'_>, source: Option<&[J
                     v
                 }
             };
+            if walk.loops { looped[at] += 1; }
             walk.active.remove(def);
+            component[at] |= nested.component;
             merge_views(&mut out, nested);
         }
+        let own: Vec<bool> = members.iter().enumerate().filter(|(i, m)| component[*i] || looped[*i] < split_top(m, "&").len()).map(|(i, _)| component[i]).collect();
+        out.component = !own.is_empty() && own.iter().all(|c| *c);
+        walk.loops = !members.is_empty() && own.is_empty();
         out
     }
     visit(ty, decls, opts, source, false, &mut Walk::default(), &mut FxHashMap::default())

@@ -1923,10 +1923,11 @@ export default component App() {
   time, as they take a panic (CN-6b).
 - **MO-11c (Components as values).** A component, declared in this module
   or imported, and named with a capital as its tag would be, may be the value of a JS component's prop whose declared type
-  is `Component` (`<Shell header={Title} />`), or sit anywhere inside the
+  is `Component` (`<Shell header={Title} />`; an `.rx` component's too, RG-4e,
+  where it is checked on the paths that apply it), or sit anywhere inside the
   record and array literals of a factory's arguments (MO-11f). Those are the
-  only places a component is a value (`COMPONENT_AS_VALUE` elsewhere): `.rx`
-  has no way to apply a value, so only JS takes one. The checker checks it
+  only places a component is a value (`COMPONENT_AS_VALUE` elsewhere). Given to
+  JS, the checker checks it
   as applied there, with no arguments, among the children of the
   application (for a factory, of every application of the component it made):
   what escapes it (R-f-5), the provisions it uses (RG-7b), a first load it
