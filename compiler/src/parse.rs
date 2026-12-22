@@ -10,6 +10,7 @@ use crate::text::*;
 use regex::Regex;
 use std::sync::LazyLock;
 
+re!(NEW_OBJECT, r"^[ \t]+[A-Za-z_$]");
 re!(SPLIT_KEY, r"^([\s\S]*?)\s+key\s+([A-Za-z_$][A-Za-z0-9_$]*)$");
 re!(SOURCE_KEY, r"^key\s+[A-Za-z_$][A-Za-z0-9_$]*\s*(=|:=)[^=>]");
 re!(EQ_KEY, r"^key\s+[A-Za-z_$][A-Za-z0-9_$]*\s*=[^=>]");
@@ -1982,7 +1983,13 @@ fn parse_primary(c: &mut Cursor) -> R<Expr> {
         c.note("expression");
         return Ok(ex(start, ExprKind::Id(String::new()), c));
     }
-    if let Some(id) = c.ident() {
+    if let Some(mut id) = c.ident() {
+        if id == "new" && NEW_OBJECT.is_match(c.rest()) {   // JS_NEW
+            c.ws(false);
+            if !c.recover { return c.fail("expression"); }
+            c.note("expression");
+            id = c.ident().unwrap_or(id);
+        }
         return Ok(ex(start, ExprKind::Id(id), c));
     }
     if c.peek() == '/' {

@@ -15,7 +15,7 @@ import { scalars } from "./scalars.ts";
 import { local, localRecord } from "./local.ts";
 import { ABI, refuseOlder } from "./abi.ts";
 import { rootWrite, pathWrite, guessInto, duplicateKeys } from "./store.ts";
-import { keyedQuestion, projected } from "./question.ts";
+import { answerStore, keyedQuestion, projected } from "./question.ts";
 import { componentKey } from "./key.ts";
 import { shown } from "./shown.ts";
 import { keeper } from "./keep.ts";
@@ -177,6 +177,7 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
   const registry = new Map<string, Entry[]>();
   const contexts = new Map<string, ReturnType<typeof createContext<Entry | undefined>>>();
   const storeAccs = new WeakSet<object>();
+  const answers = new WeakMap<Acc, { store: object; truth: object }>();     // a question held in a store: what `affects` and `refresh` take
   const modules = new Map<unknown, Record<string, unknown>>();
   // An equation's hoisted awaits, re-asked with it by `refresh`. They are emitted just before the equation and claimed
   // by its accessor when it registers, so a refresh reaches only its own instance's (never a disposed mount's).
@@ -286,25 +287,16 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
      *  written or probed by path, createStore(fn, {}) whose derive writes its draft. */
     question(name: string, compute: (prev: unknown) => unknown, opts: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] {
       const fn = named(name, compute);
-      const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => landDraft(draft, r instanceof Flight ? await r.first : await r, key, name))(); return landDraft(draft, r, key, name); };
-      const seed = () => key && !mode.record ? [] : {};
       if (key && !mode.structured) {
         const { get, truth, set, guess } = keyedQuestion(fn, opts, mode.optimistic, key, mode.record, v => duplicateKeys(name, key, v));
         truthOf.set(get, truth);
         return [get, { set, guess, path: () => { throw new Error("unmarked path write"); } }];
       }
-      if (mode.optimistic && mode.structured && mode.plain && !mode.derived) {   // AC-3 with plain writes too: createOptimisticStore(() => truth) over createStore(fn) — writes go to the truth, guesses to the layer
-        const [truth, setTruth] = (createStore as any)(derive, seed(), key ? { key } : undefined);
-        const tacc = () => truth; storeAccs.add(tacc);
-        const [view, setView] = (createOptimisticStore as any)(() => key ? deep(truth) : truth, seed(), key ? { key } : undefined);
-        const get = () => view; storeAccs.add(get); truthOf.set(get, tacc);   // AC-4: `refresh x` re-asks the truth
-        return [get, { set: rootWrite(setTruth, name, key), path: pathWrite(setTruth), guess: guessInto(setView, name, key) }];
-      }
-      if (mode.optimistic && mode.structured) {                        // AC-3 path targets: createOptimisticStore(fn, seed) — the derive writes its draft; the setter guesses per key
-        const [store, setStore] = (createOptimisticStore as any)(derive, seed(), key ? { key } : undefined);
-        const get = () => store; storeAccs.add(get);
-        const plain = () => { throw new Error("a plain write to an equation"); };
-        return [get, { set: plain, path: plain, guess: guessInto(setStore, name, key) }];
+      if (mode.structured) {                                             // written, guessed or keyed by path: a store that holds the answer
+        const { get, store, truth, root, path, guess } = answerStore(p => { const r = fn(p); return r instanceof Flight ? r.first : r; }, opts, mode, key, v => { if (key) duplicateKeys(name, key, v); });
+        answers.set(get, { store, truth });
+        const never = (what: string) => () => { throw new Error(what); };
+        return [get, { set: mode.derived ? never("a plain write to an equation") : root, path: mode.derived ? never("a plain write to an equation") : path, guess: mode.optimistic ? guess : never("unmarked guess") }];
       }
       if (mode.optimistic && mode.derived) {                             // AC-3 over an equation: createOptimistic(fn), whose setter only guesses
         const plain = () => { throw new Error("a plain write to an equation"); };
@@ -316,16 +308,6 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
         const [get, setGuess] = createOptimistic(() => truth());
         truthOf.set(get as Acc, truth as Acc);                            // AC-4: `refresh x` re-asks the truth, not the guess layer over it
         return [get, { set: setTruth as any, path: () => { throw new Error("optimistic path writes are not lowered yet"); }, guess: setGuess as any }];
-      }
-      if (key) {
-        const [store, setStore] = (createStore as any)(derive, seed(), { key });
-        const get = () => store; storeAccs.add(get);
-        return [get, { set: rootWrite(setStore, name, key), path: pathWrite(setStore), guess: () => { throw new Error("unmarked guess"); } }];
-      }
-      if (mode.structured) {
-        const [store, setStore] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, v); } }, {});
-        const get = () => store; storeAccs.add(get);
-        return [get, { set: () => { throw new Error("a root write to a derived store is not lowered yet"); }, path: pathWrite(setStore), guess: () => { throw new Error("optimistic over a structured question source is not lowered yet"); } }];
       }
       const [get, set] = createSignal(fn as any, opts as any);
       return [get, { set: set as any, path: () => { throw new Error("a path write to an atomic source"); }, guess: () => { throw new Error("GUESS_NO_QUESTION"); } }];
@@ -422,8 +404,8 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
     // answers reaches Solid's own report.
     onSettled: (f: () => unknown) => guardedSettled(onSettled, f),   // C-3: guarded as an effect's run is
     onFlush: guardedFlush(onFlush),                                 // EF-8
-    refresh(name: string, get0: Acc) { const get = (catchTruth.get(get0) ?? get0) as Acc; const key = lastKey.get(name); if (key) flights.delete(key); for (const h of hoistedOf.get(get) ?? []) refresh(h as any); const t = truthOf.get(get) ?? get; refresh((storeAccs.has(t) ? t() : t) as any); },
-    affects: (get0: Acc) => { const get = (catchTruth.get(get0) ?? get0) as Acc; affects((storeAccs.has(get) ? get() : projected.get(get) ?? get) as any); },   // an equation under a catch: its memo, as `refresh`   // a structured source's accessor wraps its store: Solid takes the store (#50), as `refresh` above
+    refresh(name: string, get0: Acc) { const get = (catchTruth.get(get0) ?? get0) as Acc; const key = lastKey.get(name); if (key) flights.delete(key); for (const h of hoistedOf.get(get) ?? []) refresh(h as any); const t = truthOf.get(get) ?? get; refresh((answers.get(get)?.truth ?? (storeAccs.has(t) ? t() : t)) as any); },
+    affects: (get0: Acc) => { const get = (catchTruth.get(get0) ?? get0) as Acc; affects((answers.get(get)?.store ?? (storeAccs.has(get) ? get() : projected.get(get) ?? get)) as any); },   // an equation under a catch: its memo, as `refresh`   // a structured source's accessor wraps its store: Solid takes the store (#50), as `refresh` above
     preOr: (v: unknown, init: () => unknown) => v === undefined ? init() : v,
 
     // ---- modules (09 MO-1): a dependency's factory runs once per app; its exports are shared by every importer ----
@@ -529,15 +511,3 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
 }
 export type App = ReturnType<typeof createApp>;
 
-function landDraft(draft: any, v: unknown, key: string | undefined, name = ""): unknown {
-  if (key && v && typeof v === "object") { duplicateKeys(name, key, v); return v; }
-  assignDraft(draft, v);
-  return undefined;
-}
-/** A store draft becomes `v`: keys `v` lacks are removed, the rest assigned (an array's length follows). */
-function assignDraft(draft: any, v: unknown) {
-  if (!v || typeof v !== "object") return;
-  if (Array.isArray(draft) && Array.isArray(v)) { draft.length = v.length; v.forEach((x, i) => { draft[i] = x; }); return; }
-  for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k];
-  Object.assign(draft, v);
-}

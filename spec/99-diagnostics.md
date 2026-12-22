@@ -120,6 +120,8 @@ named.
 | `ACTION_IN_SETTER`                | S   | W-6 | S-infer-called-action |
 | `WRITE_BEFORE_AWAIT` (new)        | advice | AC-1c (2026-12-16): a plain write a declared action, or an action started beside it, holds while its work runs | S-action-8, S-action-9 |
 | `STARTED_TOGETHER` (new)          | advice | AC-1n (2026-12-21): two actions that await, or one on each turn of a loop, started by one run | S-action-13, S-action-18 to S-action-24 |
+| `CATCH_WITHOUT_AWAIT` (new)       | advice | AC-7 (2026-12-22): a `try` that waits for nothing and drops the promise of a JS call | compiler/test/unasked.mjs |
+| `GUESS_WITHOUT_REFRESH` (new)     | advice | AC-3, AC-4 (2026-12-22): a guess of a server's answer that nothing asks for again | compiler/test/unasked.mjs |
 | `PENDING_ACTION`                 | advice | 04 R-9, probing a declared action instead of a source it affects | S-infer-8 |
 | `KEPT_IDENTITY` (new)             | advice | 02 SC-2d (2026-12-16): a record a run keeps, compared with `==`, `!=`, `includes`, `indexOf` or `lastIndexOf` | S-snapshot-3 |
 | `DRAFT_IDENTITY` (new)            | advice | 03 RG-2e (2026-12-17): a draft seeded once from props, sent beside another field of props that an unkeyed application can replace; a one-item row of an id (`for id in [cur.id]`) is a key | compiler/test/safety.mjs |
@@ -240,6 +242,20 @@ The following cases have regression tests in S-await-1 and S-infer-3.
   guesses, simple local bindings and optional scheduled callbacks, with
   no separate work in the body. Calling another action can supply a
   hold. Named actions can share a caller's hold and stay quiet.
+- `CATCH_WITHOUT_AWAIT` (AC-7, 2026-12-22): a `try` with a `catch`, no
+  `await` in it, whose statements call only imported JS functions that
+  answer a promise and are not declared `rejects(…)`. Another call in the
+  `try` prevents it: the `catch` may be for that. A bare call outside a
+  `try` is left alone: work nobody waits for is often meant.
+- `GUESS_WITHOUT_REFRESH` (AC-3, AC-4, 2026-12-22): an action guesses `x`,
+  whose value is `await f(…)` of a pure import (not `await*`: a stream
+  answers again by itself), and awaits. Exact in what
+  it needs: only clicks and the like start the action (R-f-6), and nothing
+  that could ask again is in reach. A `refresh`, a call of an action, a
+  prop, a context or a parameter in the body, a write to `x` or to what its
+  question reads, a handler that does more than start the action, and,
+  where the action writes at all, a `refresh x` anywhere in the module
+  (an effect may run it) each prevent it.
 - `DRAFT_UNDECIDED` (09 MO-8l, 2026-12-14, revised after review) stands
   for a refusal that rests only on a generated draft's undecided default
   (an io fn, a callback not `handler`, a value parameter, a component it is
@@ -284,6 +300,8 @@ section with a fix in `guide/diagnostics.md`, and the compiler's tests check its
 | `JS_FUNCTION`| `function f() { … }`                                     |
 | `JS_RETURN`  | `return <div>…</div>` in a component                     |
 | `JS_API`     | `createSignal(…)`, `useState(…)`, … on a failing line, or `[a, b] = createStore(…)` when the module does not import that name (an imported one is its declared JS fn, 09 MO-10i) |
+| `JS_MARKUP`  | markup inside an expression: `xs.map(x => <li>…</li>)`, `c && <p>…</p>`, `c ? <a/> : <b/>`; the text gives the view's form, `{for x in xs { … }}` or `{if c { … }}` |
+| `JS_NEW`     | `new Set(xs)`, `new Map()`, `new C(…)`: an object is made in JavaScript, in an imported function |
 | `ASSIGNMENT` | `x = …`, `x += …`, `x++` where a write `x := …` was meant (W-1), or on something that is not a `let` of the same body (07 §5a) |
 | `REGEX_STATE` | `/…/g` or `/…/y` kept or tested: it remembers where it stopped (07 §3) |
 | `REACTIVE_WRITE_IN_OWNED_SCOPE` | `() => x := …`: the arrow needs a braced body (W-2, SC-3) |

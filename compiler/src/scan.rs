@@ -19,6 +19,14 @@ re!(pub(crate) JS_APIS, r"\b(useState|useReducer|useMemo|useCallback|useEffect|u
 re!(JS_FUNCTION, r"^(export\s+)?(default\s+)?(async\s+)?function\b");
 re!(JS_LOCAL, r"^(let|var)\b");
 re!(JS_RETURN, r"^return\b");
+// JSX as a value (2026-12-22): what stands before the tag says which form of the view was meant
+re!(MARKUP_AT, r"^<(>|[A-Za-z][A-Za-z0-9_$.-]*([\s/>]|$))");
+re!(MAP_BEFORE, r"([A-Za-z_$][A-Za-z0-9_$.]*)\??\.(?:map|flatMap)\(\s*\(?\s*([A-Za-z_$][A-Za-z0-9_$]*)[^()]*\)?\s*=>(?:\s*\{\s*(?:return)?)?$");
+re!(TEST_BEFORE, r"\{\s*([^{}\n]{1,40}?)\s*(&&|\|\||\?\?|\?)$");
+re!(NEW_BEFORE, r"(?:^|[^A-Za-z0-9_$.])new\s+$");
+re!(NEW_AT, r"^new\s+([A-Za-z_$][A-Za-z0-9_$.]*)");
+re!(CLASS_AT, r"^([A-Za-z_$][A-Za-z0-9_$.]*)");
+re!(KEY_FIRST, r"^key\s+[A-Za-z_$][A-Za-z0-9_$]*\s*:");
 re!(NAME_BEFORE, r"([A-Za-z_$][A-Za-z0-9_$.]*)\s*$");
 re!(ARROW_BEFORE, r"=>\s*[A-Za-z_$][A-Za-z0-9_$.]*\s*$");
 re!(OP_ASSIGN, r"^(\+\+|--|(\*\*|\|\||&&|\?\?|[-+*/%])=)");
@@ -385,6 +393,20 @@ pub(crate) fn parse_classes(c: &mut Cursor) -> R<Option<Vec<String>>> {
     }
     Ok(Some(out))
 }
+fn markup_hint(before: &str) -> String {
+    let before = before.trim_end_matches(|c: char| c.is_whitespace() || c == '(');
+    let say = |form: String| format!("markup is not a value in .rx, and has no place inside an expression: {form}");
+    if let Some(m) = MAP_BEFORE.captures(before) {
+        return say(format!("a list is shown with `{{for {} in {} {{ … }}}}`", &m[2], &m[1]));
+    }
+    let test = TEST_BEFORE.captures(before).map(|m| m[1].to_string()).filter(|t| !t.contains('?'));
+    let c = test.as_deref().unwrap_or("c");
+    if before.ends_with("&&") { return say(format!("what shows under a condition is written `{{if {c} {{ … }}}}`")); }
+    if before.ends_with("||") { return say(format!("what shows otherwise is written `{{if {c} {{ … }} else {{ … }}}}`")); }
+    if before.ends_with("??") { return say(format!("what shows when there is none is written `{{if {c} == null {{ … }} else {{ … }}}}`")); }
+    if before.ends_with(['?', ':']) { return say(format!("one view or another is written `{{if {c} {{ … }} else {{ … }}}}`")); }
+    say("what renders is a component, `component Row(props) { <li>…</li> }`, shown with `<Row />`".into())
+}
 /// What a parse failure at `i` most likely meant, when the line reads like JavaScript, React or Solid: its code and the
 /// text appended to the message. `ref/src/parse.ts` `hint` is the same function.
 pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
@@ -397,6 +419,22 @@ pub fn hint(src: &str, i: usize, msg: &str) -> Option<(&'static str, String)> {
     let rest = &src[i..];
     if msg == "expected ')'" && rest.strip_prefix("in").is_some_and(|s| s.starts_with(char::is_whitespace)) {
         return Some(("PARSE", "RX has no `in` operator here. Give both alternatives a field such as `ok` and branch on `answer.ok`, or import a pure JS predicate.".into()));
+    }
+    if matches!(msg, "expression" | "expected '}'") && MARKUP_AT.is_match(rest) {
+        return Some(("JS_MARKUP", markup_hint(&src[..i])));
+    }
+    let made = if NEW_BEFORE.is_match(&src[..i]) { CLASS_AT.captures(rest) } else { NEW_AT.captures(rest) };
+    if let Some(m) = made {
+        let class = &m[1];
+        let how = match class {
+            "Set" | "WeakSet" => "a set of values is a list, asked with `xs.includes(x)`, or a record of flags, `seen[id]`".to_string(),
+            "Map" | "WeakMap" => "a map is a record, `byId[id]`".to_string(),
+            _ => format!("make it in JavaScript, in a function the module imports, `export fn make{}(): …` in its `.d.rx`", class.rsplit('.').next().unwrap_or(class)),
+        };
+        return Some(("JS_NEW", format!("`new` is not .rx: {how}")));
+    }
+    if msg == "expected '='" && KEY_FIRST.is_match(rest) {
+        return Some(("PARSE", "the type goes before the key: `source rows: Row[] key id := []`".into()));
     }
     // At the end of a line the hint belongs to the preceding character.
     // Subtracting one byte can split the final UTF-8 character while typing.

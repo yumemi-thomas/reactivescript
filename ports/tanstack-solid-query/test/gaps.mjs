@@ -16,7 +16,7 @@ const codes = file => {
 };
 
 const cases = [
-  ["new-expression.rx", ["PARSE"], "G1 no `new`: a consumer cannot construct QueryClient"],
+  ["new-expression.rx", ["JS_NEW"], "G1 no `new`: a consumer cannot construct QueryClient"],
   ["words-in-rx.rx", [], "G2 (fixed) words in an .rx signature: accepted (rx-tsc too, below)"],
   ["key-native.rx", ["KEY_MISSES_INPUT"], "G3 (fixed) key misses input, through the native port: reported"],
   ["key-native-ok.rx", [], "G3 positive control: the key reads the input"],

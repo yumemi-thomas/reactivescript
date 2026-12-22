@@ -118,6 +118,8 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
   blocks, two mounts. None of their plain writes shows until the last one ends. A later click is not held by them
   (AC-1, DV-35). Start each in an `onFlush` to give it an instant of its own. Two that one run starts get advice,
   `STARTED_TOGETHER` (AC-1n).
+- A `try` whose JS call nobody awaits catches nothing (`CATCH_WITHOUT_AWAIT`, AC-7), and a guess needs a `refresh` of
+  what it guessed (`GUESS_WITHOUT_REFRESH`, AC-3). Both are advice.
 - `onFlush(() => { … })`: runs right after this run's instant, even while the action holds it. Use it for a write
   that must land now, such as clearing an input or an error (EF-8). Each callback gets its own instant,
   in registration order. `onSettled(() => { … })` runs when the change

@@ -116,6 +116,52 @@ export default component App() {
 }
 ```
 
+### JS_MARKUP
+
+Markup is not a value: it stands in the view, not inside an expression. A list is `{for x in xs { … }}`, a condition
+`{if c { … } else { … }}`, and a function that renders is a component.
+
+```rx before
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  <div>
+    {open && <p>open</p>}
+    <ul>{xs.map(x => <li>{x}</li>)}</ul>
+  </div>
+}
+```
+
+```rx after
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  <div>
+    {if open { <p>open</p> }}
+    <ul>{for x in xs { <li>{x}</li> }}</ul>
+  </div>
+}
+```
+
+### JS_NEW
+
+`.rx` makes no object with `new`. A set of values is a list or a record of flags, and a map is a record, so that a write
+to one entry wakes its readers. Any other object is made in JavaScript, in a function the module imports.
+
+```rx before
+export default component App() {
+  source seen := new Set()
+  <button onClick={() => { seen.add(1) }}>{seen.size}</button>
+}
+```
+
+```rx after
+export default component App() {
+  source seen := []
+  <button onClick={() => { if (!seen.includes(1)) { seen := [...seen, 1] } }}>{seen.length}</button>
+}
+```
+
 ### JS_API
 
 `createSignal`, `useState`, `createMemo`, `useEffect` and the rest are spelled as declarations: `source x := v` is
@@ -1496,6 +1542,87 @@ export default component App() {
 }
 ```
 
+### CATCH_WITHOUT_AWAIT
+
+Advice: the program compiles. A `try` calls a JavaScript function that answers a promise, and nothing in it waits (AC-7).
+What follows the call runs before the work is done, and a refusal never reaches the `catch`. Write `await`, or move the
+call out of the `try` if nothing depends on it. The checker stays silent when another statement of the `try` calls
+something, since the `catch` may be for that. A function declared `rejects(…)` is `REJECTION_DROPPED` instead.
+
+```rx advice
+-- module: ./api.d.rx
+export fn save(name: string): Promise<void>
+-- main
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  action submit() { try { save("a"); note := "saved" } catch (e) { note := e.message } }
+  <button onClick={submit}>{note}</button>
+}
+```
+
+```rx after
+-- module: ./api.d.rx
+export fn save(name: string): Promise<void>
+-- main
+import { save } from "./api.js"
+export default component App() {
+  source note := ""
+  action submit() { try { await save("a"); note := "saved" } catch (e) { note := e.message } }
+  <button onClick={submit}>{note}</button>
+}
+```
+
+### GUESS_WITHOUT_REFRESH
+
+Advice: the program compiles. An action guesses a server's answer, waits for its work, and nothing asks for the answer
+again (AC-3, AC-4). The guess leaves with the action, so the page goes back to the old answer even if the server took the
+change. Write `refresh x` after the `try`: accepted or refused, the page ends on what the server says.
+
+The checker speaks only when it can read everything that might ask again. It stays silent when the action calls another
+action or a callback, writes the source itself, or moves what the question reads, and when anything but a click starts it.
+
+```rx advice
+-- module: ./api.d.rx
+export type Task = { id: number; title: string }
+export fn rename(id: number, title: string): Promise<void>
+export pure fn fetchTask(id: number): Promise<Task>
+-- main
+import { rename } from "./api.js"
+import pure { fetchTask } from "./api.js"
+export default component App() {
+  source failure := ""
+  task = await fetchTask(1)
+  action save() {
+    guess task.title := "new"
+    try { await rename(1, "new") } catch (e) { failure := e.message }
+  }
+  {errored fallback(e) { <p>{e.message}</p> } { <button onClick={save}>{task.title}</button> }}
+  <p>{failure}</p>
+}
+```
+
+```rx after
+-- module: ./api.d.rx
+export type Task = { id: number; title: string }
+export fn rename(id: number, title: string): Promise<void>
+export pure fn fetchTask(id: number): Promise<Task>
+-- main
+import { rename } from "./api.js"
+import pure { fetchTask } from "./api.js"
+export default component App() {
+  source failure := ""
+  task = await fetchTask(1)
+  action save() {
+    guess task.title := "new"
+    try { await rename(1, "new") } catch (e) { failure := e.message }
+    refresh task
+  }
+  {errored fallback(e) { <p>{e.message}</p> } { <button onClick={save}>{task.title}</button> }}
+  <p>{failure}</p>
+}
+```
+
 ### AWAIT_IN_EXPRESSION
 
 In imperative code a run suspends only at a statement (AC-1). Bind the answer first, `let v = await e`, then use `v`.
@@ -2484,6 +2611,10 @@ value or throws (R-8). Put the element inside the `loading` / `errored` regions 
 `disabled={pending? x}` while a new question is out; or read it in the handler inside `try { … } catch (e) { … }`. The region must read the
 value itself, not only `pending? x`: a probe takes no failure, so a region that reads `x` only through `pending?` stays
 on its content when `x` fails, and the click throws.
+
+No region helps `onBlur`, `onFocusOut`, or the `onChange` of a text field: when `x` fails, the browser takes the focused
+field away and fires them as it does. Read the value inside `try { … } catch (e) { … }`, or read what the field keeps
+(`source draft := peek(x.title)`).
 
 ```rx before
 export default component App() {

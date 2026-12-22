@@ -13,6 +13,7 @@ import { cases as givenFunctions } from "./given-functions.mjs";
 import { cases as settledLocals } from "./settled-locals.mjs";
 import { cases as staleValues } from "./stale-values.mjs";
 import { cases as clickedReads } from "./clicked-reads.mjs";
+import { cases as unasked } from "./unasked.mjs";
 import * as V from "../../ref/src/value.ts";
 import { printSignature } from "../../ref/src/signature.ts";
 const bin = fileURLToPath(new URL("../target/release/rxc", import.meta.url));
@@ -2515,7 +2516,7 @@ for (const { id, lib, names, types = [], top = "", body, files = {}, want, local
 }
 const signatures = new Map();
 for (const c of simplicity) test(c.id, c.files["main.rx"], c.want, c.files);
-for (const c of [...dataSafety, ...dataPlaces, ...givenFunctions, ...settledLocals, ...staleValues, ...clickedReads]) { test(c.id, c.files["main.rx"], c.want, c.files); if (c.hint) cases.at(-1).hint = c.hint; }
+for (const c of [...dataSafety, ...dataPlaces, ...givenFunctions, ...settledLocals, ...staleValues, ...clickedReads, ...unasked]) { test(c.id, c.files["main.rx"], c.want, c.files); if (c.advice) cases.at(-1).advised = c.advice; if (c.hint) cases.at(-1).hint = c.hint; }
 function run(group) {
   const rust = JSON.parse(runCompiler(bin, ["conform"], { input: JSON.stringify(group), maxBuffer: 1 << 26 }));
   const printed = [];
@@ -2559,6 +2560,11 @@ function run(group) {
     }
     if (c.draft !== undefined) for (const checker of [r, ref])
       assert.equal(checker.advice.some(d => d.code === "DRAFT_IDENTITY"), c.draft, c.id);
+    if (c.advised) {
+      const said = checker => checker.advice.filter(d => ["CATCH_WITHOUT_AWAIT", "GUESS_WITHOUT_REFRESH"].includes(d.code)).map(d => [d.line, d.code, d.msg]);
+      assert.deepEqual(said(ref).map(d => d[1]), c.advised, c.id);
+      assert.deepEqual(said(r), said(ref), c.id);
+    }
     if (c.files["two.rx"]) {
       // JS modules and their declarations stay as they are (only .rx modules are replaced by their signatures)
       const files = { ...Object.fromEntries(Object.entries(c.files).filter(([f]) => !f.endsWith(".rx") || f.endsWith(".d.rx"))), "main.rx": c.files["main.rx"] };

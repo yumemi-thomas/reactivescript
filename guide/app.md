@@ -131,7 +131,8 @@ export default component App() {
 **Guess, then refresh.** A `guess` shows now. It leaves by itself when the action ends, as the fresh answers arrive.
 Accepted or refused, the page ends on what the server says, and there is nothing to undo by hand. Each guess needs its
 `refresh`: without one the guess still leaves, and the page goes back to the old answer though the server took the
-change. In this example, without `refresh later`, the task would be in neither list. Nothing warns you.
+change. In this example, without `refresh later`, the task would be in neither list. The compiler says so
+([`GUESS_WITHOUT_REFRESH`](diagnostics.md#guess_without_refresh)) where it can see that nothing else asks again.
 
 ```rx
 import pure { fetchTasks } from "./api"

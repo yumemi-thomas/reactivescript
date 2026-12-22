@@ -38,6 +38,7 @@ impl<'a> Checker<'a> {
         let actions: Vec<(String, &'a [Stmt], EId, i64, Option<Catch>)> = self.walk.actions().iter().map(|a| (a.name.clone(), a.body, a.env, a.line, a.rejects.clone())).collect();
         let mut act_f = vec![];
         let starts = self.starts();
+        self.guess_without_refresh(&starts);
         for (name, body, env, line, rejects) in &actions {
             let at = self.click_regions(&starts, name, body, *env, *line);
             let at = self.clicked.from(at);

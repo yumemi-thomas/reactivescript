@@ -4,20 +4,37 @@
 use super::failures::When;
 use super::*;
 
-/// The events of what a person does to an element that is there. Not `change`, `blur` and `focusout`, which a browser also
-/// fires as it takes a focused field away, when the value has already failed, nor any other: it may come at any time.
+/// The events of what a person does to an element that is there. Not those a browser fires as it takes a focused field away
+/// (`leaves`), when the value has already failed, nor any other: it may come at any time.
 const CLICKS: [&str; 21] = ["click", "dblclick", "auxclick", "contextmenu", "submit", "reset", "input", "beforeinput", "keydown", "keyup", "keypress", "pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "paste", "copy", "cut", "drop"];
-fn clicks(what: &str) -> bool {
+pub(super) fn event_of(what: &str) -> String {
     let event = what.rsplit(' ').next().and_then(|n| n.strip_prefix("on")).unwrap_or("");
-    CLICKS.contains(&event.strip_prefix(':').unwrap_or(event).to_lowercase().as_str())
+    event.strip_prefix(':').unwrap_or(event).to_lowercase()
+}
+/// R-8 (2026-12-22): a browser fires these as it takes a focused field away: `blur` and `focusout`, and `change` of a text
+/// field, whose typing is not over. A select, a checkbox and a radio change when a person picks. The bubbling ones reach an
+/// element around the field.
+pub(super) fn leaves(what: &str, attrs: &[Attr]) -> bool {
+    let event = event_of(what);
+    if event != "change" { return event == "blur" || event == "focusout"; }
+    let picked = attrs.iter().find(|a| a.name == "type").is_some_and(|a| matches!(&a.e.k, ExprKind::Lit(Lit::Str(t)) if t == "checkbox" || t == "radio"));
+    !what.starts_with("<select>") && !(what.starts_with("<input>") && picked && !attrs.iter().any(|a| a.name == "..."))
+}
+fn clicks(what: &str, attrs: &[Attr]) -> bool {
+    let event = event_of(what);
+    CLICKS.contains(&event.as_str()) || event == "change" && !leaves(what, attrs)
 }
 
 /// The regions of the elements that start the action being read (`When::Clicked`).
 #[derive(Default)]
 pub(super) struct Clicked {
     at: Vec<RId>,
+    /// what a `refresh` anywhere in the module asks for again
+    asked: HashSet<SId>,
 }
 impl Clicked {
+    pub(super) fn refresh(&mut self, s: SId) { self.asked.insert(s); }
+    pub(super) fn refreshed(&self, s: SId) -> bool { self.asked.contains(&s) }
     /// Reads the next action as started from these; how it is read.
     pub(super) fn from(&mut self, at: Vec<RId>) -> When {
         self.at = at;
@@ -76,7 +93,7 @@ impl<'a> Checker<'a> {
             let ExprKind::Id(n) = &e.k else { continue };
             if let Some(s) = self.lookup(env, n).filter(|&s| self.syms[s].kind == SymKind::Action) { out.named.entry(s).or_default().push(e as *const Expr); }
         }
-        for h in self.walk.handlers().iter().filter(|h| clicks(&h.what)) {
+        for h in self.walk.handlers().iter().filter(|h| clicks(&h.what, h.attrs)) {
             match &h.h.k {
                 ExprKind::Id(_) => out.starts.entry(h.h as *const Expr).or_default().push(h.region),
                 ExprKind::Fn { stmts: Some(ss), .. } => {

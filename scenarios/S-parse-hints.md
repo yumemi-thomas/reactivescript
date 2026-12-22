@@ -93,3 +93,128 @@ export default component App() {
   <button onClick={() => n := n + 1}>{n}</button>
 }
 ```
+
+```
+-- reject: JS_MARKUP
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  <ul>{xs.map(x => <li>{x}</li>)}</ul>
+}
+```
+
+```
+-- reject: JS_MARKUP
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  <ul>{xs.map((x) => { return <li>{x}</li> })}</ul>
+}
+```
+
+```
+-- reject: JS_MARKUP
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  <div>{open && <p>hi</p>}</div>
+}
+```
+
+```
+-- reject: JS_MARKUP
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  <div>{open && (
+    <p>hi</p>
+  )}</div>
+}
+```
+
+```
+-- reject: JS_MARKUP
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  <div>{open ? <p>a</p> : <b>b</b>}</div>
+}
+```
+
+```
+-- reject: JS_MARKUP
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  <div>{open || <p>hi</p>}</div>
+}
+```
+
+```
+-- reject: JS_MARKUP
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  row = x => <li>{x}</li>
+  <p>{xs.length}</p>
+}
+```
+
+```
+-- reject: JS_NEW
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  s = new Set(xs)
+  <p>{xs.length}</p>
+}
+```
+
+```
+-- reject: JS_NEW
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  s = new Map()
+  <p>{xs.length}</p>
+}
+```
+
+```
+-- reject: JS_NEW
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  s = new Date()
+  <p>{xs.length}</p>
+}
+```
+
+```
+-- reject: JS_NEW
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  <button onClick={() => { xs := new Set() }}>{xs.length}</button>
+}
+```
+
+```
+-- reject: PARSE
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  source rows key id: { id: number }[] := []
+  <p>{rows.length}</p>
+}
+```
+
+```
+-- accept
+export default component App() {
+  source open := true
+  source xs := [1, 2]
+  source rows: { id: number }[] key id := []
+  <div>{if open { <p>{rows.length}</p> } else { <b>b</b> }}<ul>{for x in xs { <li>{x}</li> }}</ul></div>
+}
+```

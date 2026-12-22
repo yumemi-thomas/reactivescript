@@ -336,8 +336,9 @@ guesses on them, as the server will make them:
    an index the handler works out from the screen and passes in. An add, a removal or a move is a function guess on
    each list it changes (`guess open := rs => moved(rs, m)`). A title shown in a list row and in a detail heading is
    two guesses, one on each answer.
-2. **Then re-ask every answer you guessed on** (`refresh issues`), after the `try`, accepted or refused. Nothing warns
-   you about a missing `refresh`: the guess leaves with its action and the old answer is back. The guesses stay
+2. **Then re-ask every answer you guessed on** (`refresh issues`), after the `try`, accepted or refused. Without
+   it the guess leaves with its action and the old answer is back; `GUESS_WITHOUT_REFRESH` says so where nothing else can
+   ask again. The guesses stay
    until the new answers land (D-34), so the change never blinks out and never shows twice. A refusal can mean that the
    list on screen was out of date, and its message shows with the fresh one.
 3. **A row that wasn't on screen to guess** (the handler's index was -1: a filtered-out row, a list still loading)

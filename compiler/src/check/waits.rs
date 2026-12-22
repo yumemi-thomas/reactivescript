@@ -35,6 +35,10 @@ impl<'a> Checker<'a> {
             let mut reads = vec![];
             snapshot_reads(Node::E(h), false, &mut locals, &mut reads);
             let (mut seen, mut said): (HashSet<SId>, HashSet<SId>) = Default::default();
+            // R-8 (2026-12-22): a failure takes the element away, and the browser fires this handler as it does: no region
+            // covers it
+            let (leaving, event) = (super::clicked::leaves(&what, attrs), super::clicked::event_of(&what));
+            let taken = |read: &str| format!("when {read} fails, the element is taken away, and the browser fires {event} on a focused field it removes, so the handler reads the failed value and throws — read it inside `try {{ … }} catch (e) {{ … }}`");
             for (n, caught, field) in reads {
                 if locals.contains(&n) {
                     continue;
@@ -42,7 +46,7 @@ impl<'a> Checker<'a> {
                 let Some(s) = self.lookup(env, &n) else { continue };
                 // a prop the handler reads, or one a source it reads was seeded from and nothing beside that source shows
                 let given: Vec<(RId, String, String)> = if caught { vec![] }
-                    else if self.syms[s].kind == SymKind::Props { field.iter().filter(|f| !self.prop_shown(region, s, f)).map(|f| (self.syms[s].region, f.clone(), format!("{n}.{f}"))).collect() }
+                    else if self.syms[s].kind == SymKind::Props { field.iter().filter(|f| leaving || !self.prop_shown(region, s, f)).map(|f| (self.syms[s].region, f.clone(), format!("{n}.{f}"))).collect() }
                     else if self.seeded(s) && said.insert(s) && !self.seed_shown(s) { self.sym_fails(s).props.into_iter().map(|p| (p.comp, p.field.clone(), format!("{n}, seeded from its prop {},", p.field))).collect() }
                     else { vec![] };
                 {
@@ -59,11 +63,11 @@ impl<'a> Checker<'a> {
                             if !matches!(self.syms[t].kind, SymKind::Eq | SymKind::Source) || self.syms[t].kind == SymKind::Source && !self.syms[t].question
                                 || self.syms[t].fails_t.is_none() || self.sym_fails(t).cls.is_empty() { continue; }
                             let site = &self.walk.apps()[i];
-                            if self.region_reads_in(site.site, t, |r| r.catches.is_some(), false)
+                            if !leaving && (self.region_reads_in(site.site, t, |r| r.catches.is_some(), false)
                                 || self.guarded_region(region, t, |r| r.catches.is_some(), false, Some(site))
-                                || attrs.iter().any(|a| a.name == "disabled" && self.syms.guard_reads(&a.e, env, t, false, Some(site))) { continue; }
+                                || attrs.iter().any(|a| a.name == "disabled" && self.syms.guard_reads(&a.e, env, t, false, Some(site)))) { continue; }
                             self.line = line;
-                            self.err("UNGUARDED_SNAPSHOT", "R-8", format!("{what} reads {read} in a handler. <{}> on line {} passes {}, which can fail. Read the value unconditionally inside the surrounding errored region, or catch the failure in the handler.", site.tag, site.line, self.syms[t].name));
+                            self.err("UNGUARDED_SNAPSHOT", "R-8", format!("{what} reads {read} in a handler. <{}> on line {} passes {}, which can fail. {}", site.tag, site.line, self.syms[t].name, if leaving { format!("And {}", taken(&self.syms[t].name)) } else { "Read the value unconditionally inside the surrounding errored region, or catch the failure in the handler.".into() }));
                         }
                     }
                 }
@@ -82,7 +86,12 @@ impl<'a> Checker<'a> {
                 // `pending? s` of a failed `s` is false and leaves the element enabled
                 let disabled_by = |probes: bool| attrs.iter().any(|a| a.name == "disabled" && self.syms.guard_reads(&a.e, env, s, probes, None));
                 let need_hold = absent && !disabled_by(true) && !self.region_reads_in(region, s, |r| r.provides.contains(HOLD), true);
-                let need_catch = failing && !disabled_by(false) && !self.region_reads_in(region, s, |r| r.catches.is_some(), false);
+                let mut need_catch = failing && (leaving || !disabled_by(false) && !self.region_reads_in(region, s, |r| r.catches.is_some(), false));
+                if need_catch && leaving {
+                    self.line = line;
+                    self.err("UNGUARDED_SNAPSHOT", "R-8", format!("{what} reads {n} as a snapshot, and {n} can fail: {}", taken(&n)));
+                    need_catch = false;
+                }
                 if !need_hold && !need_catch {
                     continue;
                 }

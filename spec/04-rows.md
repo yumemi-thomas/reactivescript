@@ -260,6 +260,16 @@ and where they may not go.
     of `?:` may be skipped. Literal props can establish which arm runs
     for a particular application (S-guard-conditional). (Found by the desk9 reference's fuzz seed 11, eval/results/desk9-reference-2026-11-13:
     `add-label` sat in a region of its own reading only `pending? shown`.)
+  - *What the browser fires as it takes a field away (2026-12-22).* Covering
+    holds because the element is gone when the value fails. But Chromium
+    fires `blur` and `focusout`, and `change` where typing is not over, on a
+    focused field as it is removed, and they reach the elements around it. So
+    for the failure half no region, `disabled` or application covers a
+    handler of `blur` or `focusout`, nor one of `change`, except on a
+    `<select>` or an `<input>` whose `type` is written `checkbox` or `radio`:
+    it takes the failure in a `try` or a `catch`. A seeded source (below)
+    holds its value and is read freely. The absent half is as above: a field
+    is not there on a first load. `compiler/test/clicked-reads.mjs`.
   - *Seeded sources (2026-12-21).* `source draft := peek(note.text)` takes its
     value once, as its region is made, and holds it: it is never absent later.
     It can fail only then, and with it goes whatever in the same region always
@@ -439,9 +449,10 @@ tracked. Inspired by solid-yield's typed failure color; the checks are
   element down with it, and nothing is left to click. In full:
   - *only clicks and the like start it*: the handlers are of events a person
     causes on an element that is there (`click`, `submit`, `input`, keys,
-    pointer and mouse down and up, touch, paste, drop). Not `change`, `blur`
-    or `focusout`: Chromium also fires them as it removes a focused field, so
-    when the value has just failed. The action is the handler
+    pointer and mouse down and up, touch, paste, drop; `change` of a list, a
+    checkbox or a radio). Not `blur`, `focusout` or another `change`:
+    Chromium also fires them as it removes a focused field, so when the value
+    has just failed (R-8). The action is the handler
     (`onClick={save}`, or an inferred action, AC-1b), or what the handler
     calls before its own first `await`, outside any closure. An action that
     is exported, or named anywhere else (a prop, a source, a timer, an

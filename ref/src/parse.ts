@@ -9,6 +9,21 @@ import { asksTogether, PROMISE_ALL } from "./awaits.ts";
 export class ParseError extends Error { code = "PARSE"; at = 0; }   // at: where
 
 const JS_APIS = /\b(useState|useReducer|useMemo|useCallback|useEffect|useRef|createSignal|createMemo|createEffect|createStore|createResource|createAsync)\s*\(/;
+// JSX as a value (2026-12-22): what stands before the tag says which form of the view was meant
+const MAP_BEFORE = /([A-Za-z_$][A-Za-z0-9_$.]*)\??\.(?:map|flatMap)\(\s*\(?\s*([A-Za-z_$][A-Za-z0-9_$]*)[^()]*\)?\s*=>(?:\s*\{\s*(?:return)?)?$/;
+const TEST_BEFORE = /\{\s*([^{}\n]{1,40}?)\s*(&&|\|\||\?\?|\?)$/;
+function markupHint(src: string, i: number): string {
+  const before = src.slice(0, i).replace(/[\s(]+$/, "");
+  const say = (form: string) => `markup is not a value in .rx, and has no place inside an expression: ${form}`;
+  const map = MAP_BEFORE.exec(before);
+  if (map) return say(`a list is shown with \`{for ${map[2]} in ${map[1]} { … }}\``);
+  const test = TEST_BEFORE.exec(before), c = test && !test[1].includes("?") ? test[1] : "c";
+  if (before.endsWith("&&")) return say(`what shows under a condition is written \`{if ${c} { … }}\``);
+  if (before.endsWith("||")) return say(`what shows otherwise is written \`{if ${c} { … } else { … }}\``);
+  if (before.endsWith("??")) return say(`what shows when there is none is written \`{if ${c} == null { … } else { … }}\``);
+  if (/[?:]$/.test(before)) return say(`one view or another is written \`{if ${c} { … } else { … }}\``);
+  return say("what renders is a component, `component Row(props) { <li>…</li> }`, shown with `<Row />`");
+}
 /** What a parse failure at `i` most likely meant, when the line reads like JavaScript, React or Solid: `[code, text]`.
  *  `src/scan.rs` `hint` is the same function. */
 export function hint(src: string, i: number, msg: string): [string, string] | null {
@@ -17,6 +32,14 @@ export function hint(src: string, i: number, msg: string): [string, string] | nu
   if (msg === "expression" && (done.endsWith("--") || done.length === i && done.endsWith("+") && src[i] === "+")) return hint(src, done.length - (done.endsWith("+") ? 1 : 2), "");
   const rest = src.slice(i);
   if (msg === "expected ')'" && /^in\s/.test(rest)) return ["PARSE", "RX has no `in` operator here. Give both alternatives a field such as `ok` and branch on `answer.ok`, or import a pure JS predicate."];
+  if ((msg === "expression" || msg === "expected '}'") && /^<(>|[A-Za-z][A-Za-z0-9_$.-]*([\s/>]|$))/.test(rest)) return ["JS_MARKUP", markupHint(src, i)];
+  const made = /(?:^|[^A-Za-z0-9_$.])new\s+$/.test(src.slice(0, i)) ? /^[A-Za-z_$][A-Za-z0-9_$.]*/.exec(rest) : /^new\s+([A-Za-z_$][A-Za-z0-9_$.]*)/.exec(rest);
+  if (made) {
+    const cls = made[made.length - 1];
+    return ["JS_NEW", `\`new\` is not .rx: ` + (cls === "Set" || cls === "WeakSet" ? "a set of values is a list, asked with `xs.includes(x)`, or a record of flags, `seen[id]`"
+      : cls === "Map" || cls === "WeakMap" ? "a map is a record, `byId[id]`" : `make it in JavaScript, in a function the module imports, \`export fn make${cls.slice(cls.lastIndexOf(".") + 1)}(): …\` in its \`.d.rx\``)];
+  }
+  if (msg === "expected '='" && /^key\s+[A-Za-z_$][A-Za-z0-9_$]*\s*:/.test(rest)) return ["PARSE", "the type goes before the key: `source rows: Row[] key id := []`"];
   const at = rest.length && !/^\s*$/.test(rest.split("\n")[0]) ? i : src.slice(0, i).trimEnd().length - 1;
   const p = Math.max(0, at);
   const lineStart = (k: number) => src.slice(0, k).lastIndexOf("\n") + 1;
@@ -1834,6 +1857,7 @@ function parsePrimary(c: Cursor): Expr {
   if (c.keyword("undefined")) return { k: "lit", v: undefined };
   if (c.keyword("null")) return { k: "lit", v: null };
   const id = c.ident();
+  if (id === "new" && /^[ \t]+[A-Za-z_$]/.test(c.src.slice(c.i))) { c.ws(false); c.fail("expression"); }   // JS_NEW
   if (id) return { k: "id", name: id };
   if (c.peek() === "/") return parseRegex(c);
   c.fail("expression");

@@ -340,6 +340,7 @@ impl<'a> Checker<'a> {
                     if is_refresh {
                         self.model.write(t, "refresh", false);
                         if let Some(t) = t {
+                            self.clicked.refresh(t);
                             let k = self.syms[t].kind;
                             if !(k == SymKind::Eq || (k == SymKind::Source && self.syms[t].question)) {
                                 self.err("INVALID_REFRESH_TARGET", "AC-4", format!("{} has no question to re-ask", name));
@@ -370,6 +371,7 @@ impl<'a> Checker<'a> {
                     self.stmts(f, env, ctx);
                 }
                 StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
+                    if handler.is_some() { self.catch_without_await(body, env); }
                     self.stmts(body, env, ctx);
                     if let Some(cs) = catch_classes {
                         for n in cs {
@@ -393,7 +395,7 @@ impl<'a> Checker<'a> {
     }
 }
 impl<'a> Names<'a> {
-    fn pure_question(&self, q: &Expr, env: EId) -> bool {
+    pub(super) fn pure_question(&self, q: &Expr, env: EId) -> bool {
         let ExprKind::Call { f, args, .. } = &q.k else { return false };
         let ExprKind::Id(name) = &f.k else { return false };
         if !args.iter().all(Checker::simple_read) { return false; }

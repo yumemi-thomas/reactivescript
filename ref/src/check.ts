@@ -40,11 +40,21 @@ const uncaughtProp = (actions: string[], tag: string, field: string, cls: string
 /** R-io-2 (2026-12-21): an equation of an instantiating fn that calls a command. The crate's \`setup_computes\`. */
 const setupComputes = (f: string) => `${f}(…) is io, and this fn declares state: its equations compute, again whenever what they read changes. Call it in an action the fn answers, \`action save(…) { await ${f}(…) }\``;
 const ITEM_FIRST = new Set(["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap"]);
-/** R-f-6 (2026-12-22): the events of what a person does to an element that is there. Not `change`, `blur` and `focusout`, which
- *  a browser also fires as it takes a focused field away, when the value has already failed, nor any other: it may come at any
- *  time. The crate's `CLICKS`. */
+/** R-f-6 (2026-12-22): the events of what a person does to an element that is there. Not those a browser fires as it takes a
+ *  focused field away (`leaves`), when the value has already failed, nor any other: it may come at any time. The crate's
+ *  `CLICKS`. */
 const CLICKS = new Set(["click", "dblclick", "auxclick", "contextmenu", "submit", "reset", "input", "beforeinput", "keydown", "keyup", "keypress", "pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "paste", "copy", "cut", "drop"]);
-const clicks = (what: string) => CLICKS.has(what.slice(what.lastIndexOf(" ") + 3).replace(/^:/, "").toLowerCase());
+const eventOf = (what: string) => what.slice(what.lastIndexOf(" ") + 3).replace(/^:/, "").toLowerCase();
+/** R-8 (2026-12-22): a browser fires these as it takes a focused field away: `blur` and `focusout`, and `change` of a text
+ *  field, whose typing is not over. A select, a checkbox and a radio change when a person picks. The bubbling ones reach an
+ *  element around the field. */
+const leaves = (h: { what: string; attrs: { name: string; e: Expr }[] }) => {
+  const event = eventOf(h.what);
+  if (event !== "change") return event === "blur" || event === "focusout";
+  const type = h.attrs.find(a => a.name === "type")?.e;
+  return !h.what.startsWith("<select>") && !(h.what.startsWith("<input>") && !h.attrs.some(a => a.name === "...") && type?.k === "lit" && (type.v === "checkbox" || type.v === "radio"));
+};
+const clicks = (h: { what: string; attrs: { name: string; e: Expr }[] }) => { const event = eventOf(h.what); return CLICKS.has(event) || event === "change" && !leaves(h); };
 const isHandler = (attr: string) => /^on[A-Z:]/.test(attr) || attr === "ref";                // SC-4; `ref`: called once with the element (07 §4)
 /** G7: a dropped prop (`drops`) names `field`: itself, `*` any prop (a key the checker cannot read), `on*` any handler (props spread on an element) */
 const dropMatches = (d: string, field: string) => d === field || d === "*" || (d === "on*" && field !== "ref" && isHandler(field));
@@ -1519,13 +1529,16 @@ class Checker {
       const locals = new Set<string>(); const rs: [string, boolean, string?][] = [];
       reads(hr.h, false, locals, rs);
       const seen = new Set<Sym>(), said = new Set<Sym>();
+      // R-8 (2026-12-22): a failure takes the element away, and the browser fires this handler as it does: no region covers it
+      const leaving = leaves(hr), event = eventOf(hr.what);
+      const taken = (read: string) => `when ${read} fails, the element is taken away, and the browser fires ${event} on a focused field it removes, so the handler reads the failed value and throws — read it inside \`try { … } catch (e) { … }\``;
       for (const [n, caught, field] of rs) {
         if (locals.has(n)) continue;
         const s = hr.env.lookup(n);
         if (!s) continue;
         // a prop the handler reads, or one a source it reads was seeded from and nothing beside that source shows
         const given: [Region, string, string][] = caught ? []
-          : s.kind === "props" ? field && !this.propShown(hr.region, s, field) ? [[s.region, field, `${n}.${field}`]] : []
+          : s.kind === "props" ? field && (leaving || !this.propShown(hr.region, s, field)) ? [[s.region, field, `${n}.${field}`]] : []
           : this.seeded(s) && !said.has(s) && (said.add(s), !this.seedShown(s)) ? (s.failsT?.().props ?? []).map(p => [p.comp, p.field, `${n}, seeded from its prop ${p.field},`]) : [];
         for (const [comp, field, read] of given) {
           for (const site of this.apps) {
@@ -1533,11 +1546,11 @@ class Checker {
             const arg = site.args.find(a => a.field === field);
             const t = arg?.e.k === "id" ? arg.env.lookup(arg.e.name) : undefined;
             if (!t || !(t.kind === "eq" || t.kind === "source" && t.question) || !t.failsT?.().cls.size) continue;
-            if (regionReads(site.site, t, c => !!c.catches, false)
+            if (!leaving && (regionReads(site.site, t, c => !!c.catches, false)
               || regionReads(hr.region, t, c => !!c.catches, false, site)
-              || hr.attrs.some(a => a.name === "disabled" && dependsIn(a.e, hr.env, t, new Set(), false, site))) continue;
+              || hr.attrs.some(a => a.name === "disabled" && dependsIn(a.e, hr.env, t, new Set(), false, site)))) continue;
             this.line = hr.line;
-            this.err("UNGUARDED_SNAPSHOT", "R-8", `${hr.what} reads ${read} in a handler. <${site.tag}> on line ${site.line} passes ${t.name}, which can fail. Read the value unconditionally inside the surrounding errored region, or catch the failure in the handler.`);
+            this.err("UNGUARDED_SNAPSHOT", "R-8", `${hr.what} reads ${read} in a handler. <${site.tag}> on line ${site.line} passes ${t.name}, which can fail. ${leaving ? `And ${taken(t.name)}` : "Read the value unconditionally inside the surrounding errored region, or catch the failure in the handler."}`);
           }
         }
         if ((s.kind !== "eq" && s.kind !== "source") || seen.has(s)) continue;
@@ -1550,7 +1563,12 @@ class Checker {
         // a `disabled` that reads `s` covers the handler; for a failure it must read the value
         const disabledBy = (probes: boolean) => hr.attrs.some(a => a.name === "disabled" && dependsIn(a.e, hr.env, s, new Set(), probes));
         const needHold = isAbsent && !disabledBy(true) && !regionReads(hr.region, s, c => c.provides.has(HOLD), true);
-        const needCatch = failing && !disabledBy(false) && !regionReads(hr.region, s, c => !!c.catches, false);
+        let needCatch = failing && (leaving || !disabledBy(false) && !regionReads(hr.region, s, c => !!c.catches, false));
+        if (needCatch && leaving) {
+          this.line = hr.line;
+          this.err("UNGUARDED_SNAPSHOT", "R-8", `${hr.what} reads ${n} as a snapshot, and ${n} can fail: ${taken(n)}`);
+          needCatch = false;
+        }
         if (!needHold && !needCatch) continue;
         const why = needHold && needCatch ? "can have no value yet (a first load) and can fail" : needHold ? "can have no value yet (a first load)" : "can fail";
         this.line = hr.line;
@@ -7501,6 +7519,82 @@ class Checker {
       msg: `This handler guesses \`${first.target.name}\` without an await, refresh or separate action call. The guess ends with its hold. Start the work it anticipates, or use a plain write for a lasting change to a source.`,
       ...(this.opts.file ? { file: this.opts.file } : {}) });
   }
+  /** AC-7 (2026-12-22), advice: a `try` that waits for nothing and drops the promise of a JS call: what follows runs before
+   *  the work is done, and its `catch` never sees a refusal. Silent where another statement calls something: the `catch` may be
+   *  for that. A call declared `rejects(…)` is `REJECTION_DROPPED`. The crate's `catch_without_await`. */
+  private catchWithoutAwait(body: Stmt[], env: Env) {
+    if (firstAwait(body)) return;
+    const calls = (e: Expr): boolean => e.k === "call" || e.k !== "fn" && subExprs(e).some(calls);
+    let first: { f: string; line?: number } | undefined;
+    for (const s of body) {
+      if (s.k === "expr" && s.to === undefined && s.e.k === "call" && s.e.f.k === "id") {
+        const t = env.lookup(s.e.f.name);
+        if (t?.kind !== "import" || !t.io || !t.returnsPromise || t.rejectsDeclared) return;
+        first ??= { f: t.name, line: s.line };
+      } else if (s.k !== "write" && s.k !== "optimistic" && s.k !== "let" || calls(s.e)) return;
+    }
+    if (first) this.advice.push({ code: "CATCH_WITHOUT_AWAIT", rule: "AC-7", line: first.line ?? this.line,
+      msg: `\`${first.f}(…)\` answers a promise, and nothing in this \`try\` waits for it: what follows runs before the work is done, and a refusal never reaches the \`catch\`. Write \`await ${first.f}(…)\`, or move the call out of the \`try\` if nothing depends on it.`,
+      ...(this.opts.file ? { file: this.opts.file } : {}) });
+  }
+  private refreshed = new Set<Sym>();
+  /** AC-3, AC-4 (2026-12-22), advice: an action guesses a server's answer, waits, and nothing asks for the answer again: the
+   *  guess leaves with the action, and the page goes back to the old answer though the server took the change. Only where all
+   *  that can ask again is here to be read: the action is started by clicks alone, calls JavaScript and nothing that could
+   *  refresh, and moves nothing the question reads. The crate's `guess_without_refresh`. */
+  private guessWithoutRefresh(clicked: (a: { name: string; body: Stmt[]; env: Env; line: number }) => Region[]) {
+    const walk = (n: unknown, f: (n: Expr | Stmt) => void): void => {
+      if (Array.isArray(n)) { for (const x of n) walk(x, f); return; }
+      if (!n || typeof n !== "object") return;
+      if ("k" in n) f(n as Expr | Stmt);
+      for (const v of Object.values(n)) walk(v, f);
+    };
+    const root = (e: Expr): Expr => e.k === "member" || e.k === "index" ? root(e.o) : e;
+    // a handler that does more than start one action may ask again after it
+    const more = new Set<Sym>();
+    for (const h of this.handlers) {
+      if (h.h.k !== "fn") continue;
+      const starts = new Set<Sym>(); let asks = false;
+      walk(h.h, n => {
+        if (n.k === "refresh") asks = true;
+        if (n.k === "id") { const s = h.env.lookup(n.name); if (s?.kind === "action") starts.add(s); }
+        if (n.k === "call") { const r = root(n.f), s = r.k === "id" ? h.env.lookup(r.name) : undefined; if (n.f.k === "member" ? s?.kind === "props" || r.k === "use" : s?.kind !== "action") asks = true; }
+      });
+      if (asks || starts.size > 1) for (const s of starts) more.add(s);
+    }
+    for (const a of this.actions) {
+      const self = a.env.lookup(a.name);
+      if (!firstAwait(a.body) || !clicked(a).length || self?.kind === "action" && self.line === a.line && more.has(self)) continue;
+      let asks = false; const wrote = new Set<string>(), guesses = new Map<string, number | undefined>();
+      walk(a.body, n => {
+        switch (n.k) {
+          case "refresh": asks = true; break;
+          case "write": case "optimistic":
+            if (n.target.ctx) asks = true;
+            else if (n.k === "write") wrote.add(n.target.name);
+            else if (!guesses.has(n.target.name)) guesses.set(n.target.name, n.line);
+            break;
+          case "id": if (a.env.lookup(n.name)?.kind === "action") asks = true; break;
+          case "call": {
+            const r = root(n.f), s = r.k === "id" ? a.env.lookup(r.name) : undefined;
+            if (n.f.k === "id" ? !(s && ["import", "fn", "server"].includes(s.kind)) && n.f.name !== "onFlush" && n.f.name !== "onSettled" : s?.kind === "props" || r.k === "use") asks = true;
+          }
+        }
+      });
+      if (asks) continue;
+      for (const [name, line] of guesses) {
+        const t = a.env.lookup(name);
+        if (!t || !(t.kind === "eq" || t.kind === "source" && t.question) || !t.expr || !t.env || wrote.has(name) || wrote.size && this.refreshed.has(t)) continue;
+        const e = t.expr.k === "catch" ? t.expr.e : t.expr;
+        if (e.k !== "await" || e.stream || !this.pureQuestion(e.e, t.env)) continue;   // a stream answers again by itself
+        const reads = new Set<string>(); freeNames(e.e, new Set(), reads);
+        if ([...reads].some(n => wrote.has(n) || wrote.size && t.env!.lookup(n)?.kind === "eq")) continue;
+        this.advice.push({ code: "GUESS_WITHOUT_REFRESH", rule: "AC-3", line: line ?? a.line,
+          msg: `The guess for \`${name}\` leaves when this action ends, and nothing asks for \`${name}\` again: the page goes back to the old answer, even if the server took the change. Write \`refresh ${name}\` after the \`try\`, so it runs accepted or refused.`,
+          ...(this.opts.file ? { file: this.opts.file } : {}) });
+      }
+    }
+  }
   // Advisory only. Never suggest moving a nested call, a command,
   // a suspension or a statement-bodied closure across an await.
   private simpleRead(e: Expr): boolean {
@@ -7676,9 +7770,10 @@ class Checker {
         case "refresh": case "affects": case "action": if (ctx.server) { this.err("SERVER_CAPTURE", "SF-3", `\`${s.k}${s.k === "action" ? " { … }" : ` ${(s as { name: string }).name}`}\` in a server function's body: it is the client's (do it in the action that awaited the call)`); break; }
           if (s.k === "action") { this.comp("action", env, { name: "(inline)" }, () => this.stmts(s.body, env, { scope: "imperative", inAction: true })); this.actions.push({ name: "(inline)", body: s.body, env, line: this.line }); this.runChecks(s.body, true, [], false, {}, env); break; }
           if (s.k === "affects") { const t = this.resolve(s.name, env, ctx); this.model.write(t, "affects"); if (t) this.changed.add(t); if (t && !reactiveKinds.has(t.kind)) this.err("INVALID_AFFECTS_TARGET", "AC-5", `${s.name} is not reactive`); break; }
-          { const t = this.resolve(s.name, env, ctx); this.model.write(t, "refresh"); if (t) this.changed.add(t); if (t && !(t.kind === "eq" || (t.kind === "source" && t.question))) this.err("INVALID_REFRESH_TARGET", "AC-4", `${s.name} has no question to re-ask`); break; }
+          { const t = this.resolve(s.name, env, ctx); this.model.write(t, "refresh"); if (t) { this.changed.add(t); this.refreshed.add(t); } if (t && !(t.kind === "eq" || (t.kind === "source" && t.question))) this.err("INVALID_REFRESH_TARGET", "AC-4", `${s.name} has no question to re-ask`); break; }
         case "sif": this.wholeOk.add(s.c); this.expr(s.c, env, ctx); this.stmts(s.t, env, ctx); this.stmts(s.f, env, ctx); break;   // MO-10f: a condition reads no field
         case "try": {
+          if (s.handler) this.catchWithoutAwait(s.body, env);
           this.stmts(s.body, env, ctx);
           if (s.catchClasses) for (const n of s.catchClasses) this.errClass(n, env);
           if (s.handler) { const h = new Env(env, env.region); if (s.catchName) h.vars.set(s.catchName, { kind: "value", name: s.catchName, region: env.region, line: this.line }); this.stmts(s.handler, h, ctx); }
@@ -9652,7 +9747,7 @@ class Checker {
     const put = <K>(m: Map<K, Region[]>, k: K, r: Region) => { const xs = m.get(k); if (xs) xs.push(r); else m.set(k, [r]); };
     for (const [e, { env }] of this.nodes) if (e.k === "id") { const s = env.lookup(e.name); if (s?.kind === "action") { const xs = named.get(s); if (xs) xs.push(e); else named.set(s, [e]); } }
     for (const h of this.handlers) {
-      if (!clicks(h.what)) continue;
+      if (!clicks(h)) continue;
       if (h.h.k === "id") put(starts, h.h, h.region);
       if (h.h.k !== "fn") continue;
       const calls = (x: Expr): void => { if (x.k === "fn" || x.k === "serverfn") return; if (x.k === "call" && x.f.k === "id") put(starts, x.f, h.region); exprsIn(x).forEach(calls); };
@@ -10813,6 +10908,7 @@ class Checker {
     const argF = this.apps.flatMap(a => a.args.map(x => ({ app: a, field: x.field, f: this.failsOf(x.e, x.env, "shown", new Map()) })));
     // G7: what an action declares it rejects with is its caller's to handle (R-f-6)
     const clicked = this.clickRegions();
+    this.guessWithoutRefresh(clicked);
     const actF = this.actions.map(a => { this.clicks = clicked(a); const f = this.stmtsFails(a.body, a.env, new Map(), this.clicks.length ? "clicked" : "acting"); this.clicks = [];
       // G7: `return save()` hands save's promise to the action's own, past any `try` in the body
       for (const x of this.rejectingReturns(a.body, a.env)) for (const c of this.rejects(x, a.env, new Set())) f.cls.add(c);

@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+**Two mistakes that said nothing are advice, 2026-12-22**
+
+- `try { save(x); note := "saved" } catch (e) { … }` with no `await` is `CATCH_WITHOUT_AWAIT`: the `catch` never sees a
+  refusal.
+- A `guess` of a server's answer with no `refresh` is `GUESS_WITHOUT_REFRESH`: the page goes back to the old answer though
+  the server took the change. It speaks only where nothing else can ask again.
+
+**React habits name their `.rx` form, 2026-12-22**
+
+- `{xs.map(x => <li>…</li>)}`, `{open && <p>…</p>}` and `{c ? <a/> : <b/>}` are `JS_MARKUP`, and the message writes the
+  form to use: `{for x in xs { … }}`, `{if open { … }}`. They said only "expression near".
+- `new Set(…)`, `new Map()` and any `new C(…)` are `JS_NEW`; the message advised binding `Set(…)`, which fails too.
+- `source rows key id: Row[] := []` says that the type goes before the key.
+
+**Handlers a removed field fires, and first paints, 2026-12-22**
+
+- A handler of `onBlur`, `onFocusOut`, or `onChange` on a text field that reads a value that can fail is
+  `UNGUARDED_SNAPSHOT` even inside an `errored` region. When the value fails, the browser takes the focused field away and
+  fires those, and the handler threw. Read it inside `try { … } catch (e) { … }`. `onChange` of a `<select>`, a checkbox
+  or a radio counts as a click, for actions too.
+- A question written or guessed by path (`rows[0].done := true`) shows its first paint: `source rows = await f() -> []`
+  showed nothing until the answer came. Its answer may be of any shape: a list without a key failed with "map is not a
+  function", and `null` read as `{}`.
+
 **An edit form that takes its id before its `try`, 2026-12-22**
 
 - `action save() { const id = props.task.id; try { await saveTask(id, draft) } catch (e) { … } }` is accepted when only

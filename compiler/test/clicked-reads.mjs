@@ -155,6 +155,44 @@ beside("beside the value, a button outside the region", FAILS, OWN, "<p>{task.ti
 beside("beside the value, read late", FAILS, `try { await ready() } catch (e) { return }; ${OWN}`, "<button onClick={save}>{task.title}</button>");
 beside("the handler is the action", [], "failure := \"\"", `<button onClick={() => { const id = task.id; ${TRY} }}>{task.title}</button>`);
 beside("the handler is the action, read late", FAILS, "failure := \"\"", `<button onClick={() => { try { await ready() } catch (e) { return }; failure := task.title }}>{task.title}</button>`);
+// R-8 (2026-12-22): the browser fires `blur`, `focusout` and a text field's `change` as a failure takes the focused field
+// away, so the handler reads the failed value whatever covers it. A click is gone with its element, and a list, a checkbox
+// and a radio change when a person picks.
+const SNAP = ["UNGUARDED_SNAPSHOT"];
+const field = (id, want, view, more = "") => beside("a field handler: " + id, want, "failure := \"\"", view, more);
+const SHOW = "failure := task.title";
+for (const [on, want] of [["onBlur", SNAP], ["onFocusOut", SNAP], ["onChange", SNAP], ["on:blur", SNAP], ["onInput", []], ["onKeyDown", []], ["onClick", []]])
+  field(on, want, `<input value={task.title} ${on}={() => { ${SHOW} }} />`);
+field("onBlur, caught", [], `<input value={task.title} onBlur={() => { try { ${SHOW} } catch (e) { failure := e.message } }} />`);
+field("onBlur, reads nothing that fails", [], `<input value={task.title} onBlur={e => { draft := e.currentTarget.value }} />`);
+field("onBlur, a `disabled` that reads it", SNAP, `<input disabled={task.title == ""} onBlur={() => { ${SHOW} }} />`);
+field("onFocusOut around the field", SNAP, `<div onFocusOut={() => { ${SHOW} }}><input value={task.title} /></div>`);
+field("onChange around the field", SNAP, `<div onChange={() => { ${SHOW} }}><input value={task.title} /></div>`);
+field("onChange of a list", [], `<select value={task.title} onChange={() => { ${SHOW} }}><option>a</option></select>`);
+field("onChange of a checkbox", [], `<label><input type="checkbox" onChange={() => { ${SHOW} }} />{task.title}</label>`);
+field("onChange of a radio", [], `<label><input type="radio" onChange={() => { ${SHOW} }} />{task.title}</label>`);
+field("onChange of a number", SNAP, `<label><input type="number" onChange={() => { ${SHOW} }} />{task.title}</label>`);
+field("onChange of a type that is read", SNAP, `<label><input type={draft} onChange={() => { ${SHOW} }} />{task.title}</label>`);
+field("onBlur of a list", SNAP, `<select value={task.title} onBlur={() => { ${SHOW} }}><option>a</option></select>`);
+beside("started by a list's change", [], OWN, "<select value={task.title} onChange={save}><option>a</option></select>");
+beside("started by a checkbox's change", [], OWN, "<label><input type=\"checkbox\" onChange={save} />{task.title}</label>");
+beside("started by a text field's change", FAILS, OWN, "<input value={task.title} onChange={save} />");
+const row = (id, want, handler, shows = "{props.task.title}") => add("a field handler: a prop, " + id, want, { "main.rx": HEAD + `component Row(props: { task: Task }) {
+  source draft := peek(props.task.title)
+  source note := ""
+  <p><input value={draft} ${handler} />${shows}{note}</p>
+}
+export default component App() {
+  source id := 1
+  task = await fetchTask(id)
+  {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <div><b>{task.title}</b><Row task={task} /></div> }} }}
+}
+` });
+row("onBlur", SNAP, "onBlur={() => { note := props.task.title }}");
+row("onClick", [], "onClick={() => { note := props.task.title }}");
+row("onBlur, caught", [], "onBlur={() => { try { note := props.task.title } catch (e) { note := e.message } }}");
+row("onBlur, the draft it was given", [], "onBlur={() => { note := draft }}");
+row("onBlur, the draft, shown by nothing", [], "onBlur={() => { note := draft }}", "");
 add("an exported action", FAILS, { "main.rx": HEAD + `source failure := ""
 source draft := ""
 task = await fetchTask(1)

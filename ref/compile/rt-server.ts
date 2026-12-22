@@ -13,7 +13,7 @@ import { acquisitions } from "./cleanup.ts";
 import { scalars } from "./scalars.ts";
 import { local, localRecord } from "./local.ts";
 import { ABI, refuseOlder } from "./abi.ts";
-import { keyedQuestion } from "./question.ts";
+import { answerStore, keyedQuestion } from "./question.ts";
 import { ServerShown } from "./shown.ts";
 import { componentKey } from "./key.ts";
 import { primsSolid } from "./prims-solid.ts";
@@ -290,17 +290,10 @@ export function createApp(opts: {
     },
     question(name: string, compute: (prev: unknown) => unknown, o: { loadingValue?: unknown } | undefined, mode: { optimistic: boolean; structured: boolean; derived?: boolean; record?: boolean; plain?: boolean }, key?: string): [Acc, Writer] {
       const fn = named(name, compute);
-      const derive = (draft: any) => { const r = fn(draft); if (r instanceof Flight || r instanceof Promise) return (async () => landDraft(draft, r instanceof Flight ? await r.first : await r, key, name))(); return landDraft(draft, r, key, name); };
       if (key && !mode.structured) return ro(keyedQuestion(fn, o, mode.optimistic, key, mode.record, v => duplicateKeys(name, key, v)).get);
-      if (mode.optimistic && mode.structured && mode.plain && !mode.derived) { const [truth] = (createStore as any)(derive, key && !mode.record ? [] : {}, key ? { key } : undefined); (createOptimisticStore as any)(() => (key && !mode.record ? [] : {}), key && !mode.record ? [] : {}, key ? { key } : undefined); return ro(() => truth); }   // the client's layer, created for its owner slot only: the server shows the truth (it has no guesses), since Solid's server runs a projection's fn at once and one over a pending store throws NotReadyError out of the component (solidjs/solid#5097)
-      if (mode.optimistic && mode.structured) { const [store] = (createOptimisticStore as any)(derive, key && !mode.record ? [] : {}, key ? { key } : undefined); return ro(() => store); }
+      if (mode.structured) return ro(answerStore(p => { const r = fn(p); return r instanceof Flight ? r.first : r; }, o, mode, key, v => { if (key) duplicateKeys(name, key, v); }, true).get);
       if (mode.optimistic && mode.derived) { const [get] = createOptimistic(fn as any, o as any); return ro(get as Acc); }   // AC-3 over an equation: the client's createOptimistic(fn), so the owner trees (and hydration keys) match
       if (mode.optimistic) { const [truth] = createSignal(fn as any, o as any); const [get] = createOptimistic(() => (truth as Acc)()); return ro(get as Acc); }
-      if (key) { const [store] = (createStore as any)(derive, mode.record ? {} : [], { key }); return ro(() => store); }
-      if (mode.structured) {
-        const [store] = (createStore as any)(async (draft: Record<string, unknown>) => { const r = fn(draft); const v = r instanceof Flight ? await r.first : await r; if (v && typeof v === "object") { for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k]; Object.assign(draft, v); } }, {});
-        return ro(() => store);
-      }
       const [get] = createSignal(fn as any, o as any); return ro(get as Acc);
     },
     memo: (name: string | null, fn: (prev: unknown) => unknown, o?: { loadingValue?: unknown }): Acc => {
@@ -531,19 +524,6 @@ function duplicateKeys(name: string, key: string, v: unknown): void {
     }
   });
 }
-function landDraft(draft: any, v: unknown, key: string | undefined, name = ""): unknown {
-  if (key && v && typeof v === "object") { duplicateKeys(name, key, v); return v; }
-  assignDraft(draft, v);
-  return undefined;
-}
-/** A store draft becomes `v`: keys `v` lacks are removed, the rest assigned (an array's length follows). */
-function assignDraft(draft: any, v: unknown) {
-  if (!v || typeof v !== "object") return;
-  if (Array.isArray(draft) && Array.isArray(v)) { draft.length = v.length; v.forEach((x, i) => { draft[i] = x; }); return; }
-  for (const k of Object.keys(draft)) if (!(k in (v as object))) delete draft[k];
-  Object.assign(draft, v);
-}
-
 /** CP-4d: an `.rx` module's components for a JS host (`import pages from "./pages.rx?rx-lib"`; `const { Home } =
  *  components(pages)`): Solid components bound to the request's app (SV-4: module state is per request), found through
  *  Solid's request event and made on first use. A host that renders outside a request passes the app itself
