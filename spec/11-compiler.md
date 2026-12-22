@@ -151,6 +151,7 @@ record argued each way; this is the decision.
   | `settle(p, match, alt)` | `await … catch …` in reactive scope: a matching rejection lands `alt` as the answer where it is awaited (R-f-4), so it never becomes an errored node | `Promise.prototype.then` |
   | `catchMemo(f, match, alt)`, `catchRead(f, match, alt)` | no source form since 2026-11-19 (`CATCH_NOT_ON_AWAIT`, R-f-4); kept in the runtime until the lowering that emits them is removed | `createErrorBoundary` |
   | `tryCatch(f, match, alt)` | `await … catch …` in imperative scope | `try` |
+  | `holds()` → `{ own(v), take(v), end() }` | a body's held answers (06 AC-1o): `const __h = __rt.holds(); try { … } finally { __h.end(); }` around the body, `__h.own(e)` where one is bound, `await __h.take(b)` where it is consumed; `end` reports a rejection nothing consumed, landed or later | `Promise.prototype.then`, `reportError` |
   | `context(name, dflt)`, `provide(c, entry)`, `use(c, owner)`, `useGet(c, owner)`, `owner()` | contexts (RG-7) | `createContext`, `setContext`, `getContext`, `getOwner` |
   | `module(key, factory)` | an `.rx` dependency, once per app (MO-1); `key` is the file's name in a sibling-file build, the factory itself when modules are imported by source for a bundler (`rxc app`), so a module two programs share is one key | — |
   | `serverRef(name, fn)`, `serverCall(name, gen, args)` | a server fn as the client calls it, and its body (12 SF-2, SF-6, SF-7) | Solid's `"use server"` functions |
@@ -228,9 +229,9 @@ record argued each way; this is the decision.
   moves no hydration key. `runtime/test.mjs` checks both builds.
 - **CP-4f (One version of both).** [2026-12-16] Compiled code and the runtime
   agree on a number, the runtime's ABI (`ref/compile/abi.ts`, the crate's
-  `RUNTIME_ABI`, now 4). It goes up when compiled code calls a helper older
+  `RUNTIME_ABI`, now 6). It goes up when compiled code calls a helper older
   runtimes do not have, or one whose meaning changed. A compiled module asks
-  for it first, before it makes anything: `if (__rt.abi !== 4) throw
+  for it first, before it makes anything: `if (__rt.abi !== 6) throw
   Error(…)`, in the client's and the server's output, a package's and a
   server function's. The message names the file, both numbers and what to do
   (one version of the compiler and the runtime, then rebuild; a package's

@@ -2,9 +2,11 @@
 //! which the equation reaches it (E-11: an arm not selected is not demanded, so its flight is not asked). The compiler
 //! hoists each into its own async node, asked only while its guards hold; the equation reads it where the `await` was.
 
-use crate::ast::{asks_together, Asks, Expr, ExprKind, Markup, MarkupKind, PROMISE_ALL};
-use crate::visit::{children, Node};
-use std::collections::HashSet;
+use crate::ast::{asks_together, Asks, Expr, ExprKind, Markup, MarkupKind, Stmt, StmtKind, PROMISE_ALL};
+use crate::locals::first;
+use crate::visit::{children, free_names, free_names_stmts, Node};
+use indexmap::IndexSet;
+use std::collections::{HashMap, HashSet};
 
 /// 07 §3: the calls that answer later (the checker's: a `fn` whose own body awaits, an import whose value is pending).
 /// Each is lifted as an `await` of it would be: its own flight wherever it is not the equation's result.
@@ -192,4 +194,98 @@ fn has_await(x: &Expr, later: &Later) -> bool {
     }
     go(Node::E(x), later, &mut hit);
     hit
+}
+
+struct Held<'a> {
+    inits: Vec<&'a Expr>,
+    reads: Vec<&'a Expr>,
+    escapes: bool,
+}
+/// What a statement asks before any `catch` of it.
+fn uncaught(e: &Expr) -> &Expr {
+    if let ExprKind::Catch { e, .. } = &e.k { e } else { e }
+}
+fn held_in<'a>(ss: &'a [Stmt], outer: &HashMap<&'a str, usize>, shadow: Option<&str>, all: &mut Vec<Held<'a>>) {
+    let none = HashSet::new();
+    let mut env = outer.clone();
+    if let Some(n) = shadow { env.remove(n); }
+    for s in ss {
+        let mut uses = IndexSet::new();
+        let top = match &s.k {
+            StmtKind::Let { e, .. } => Some(first(e)),
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) => Some(e),
+            _ => None,
+        };
+        match (&s.k, top) {
+            (StmtKind::Sif { c, t, f }, _) => {
+                free_names(c, &none, &mut uses);
+                held_in(t, &env, None, all);
+                held_in(f, &env, None, all);
+            }
+            (StmtKind::For { name, e, body }, _) => {
+                free_names(e, &none, &mut uses);
+                held_in(body, &env, Some(name), all);
+            }
+            (StmtKind::Try { body, handler, catch_name, fin, .. }, _) => {
+                held_in(body, &env, None, all);
+                if let Some(h) = handler { held_in(h, &env, catch_name.as_deref(), all); }
+                if let Some(f) = fin { held_in(f, &env, None, all); }
+            }
+            (_, Some(top)) => match &uncaught(top).k {
+                ExprKind::Await { e: x, init, .. } if matches!(x.k, ExprKind::Id(_)) => {
+                    if let ExprKind::Id(n) = &x.k { if let Some(&i) = env.get(n.as_str()) { all[i].reads.push(x); } }
+                    if let Some(init) = init { free_names(init, &none, &mut uses); }
+                    if let ExprKind::Catch { name, alt, .. } = &top.k { free_names(alt, &name.iter().cloned().collect(), &mut uses); }
+                }
+                _ => free_names(top, &none, &mut uses),
+            },
+            _ => free_names_stmts(std::slice::from_ref(s), &none, &mut uses),
+        }
+        for n in &uses { if let Some(&i) = env.get(n.as_str()) { all[i].escapes = true; } }
+        let waits = top.is_some_and(|e| matches!(uncaught(e).k, ExprKind::Await { .. }));
+        match (&s.k, &s.to) {
+            (StmtKind::Let { name, e, .. }, _) => {
+                env.insert(name, all.len());
+                all.push(Held { inits: if waits { vec![] } else { vec![e] }, reads: vec![], escapes: false });
+            }
+            (StmtKind::Expr(e), Some(to)) if !waits => if let Some(&i) = env.get(&**to) { all[i].inits.push(e); },
+            _ => {}
+        }
+    }
+}
+/// AC-1o (`heldAnswers` in `ref/src/awaits.ts`): the answers a body that awaits holds. By binding, not by name: each
+/// `let b = e`, and each `b = e` given it later (07 §5a), where every use of `b` is a statement's own `await b` (with or
+/// without `catch`, or returned) in the same body. The set holds each such `e`, to own, and each awaited `b`, to consume.
+pub fn held_answers(body: &[Stmt]) -> HashSet<*const Expr> {
+    let mut all = vec![];
+    held_in(body, &HashMap::new(), None, &mut all);
+    all.into_iter().filter(|b| !b.escapes && !b.reads.is_empty() && !b.inits.is_empty()).flat_map(|b| b.inits.into_iter().chain(b.reads)).map(std::ptr::from_ref).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn an_answer_is_held_by_its_binding() {
+        for (src, count) in [
+            (r#"if (ok) { let b = ask("A"); await b } else { let b = ask("B"); await b }"#, 4),
+            (r#"if (ok) { let b = ask("A"); await b } else { let b = ask("B"); log(b); await b }"#, 2),
+            (r#"let b = ask("A"); if (ok) { await b } else { await b }"#, 3),
+            (r#"let b = ask("A"); let f = () => b; await b"#, 0),
+            (r#"let b = ask("A"); let f = b => b; await b"#, 2),
+            (r#"let b = ask("A"); let x = await b catch (b) => b"#, 2),
+            (r#"let b = ask("A"); let x = await b catch (e) => b"#, 0),
+            (r#"let b = ask("A"); try { await b } catch (b) { log(b) }"#, 2),
+            (r#"let b = ask("A"); if (ok) { let b = ask("B"); log(b) }; await b"#, 2),
+            (r#"let b = ask("A"); action { await b }"#, 0),
+            (r#"let b = ask("A"); return await b"#, 2),
+            (r#"let b = ask("A"); b = ask("B"); await b"#, 3),
+            (r#"let b = ask("A"); for (const b of xs) { log(b) }; await b"#, 2),
+            (r#"for (const x of xs) { let b = ask(x); await b }"#, 2),
+            (r#"let b = await ask("A"); log(b)"#, 0),
+        ] {
+            let body = crate::parse::parse_stmts(src).unwrap_or_else(|e| panic!("{src}: {}", e.0));
+            assert_eq!(held_answers(&body).len(), count, "{src}");
+        }
+    }
 }

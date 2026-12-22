@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// CP-4f: the package loader and emitted modules both check this against
 /// the loaded runtime. The version history is in ref/compile/abi.ts.
-pub const RUNTIME_ABI: u32 = 5;
+pub const RUNTIME_ABI: u32 = 6;
 
 type Rows = BTreeMap<String, String>;
 

@@ -30,11 +30,12 @@ fn clicks(what: &str, attrs: &[Attr]) -> bool {
 pub(super) struct Clicked {
     at: Vec<RId>,
     /// what a `refresh` anywhere in the module asks for again
-    asked: HashSet<SId>,
+    asked: IndexMap<SId, Vec<i64>>,
 }
 impl Clicked {
-    pub(super) fn refresh(&mut self, s: SId) { self.asked.insert(s); }
-    pub(super) fn refreshed(&self, s: SId) -> bool { self.asked.contains(&s) }
+    pub(super) fn refresh(&mut self, s: SId, line: i64) { self.asked.entry(s).or_default().push(line); }
+    pub(super) fn refreshed(&self, s: SId) -> bool { self.asked.contains_key(&s) }
+    pub(super) fn asked_at(&self) -> Vec<(SId, i64)> { self.asked.iter().flat_map(|(&s, at)| at.iter().map(move |&l| (s, l))).collect() }
     /// Reads the next action as started from these; how it is read.
     pub(super) fn from(&mut self, at: Vec<RId>) -> When {
         self.at = at;

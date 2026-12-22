@@ -6,7 +6,7 @@
 import { BUILTINS, SCALAR_BUILTINS } from "../src/prelude.ts";
 import { instantiates, factoryFields, viewValue, componentKeyOf, literal, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
 import { runtimeOrder, singleModule, type ModuleSet } from "../src/modules.ts";
-import { innerCatches, nonTailAwaits, PROMISE_ALL, viewReaders } from "../src/awaits.ts";
+import { heldAnswers, innerCatches, nonTailAwaits, PROMISE_ALL, viewReaders } from "../src/awaits.ts";
 import { first } from "../src/locals.ts";
 import { valueOrder } from "../src/order.ts";
 import { inferredAction, scalarType } from "../src/infer.ts";
@@ -59,7 +59,7 @@ class Env {
   /** The declaring frame of `n` (for companion `pre` memos). */
   frame(n: string): Env | undefined { return this.vars.has(n) ? this : this.parent?.frame(n); }
 }
-type Ctx = { imp: boolean; untracked?: boolean; gen?: boolean; passThrough?: Expr; async?: boolean; tail?: boolean; self?: string; effect?: boolean; dyn?: boolean };
+type Ctx = { imp: boolean; untracked?: boolean; gen?: boolean; passThrough?: Expr; async?: boolean; tail?: boolean; self?: string; effect?: boolean; dyn?: boolean; held?: Set<Expr> };   // held: the answers its body holds (AC-1o), once the body is entered
 
 const isHandler = (a: string) => /^on[A-Z:]/.test(a) || a === "ref";   // `ref`: called once with the element
 const J = (v: unknown) => v === undefined ? "undefined" : JSON.stringify(v);
@@ -720,7 +720,7 @@ class Gen {
       case "peek": return `__rt.untrack(() => ${go(e.e)})`;
       case "await": {
         if (this.hoisted.has(e)) return `${this.hoisted.get(e)}()`;
-        if (ctx.imp) return ctx.passThrough === e ? "__rt.awaited(" + go(e.e) + ")" : ctx.gen ? `(yield __rt.awaited(${go(e.e)}))` : ctx.async ? `(await __rt.awaited(${go(e.e)}))` : go(e.e);
+        if (ctx.imp) return ctx.passThrough === e ? "__rt.awaited(" + go(e.e) + ")" : ctx.gen ? `(yield __rt.awaited(${ctx.held?.has(e.e) ? `__h.take(${go(e.e)})` : go(e.e)}))` : ctx.async ? `(await __rt.awaited(${go(e.e)}))` : go(e.e);
         if (!ctx.tail) throw new CompileError("`await` outside an equation's result position is not lowered yet");
         return e.stream ? go(e.e) : `__rt.awaited(${go(e.e)})`;                                      // the memo returns the flight (R-1): a stream for `await*`, else its one answer
       }
@@ -845,6 +845,12 @@ class Gen {
     return captures() + keep + body;
   }
   stmts(ss: Stmt[], env0: Env, ctx: Ctx, ind: number, returnLast = false): string {
+    if (ctx.gen && !ctx.held) {                                                                  // AC-1o: a body that awaits owns the answers it holds
+      const held = heldAnswers(ss), pad = " ".repeat(ind * 2);
+      if (!held.size) return this.stmts(ss, env0, { ...ctx, held }, ind, returnLast);
+      return `${pad}const __h = __rt.holds();\n${pad}try {\n${this.stmts(ss, env0, { ...ctx, held }, ind + 1, returnLast)}\n${pad}} finally {\n${pad}  __h.end();\n${pad}}`;
+    }
+    const own = (x: Expr, js: string) => ctx.held?.has(x) ? `__h.own(${js})` : js;
     const env = new Env(env0); const pad = " ".repeat(ind * 2);
     const out: string[] = [];
     ss.forEach((s, i) => {
@@ -861,9 +867,9 @@ class Gen {
       }
       switch (s.k) {
         // 07 §5a: a local that changes is declared with the value it starts with
-        case "let": this.updaterClosure(s.name, first(s.e), env); { const v = e(first(s.e)); out.push(`${pad}let ${mg(s.name)} = ${this.keeps.has(s) ? `__rt.keep(${v})` : v};`); } env.vars.set(s.name, { kind: "val", js: mg(s.name), target: s.e.k === "id" ? env.lookup(s.e.name)?.target : undefined }); break;
+        case "let": this.updaterClosure(s.name, first(s.e), env); { const v = e(first(s.e)); out.push(`${pad}let ${mg(s.name)} = ${own(s.e, this.keeps.has(s) ? `__rt.keep(${v})` : v)};`); } env.vars.set(s.name, { kind: "val", js: mg(s.name), target: s.e.k === "id" ? env.lookup(s.e.name)?.target : undefined }); break;
         case "expr":
-          if (s.to !== undefined) { const v = e(s.e); out.push(`${pad}${mg(s.to)} = ${this.keeps.has(s) ? `__rt.keep(${v})` : v};`); break; }
+          if (s.to !== undefined) { const v = e(s.e); out.push(`${pad}${mg(s.to)} = ${own(s.e, this.keeps.has(s) ? `__rt.keep(${v})` : v)};`); break; }
           this.raw.add(s.e); out.push(`${pad}${returnLast && i === ss.length - 1 ? "return " : ""}${e(s.e)};`); break;   // MO-10i: its value is dropped, or is the callback's result
         case "return": if (s.e) this.raw.add(s.e); out.push(`${pad}return${s.e ? " " + e(s.e) : ""};`); break;   // MO-10i: a draft is named only in its own callback, whose result is the library's
         case "throw": out.push(`${pad}throw ${e(s.e)};`); break;

@@ -139,7 +139,7 @@ export {};
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/cart.rx.json
-{"abi":5,"rows":3,"signature":"774377e8c00a4ccfcc60738e094bfa9e4c780508a525237d0ca39990db68ff6c","trust":[],"browser":{"files":["cart.js"],"dependencies":{}},"server":{"files":["cart.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"774377e8c00a4ccfcc60738e094bfa9e4c780508a525237d0ca39990db68ff6c","trust":[],"browser":{"files":["cart.js"],"dependencies":{}},"server":{"files":["cart.js"],"dependencies":{}}}
 ```
 
 ```js
@@ -156,7 +156,7 @@ export {};
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/later.rx.json
-{"abi":5,"rows":3,"signature":"c2af9cdd26455de31895987e76b64a68cfe49b920e04277126312a56b407a8d6","trust":[],"browser":{"files":["later.js"],"dependencies":{}},"server":{"files":["later.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"c2af9cdd26455de31895987e76b64a68cfe49b920e04277126312a56b407a8d6","trust":[],"browser":{"files":["later.js"],"dependencies":{}},"server":{"files":["later.js"],"dependencies":{}}}
 ```
 
 ```js
@@ -173,7 +173,7 @@ export {};
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/picks.rx.json
-{"abi":5,"rows":3,"signature":"9603a69eed93cb744da9273aed13bd3fa8c5677e45c8ecb795a5a7b9c545b274","trust":[],"browser":{"files":["picks.js"],"dependencies":{}},"server":{"files":["picks.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"9603a69eed93cb744da9273aed13bd3fa8c5677e45c8ecb795a5a7b9c545b274","trust":[],"browser":{"files":["picks.js"],"dependencies":{}},"server":{"files":["picks.js"],"dependencies":{}}}
 ```
 
 ```js
@@ -190,7 +190,7 @@ export {};
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/barrel.rx.json
-{"abi":5,"rows":3,"signature":"7e1aab874536db508975f37d24fb2acf1bae01740890fff8c010964d514e66fd","trust":[],"browser":{"files":["barrel.js"],"dependencies":{}},"server":{"files":["barrel.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"7e1aab874536db508975f37d24fb2acf1bae01740890fff8c010964d514e66fd","trust":[],"browser":{"files":["barrel.js"],"dependencies":{}},"server":{"files":["barrel.js"],"dependencies":{}}}
 ```
 
 ```js
@@ -207,7 +207,7 @@ export {};
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/ui.rx.json
-{"abi":5,"rows":3,"signature":"41d1876cc52a910f1be61625f2394fe8520225e362177a10e79f932ef75776e5","trust":[],"browser":{"files":["ui.js"],"dependencies":{}},"server":{"files":["ui.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"41d1876cc52a910f1be61625f2394fe8520225e362177a10e79f932ef75776e5","trust":[],"browser":{"files":["ui.js"],"dependencies":{}},"server":{"files":["ui.js"],"dependencies":{}}}
 ```
 
 ## Program

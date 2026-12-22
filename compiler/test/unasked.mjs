@@ -85,7 +85,7 @@ add("guess, a parent asks", [], `component Row(props: { id: number; onDone: () =
   source failure := ""
   task = await fetchTask(props.id)
   action save() { guess task.title := "x"; ${SAVE}; props.onDone() }
-  <button onClick={save}>{task.title}{failure}</button>
+  <button disabled={pending? task} onClick={save}>{task.title}{failure}</button>
 }
 export default component App() { source n := 0
   {errored fallback(e) { <p>{e.message}</p> } { <div><Row id={1} onDone={() => { n := n + 1 }} />{n}</div> }} }

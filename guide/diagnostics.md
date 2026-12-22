@@ -1473,6 +1473,47 @@ export default component App() {
 }
 ```
 
+### HELD_TRANSIENT_READ
+
+The view shows a value that never changes there. An action sets it, waits, and puts it back before it ends, and what an
+action writes shows only when it ends (AC-1, AC-1p). The button below never disables, and a second click saves twice.
+
+Write `guess busy := true`: it shows at once and leaves by itself when the action ends, so nothing puts it back. To show
+that a server's answer is on its way, `pending? x` needs no source at all. If the value is only a lock that a handler
+reads, `latest busy` sees it, in the handler and in the view.
+
+```rx before
+export default component App() {
+  source busy := false
+  action save() {
+    try {
+      busy := true
+      await fetch("save")
+    } catch (e) {
+      log(e.message)
+    } finally {
+      busy := false
+    }
+  }
+  <button disabled={busy} onClick={() => { save() }}>{busy ? "saving" : "save"}</button>
+}
+```
+
+```rx after
+export default component App() {
+  source busy := false
+  action save() {
+    try {
+      guess busy := true
+      await fetch("save")
+    } catch (e) {
+      log(e.message)
+    }
+  }
+  <button disabled={busy} onClick={() => { save() }}>{busy ? "saving" : "save"}</button>
+}
+```
+
 ### WRITE_BEFORE_AWAIT
 
 Advice: the program compiles. A declared `action` holds its writes until it ends (AC-1), so a plain write that comes
@@ -1490,7 +1531,8 @@ parent writes in it, and `onFlush(() => { props.onClose() })` lets it show now.
 
 The advice looks at what the action waits for, through the actions and functions it calls. A write before a call that
 waits for nothing gets none, and neither does a source the action also guesses. If the wait is meant and the write must
-stay where it is, leave it: advice never fails a build.
+stay where it is, leave it: advice never fails a build. A source every view reads with `latest` gets none, since that
+shows the held value.
 
 ```rx advice
 export default component App() {
@@ -1828,7 +1870,8 @@ export default component App() {
 ### INVALID_REFRESH_TARGET
 
 `refresh x` re-asks `x`'s question (AC-4), so `x` is an equation that awaits or a source declared with `=`. A source
-seeded with `:=` has nothing to re-ask: write it instead.
+seeded with `:=` has nothing to re-ask: write it instead. An equation that only reads another (`detail = fetched`) gives
+the same value again: refresh the one whose own expression awaits.
 
 ```rx before
 export default component App() {
@@ -2664,6 +2707,10 @@ while it loads (AC-3a). The guess composes on the previous answer, and the new a
 user's change disappears while its action is out. Put the element inside the value's `loading` region, give it
 `disabled={pending? x}`, or keep the pending change in a source of its own until it lands. Solid warns
 `OPTIMISTIC_WRITE_WHILE_LOADING` at run time for the same case.
+
+The same code is given for a guess built from a value that has no first answer yet: `guess rows := rs => [...rs, r]`
+runs its function on nothing and throws. Put the element inside the `loading` region that shows the value, or give the
+value a first paint: `rows = await f() -> []`. A callback the parent gives is followed: the message then names the prop.
 
 Solid 2.0.6 corrected the outside probe when selection changes under a guess
 (05 DV-22). Earlier versions could also leave a control enabled inside a held

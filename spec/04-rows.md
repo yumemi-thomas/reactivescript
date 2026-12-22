@@ -504,9 +504,14 @@ tracked. Inspired by solid-yield's typed failure color; the checks are
   answers it too: a named `fn`'s result, else the call's printed `value(…)`
   (an import, a barrel, an installed package). `await p` and `return p` of
   such a local fail with the action's declared classes. The action must
-  handle the promise before suspending on any other answer. In
-  `let p = save(); await other(); await p`, the save can reject before
-  `other()` finishes, even if that call succeeds. A conditional alias must
+  handle the promise before suspending on an answer that can fail: in
+  `let p = save(); await other(); await p`, a failure of `other()` ends the
+  body and leaves `p`. [2026-12-22] A wait that cannot fail may come first,
+  `await other() catch …` or one inside a `try` whose `catch` takes every
+  class, since the body holds `p` meanwhile (06 AC-1o); a `catch` that can
+  fail in its turn (it calls or throws) does not count, and a local used any
+  other way than by its own `await` is not held, so any wait before it
+  leaves it. A conditional alias must
   forward the promise on both branches. A short-circuit expression
   `p || fallback` or `p ?? fallback` keeps it because a promise is truthy
   and non-null; a literal left side that surely evaluates the right one

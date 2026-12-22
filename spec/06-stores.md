@@ -610,6 +610,40 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   Not seen: actions of another module (a signature does not say what is
   written after an `await`), an action a handler's own `let` names, an
   action that starts others and does not await itself, and different runs.
+- **AC-1o (A body owns the answers it holds).** [taken by default
+  2026-12-22; upstream #126, #131] In a body that awaits (an action, a task,
+  a server function), a local `let b = e` that is not itself awaited and is
+  used only by `await b` in the same body is an answer the body holds.
+  JavaScript calls a rejection unhandled when nothing handles the promise as
+  it rejects, so two questions asked together and awaited one after the other
+  (`let a = ask("A"); let b = ask("B"); await a catch …; await b catch …`)
+  raised a global `unhandledrejection` whenever B failed while the body
+  waited on A, though `await b catch …` receives it. The body observes a held
+  answer as it binds it, so its failure is received where it is awaited and
+  nowhere else; a typed `catch` still passes other classes on (R-f-6), and
+  `await b` without one rejects the body (AC-7). When the body ends without
+  consuming a held answer, by its last statement, a `return` or a throw, that
+  answer's rejection, landed or later, is reported (`reportError`), so an
+  abandoned failure is never silent. Names are followed by scope, through
+  loops and later assignments (`b = ask()`). A local used any other way
+  (passed on, stored, read in a closure) is plain JavaScript and is not held.
+  Only the emitted code changes (11 CP-4b `holds()`). Principle: failure
+  belongs to its own section. S-action-held-answers.
+- **AC-1p (A value set and put back).** [taken by default 2026-12-22;
+  upstream #128] What an action writes plainly shows when it ends (AC-1). A
+  source seeded with a literal, that one declared action sets to something
+  else and puts back to that literal on every path before it ends, `try`,
+  `catch` and `finally` included, never changes on the page. A plain read of
+  it in a view, itself or through an equation, is `HELD_TRANSIENT_READ`
+  (static): a button disabled by it never disables. The repair is `guess x :=
+  v` in the action (AC-3), which shows at once and leaves by itself. `latest
+  x`, a probe and `peek` see the held value (R-12, R-9) and are legal, so a
+  lock a handler reads with `latest` is legal too. It is not claimed when
+  anything else writes `x` or takes it whole, in an inferred action (`HELD_WRITE`
+  covers it), or when the action, while the value is away, awaits a promise
+  that may settle at a commit (AC-1m: a router's `navigate`), which shows what
+  the action holds so far. Where it is given, or where every view reads the
+  held value, `WRITE_BEFORE_AWAIT` is not. S-held-transient.
 - **AC-2 (Not special).** An action is only a way to tie writes to async
   work; the hold is the thing (H-2). `refresh`, `affects` and probes behave
   the same inside and outside one.
@@ -671,6 +705,24 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   fired on the eval's own references (the rename and post buttons sat beside
   the detail's `loading` region) and on `examples/ai/feed.rx` (send while a
   new room loads); those now disable the control while it loads.
+  *Before the first answer.* [2026-12-22; upstream #125] A guess built from
+  what is there, by a function (`guess rows := rs => [...rs, r]`) or by a
+  path (`guess rows[0].done := true`), has nothing to be built from before
+  `x`'s first answer: the function gets `undefined` and throws. A handler that
+  can make one must be covered as above, whatever the click reads. A guess of
+  a whole value is legal, and so is one on a source with a first paint (`->`).
+  Two elements are after the first answer already: one of a component that
+  reads `x` plainly with no `loading` region of its own (the page is not on screen
+  before it), and one in an `{if}` that starts closed and that only a click
+  on something waiting for `x` opens. Callback props are followed for
+  one level, for both halves of the rule: `onClick={() => { props.onAdd(t) }}`
+  and `onClick={props.onAdd}` make what the parent's `onAdd` makes, and an
+  action given by name (`onClick={add}`) counts as its call. That a site
+  gives a prop a constant is not weighed: `<Row id={1}>` asks for the cover.
+  Outside `x`'s region `disabled={pending? x}` holds the first paint of what
+  is around it, so before a first answer the repairs named are the region and
+  a first paint.
+  S-guess-overlap, check.rs unit tests.
 - **AC-4 (refresh).** `refresh x`, in imperative scope anywhere, re-asks
   `x`'s question (ST-5) or re-runs an `await` equation for the same inputs:
   quiet — `pending? x` stays `false`, `x` keeps showing its last answer
@@ -678,7 +730,10 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   (S-solid-26 instants 4–5, S-solid-37). On a question source it drops a
   write's override (S-store-4). Issued inside an open change, the landing is
   staged into that change and reveals at its commit, still quiet (Solid
-  D-31; S-solid-26 instant 7). Any other target is `INVALID_REFRESH_TARGET`.
+  D-31; S-solid-26 instant 7). Any other target is `INVALID_REFRESH_TARGET`,
+  an equation that awaits nothing itself among them (`detail = fetched`, where
+  `fetched` awaits): running it again gives the same value, so refresh what it
+  reads. [2026-12-22; upstream #132]
   An awaited `refresh x` resolves when the re-ask lands (not in `ref/`).
 - **AC-5 (affects).** `affects x`, in imperative scope anywhere, declares
   that work now in flight will change `x`: `pending? x` is `true` until
@@ -733,12 +788,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
 | `IMMUTABLE_UPDATE_IN_STORE`     | U   | ST-3: a structured equation is a delta over `pre`|
 | `UNSTABLE_LIST_IDENTITY`        | S   | ST-4b                                            |
 | `ACTION_CALLED_IN_OWNED_SCOPE`  | U   | AC-1: an action is `io` (IO-2)                   |
-| `INVALID_REFRESH_TARGET`        | S   | AC-4: not a source with a question / await eq    |
+| `INVALID_REFRESH_TARGET`        | S   | AC-4: not a source with a question / await eq, or an equation that awaits nothing itself |
 | `INVALID_AFFECTS_TARGET`        | S   | AC-5                                             |
 | `GUESS_OUTSIDE_HOLD` (new) | S   | AC-3: an apply block (never an action, AC-1b)    |
 | `HELD_WRITE` (new)              | S   | AC-1c: an early write in an inferred action      |
 | `WRITE_BEFORE_AWAIT` (new)      | advice | AC-1c: an early write in a declared action     |
 | `STARTED_TOGETHER` (new)        | advice | AC-1n: two actions that await, started by one run |
+| `HELD_TRANSIENT_READ` (new)     | S   | AC-1p: a view reads a value an action sets and puts back before it ends |
 | `STALE_OWN_READ` (new)          | S   | AC-1d: a read of the change's own write          |
 | `STALE_WRITE_BACK` (new)        | S   | AC-1e: a pre-`await` read written back after it  |
 | `STALE_CAPTURE` (new)           | S   | AC-1g: after an `await`, an answer written with anything but the server's |
@@ -746,7 +802,7 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
 | `PROMISE_CALLBACK` (new)        | S   | AC-1i: `.then`/`.catch`/`.finally` on a known promise |
 | `GUESS_NO_QUESTION` (retired 2026-11-20) | S | AC-3 / ST-5c: any source takes a guess |
 | `GUESS_ON_DEFERRED` (new)  | S   | AC-3 / ST-5c: a deferred equation lags its truth |
-| `GUESS_WHILE_LOADING` (new) | S | AC-3a: a guess a click can make while its value loads a new question (D-34) |
+| `GUESS_WHILE_LOADING` (new) | S | AC-3a: a guess a click can make while its value loads a new question (D-34), or built from a value that has no first answer yet |
 
 ## Scenarios
 

@@ -38,6 +38,7 @@ mod callbacks;
 mod called;
 mod calls;
 mod clicked;
+mod transient;
 mod closures;
 mod confine;
 mod depth;
@@ -997,6 +998,7 @@ pub struct Checker<'a> {
     snapshots: Snapshots<'a>,
     resolving_context_failures: HashSet<String>,
     clicked: clicked::Clicked,
+    transient: transient::Transient<'a>,
     later: Vec<Later<'a>>,
     /// (2026-12-15) consecutive RG-6d read checks (`Later::FactoryRead`) share one inference: they only read, and nothing
     /// changes between them. Start fresh across scopes (a component reading an outer chain must pay for its full
@@ -1172,6 +1174,7 @@ impl<'a> Checker<'a> {
             scalar_aliases: HashSet::new(),
             resolving_context_failures: HashSet::new(),
             clicked: Default::default(),
+            transient: Default::default(),
             later: vec![],
             factory_inf: None,
             sharing: Default::default(),
@@ -1474,6 +1477,7 @@ impl<'a> Checker<'a> {
         self.releases_dropped();
         self.sharing.boundary(false);
         self.guess_while_loading();
+        self.idle_refreshes();
         self.kept_peek_check();
         self.controlled_check();
     }

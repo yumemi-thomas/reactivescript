@@ -277,7 +277,7 @@ fn guess_while_loading() {
   source sel := 1
   source filter := "open"
   source detail = await fetch("issue:" + sel)
-  source rows = await fetch("rows:" + filter)
+  source rows = await fetch("rows:" + filter) -> []
   source note := ""
   action rename(t: string) {
     try {
@@ -311,8 +311,79 @@ fn guess_while_loading() {
 "#;
     let got: Vec<i64> = codes(src, false).iter().filter(|(_, c)| c == "GUESS_WHILE_LOADING").map(|(l, _)| *l).collect();
     // `out` and the second form: `detail` asks about `sel`, which `rename` reads; `rows` asks about `filter`,
-    // which the click never reads; `in` sits in detail's region, `off` and the first form are disabled on it
+    // which the click never reads, and has a first paint; `in` sits in detail's region, `off` and the first form are disabled on it
     assert_eq!(got, vec![27, 32], "{:?}", codes(src, false));
+}
+
+/// 06 AC-3a: a guess made from what is there, before a value's own first answer; through a callback prop too.
+#[test]
+fn guess_before_first_answer() {
+    let src = r#"component Row(props: { cards: string[]; onAdd: (t: string) => void }) {
+  loading fallback { <p>loading</p> } {
+    <p>{props.cards.length}</p>
+    <button onClick={() => { props.onAdd("in") }}>in</button>
+  }
+  <button onClick={() => { props.onAdd("out") }}>out</button>
+  <button onClick={props.onAdd}>by name</button>
+  <button disabled={pending? props.cards} onClick={() => { props.onAdd("off") }}>off</button>
+}
+export default component App() {
+  cards = await fetch("cards")
+  painted = await fetch("cards") -> []
+  size = cards.length
+  shown = await fetch("shown")
+  action add(t: string) {
+    guess cards := cs => [...cs, t]
+    await fetch("add:" + t)
+    refresh cards
+  }
+  action more(t: string) {
+    guess painted := cs => [...cs, t]
+    guess size := n => n + 1
+    guess shown := cs => [...cs, t]
+    await fetch("add:" + t)
+  }
+  action replace() {
+    guess cards := []
+    await fetch("clear")
+    refresh cards
+  }
+  <p>{shown.length}</p>
+  <button onClick={() => { add("a") }}>a</button>
+  <button disabled={pending? cards} onClick={() => { add("b") }}>b</button>
+  <button onClick={() => { more("c") }}>c</button>
+  <button onClick={() => { replace() }}>d</button>
+  <Row cards={cards} onAdd={add} />
+}
+"#;
+    let got: Vec<i64> = codes(src, false).iter().filter(|(_, c)| c == "GUESS_WHILE_LOADING").map(|(l, _)| *l).collect();
+    // `a`, and Row's `out` and `by name`: nothing covers them. `b` and `off` are disabled while `cards` loads, `in` sits in
+    // a `loading` that reads what Row is given; `c` guesses a value with a first paint, one that asks nothing itself, and
+    // one the page shows with no `loading`, so no button is there before it; `d` replaces the whole value
+    assert_eq!(got, vec![6, 7, 32], "{:?}", codes(src, false));
+}
+
+/// 06 AC-3a: an element that only a click on the loaded rows brings to the page is after the first answer.
+#[test]
+fn guess_opened_after_first_answer() {
+    let app = |rest: &str| format!(r#"export default component App() {{
+  source picked: string := null
+  cards = await fetch("cards")
+  action add(t: string) {{
+    guess cards := cs => [...cs, t]
+    await fetch("add:" + t)
+    refresh cards
+  }}
+  loading fallback {{ <p>loading</p> }} {{
+    for c in cards {{ <li onClick={{() => {{ picked := c }}}}>{{c}}</li> }}
+  }}
+  if picked != null {{ <button onClick={{() => {{ add(picked); picked := null }}}}>add</button> }}
+  {rest}
+}}
+"#);
+    let hits = |rest: &str| codes(&app(rest), false).iter().filter(|(_, c)| c == "GUESS_WHILE_LOADING").count();
+    assert_eq!(hits(""), 0);
+    assert_eq!(hits(r#"<button onClick={() => { picked := "x" }}>open</button>"#), 1);
 }
 
 /// 08 CN-3d: in a client-only build, a reader the first load surely waits on needs a `loading` above it.

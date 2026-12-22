@@ -114,6 +114,7 @@ named.
 | `ASYNC_STORE_SETTER`              | S   | ST-3b | S-check-1 |
 | `GUESS_OUTSIDE_HOLD`         | S   | AC-3 (an `effect`'s apply block: never an action, AC-1b) | S-check-1, S-infer-1 |
 | `HELD_WRITE`                      | S   | AC-1c | S-infer-2 |
+| `HELD_TRANSIENT_READ` (new)       | S   | AC-1p (2026-12-22): a view plainly reads a value an action sets and puts back before it ends | S-held-transient |
 | `STALE_OWN_READ`                  | S   | AC-1d | S-infer-5, S-infer-called-action |
 | `WRITE_IN_SETTER`                 | S   | W-6 | S-infer-called-action |
 | `COUPLED_WRITES`                  | advice | E-3 | S-core-eager |
@@ -136,7 +137,7 @@ named.
 | `SNAPSHOT_IN_EFFECT` (new)        | S   | 02 EF-1b (2026-12-13; advice before): an apply block reads a changing value it does not take as an input, outside `peek` (a function called or handed on is not a read) | S-check-2 |
 | `GUESS_NO_QUESTION`          | —   | retired 2026-11-20: any source takes a guess (AC-3, ST-5c; 07 decision 21) | S-guess-writable-1, -2 |
 | `GUESS_ON_DEFERRED`          | S   | AC-3 / ST-5c (a deferred equation lags its truth, V-16) | S-guess-equation |
-| `GUESS_WHILE_LOADING`        | S   | AC-3a (Solid's `OPTIMISTIC_WRITE_WHILE_LOADING`, at compile time) | S-guess-equation, check.rs unit test |
+| `GUESS_WHILE_LOADING`        | S   | AC-3a (Solid's `OPTIMISTIC_WRITE_WHILE_LOADING`, at compile time); also a guess built from a value that has no first answer yet (2026-12-22) | S-guess-equation, S-guess-overlap, check.rs unit tests |
 | `INVALID_REFRESH_TARGET`, `INVALID_AFFECTS_TARGET` | S | AC-4, AC-5 | S-check-1 |
 | `REGION_ESCAPE`                   | S   | O-3, O-3a, O-3b, O-4a (a closure given to what keeps its argument, 2026-12-12), O-4b (through a relay, 2026-12-13) | S-check-1 (seven shapes), S-module-1, S-region-10, S-region-11, S-region-12, S-region-13 |
 | `UNSTABLE_LIST_IDENTITY`          | S   | ST-4b (freshly mapped records or stateful rows over replaceable records) | S-store-3, S-store-keyed-reorder |

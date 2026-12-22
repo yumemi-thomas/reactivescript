@@ -4,7 +4,7 @@ import { installedFixture } from "../installed-fixture.ts";
 // one the checker accepted before the rejection was carried through aliases, conditionals, handler returns and bound
 // locals — and then through every path after a local's `let` (a use that only passes it on, a branch that skips the
 // await, an early `return`, a shadowing `let`) and through a call that answers the action (`onClick={pick(true)}`);
-// the checker must refuse it now, and — compiled anyway — a click that rejects must surface as Node's `unhandledRejection`, since an action that declares `rejects(…)` hands its failure to the caller's promise alone. The
+// the checker must refuse it now, and — compiled anyway — a click that rejects must surface as Node's `unhandledRejection`, or be reported as an answer its body never took (AC-1o), since an action that declares `rejects(…)` hands its failure to the caller's promise alone. The
 // handled programs await the same call in `try { … } catch (e) { … }`: accepted, and the failure lands in the catch.
 // Later rows (Astra re-review 2–4): a `&&` that drops its left promise or answers its right one, `||` that answers it, and a
 // component prop the component calls where the answer is dropped (directly, in a closure, as a statement, through a
@@ -53,6 +53,9 @@ const cases: [string, string, boolean, string?][] = [
   ["await another request first", ` action go() { let p = save(); try { await fetch("other"); await p } catch (e) { status := "failed" } }\n <button onClick={go}>{status}</button>`, true],
   ["conditional alias discards the promise", ` action go() { let p = save(); let q = status == "" ? 1 : p; try { await q } catch (e) { status := "failed" } }\n <button onClick={go}>{status}</button>`, true],
   ["short-circuit alias skips the promise", ` action go() { let p = save(); let q = (status != "") && p; try { await q } catch (e) { status := "failed" } }\n <button onClick={go}>{status}</button>`, true],
+  ["a wait that cannot fail comes first", ` action go() { let p = save(); let z = await fetch("other") catch (e) => ""; try { await p } catch (e) { status := "failed" + z } }\n <button onClick={go}>{status}</button>`, false],
+  ["a wait that is caught comes first", ` action go() { let p = save(); try { await fetch("other") } catch (e) { log("other") }; try { await p } catch (e) { status := "failed" } }\n <button onClick={go}>{status}</button>`, false],
+  ["a wait whose catch can fail comes first", ` action go() { let p = save(); try { let z = await fetch("other") catch (e) => throw(e); await p } catch (e) { status := "failed" } }\n <button onClick={go}>{status}</button>`, true],
   ["both alternatives await the promise", ` action go() { let p = save(); try { await (status == "" ? p : p) } catch (e) { status := "failed" } }\n <button onClick={go}>{status}</button>`, false],
   ["bind another answer first", ` action go() { let p = save(); try { let z = await fetch("other"); await p } catch (e) {} }\n <button onClick={go}>{status}</button>`, true],
   ["handle the promise before the next request", ` action go() { let p = save(); try { await p; await fetch("other") } catch (e) { status := "failed" } }\n <button onClick={go}>{status}</button>`, false],
@@ -170,12 +173,15 @@ for (const [title, body, dropped, before] of cases) {
   if (!flight) throw new Error(title + ": the handler did not start a save");
   const failure = new Error("offline");
   flight.reject(failure); await settle();
+  // the wait a held answer stands behind may fail too, which ends the body without it (AC-1o)
+  if (!unhandled.length) for (const [name, f] of app.flights) if (name !== "save") { f.reject(new Error("other")); await settle(); }
+  const lost = () => unhandled.length ? unhandled.length === 1 && unhandled[0] === failure : app.log.includes("reportError(offline)");
   const frame = app.frame().replace(/\s+/g, " ").trim();
   try { dispose(); } catch {}
-  const ok = agree && (dropped ? refused && unhandled.length === 1 && unhandled[0] === failure : (FORM.has(title) ? codes.length > 0 && codes.every(c => c === "REJECTING_FUNCTION_VALUE") : !codes.length) && !unhandled.length && frame.includes("failed"));
+  const ok = agree && (dropped ? refused && lost() : (FORM.has(title) ? codes.length > 0 && codes.every(c => c === "REJECTING_FUNCTION_VALUE") : !codes.length) && !unhandled.length && frame.includes("failed"));
   if (!ok) failed++;
   console.log(`${ok ? "✓" : "✗"} ${title}: checker ${refused ? "refuses" : codes.length ? `says ${codes.join(", ")}` : "accepts"}${agree ? "" : ` (rxc: ${crate.join(", ") || "accepts"})`}; ` +
-    `a rejected click ${unhandled.length ? "is an unhandled rejection" : `is handled (${frame})`}`);
+    `a rejected click ${dropped && lost() && !unhandled.length ? "is reported, and nothing shows it" : unhandled.length ? "is an unhandled rejection" : `is handled (${frame})`}`);
 }
 
 // Review 6: a closure's parameter shadows the action or the props it names — nothing calls save, so both checkers accept and
@@ -272,13 +278,16 @@ for (const [title, body, dropped, before] of mutable) {
   if (!flight) throw new Error(title + ": the clicks did not start a save");
   const failure = new Error("offline");
   flight.reject(failure); await settle();
+  // the wait a held answer stands behind may fail too, which ends the body without it (AC-1o)
+  if (!unhandled.length) for (const [name, f] of app.flights) if (name !== "save") { f.reject(new Error("other")); await settle(); }
+  const lost = () => unhandled.length ? unhandled.length === 1 && unhandled[0] === failure : app.log.includes("reportError(offline)");
   const frame = app.frame().replace(/\s+/g, " ").trim();
   try { dispose(); } catch {}
   // Even a catching action is illegal as the updater itself. Lower it
   // unchecked here to retain the independent rejection-handling control.
   const allowed = title === "a write of a catching action to a path" ? codes.length === 1 && codes[0] === "ACTION_IN_SETTER"
     : FORM.has(title) ? codes.length > 0 && codes.every(c => c === "REJECTING_FUNCTION_VALUE") : !codes.length;
-  const ok = agree && (dropped ? refused && unhandled.length === 1 && unhandled[0] === failure : allowed && !unhandled.length && frame.includes("failed"));
+  const ok = agree && (dropped ? refused && lost() : allowed && !unhandled.length && frame.includes("failed"));
   if (!ok) failed++;
   console.log(`${ok ? "✓" : "✗"} written source: ${title}: checker ${refused ? "refuses" : codes.length ? `says ${codes.join(", ")}` : "accepts"}${agree ? "" : ` (rxc: ${crate.join(", ") || "accepts"})`}; ` +
     `a rejected save ${unhandled.length ? "is an unhandled rejection" : `is handled (${frame})`}`);

@@ -12,6 +12,7 @@ import { eventTarget } from "./event.ts";
 import { acquisitions } from "./cleanup.ts";
 import { scalars } from "./scalars.ts";
 import { local, localRecord } from "./local.ts";
+import { holds, reported, reportLine } from "./holds.ts";
 import { ABI, refuseOlder } from "./abi.ts";
 import { answerStore, keyedQuestion } from "./question.ts";
 import { ServerShown } from "./shown.ts";
@@ -356,6 +357,8 @@ export function createApp(opts: {
      *  callback answers exactly `void`: its twin, which passes `this` and every argument and answers nothing. One twin per
      *  function, so a host that registers and later unregisters it (both positions declared `void`) sees the same one. */
     voided,
+    /** AC-1o: the answers a body holds; one it ends without consuming is reported if it is refused. */
+    holds: () => holds(v => v instanceof Flight ? v.first : v, e => { log.push(reportLine(fmt, e)); reported(e); }),
     awaited: (v: unknown) => {
       if (v instanceof Flight) return v.first;
       // a rejection of a declared class rejects on with what is sent for it (`markSendable`); anything else as it was

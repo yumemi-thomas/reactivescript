@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Five fixes from upstream, 2026-12-22**
+
+- Two questions asked together and awaited in turn (`let a = ask("A"); let b = ask("B"); await a …; await b catch …`) no
+  longer raise a page-wide unhandled rejection when B fails first. A question the body never awaits is reported if it
+  fails (AC-1o). `let p = save()` of an action that `rejects(…)` may wait behind an `await` that cannot fail; it was
+  `REJECTION_DROPPED`. Compiled code calls a new helper, so the runtime's number is 6: rebuild packages.
+- `GUESS_WHILE_LOADING` also covers a guess built from a value that has no first answer yet, which threw, and follows
+  callback props (`props.onAdd(t)`, `onClick={props.onAdd}`).
+- `HELD_TRANSIENT_READ`: a view that reads a `busy` an action sets and puts back before it ends never sees it change.
+  Write `guess busy := true`.
+- `WRITE_BEFORE_AWAIT` is no longer given for a source every view reads with `latest`.
+- `refresh x` of an equation that awaits nothing itself is `INVALID_REFRESH_TARGET`: it gave the same value again.
+
 **A callback that is io only by a draft, 2026-12-22**
 
 - `useQuery({ queryFn: () => fetchMe() })`, where only `fetchMe`'s generated draft leaves it io, is refused with the draft's

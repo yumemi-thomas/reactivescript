@@ -1388,6 +1388,7 @@ impl<'a> Checker<'a> {
         // that must land with the rest is what an action is for. An inferred action's own writes are HELD_WRITE (AC-1c); one
         // a pending equation awaits on (`id := 2`, then its prefetch) starts the work, and one the run guesses too shows at
         // once: both are left alone.
+        let never = self.never_shown();
         for (f, env, action, ..) in &runs {
             let mut told: HashSet<SId> = f.guessed.iter().filter_map(|g| src(self, *env, &g.name)).collect();
             // what starts work that awaits, in the same change
@@ -1419,7 +1420,7 @@ impl<'a> Checker<'a> {
                 // what the parent writes when this component tells it
                 else { self.prop_writes(&runs, &action_run, call.unwrap().f, *env, &mut HashSet::new(), &mut ws); }
                 for (t, w) in ws {
-                    if told.contains(&t) || pend.get(&t).is_some_and(|ps| ps.iter().any(|(p, _)| overlaps_path(p, &w.path))) { continue; }
+                    if told.contains(&t) || never.contains(&t) || self.shown_live(t) || pend.get(&t).is_some_and(|ps| ps.iter().any(|(p, _)| overlaps_path(p, &w.path))) { continue; }
                     told.insert(t);
                     let n = &self.syms[t].name;
                     let f = call.filter(|_| b.is_none()).map(|c| show(unsafe { &*c.f }));

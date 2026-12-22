@@ -20,9 +20,9 @@ export default component App() {
   errored fallback(e) { <p class="err">{e.message}</p> } {
     loading fallback { <p class="wait">loading…</p> } {
       <ul>{for t in todos { <li class={t.saving ? "saving" : "saved"}>{t.title}</li> }}</ul>
+      <button class="add" onClick={() => { let t = text; onFlush(() => { text := "" }); add(newId(), t) }}>add</button>
     }
   }
   <input class="new" value={text} onInput={(e) => { text := e.target.value }} />
-  <button class="add" onClick={() => { let t = text; onFlush(() => { text := "" }); add(newId(), t) }}>add</button>
   <p class="failed">{failed}</p>
 }

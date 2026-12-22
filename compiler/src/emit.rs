@@ -115,6 +115,8 @@ struct Ctx {
     self_: Option<String>,
     effect: bool,
     dynamic: bool,
+    /// AC-1o: the answers its body holds, once the body is entered
+    held: Option<std::rc::Rc<HashSet<*const Expr>>>,
 }
 /// 07 §5a: `x = e` of a local; any other statement is its expression.
 fn given(s: &Stmt, x: E) -> E {
@@ -2060,7 +2062,8 @@ impl<'p> Gen<'p> {
                     return Ok(call(id(v.clone()), vec![]));
                 }
                 if ctx.imp {
-                    let y = self.expr(x, env, &sub)?;
+                    let mut y = self.expr(x, env, &sub)?;
+                    if ctx.gen && ctx.pass_through != Some(e) && ctx.held.as_ref().is_some_and(|h| h.contains(&std::ptr::from_ref(x.as_ref()))) { y = call(dot(id("__h"), "take"), vec![y]); }
                     return Ok(if ctx.pass_through == Some(e) {
                         rtc("awaited", vec![y])
                     } else if ctx.gen {
@@ -2412,6 +2415,14 @@ impl<'p> Gen<'p> {
         Ok(out)
     }
     fn stmts(&mut self, ss: &[Stmt], env0: Env, ctx: &Ctx, return_last: bool) -> R<Vec<S>> {
+        if ctx.gen && ctx.held.is_none() {
+            // AC-1o: a body that awaits owns the answers it holds
+            let held = crate::awaits::held_answers(ss);
+            let none = held.is_empty();
+            let block = self.stmts(ss, env0, &Ctx { held: Some(held.into()), ..ctx.clone() }, return_last)?;
+            return Ok(if none { block } else { vec![konst("__h", rtc("holds", vec![])), S::Try { block, param: None, handler: None, fin: Some(vec![sexpr(call(dot(id("__h"), "end"), vec![]))]) }] });
+        }
+        let own = |e: &Expr, x: E| if ctx.held.as_ref().is_some_and(|h| h.contains(&std::ptr::from_ref(e))) { call(dot(id("__h"), "own"), vec![x]) } else { x };
         let env = self.new_env(Some(env0));
         let sub = Ctx { tail: false, ..ctx.clone() };
         let mut out = vec![];
@@ -2455,7 +2466,7 @@ impl<'p> Gen<'p> {
                     let start = first(e); // 07 §5a: a local that changes is declared with the value it starts with
                     self.updater_closure(name, start, env);
                     let x = self.expr(start, env, &sub)?;
-                    out.push(S::Let(mg(name), Some(self.kept(s, x))));
+                    out.push(S::Let(mg(name), Some(own(e, self.kept(s, x)))));
                     let mut b = val(mg(name));
                     if let ExprKind::Id(n) = &e.k { b.target = self.lookup(env, n).and_then(|t| t.target); }
                     self.set(env, name, b);
@@ -2463,7 +2474,7 @@ impl<'p> Gen<'p> {
                 StmtKind::Expr(e) => {
                     if s.to.is_none() { self.raw.insert(e as *const Expr); } // MO-10i: its value is dropped, or is the callback's result
                     let x = self.expr(e, env, &sub)?;
-                    let x = if s.to.is_some() { given(s, self.kept(s, x)) } else { x };
+                    let x = if s.to.is_some() { given(s, own(e, self.kept(s, x))) } else { x };
                     out.push(if return_last && i == ss.len() - 1 { S::Return(Some(x)) } else { sexpr(x) });
                 }
                 StmtKind::Return(e) => {

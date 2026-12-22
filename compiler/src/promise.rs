@@ -46,10 +46,21 @@ pub(crate) fn right_runs(op: &str, l: &Expr) -> bool {
         _ => false,
     }
 }
+/// How `promise_flow` goes: `held`, the body holds the promise (AC-1o); `caught`, a `try` around takes every failure;
+/// `threw`, a wait there can fail before the promise is handled.
+pub(crate) struct Flow { pub held: bool, pub caught: bool, pub threw: bool }
+/// Whether a `catch`'s alternative can fail in its turn.
+fn may_throw(e: &Expr) -> bool {
+    match &e.k {
+        ExprKind::Fn { .. } => false,
+        ExprKind::Throw(_) | ExprKind::Call { .. } | ExprKind::Await { .. } => true,
+        _ => children(Node::E(e), false).into_iter().any(|c| matches!(c, Node::E(x) if may_throw(x))),
+    }
+}
 /// G7: the promise the local `name` holds, followed through `ss` (what follows its `let`): (unhandled where `ss` falls
 /// through — `None`: it never does, some path leaves it unhandled — a `return`, a `throw` or a `let` that shadows it).
 /// It is handled where it is surely awaited, returned or handed on (another local, a statement: each checked in turn).
-pub(crate) fn promise_flow(ss: &[Stmt], name: &str) -> (Option<bool>, bool) {
+pub(crate) fn promise_flow(ss: &[Stmt], name: &str, at: &mut Flow) -> (Option<bool>, bool) {
     let mut drop = false;
     let sure = |e: &Expr| awaits_local(e, name);
     let merge = |a: Option<bool>, b: Option<bool>| match (a, b) {
@@ -60,10 +71,13 @@ pub(crate) fn promise_flow(ss: &[Stmt], name: &str) -> (Option<bool>, bool) {
         match &s.k {
             StmtKind::Let { e, .. } | StmtKind::Expr(e) => {
                 if answers_local(e, name) || sure(e) { return (Some(false), drop); }
-                // While this run is suspended the earlier promise may reject unobserved.
-                let operand = if let ExprKind::Catch { e: x, .. } = &e.k { &**x } else { e };
-                if matches!(operand.k, ExprKind::Await { .. }) || matches!(&s.k, StmtKind::Let { name: n, .. } if n == name) {
-                    return (None, true);
+                if matches!(&s.k, StmtKind::Let { name: n, .. } if n == name) { return (None, true); }
+                // While this run is suspended a promise the body does not hold may reject unobserved. One it holds is only
+                // left where that wait fails and ends the body (AC-1o).
+                let (operand, taken) = match &e.k { ExprKind::Catch { e: x, classes, alt, .. } => (&**x, classes.is_none() && !may_throw(alt)), _ => (e, false) };
+                if matches!(operand.k, ExprKind::Await { .. }) && !(at.held && taken) {
+                    if !at.held || !at.caught { return (None, true); }
+                    at.threw = true;
                 }
             }
             StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
@@ -73,7 +87,7 @@ pub(crate) fn promise_flow(ss: &[Stmt], name: &str) -> (Option<bool>, bool) {
             StmtKind::Throw(e) => return (None, drop || !sure(e)),
             StmtKind::Sif { c, t, f } => {
                 if sure(c) { return (Some(false), drop); }
-                let ((ft, dt), (ff, df)) = (promise_flow(t, name), promise_flow(f, name));
+                let ((ft, dt), (ff, df)) = (promise_flow(t, name, at), promise_flow(f, name, at));
                 drop |= dt || df;
                 match merge(ft, ff) {
                     None => return (None, drop),
@@ -84,20 +98,22 @@ pub(crate) fn promise_flow(ss: &[Stmt], name: &str) -> (Option<bool>, bool) {
             // the body may not run
             StmtKind::For { name: n, e, body } => {
                 if sure(e) { return (Some(false), drop); }
-                if n != name { drop |= promise_flow(body, name).1; }
+                if n != name { drop |= promise_flow(body, name, at).1; }
             }
-            StmtKind::Try { body, catch_name, handler, fin, .. } => {
-                let (b, db) = promise_flow(body, name);
+            StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
+                let all = handler.is_some() && catch_classes.is_none() && catch_name.as_deref() != Some(name);
+                let mut tried = Flow { held: at.held, caught: all, threw: false };
+                let (b, db) = promise_flow(body, name, &mut tried);
                 drop |= db;
                 let mut fall = b;
-                if let Some(h) = handler.as_ref().filter(|_| b != Some(false)) {
+                if let Some(h) = handler.as_ref().filter(|_| b != Some(false) || tried.threw) {
                     // entered with it unhandled
-                    let (fh, dh) = if catch_name.as_deref() == Some(name) { (Some(true), false) } else { promise_flow(h, name) };
+                    let (fh, dh) = if catch_name.as_deref() == Some(name) { (Some(true), false) } else { promise_flow(h, name, at) };
                     drop |= dh;
                     fall = merge(b, fh);
                 }
                 if let Some(fi) = fin.as_ref().filter(|_| fall == Some(true)) {
-                    let (ffi, dfi) = promise_flow(fi, name);
+                    let (ffi, dfi) = promise_flow(fi, name, at);
                     drop |= dfi;
                     fall = ffi;
                 }

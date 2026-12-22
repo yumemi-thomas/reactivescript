@@ -16,7 +16,8 @@ import { firstAwait, stmtAwait, inferredAction, overlapsPath, pairOf, plainUses,
 import { kept, type Kept } from "./kept.ts";
 import { exprsIn, freeNames, freeNamesDecls, freeNamesStmts } from "./names.ts";
 import { first } from "./locals.ts";
-import { asksTogether, PROMISE_ALL } from "./awaits.ts";
+import { putBack, waits as awaitsIn } from "./transient.ts";
+import { asksTogether, heldAnswers, PROMISE_ALL } from "./awaits.ts";
 import { TypeScope, type TypeAt } from "./shapes.ts";
 
 /** MO-10i (closed 2026-11-22): what is called on a draft is a method of plain data, by name — an Array's, a Map's, a Set's,
@@ -1390,6 +1391,7 @@ class Checker {
     this.releasesDropped();
     this.freezing(false);
     this.guessWhileLoading();
+    this.idleRefreshes();
     this.keptPeekCheck();
     this.controlledCheck();
   }
@@ -1449,36 +1451,8 @@ class Checker {
       for (const c of kidsOf(n)) reads(c, caught, locals, out);
     };
     type Site = (typeof this.apps)[number];
-    const propAt = (x: Expr, env: Env, site?: Site) => {
-      if (!site || x.k !== "member" || x.o.k !== "id") return;
-      const s = env.lookup(x.o.name);
-      if (s?.kind === "props" && s.region === site.comp) return site.args.find(a => a.field === x.p);
-    };
-    // An unknown condition never proves that a later operand runs.
-    const unknown = Symbol();
-    const right = (op: string, a: unknown) => op === "&&" ? !!a : op === "||" ? !a : a == null;
-    const value = (x: Expr, env: Env, site?: Site): unknown => {
-      if (x.k === "lit") return x.v;
-      if (x.k === "member") {
-        const arg = propAt(x, env, site)?.e;
-        if (arg?.k === "lit") return arg.v;
-      }
-      if (x.k === "un" && x.op === "!") {
-        const a = value(x.e, env, site);
-        return a === unknown ? unknown : !a;
-      }
-      if (x.k === "bin") {
-        const a = value(x.l, env, site);
-        if (a === unknown) return unknown;
-        if (["&&", "||", "??"].includes(x.op)) return right(x.op, a) ? value(x.r, env, site) : a;
-        const b = value(x.r, env, site);
-        if (b === unknown) return unknown;
-        if ((x.op === "==" || x.op === "!=") && a == null) return (b == null) === (x.op === "==");   // 02 E-6a
-        if (x.op === "==" || x.op === "===") return a === b;
-        if (x.op === "!=" || x.op === "!==") return a !== b;
-      }
-      return unknown;
-    };
+    const propAt = (x: Expr, env: Env, site?: Site) => this.propAt(x, env, site);
+    const value = (x: Expr, env: Env, site?: Site) => this.known(x, env, site);
     const dependsIn = (e: Expr, env: Env, t: Sym, busy: Set<Sym>, probes: boolean, site?: Site): boolean => {
       const go = (x: Expr): boolean => {
         if (x.k === "fn" || x.k === "serverfn") return false;
@@ -1487,11 +1461,11 @@ class Checker {
         if (arg) return dependsIn(arg.e, arg.env, t, busy, probes);
         if (x.k === "bin" && ["&&", "||", "??"].includes(x.op)) {
           const a = value(x.l, env, site);
-          return go(x.l) || a !== unknown && right(x.op, a) && go(x.r);
+          return go(x.l) || a !== Checker.unknown && Checker.right(x.op, a) && go(x.r);
         }
         if (x.k === "if") {
           const a = value(x.c, env, site);
-          return go(x.c) || a !== unknown && go(a ? x.t : x.f);
+          return go(x.c) || a !== Checker.unknown && go(a ? x.t : x.f);
         }
         if (x.k === "id") { const u = env.lookup(x.name); if (!u) return false; if (u === t) return true; return !!(u.expr && u.env && !busy.has(u) && (busy.add(u), dependsIn(u.expr, u.env, t, busy, probes, site))); }
         return subExprs(x).some(go);
@@ -1577,12 +1551,111 @@ class Checker {
     }
   }
 
+  private static readonly unknown = Symbol();
+  private static right(op: string, a: unknown) { return op === "&&" ? !!a : op === "||" ? !a : a == null; }
+  /** What `x` is, where literals say it: a prop's from `site`, a source's from `seeds`. An unknown condition never proves
+   *  that a later operand runs. */
+  private known(x: Expr, env: Env, site?: (typeof this.apps)[number], seeds?: Map<Sym, unknown>): unknown {
+    const unknown = Checker.unknown, value = (e: Expr) => this.known(e, env, site, seeds);
+    if (x.k === "lit") return x.v;
+    if (x.k === "id" && seeds) { const s = env.lookup(x.name); return s && seeds.has(s) ? seeds.get(s) : unknown; }
+    if (x.k === "member") {
+      const arg = this.propAt(x, env, site)?.e;
+      if (arg?.k === "lit") return arg.v;
+    }
+    if (x.k === "un" && x.op === "!") {
+      const a = value(x.e);
+      return a === unknown ? unknown : !a;
+    }
+    if (x.k === "bin") {
+      const a = value(x.l);
+      if (a === unknown) return unknown;
+      if (["&&", "||", "??"].includes(x.op)) return Checker.right(x.op, a) ? value(x.r) : a;
+      const b = value(x.r);
+      if (b === unknown) return unknown;
+      if ((x.op === "==" || x.op === "!=") && a == null) return (b == null) === (x.op === "==");   // 02 E-6a
+      if (x.op === "==" || x.op === "===") return a === b;
+      if (x.op === "!=" || x.op === "!==") return a !== b;
+    }
+    return unknown;
+  }
+  /** What `site`, an application of the component `x` is read in, gives the prop `x` reads. */
+  private propAt(x: Expr, env: Env, site?: (typeof this.apps)[number]) {
+    if (!site || x.k !== "member" || x.o.k !== "id") return;
+    const s = env.lookup(x.o.name);
+    if (s?.kind === "props" && s.region === site.comp) return site.args.find(a => a.field === x.p);
+  }
+  private branches = new Map<Region, { c: Expr; env: Env; then: boolean }>();   // the condition of each `{if}`'s branch
+  private literalSeeds() { return new Map(this.seeds.flatMap(([s, e]): [Sym, unknown][] => e.k === "lit" && !s.question ? [[s, e.v]] : [])); }
+  private sourceWrites = new Map<Sym, Stmt[]>();                         // AC-1p: every write or guess of a source
+  /** How a view reads `t`: `plain`, the name through which it reads its last committed value; `live`, as it is now. */
+  private viewed(e: Expr, env: Env, t: Sym, live: boolean, busy: Set<Sym>, out: { plain?: string; live?: boolean }): void {
+    if (e.k === "fn" || e.k === "serverfn" || e.k === "peek") return;
+    if (e.k === "latest" || e.k === "pending") return this.viewed(e.e, env, t, true, busy, out);
+    if (e.k === "id") {
+      const u = env.lookup(e.name); if (!u) return;
+      if (u === t) { if (live) out.live = true; else out.plain ??= e.name; }
+      else if (u.kind === "eq" && u.expr && u.env && !awaitsIn(u.expr) && !busy.has(u)) {
+        busy.add(u); const of: { plain?: string; live?: boolean } = {};
+        this.viewed(u.expr, u.env, t, live, busy, of); busy.delete(u);
+        out.live ||= of.live; if (of.plain !== undefined) out.plain ??= e.name;
+      }
+      return;
+    }
+    for (const x of subExprs(e)) this.viewed(x, env, t, live, busy, out);
+  }
+  /** Whether every view that reads `t` reads it as it is now (`latest t`, `pending? t`). */
+  private shownLive(t: Sym): boolean {
+    const out: { plain?: string; live?: boolean } = {};
+    for (const r of this.readers) this.viewed(r.e, r.env, t, false, new Set(), out);
+    for (const a of this.apps) for (const g of a.args) this.viewed(g.e, g.env, t, false, new Set(), out);
+    return !!out.live && out.plain === undefined;
+  }
+  /** AC-1p: every write of the source is in an action that puts it back on every path, with an `await` between: a plain
+   *  read in a view never shows another value. Answers the sources it is said of. Mirrors compiler/src/check/transient.rs. */
+  private neverShown(): Set<Sym> {
+    const said = new Set<Sym>(), handed = new Set<Sym | undefined>();   // handed on whole (a `ref` argument, a provision): it may be written there
+    const id = (e: Expr, env: Env) => e.k === "id" ? env.lookup(e.name) : undefined;
+    for (const [e, at] of this.nodes) if (e.k === "call") for (const a of e.args) handed.add(id(a, at.env));
+    for (const p of this.provisions) handed.add(id(p.e, p.env));
+    // an answer of a declared function is only an answer; another promise (a router's `navigate`) may commit what is held (AC-1m)
+    const plainWait = (e: Expr, env: Env) => { const f = e.k === "call" && e.f.k === "id" ? e.f : undefined, s = f && env.lookup(f.name); return !!f && (!s || s.kind === "import" || s.kind === "server"); };
+    const line = this.line;
+    for (const [t, init] of this.literalSeeds()) {
+      const writes = this.sourceWrites.get(t);
+      if (!writes || handed.has(t) || !t.region.isComponentRoot || !writes.every(w => w.k === "write" && !w.target.path.length && w.e.k === "lit")) continue;
+      const seen = new Set<Stmt>(); let by: string | undefined, back = true;
+      for (const a of this.actions) {
+        if (a.name.startsWith("inferred here") || a.env.lookup(t.name) !== t) continue;
+        const x = putBack(a.body, t.name, init, seen, e => plainWait(e, a.env)); back &&= x.back; if (x.held) by ??= a.name;
+      }
+      if (by === undefined || !back || !writes.every(w => seen.has(w))) continue;
+      const away = writes.map(w => (w as Extract<Stmt, { k: "write" }>).e as Extract<Expr, { k: "lit" }>).find(e => e.v !== init);
+      for (const r of this.readers) {
+        const out: { plain?: string } = {}; this.viewed(r.e, r.env, t, false, new Set(), out);
+        const read = out.plain; if (read === undefined) continue;
+        said.add(t); this.line = r.line;
+        this.err("HELD_TRANSIENT_READ", "AC-1p", `this shows ${read}${read === t.name ? "" : `, which reads ${t.name}`}, and it never changes here: ${by === "(inline)" ? "an inline \`action\`" : `action ${by}`} sets ${t.name}, waits, and puts it back before it ends, and what an action writes shows only when it ends (AC-1). Write \`guess ${t.name} := ${away ? show(away) : ""}\` in the action, which shows at once and leaves by itself (AC-3), or read \`latest ${read}\` here (R-12)`);
+      }
+    }
+    this.line = line; return said;
+  }
+  /** AC-4: `refresh x` of an equation that asks nothing itself: running it again answers the same. */
+  private idleRefreshes() {
+    const asks = (e: Expr, env: Env): boolean => e.k !== "fn" && e.k !== "serverfn" && e.k !== "peek" && (e.k === "await" || e.k === "call" && !!this.invocation(e, env, "return").effects.pending || subExprs(e).some(x => asks(x, env)));
+    for (const [t, at] of this.refreshed) {
+      if (t.kind !== "eq" || !t.eqDecl || t.reader || !t.expr || !t.env || asks(t.expr, t.env)) continue;
+      for (const line of at) { this.line = line; this.err("INVALID_REFRESH_TARGET", "AC-4", `${t.name} has no question to re-ask: it awaits nothing itself, so running it again gives the same value. Refresh what it reads: the source or the equation whose own expression awaits`); }
+    }
+  }
   // ---- AC-3a: a guess a click can make while its value loads a new question ----
   /** A guess composes on the value as it stands. If a click can run `guess x := …` while `x` is loading a new question that
    *  the click itself started (its question reads what the click reads), the guess sits on the previous answer and the new
    *  answer replaces it, so the change disappears while it is out (D-34; Solid's OPTIMISTIC_WRITE_WHILE_LOADING, at run time).
    *  Covered when the element is inside a `loading` region whose content reads `x`, or is disabled on `x` (a form: all its
-   *  submit buttons are). Mirrors compiler/src/check/waits.rs `guess_while_loading`. */
+   *  submit buttons are). Before `x`'s own first answer (2026-12-22, upstream #125) a guess made from what is there, a
+   *  function or a path, has nothing to be made from, whatever the click reads. The bodies include what a site gives the
+   *  callback prop the handler calls. Mirrors compiler/src/check/waits.rs `guess_while_loading`. */
   private guessWhileLoading() {
     type N = Expr | Stmt;
     const kidsOf = (n: N): N[] => {
@@ -1593,14 +1666,24 @@ class Checker {
       }
       return out;
     };
-    const depends = (e: Expr, env: Env, t: Sym, busy: Set<Sym>): boolean => {
+    type Site = (typeof this.apps)[number];
+    // `site`: the application of the component the read is in: a read of a prop is one of what that site gives it
+    const depends = (e: Expr, env: Env, t: Sym, busy: Set<Sym>, site?: Site, probes = true): boolean => {
       const go = (x: Expr): boolean => {
-        if (x.k === "fn" || x.k === "serverfn") return false;
-        if (x.k === "id") { const u = env.lookup(x.name); if (!u) return false; if (u === t) return true; return !!(u.expr && u.env && !busy.has(u) && (busy.add(u), depends(u.expr, u.env, t, busy))); }
+        if (x.k === "fn" || x.k === "serverfn" || x.k === "pending" && !probes) return false;
+        const arg = this.propAt(x, env, site); if (arg) return depends(arg.e, arg.env, t, busy, undefined, probes);
+        if (x.k === "id") { const u = env.lookup(x.name); if (!u) return false; if (u === t) return true; return !!(u.expr && u.env && !busy.has(u) && (busy.add(u), depends(u.expr, u.env, t, busy, site, probes))); }
         return subExprs(x).some(go);
       };
       return go(e);
     };
+    /** Its own question waits with no first paint: until the first answer it has no value. */
+    const unpainted = (t: Sym) => {
+      const go = (x: Expr): boolean => x.k !== "fn" && x.k !== "serverfn" && x.k !== "peek" && (x.k === "await" && !x.init || subExprs(x).some(go));
+      return !!t.expr && go(t.expr);
+    };
+    /** A guess made from the value that is there: `x => …`, or one field of it. */
+    const building = (s: Extract<Stmt, { k: "optimistic" }>, env: Env) => s.target.path.length > 0 || s.e.k === "fn" || s.e.k === "id" && env.lookup(s.e.name)?.kind === "fn";
     const awaits = (t: Sym, busy: Set<Sym>): boolean => {
       if (!t.expr || !t.env || busy.has(t)) return !t.expr && !!t.rows?.().has("pending");
       busy.add(t);
@@ -1615,14 +1698,23 @@ class Checker {
     };
     const asksAbout = (t: Sym, inputs: Sym[]) => !!t.expr && !!t.env && inputs.some(i => i !== t && !(i.expr && i.env && depends(i.expr, i.env, t, new Set())) && depends(t.expr!, t.env!, i, new Set()));
     const inside = (r: Region | null, anc: Region) => { for (let c = r; c; c = c.parent) if (c === anc) return true; return false; };
-    const heldBy = (r: Region, t: Sym) => {
+    const heldBy = (r: Region, t: Sym, site?: Site) => {
       for (let c: Region | null = r; c; c = c.parent) {
-        if (c.provides.has(HOLD) && this.readers.some(rd => inside(rd.region, c!) && depends(rd.e, rd.env, t, new Set()))) return true;
+        if (c.provides.has(HOLD) && this.readers.some(rd => inside(rd.region, c!) && depends(rd.e, rd.env, t, new Set(), site))) return true;
         if (c.isComponentRoot) break;
       }
       return false;
     };
-    const disabledOn = (attrs: { name: string; e: Expr }[], env: Env, t: Sym) => attrs.some(a => a.name === "disabled" && depends(a.e, env, t, new Set()));
+    /** A read of `t` where the element is, or around it, with no `loading` of its own: nothing there shows before `t` has
+     *  a value, the element neither. */
+    const shownWith = (r: Region, t: Sym, site?: Site) => {
+      for (let c: Region | null = r; c; c = c.parent) {
+        if (this.readers.some(rd => rd.region === c && depends(rd.e, rd.env, t, new Set(), site, false))) return true;
+        if (c.isComponentRoot) break;
+      }
+      return false;
+    };
+    const disabledOn = (attrs: { name: string; e: Expr }[], env: Env, t: Sym, site?: Site) => attrs.some(a => a.name === "disabled" && depends(a.e, env, t, new Set(), site));
     const submitButtons = (ms: Markup[], out: { name: string; e: Expr }[][]) => {
       for (const m of ms) {
         if (m.k === "el") { if (m.tag === "button" && !m.attrs.some(a => a.name === "type" && !(a.e.k === "lit" && a.e.v === "submit"))) out.push(m.attrs); submitButtons(m.children, out); }
@@ -1630,23 +1722,51 @@ class Checker {
         else if (m.k === "mfor" || m.k === "mview" || m.k === "loading" || m.k === "errored" || m.k === "portal") submitButtons(m.body, out);
       }
     };
+    /** An element of an `{if}` that is closed at first, and that only a click on what waits for `t` opens. */
+    const seeds = this.literalSeeds(), clickedWrites = new Map<Stmt, typeof this.handlers>();
+    for (const hr of this.handlers) {
+      const st: N[] = [hr.h];
+      while (st.length) { const n = st.pop()!; if (n.k === "write" || n.k === "optimistic") clickedWrites.set(n as Stmt, [...clickedWrites.get(n as Stmt) ?? [], hr]); st.push(...kidsOf(n)); }
+    }
+    const openedAfter = (r: Region, t: Sym) => {
+      for (let c: Region | null = r; c && !c.isComponentRoot; c = c.parent) {
+        const b = this.branches.get(c), at = b && this.known(b.c, b.env, undefined, seeds);
+        if (!b || at === Checker.unknown || !!at === b.then) continue;
+        const names = new Set<string>(); freeNames(b.c, new Set(), names);
+        const opens = [...names].flatMap(n => { const s = b.env.lookup(n)!; return (this.sourceWrites.get(s) ?? []).filter(w => !(w.k === "write" && !w.target.path.length && w.e.k === "lit" && w.e.v === seeds.get(s))); });
+        if (opens.every(w => clickedWrites.get(w)?.every(h => disabledOn(h.attrs, h.env, t) || heldBy(h.region, t) || shownWith(h.region, t)))) return true;
+      }
+      return false;
+    };
     const done = new Set<Expr>();
     for (const hr of this.handlers) {
       if (done.has(hr.h)) continue;
       done.add(hr.h);
       const submits: { name: string; e: Expr }[][] = [];
       if (hr.what === "<form> onSubmit") submitButtons(hr.kids, submits);
-      // the bodies the click runs: the handler, and the actions it calls by name
-      const bodies: { root: N; env: Env; via?: string }[] = [{ root: hr.h, env: hr.env }];
-      const stack: N[] = [hr.h];
-      while (stack.length) {
-        const n = stack.pop()!;
-        if (n.k === "call" && (n as Extract<Expr, { k: "call" }>).f.k === "id") {
-          const name = ((n as Extract<Expr, { k: "call" }>).f as Extract<Expr, { k: "id" }>).name;
-          const a = hr.env.lookup(name);
-          if (a?.kind === "action") for (const act of this.actions) if (act.name === name && act.line === a.line) bodies.push(...act.body.map(st => ({ root: st as N, env: act.env, via: name })));
+      // the bodies the click runs: the handler, the actions it calls by name, and what a site gives a callback prop it
+      // calls, with the actions that calls (`site`: that application)
+      type Body = { root: N; env: Env; via?: string; site?: Site };
+      const bodies: Body[] = [{ root: hr.h, env: hr.env }], work: Body[] = [{ root: hr.h, env: hr.env }];
+      const calls = (f: Expr, env: Env, site?: Site, given = "") => {
+        if (f.k === "id") {
+          const a = env.lookup(f.name);
+          if (a?.kind === "action") for (const act of this.actions) if (act.name === f.name && act.line === a.line) bodies.push(...act.body.map(st => ({ root: st as N, env: act.env, via: `\`${f.name}\`${given}`, site })));
         }
-        stack.push(...kidsOf(n));
+        else if (f.k === "member" && f.o.k === "id" && !site) {
+          const props = env.lookup(f.o.name); if (props?.kind !== "props") return;
+          const prop = `\`${f.o.name}.${f.p}\``;
+          for (const a of this.apps) if (a.comp === props.region) for (const p of a.passed) if (p.field === f.p) {
+            if (p.e.k === "fn") { const b = { root: p.e as N, env: p.env, via: `what ${prop} is given`, site: a }; bodies.push(b); work.push(b); }
+            else calls(p.e, p.env, a, `, given as ${prop}`);
+          }
+        }
+      };
+      if (hr.h.k !== "fn") calls(hr.h, hr.env);
+      while (work.length) {
+        const b = work.pop()!;
+        if (b.root.k === "call") calls((b.root as Extract<Expr, { k: "call" }>).f, b.env, b.site);
+        work.push(...kidsOf(b.root).map(root => ({ ...b, root })));
       }
       // what the click is about: the names those bodies read, outside their own writes and guesses
       const inputs: Sym[] = [];
@@ -1665,15 +1785,17 @@ class Checker {
         while (st.length) {
           const n = st.pop()!;
           if (n.k === "optimistic") {
-            const tn = (n as Extract<Stmt, { k: "optimistic" }>).target.name;
+            const guess = n as Extract<Stmt, { k: "optimistic" }>, tn = guess.target.name, site = b.site;
             const t = b.env.lookup(tn);
-            if (t && !seen.has(t) && (seen.add(t), true)
-              && awaits(t, new Set()) && asksAbout(t, inputs)
-              && !disabledOn(hr.attrs, hr.env, t)
-              && !(submits.length > 0 && submits.every(at => disabledOn(at, hr.env, t)))
-              && !heldBy(hr.region, t)) {
+            const asks = !!t && asksAbout(t, inputs);
+            if (t && !seen.has(t)
+              && awaits(t, new Set()) && (asks || building(guess, b.env) && unpainted(t) && ![hr.region, ...site ? [site.site] : []].some((r, i) => shownWith(r, t, i ? undefined : site) || openedAfter(r, t)))
+              && !disabledOn(hr.attrs, hr.env, t, site)
+              && !(submits.length > 0 && submits.every(at => disabledOn(at, hr.env, t, site)))
+              && !heldBy(hr.region, t, site) && !(site && heldBy(site.site, t))) {
+              seen.add(t);
               this.line = hr.line;
-              this.err("GUESS_WHILE_LOADING", "AC-3a", `${hr.what} ${b.via ? `starts \`${b.via}\`, which can run` : "can run"} \`guess ${tn}\` while ${tn} is loading a new question (its question reads what the click reads): the guess composes on the previous answer, and the new answer replaces it, so the change disappears while it is out (D-34) — put the element inside the \`loading\` region whose content reads ${tn}, or give it \`disabled={pending? ${tn}}\`, or keep the pending change in a source of its own until it lands`);
+              this.err("GUESS_WHILE_LOADING", "AC-3a", `${hr.what} ${b.via ? `starts ${b.via}, which can run` : "can run"} \`guess ${tn}\` ${asks ? `while ${tn} is loading a new question (its question reads what the click reads): the guess composes on the previous answer, and the new answer replaces it, so the change disappears while it is out (D-34)` : `before ${tn} has its first answer: the guess is made from the value that is there, and there is none yet, so the click fails or shows nothing`} — put the element inside the \`loading\` region whose content reads ${tn}, ${asks ? `or give it \`disabled={pending? ${tn}}\`, or keep the pending change in a source of its own until it lands` : `or give ${tn} a first paint, \`${tn} = await … -> …\``}`);
             }
           }
           st.push(...kidsOf(n));
@@ -6971,6 +7093,7 @@ class Checker {
    *  for. An inferred action's own writes are HELD_WRITE (AC-1c); one a pending equation awaits on (`id := 2`, then its
    *  prefetch) starts the work, and one the run guesses too shows at once: both are left alone. */
   private earlyWrites(waits: (c: RunCall, env: Env) => "calls" | "given" | undefined, callee: (f: Expr, env: Env) => Sym | undefined, allWrites: (a: Sym) => [Sym, RunWrite][], propWrites: (f: Expr, env: Env) => [Sym, RunWrite][], pend: Map<Sym, [string[], string][]>, src: (env: Env, n: string) => Sym | undefined) {
+    const never = this.neverShown();
     for (const r of this.runs) {
       const told = new Set(r.facts.guessed.map(g => src(r.env, g.name))), events = r.facts.events;
       const launch = new Map<number, string>();                                        // what starts work that awaits, in the same change
@@ -6987,7 +7110,7 @@ class Checker {
         const b = ev.c && callee(ev.c.f, r.env);
         const prop = ev.c && !b ? propWrites(ev.c.f, r.env) : [];                      // what the parent writes when this component tells it
         for (const [t, w] of ev.w ? [[src(r.env, ev.w.name), ev.w] as const] : b && !b.awaits ? allWrites(b) : prop) {
-          if (!t || told.has(t) || pend.get(t)?.some(([p]) => overlapsPath(p, w.path))) continue;
+          if (!t || told.has(t) || never.has(t) || this.shownLive(t) || pend.get(t)?.some(([p]) => overlapsPath(p, w.path))) continue;
           told.add(t);
           const n = t.name, f = ev.c && show(ev.c.f), what = b ? `${b.name}(…) writes ${n}` : f ? `${f}(…) writes ${n} where this component is used, and` : `${n} := …`;
           this.advice.push({ code: "WRITE_BEFORE_AWAIT", rule: "AC-1c", line: (ev.w ?? ev.c!).line ?? this.line,
@@ -7543,7 +7666,7 @@ class Checker {
       msg: `\`${first.f}(…)\` answers a promise, and nothing in this \`try\` waits for it: what follows runs before the work is done, and a refusal never reaches the \`catch\`. Write \`await ${first.f}(…)\`, or move the call out of the \`try\` if nothing depends on it.`,
       ...(this.opts.file ? { file: this.opts.file } : {}) });
   }
-  private refreshed = new Set<Sym>();
+  private refreshed = new Map<Sym, number[]>();
   /** AC-3, AC-4 (2026-12-22), advice: an action guesses a server's answer, waits, and nothing asks for the answer again: the
    *  guess leaves with the action, and the page goes back to the old answer though the server took the change. Only where all
    *  that can ask again is here to be read: the action is started by clicks alone, calls JavaScript and nothing that could
@@ -7679,8 +7802,8 @@ class Checker {
       if (s.k === "let" || s.k === "expr" || (s.k === "return" && s.e)) {
         const flowWhy = (name: string) => {
           if (!(usedAfter ??= boundUsedAfter(ss))[at]) return "is never used after it is bound";
-          const [fall, drop] = promiseFlow(ss.slice(at + 1), name);
-          return fall || drop ? "is not handled on every path before another await or exit" : undefined;
+          const left = (held: boolean) => promiseFlow(ss.slice(at + 1), name, { held, caught: false, threw: false }).includes(true);
+          return left(false) && !(heldAnswers(ss.slice(at)).has(s.e!) && !left(true)) ? "is not handled on every path before another await or exit" : undefined;
         };
         // judged in resolveDrops, once every write is known (a later `h.click := c => save`)
         if (s.k === "let") { const why = flowWhy(s.name); if (why) this.letDrops.push({ e: s.e, env, line: this.line, name: s.name, why }); }
@@ -7747,7 +7870,7 @@ class Checker {
               if (s.e.k === "fn" && !s.e.stmts && s.e.params.length === 1) this.updaters.add(s.e);   // W-6: an updater is applied in place, as this statement
               s.target.path.forEach(p => typeof p !== "string" && this.expr(p, env, ctx)); this.expr(s.e, env, ctx); break;
             }
-            this.model.write(target, s.k, s.target.path.length > 0); if (target) { this.changed.add(target); if (!s.target.path.length) this.replaced.add(target); }   // E-5a
+            this.model.write(target, s.k, s.target.path.length > 0); if (target) { this.changed.add(target); const at = this.sourceWrites.get(target) ?? []; at.push(s); this.sourceWrites.set(target, at); if (!s.target.path.length) this.replaced.add(target); }   // E-5a
             const guessable = s.k === "optimistic" && target?.kind === "eq" && !!target.eqDecl && !target.param && !target.imported;   // AC-3: a guess may sit over an equation (Solid's createOptimistic(fn)); it is not a write of the truth
             if (guessable && target!.eqDecl!.deferred) this.err("GUESS_ON_DEFERRED", "AC-3", `${s.target.name} is deferred: its value is a lagging copy (V-16), so nothing would confirm a guess on it — guess the equation it lags`);
             else if (guessable && target!.eqDecl!.perRow) this.err("WRITE_TO_NON_SOURCE", "RG-2d", `${s.target.name} is a row list: its rows are instances (RG-6d), which a guess would replace — guess a source its rows read, or call a row's action`);
@@ -7776,7 +7899,7 @@ class Checker {
         case "refresh": case "affects": case "action": if (ctx.server) { this.err("SERVER_CAPTURE", "SF-3", `\`${s.k}${s.k === "action" ? " { … }" : ` ${(s as { name: string }).name}`}\` in a server function's body: it is the client's (do it in the action that awaited the call)`); break; }
           if (s.k === "action") { this.comp("action", env, { name: "(inline)" }, () => this.stmts(s.body, env, { scope: "imperative", inAction: true })); this.actions.push({ name: "(inline)", body: s.body, env, line: this.line }); this.runChecks(s.body, true, [], false, {}, env); break; }
           if (s.k === "affects") { const t = this.resolve(s.name, env, ctx); this.model.write(t, "affects"); if (t) this.changed.add(t); if (t && !reactiveKinds.has(t.kind)) this.err("INVALID_AFFECTS_TARGET", "AC-5", `${s.name} is not reactive`); break; }
-          { const t = this.resolve(s.name, env, ctx); this.model.write(t, "refresh"); if (t) { this.changed.add(t); this.refreshed.add(t); } if (t && !(t.kind === "eq" || (t.kind === "source" && t.question))) this.err("INVALID_REFRESH_TARGET", "AC-4", `${s.name} has no question to re-ask`); break; }
+          { const t = this.resolve(s.name, env, ctx); this.model.write(t, "refresh"); if (t) { this.changed.add(t); const at = this.refreshed.get(t) ?? []; at.push(this.line); this.refreshed.set(t, at); } if (t && !(t.kind === "eq" || (t.kind === "source" && t.question))) this.err("INVALID_REFRESH_TARGET", "AC-4", `${s.name} has no question to re-ask`); break; }
         case "sif": this.wholeOk.add(s.c); this.expr(s.c, env, ctx); this.stmts(s.t, env, ctx); this.stmts(s.f, env, ctx); break;   // MO-10f: a condition reads no field
         case "try": {
           if (s.handler) this.catchWithoutAwait(s.body, env);
@@ -9278,11 +9401,13 @@ class Checker {
           this.wholeOk.add(m.c);                                                             // MO-10f: a condition reads no field
           this.comp("reader", env, { at: "if" }, () => this.expr(m.c, env, { scope: "reactive" })); this.keep(m.c, env); this.readers.push({ region: env.region, e: m.c, env, line: this.line });
           const then = new Env(env, this.region(env.region, "then"));
+          this.branches.set(then.region, { c: m.c, env, then: true });
           // RG-1c: a bare name, or one tested against nothing, is narrowed in its branch
           const t = narrows(m.c), s = t && env.lookup(t.name), narrowed = t && s && (s.kind === "source" || s.kind === "eq") ? { ...t, s } : undefined;
           if (narrowed?.then) this.narrowings.push({ env: then, name: narrowed.name, s: narrowed.s });
           this.block(m.tDecls, m.t, then, { scope: "reactive" });
           const other = new Env(env, this.region(env.region, "else"));
+          this.branches.set(other.region, { c: m.c, env, then: false });
           if (narrowed && !narrowed.then) this.narrowings.push({ env: other, name: narrowed.name, s: narrowed.s });
           this.block(m.fDecls, m.f, other, { scope: "reactive" });
           break;
@@ -11685,7 +11810,10 @@ function rightRuns(op: string, l: Expr): boolean {
 /** G7: the promise the local `name` holds, followed through `ss` (what follows its `let`): [unhandled where `ss` falls
  *  through (undefined: it never does), some path leaves it unhandled — a `return`, a `throw` or a `let` that shadows it].
  *  It is handled where it is surely awaited, returned or handed on (another local, a statement: each checked in turn). */
-function promiseFlow(ss: Stmt[], name: string): [boolean | undefined, boolean] {
+type Flow = { held: boolean; caught: boolean; threw: boolean };   // held: AC-1o; caught: a `try` around takes every failure; threw: a wait there can fail before it is handled
+/** Whether a `catch`'s alternative can fail in its turn. */
+const mayThrow = (e: Expr): boolean => e.k !== "fn" && (e.k === "throw" || e.k === "call" || e.k === "await" || subExprs(e).some(mayThrow));
+function promiseFlow(ss: Stmt[], name: string, at: Flow): [boolean | undefined, boolean] {
   let drop = false;
   const sure = (e: Expr) => awaitsLocal(e, name);
   const settle = (fall: boolean | undefined): [boolean | undefined, boolean] | undefined => fall === undefined ? [undefined, drop] : fall ? undefined : [false, drop];
@@ -11693,9 +11821,14 @@ function promiseFlow(ss: Stmt[], name: string): [boolean | undefined, boolean] {
     switch (s.k) {
       case "let": case "expr": {
         if (answersLocal(s.e, name) || sure(s.e)) return [false, drop];
-        // While this run is suspended the earlier promise may reject unobserved.
+        if (s.k === "let" && s.name === name) return [undefined, true];
+        // While this run is suspended a promise the body does not hold may reject unobserved. One it holds is only left
+        // where that wait fails and ends the body (AC-1o).
         const operand = s.e.k === "catch" ? s.e.e : s.e;
-        if (operand.k === "await" || (s.k === "let" && s.name === name)) return [undefined, true];
+        if (operand.k === "await" && !(at.held && s.e.k === "catch" && !s.e.classes && !mayThrow(s.e.alt))) {
+          if (!at.held || !at.caught) return [undefined, true];
+          at.threw = true;
+        }
         break;
       }
       case "write": case "optimistic": if (sure(s.e) || s.target.path.some(p => typeof p !== "string" && sure(p))) return [false, drop]; break;
@@ -11703,20 +11836,21 @@ function promiseFlow(ss: Stmt[], name: string): [boolean | undefined, boolean] {
       case "throw": return [undefined, drop || !sure(s.e)];
       case "sif": {
         if (sure(s.c)) return [false, drop];
-        const [t, dt] = promiseFlow(s.t, name), [f, df] = promiseFlow(s.f, name);
+        const [t, dt] = promiseFlow(s.t, name, at), [f, df] = promiseFlow(s.f, name, at);
         drop ||= dt || df;
         const r = settle(t === undefined ? f : f === undefined ? t : t || f); if (r) return r;
         break;
       }
-      case "for": if (sure(s.e)) return [false, drop]; if (s.name !== name) drop ||= promiseFlow(s.body, name)[1]; break;   // the body may not run
+      case "for": if (sure(s.e)) return [false, drop]; if (s.name !== name) drop ||= promiseFlow(s.body, name, at)[1]; break;   // the body may not run
       case "try": {
-        const [b, db] = promiseFlow(s.body, name); drop ||= db;
+        const all = s.handler && !s.catchClasses && s.catchName !== name, tried = { held: at.held, caught: !!all, threw: false };
+        const [b, db] = promiseFlow(s.body, name, tried); drop ||= db;
         let fall = b;
-        if (s.handler && b !== false) {                                                    // entered with it unhandled
-          const [h, dh] = s.catchName === name ? [true, false] : promiseFlow(s.handler, name); drop ||= dh;
+        if (s.handler && (b !== false || tried.threw)) {                                                    // entered with it unhandled
+          const [h, dh] = s.catchName === name ? [true, false] : promiseFlow(s.handler, name, at); drop ||= dh;
           fall = b === undefined ? h : h === undefined ? b : b || h;
         }
-        if (s.fin && fall === true) { const [fi, dfi] = promiseFlow(s.fin, name); drop ||= dfi; fall = fi; }
+        if (s.fin && fall === true) { const [fi, dfi] = promiseFlow(s.fin, name, at); drop ||= dfi; fall = fi; }
         const r = settle(fall); if (r) return r;
         break;
       }

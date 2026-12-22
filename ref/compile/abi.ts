@@ -7,7 +7,8 @@
 //   3: `Shown` (RG-1c); `acquire` finds its owner when it runs (EF-5)
 //   4: checked scalar conversions and numeric operations in the prelude, local and localRecord for calculations
 //   5: `Shown` takes `is`, the test of `{if x != null { … }}` (RG-1c)
-export const ABI = 5;
+//   6: `holds`, the answers a body asked for and has not awaited yet (AC-1o)
+export const ABI = 6;
 
 /** The check each compiled module opens with, whatever runtime it finds: `path` is the module's file. */
 export const abiCheck = (path: string): string => { const name = path.split("/").pop(); return `if (__rt.abi !== ${ABI}) throw Error(${JSON.stringify(`[reactivescript] ${name} was compiled for runtime ABI ${ABI}, and the @reactivescript/runtime it loaded has `)} + (__rt.abi ?? "none: it is older") + ${JSON.stringify(`. Install one version of @reactivescript/compiler and @reactivescript/runtime, then rebuild; a package's own dist is rebuilt by its author (rxc build --lib) or updated.`)});`; };

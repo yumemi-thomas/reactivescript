@@ -95,8 +95,11 @@ impl<'a> Checker<'a> {
                     let flow_why = || {
                         let used: &Vec<bool> = used_after.get_or_init(|| bound_used_after(ss));
                         if !used[at] { return Some("is never used after it is bound"); }
-                        let (fall, drop) = promise_flow(&ss[at + 1..], name);
-                        (fall == Some(true) || drop).then_some("is not handled on every path before another await or exit")
+                        let left = |held| {
+                            let (fall, drop) = promise_flow(&ss[at + 1..], name, &mut Flow { held, caught: false, threw: false });
+                            fall == Some(true) || drop
+                        };
+                        (left(false) && !(crate::awaits::held_answers(&ss[at..]).contains(&std::ptr::from_ref(e)) && !left(true))).then_some("is not handled on every path before another await or exit")
                     };
                     // judged in `resolve_drops`, once every write is known (a later `h.click := c => save`)
                     if let Some(why) = flow_why() { self.drops.local(e, env, self.line, name.clone(), why); }
@@ -259,6 +262,7 @@ impl<'a> Checker<'a> {
                         self.model.write(tsym, op, !target.path.is_empty());
                         if let Some(t) = tsym {
                             self.peeks.changes(t); // E-5a
+                            self.transient.write(t, s); // AC-1p
                             let k = self.syms[t].kind;
                             // AC-3: a guess may sit over an equation (Solid's createOptimistic(fn)); it is not a write of the truth
                             let guessable = op == "optimistic" && k == SymKind::Eq && self.syms[t].eq_decl.is_some() && !self.syms[t].param && self.syms[t].imported.is_none();
@@ -340,7 +344,7 @@ impl<'a> Checker<'a> {
                     if is_refresh {
                         self.model.write(t, "refresh", false);
                         if let Some(t) = t {
-                            self.clicked.refresh(t);
+                            self.clicked.refresh(t, self.line);
                             let k = self.syms[t].kind;
                             if !(k == SymKind::Eq || (k == SymKind::Source && self.syms[t].question)) {
                                 self.err("INVALID_REFRESH_TARGET", "AC-4", format!("{} has no question to re-ask", name));

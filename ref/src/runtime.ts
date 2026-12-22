@@ -2,6 +2,8 @@
 // Pull-based settle with push invalidation; dependencies per (object identity, key) — ST-2.
 import { classMap } from "./style.ts";
 import { inferredAction, waits } from "./infer.ts";
+import { heldAnswers } from "./awaits.ts";
+import { reportLine } from "../compile/holds.ts";
 import { kept, type Kept } from "./kept.ts";
 import { acquisitions, collecting, drain, onEffectCleanup } from "../compile/cleanup.ts";
 import { isEvent } from "../compile/event.ts";
@@ -27,7 +29,7 @@ export class PendingVal { declare private pending: true }                       
 export const PENDING = new PendingVal();
 const NOT_YET = Symbol("until: not yet");                 // AC-6: thrown out of an authoritative read that has no value yet
 /** A flight lands any number of times: `await*` reads its latest landing (a stream, ST-6b); a plain `await` its first (R-1). */
-export class Flight { key: string; state: "pending" | "resolved" | "rejected" = "pending"; value: unknown; first: { state: "resolved" | "rejected"; value: unknown } | null = null; constructor(key: string) { this.key = key; } }
+export class Flight { key: string; state: "pending" | "resolved" | "rejected" = "pending"; value: unknown; first: { state: "resolved" | "rejected"; value: unknown } | null = null; onReject: (() => void)[] = []; constructor(key: string) { this.key = key; } }   // onReject: a body ended without consuming it (AC-1o)
 export class ViewValue { region: Region; items: VItem[]; constructor(region: Region, items: VItem[]) { this.region = region; this.items = items; } }
 
 type Path = string;
@@ -115,7 +117,7 @@ type Binding = Node | { constant: unknown; setup?: boolean; props?: boolean } | 
 /** An imperative run that may suspend at a statement-level `await` (AC-1). An action run holds its change until it returns. */
 /** A block being executed: a plain block, a `try` body (with its handlers), a catch handler, or a finally. */
 type Frame = { stmts: Stmt[]; i: number; kind: "block" | "try" | "catch" | "finally"; resume?: { kind: "throw" | "return"; value: unknown }; catchName?: string; catchClasses?: unknown[]; handler?: Stmt[]; fin?: Stmt[]; env?: Map<string, unknown>; turn?: { of: Map<string, unknown>; name: string; value: unknown } };   // env: the scope a turn of a loop runs in (07 §5), and the blocks inside it; absent: the run's
-type Run = { keeps: Set<Stmt>; at?: Stmt; frames: Frame[]; region: Region; env: Map<string, unknown>; change: number | null; flight: Flight | null; action: boolean; bind: string | null; caught?: Extract<Expr, { k: "catch" }> | null; result?: unknown; returned?: boolean; settle?: { flight: Flight; name: string }; done?: Flight };   // done: an action call's promise (G7: its end settles it, a failure rejects it)   // settle: a server function's body — its end settles the call (12 SF-7b)
+type Run = { keeps: Set<Stmt>; held: Set<Expr>; own: Set<Flight>; at?: Stmt; frames: Frame[]; region: Region; env: Map<string, unknown>; change: number | null; flight: Flight | null; action: boolean; bind: string | null; caught?: Extract<Expr, { k: "catch" }> | null; result?: unknown; returned?: boolean; settle?: { flight: Flight; name: string }; done?: Flight };   // done: an action call's promise (G7: its end settles it, a failure rejects it)   // settle: a server function's body — its end settles the call (12 SF-7b)
 export class Region {
   releases: (() => void)[] = [];
   nodes = new Set<Node>(); effects: EffectRec[] = []; children = new Set<Region>();
@@ -439,9 +441,11 @@ export class Runtime {
     if (/^".*"$/.test(target)) f = this.flights.get(target.slice(1, -1));
     else { const n = this.findNode(target); f = n?.flight ?? undefined; if (!n) throw new Error(`no node ${target}`); if (!f) throw new Error(`${target} has no flight`); }
     if (!f) throw new Error(`no flight ${target}`);
+    const from = this.log.length;
     this.answer(f, reject ? "rejected" : "resolved", reject ? (value instanceof Error ? value : new Error(String(value))) : value);   // `reject x NotFound("…")`: a declared class (MO-8)
+    const early = this.log.slice(from);                                   // what the resumed bodies said as the answer landed, and what AC-1o reports: this instant's
     const w = this.pendingWrites; this.pendingWrites = [];
-    return this.step(w);
+    const out = this.step(w); out[0]?.effects.unshift(...early); return out;
   }
 
   private runInstant(writes: Write[]) {
@@ -486,7 +490,7 @@ export class Runtime {
       const at0 = node.hasGuess ? node.guess : node.demanded ? node.value : this.pull(node);   /* a guess over a source nothing on screen reads (found by S-app-notes: the list was unmounted) */
       const open = (c: number | null) => c !== null && (c === this.instant || this.groupOpen(c));
       const held = !node.hasGuess && node.hasCommitted && (open(node.heldBy) || this.slotsOpen(node) || [...node.taint].some(open));
-      const base = held ? node.committed : at0;   // a functional guess applies to what the screen shows: an input still held (the handler's own write, adopted by the action, AC-1) is not the screen's yet (#33 U1)
+      const base = node.guessShown && this.frozen(node) ? node.shownGuess : held ? node.committed : at0;   // a functional guess applies to what the screen shows: an input still held (the handler's own write, adopted by the action, AC-1) is not the screen's yet (#33 U1). One answered in part keeps the guess on screen until the rest lands: that is what it builds on (H-11, upstream #123)
       let cur: unknown = base; for (const k of path) cur = isObj(cur) ? cur[k] : undefined;
       const value = typeof v0 === "function" ? this.update(v0 as (x: unknown) => unknown, cur) : v0;   // W-6 applies to guesses too
       const at = path.join(".");
@@ -1314,7 +1318,7 @@ export class Runtime {
       const fail = (msg: string): never => { throw new RuleError("WIRE_VALUE", `${d.name}: ${msg}`); };
       const env = new Map<string, unknown>(d.params.map((p, i) => [p, wireCopy(args[i], `argument ${p}`, fail)]));
       env.set("log", Object.assign((...a: unknown[]) => { this.log.push(`log(${a.map(fmt).join(", ")})`); }, { io: true }));
-      this.resume({ keeps: this.keptIn(d.body, env, home).sites, frames: [{ stmts: d.body, i: 0, kind: "block" }], region: home, env, change: null, flight: null, action: false, bind: null, settle: { flight: f, name: d.name } });
+      this.resume({ keeps: this.keptIn(d.body, env, home).sites, held: heldAnswers(d.body), own: new Set(), frames: [{ stmts: d.body, i: 0, kind: "block" }], region: home, env, change: null, flight: null, action: false, bind: null, settle: { flight: f, name: d.name } });
       return f;
     };
   }
@@ -1397,6 +1401,7 @@ export class Runtime {
   }
   private answerOne(f: Flight, state: "resolved" | "rejected", value: unknown) {
     f.state = state; f.value = value; f.first ??= { state, value };
+    if (state === "rejected") for (const report of f.onReject.splice(0)) report();
     for (const n of this.allNodes()) if (n.flight === f) { n.landing = true; this.markDirty(n); }   // landing: the next pass of n is this answer's (D-34)
     const resumed = this.suspended.filter(r => r.flight === f); this.suspended = this.suspended.filter(r => r.flight !== f);
     for (const r of resumed) { if (r.action && r.change !== null) this.pendingJoin.push(r.change); this.resume(r); }   // AC-1: a write after an `await` is still the action's
@@ -1412,7 +1417,7 @@ export class Runtime {
   private actionSeq = 0;
   private startRun(stmts: Stmt[], region: Region, env: Map<string, unknown>, action: boolean, done?: Flight): unknown {
     const keeps = this.keptIn(stmts, env, region); for (const p of keeps.params) env.set(p, this.keep(env.get(p)));   // SC-2d
-    const run: Run = { keeps: keeps.sites, frames: [{ stmts, i: 0, kind: "block" }], region, env, change: null, flight: null, action, bind: null, ...(done && { done }) };
+    const run: Run = { keeps: keeps.sites, held: heldAnswers(stmts), own: new Set(), frames: [{ stmts, i: 0, kind: "block" }], region, env, change: null, flight: null, action, bind: null, ...(done && { done }) };
     if (action) { this.openActions.add(run); this.started.push(run); }
     return this.resume(run);
   }
@@ -1461,6 +1466,7 @@ export class Runtime {
       try {
         /** AC-1 / R-f-4: a statement-level `await e catch (x: C) => alt` — a matching rejection is the statement's value. */
         const hold = (s: Stmt, v: unknown) => run.keeps.has(s) ? this.keep(v) : v;   // SC-2d
+        const own = (e: Expr, v: unknown) => { if (v instanceof Flight && run.held.has(e)) run.own.add(v); return v; };   // AC-1o
         const land = (bind: string | null, c: Extract<Expr, { k: "catch" }> | null | undefined, ok: boolean, v: unknown): boolean => {
           if (!ok && !(c && isA(v, this.classValues(c.classes, region)))) return raise(v);
           let val = v;
@@ -1492,19 +1498,19 @@ export class Runtime {
             if (awaited) {                                                 // statement-level await (AC-1), with its catch: suspend the run on a pending flight
               const bind = s.k === "let" ? s.name : s.k === "expr" ? s.to ?? null : null; run.at = s;
               let v: unknown;
-              try { v = this.ev(awaited.e, region, env); } catch (err) { if (err instanceof RuleError) throw err; if (!land(bind, caught, false, err)) return undefined; continue; }
+              try { v = this.ev(awaited.e, region, env); if (run.held.has(awaited.e)) run.own.delete(v as Flight); } catch (err) { if (err instanceof RuleError) throw err; if (!land(bind, caught, false, err)) return undefined; continue; }
               if (v instanceof Flight && v.state === "pending") { run.flight = v; run.bind = bind; run.caught = caught; this.suspended.push(run); return undefined; }
               if (!land(bind, caught, !(v instanceof Flight && v.state === "rejected"), v instanceof Flight ? v.value : v)) return undefined;
               continue;
             }
             if (s.k === "let") {
-              env.set(s.name, hold(s, this.ev(first(s.e), region, env)));
+              env.set(s.name, own(s.e, hold(s, this.ev(first(s.e), region, env))));
               if (s.e.k === "id" && env.has("\0event:" + s.e.name)) env.set("\0event:" + s.name, env.get("\0event:" + s.e.name));
               else env.delete("\0event:" + s.name);
             }
-            else if (s.k === "expr" && s.to !== undefined) { this.bindLocal(env, s.to, hold(s, this.ev(s.e, region, env)), true); env.delete("\0event:" + s.to); }   // 07 §5a
+            else if (s.k === "expr" && s.to !== undefined) { this.bindLocal(env, s.to, own(s.e, hold(s, this.ev(s.e, region, env))), true); env.delete("\0event:" + s.to); }   // 07 §5a
             else if (s.k === "expr") run.result = this.ev(s.e, region, env);
-            else if (s.k === "return") returning(s.e ? this.ev(s.e, region, env) : undefined);
+            else if (s.k === "return") { if (s.e?.k === "await" && run.held.has(s.e.e)) run.own.delete(this.ev(s.e.e, region, env) as Flight); returning(s.e ? this.ev(s.e, region, env) : undefined); }
             else if (s.k === "sif") run.frames.push({ stmts: this.ev(s.c, region, env) ? s.t : s.f, i: 0, kind: "block", env: f.env });
             else if (s.k === "for") { const xs = [...(hold(s, this.ev(s.e, region, env)) as Iterable<unknown>)]; for (let j = xs.length - 1; j >= 0; j--) run.frames.push({ stmts: s.body, i: 0, kind: "block", turn: { of: env, name: s.name, value: xs[j] } }); }   // 07 §5: a loop over what `e` holds now — each turn a block with a scope of its own, where its variable is bound
             else if (s.k === "try") run.frames.push({ stmts: s.body, i: 0, kind: "try", catchName: s.catchName, catchClasses: this.classValues(s.catchClasses, region), handler: s.handler, fin: s.fin, env: f.env });
@@ -1541,6 +1547,10 @@ export class Runtime {
     }
   }
   private endRun(run: Run, rejected: boolean, err?: unknown) {
+    for (const f of run.own) {                                               // AC-1o: held, and never consumed: refused now or later, it is reported
+      const report = () => { this.log.push(reportLine(fmt, f.value)); };
+      if (f.state === "rejected") report(); else if (f.state === "pending") f.onReject.push(report);
+    }
     if (run.settle) {                                                        // SF-6: the call's answer, across the wire
       const { flight, name } = run.settle;
       if (rejected) this.answer(flight, "rejected", wireFailure(err));

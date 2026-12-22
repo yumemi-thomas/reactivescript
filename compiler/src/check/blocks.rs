@@ -771,6 +771,7 @@ impl<'a> Checker<'a> {
                     self.row_check(name, ty.as_deref(), env);
                     return;
                 }
+                self.transient.seed(self.syms.here(env, name.as_str()).unwrap(), init);
                 self.snapshot(init, env, Snapshot::Initial(name, d.span()));
                 let c2 = Ctx { in_fn: ctx.in_fn, carried: ctx.carried, ..Ctx::reactive() };
                 self.comp("seed", env, Some(name.clone()), None, |c| {

@@ -307,12 +307,14 @@ impl<'a> Checker<'a> {
                     self.keep(c, env);
                     self.walk.reads(ReaderRec { region, e: c, env, line: self.line });
                     let r = self.region(Some(region), "then", false, None);
+                    self.transient.branch(r, c, env, true);
                     let e1 = self.syms.env(Some(env), r);
                     // RG-1c: a bare name is narrowed in the branch
                     let narrowed = crate::ast::narrows(c).and_then(|t| Some((t.then, t.name, self.lookup(env, t.name).filter(|&s| matches!(self.syms[s].kind, SymKind::Source | SymKind::Eq))?)));
                     if let Some((true, n, s)) = narrowed { self.runs.narrows(e1, n, s); }
                     self.block(t_decls, t, e1, Ctx::reactive());
                     let r = self.region(Some(region), "else", false, None);
+                    self.transient.branch(r, c, env, false);
                     let e2 = self.syms.env(Some(env), r);
                     if let Some((false, n, s)) = narrowed { self.runs.narrows(e2, n, s); }
                     self.block(f_decls, f, e2, Ctx::reactive());

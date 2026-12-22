@@ -2,7 +2,9 @@
 // equation that are not its result, each with the conditions under which the equation reaches it (E-11: an arm not selected is
 // not demanded, so its flight is not asked). The oracle and the compiler hoist each into its own async node, asked only while
 // its guards hold; the equation reads that node where the `await` was.
-import type { Expr, Markup } from "./ast.ts";
+import { freeNames, freeNamesStmts } from "./names.ts";
+import { first } from "./locals.ts";
+import type { Expr, Markup, Stmt } from "./ast.ts";
 
 /** R-io-5b (2026-12-21): the callee of `await Promise.all(…)` over asks written in it (`asksTogether`), one name to all that
  *  reads it: a pure function that waits for the promises it is given and answers their answers. */
@@ -113,4 +115,37 @@ export function innerCatches(root: Expr, later?: ReadonlySet<Expr>): HoistedCatc
   };
   walk(root, true, []);
   return out;
+}
+
+/** AC-1o: the answers a body that awaits holds. By binding, not by name: each `let b = e`, and each `b = e` given it later
+ *  (07 §5a), where every use of `b` is a statement's own `await b` (with or without `catch`, or returned) in the same body.
+ *  The set holds each such `e`, to own, and each awaited `b`, to consume. Any other use (passed on, stored, compared, read
+ *  in a closure) leaves the binding plain JavaScript. A nested `action { … }` is a body of its own. The crate's
+ *  `held_answers`. */
+export function heldAnswers(body: Stmt[]): Set<Expr> {
+  type Held = { inits: Expr[]; reads: Expr[]; escapes: boolean };
+  const all: Held[] = [], none = new Set<string>();
+  const block = (ss: Stmt[], outer: Map<string, Held>, shadow?: string): void => {
+    const env = new Map(outer); if (shadow !== undefined) env.delete(shadow);
+    for (const s of ss) {
+      const uses = new Set<string>();
+      const top = s.k === "let" ? first(s.e) : s.k === "expr" || s.k === "return" ? s.e : undefined;
+      const a = top?.k === "catch" ? top.e : top;
+      if (s.k === "sif") { freeNames(s.c, none, uses); block(s.t, env); block(s.f, env); }
+      else if (s.k === "for") { freeNames(s.e, none, uses); block(s.body, env, s.name); }
+      else if (s.k === "try") { block(s.body, env); if (s.handler) block(s.handler, env, s.catchName); if (s.fin) block(s.fin, env); }
+      else if (a?.k === "await" && a.e.k === "id") {
+        env.get(a.e.name)?.reads.push(a.e);
+        if (a.init) freeNames(a.init, none, uses);
+        if (top!.k === "catch") freeNames(top!.alt, new Set(top!.name ? [top!.name] : []), uses);
+      }
+      else if (top) freeNames(top, none, uses);
+      else freeNamesStmts([s], none, uses);
+      for (const n of uses) { const b = env.get(n); if (b) b.escapes = true; }
+      if (s.k === "let") { const b: Held = { inits: a!.k === "await" ? [] : [s.e], reads: [], escapes: false }; all.push(b); env.set(s.name, b); }
+      else if (s.k === "expr" && s.to !== undefined && a!.k !== "await") env.get(s.to)?.inits.push(s.e);
+    }
+  };
+  block(body, new Map());
+  return new Set(all.flatMap(b => b.escapes || !b.reads.length || !b.inits.length ? [] : [...b.inits, ...b.reads]));
 }

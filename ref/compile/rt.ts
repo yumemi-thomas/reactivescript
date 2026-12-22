@@ -19,6 +19,7 @@ import { answerStore, keyedQuestion, projected } from "./question.ts";
 import { componentKey } from "./key.ts";
 import { shown } from "./shown.ts";
 import { keeper } from "./keep.ts";
+import { holds, reportLine } from "./holds.ts";
 import { primsSolid } from "./prims-solid.ts";
 import { setupFirst } from "./setup-first.ts";
 import { getObserver, deep } from "@solidjs/signals";
@@ -357,6 +358,8 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
      *  callback answers exactly `void`: its twin, which passes `this` and every argument and answers nothing. One twin per
      *  function, so a host that registers and later unregisters it (both positions declared `void`) sees the same one. */
     voided,
+    /** AC-1o: the answers a body holds; one it ends without consuming is reported if it is refused. */
+    holds: () => holds(v => v instanceof Flight ? v.first : v, e => log.push(reportLine(fmt, e))),
     awaited: (v: unknown) => v instanceof Flight ? v.first : v,
     /** `x = await f() catch (e: C) => alt` (R-f-4): a matching rejection lands `alt` as the answer; others reject on. */
     settle: (p: unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown) => p && typeof (p as Promise<unknown>).then === "function" ? marked(p, (p as Promise<unknown>).then(v => v, err => { if (match(err)) return alt(err); throw err; })) : p,
