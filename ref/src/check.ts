@@ -7147,7 +7147,7 @@ class Checker {
           this.advice.push({ code: "WRITE_BEFORE_AWAIT", rule: "AC-1c", line: (ev.w ?? ev.c!).line ?? this.line,
             msg: `${what} ${waited ? "comes before an `await` in this action, so it shows" : `is in one change with ${by}, so it shows`} only when that work ends (AC-1), however long it takes. ${f && !b
               ? `To show it now and keep it, \`onFlush(() => { ${f}(…) })\` (EF-8); if it is meant to land with the result, call it after the last \`await\`.`
-              : `To show it now and keep it, \`onFlush(() => { ${n} := … })\` (EF-8); to show it now and take it back when the work ends, \`guess ${n} := …\` (AC-3); if it is meant to land with the result, write it after the last \`await\`, beside what it waits for.`}`,
+              : `To show it now and keep it, \`onFlush(() => { ${n} := … })\` (EF-8); to show it now while the work runs, add \`guess ${n} := …\` beside it (AC-3), and this write is what stays; if it is meant to land with the result, write it after the last \`await\`, beside what it waits for.`}`,
             ...(this.opts.file ? { file: this.opts.file } : {}) });
         }
       });

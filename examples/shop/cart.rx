@@ -28,6 +28,7 @@ export action placeOrder() {
   guess cart := []                            // AC-3: the cart empties now, display-ahead
   affects cart                                     // AC-5: `pending? cart` while the order is in flight
   orderError := ""
+  guess orderError := ""                                         // the last order's message goes now
   try {
     let receipt = await checkout(items, coupon)    // AC-7: a declined order is thrown here
     cart := []                                     // the truth: equal to the guess, confirms silently

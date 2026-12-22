@@ -36,8 +36,9 @@ Modules: `theme.rx` (contexts only) ← `settings.rx` (server truth + actions),
 - **`saveError` needs both a guess and a plain write on success.** I wrote
   `guess saveError := ""` so a new save clears the old message at once.
   But the source's truth is the last *plain* write (`"quota exceeded"`), so
-  without `saveError := ""` after a successful `await`, the guess would revert
-  and the old error would come back. It is correct per H-11, and easy to get
+  without a plain `saveError := ""` too, the guess would revert
+  and the old error would come back. (2026-12-22: that write goes at the start
+  of the action. After the `await` it wiped the error of a later save.) It is correct per H-11, and easy to get
   wrong.
 - I did not want any `catch` the checker forced. The one in `save` I would
   have written anyway (R-f-6 agrees). The root `errored` is required because

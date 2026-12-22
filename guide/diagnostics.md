@@ -1529,7 +1529,8 @@ the answer, such as a page number. It is rarely what you want for a message, a m
 answers, the write never shows. Say which you meant:
 
 - to show it now and keep it, `onFlush(() => { x := … })`;
-- to show it now and take it back if the work fails, `guess x := …`;
+- to show it now while the work runs, add `guess x := …` beside it. The plain write is what stays when the work ends;
+  without it the guess is taken back;
 - to have it wait with the answer, write it after the `await`.
 
 The wait can start elsewhere: in an inline `action { … }` beside the write, or in an action the parent gave as a prop
@@ -1563,12 +1564,13 @@ export default component App() {
   source error := ""
   source saved := 0
   action save() {
-    onFlush(() => { error := "" })
+    error := ""
+    guess error := ""
     try {
       let n = await fetch("save")
       saved := v => v + n
     } catch (e) {
-      onFlush(() => { error := e.message })
+      error := e.message
     }
   }
   <button onClick={() => { save() }}>{saved} {error}</button>

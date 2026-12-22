@@ -769,7 +769,14 @@ FnHeader ::= "fn" Name TypeParams? "(" Params ")" Type ";"?           -- same na
     will answer reads wrong on its face (`guess saveError := …`: the eval's
     pilot runs wrote that nine times as `optimistic`, `GUESS_NO_QUESTION`).
     (A guess on a `:=` source became legal on 2026-11-20, decision 21, so
-    that misuse is now a "while it runs" value that reverts.) `optimistic` is not reserved: Solid's primitive keeps its name, and the
+    that misuse is now a "while it runs" value that reverts.)
+    An action clears its old error with a plain `err := ""` at its start,
+    and adds `guess err := ""` to hide it at once (2026-12-22, as upstream;
+    it was an `onFlush` clear). After the `await` the clear would wipe a
+    later run's error, and in an `onFlush` it would wipe one thrown before
+    the first `await` (S-guess-error-1). When two runs fail, the last
+    failure to arrive shows. Actions that share one message write both in
+    `onFlush` (S-flush-2), so that none waits for another. `optimistic` is not reserved: Solid's primitive keeps its name, and the
     keyword need not. `source` was weighed against `state`
     and `signal` the same day and kept (decision 2): `signal` reads as atomic
     beside stores, and an equation is state too.

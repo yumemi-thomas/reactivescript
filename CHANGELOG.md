@@ -12,6 +12,9 @@
 - `rx-tsc` and the editor report a first load with no `loading` above it in a client-only app, as the build does; the
   message names the reader. `"reactivescript": { "client": false }` in `package.json` turns it off.
 - `x := await f()` may be written without a `let`.
+- The guide and `examples/ai2` lost error messages: a clear after the `await` wiped a later save's error, and one in an
+  `onFlush` wiped an error thrown before the first `await`. The clear is now `err := ""` at the start, with
+  `guess err := ""` to hide the old message at once. `WRITE_BEFORE_AWAIT` suggests that guess beside the write.
 - `text := t => t === "" ? sent : t` is accepted: it puts a value back only where nothing changed.
 - `Array.isArray` is built in and narrows.
 - A guess after a guard (`if (row == null) return`) keeps its source's type; it was TS2345.

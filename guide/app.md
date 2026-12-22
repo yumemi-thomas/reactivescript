@@ -142,7 +142,8 @@ export default component App() {
   saving = pending? stored
   action save(sent: string) {
     affects stored
-    onFlush(() => { failure := "" })
+    failure := ""
+    guess failure := ""
     try {
       const answer = await saveNote(sent)
       stored := answer
@@ -171,7 +172,8 @@ export default component App() {
   action postpone(task: Task) {
     guess today := rows => rows.filter(t => t.id != task.id)
     guess later := rows => [...rows, task]
-    onFlush(() => { failure := "" })
+    failure := ""
+    guess failure := ""
     try { await moveTask(task.id, "later") } catch (e) { failure := e.message }
     refresh today
     refresh later
@@ -184,8 +186,11 @@ export default component App() {
 }
 ```
 
-`onFlush(() => { … })` is for the write that must show at once and stay: clear an input, close a menu, clear the last
-message. If every write of an action is in an `onFlush`, use `guess` or `affects` instead.
+**Clear the last message at the start, with both lines.** `failure := ""` is what stays when the save works.
+`guess failure := ""` hides the old message now. Not after the `await`: an earlier save that succeeds late would then
+wipe the message of a later one that failed ([Writing to the server](async.md#3-writing-to-the-server-an-action)).
+
+`onFlush(() => { … })` is for the write that must show at once and stay: clear an input, close a menu. If every write of an action is in an `onFlush`, use `guess` or `affects` instead.
 
 **Actions started in the same instant finish together.** A handler that starts one save for each row makes one change:
 no plain write of any of them shows until the last one ends. To show each result as it arrives, give each start an

@@ -276,7 +276,8 @@ export source saveError: string := ""
 
 export action save(next: Profile) {
   guess profile := next        // shows now; reverts by itself if the save fails
-  onFlush(() => { saveError := "" })   // the old message goes now, in its own instant (EF-8)
+  saveError := ""              // no failure yet: this is what stays if the save works
+  guess saveError := ""        // optional: hide the old message now
   affects profile                   // `pending? profile` is true until the save ends
   try {
     let answer = await saveProfile(next)
@@ -287,8 +288,21 @@ export action save(next: Profile) {
 }
 ```
 
-An action whose `await` rejects ends there: the guess reverts and the message shows in the same frame. If the body can
-throw *before* its first `await`, write the message in an `onFlush` instead, so it runs after the clear (S-flush-2).
+An action whose `await` rejects ends there: the guesses revert and the message shows in the same frame.
+
+**Clear the message at the start of the action, with a plain write.** Two other places lose a message (S-guess-error-1):
+
+- After the `await`. With two saves out, the later one can fail first, and the earlier one's success then wipes its
+  message.
+- In an `onFlush` with a plain `saveError := e.message` in the `catch`. If the body throws before its first `await`, the
+  clear runs after the message.
+
+`guess saveError := ""` is a choice. It hides the old message now and ends with the action. Without it the message stays
+up until the save ends, which suits a row that keeps its retry button. It does not replace the plain write: without that
+one, the old message comes back after a save that worked. If two saves both fail, the last failure to arrive shows.
+
+When several actions write one message, a plain write waits for all of them that are still out (H-2). To show each
+failure as it arrives, put both the clear and the message in an `onFlush` (S-flush-2).
 
 A handler can be the action itself, with no keyword: an arrow that writes `guess`, declares `affects`, or both writes and
 awaits is an action (AC-1b). Declare a named `action` when you call it from more than one place.
@@ -305,7 +319,7 @@ what the screen should do:
 | --- | --- |
 | Show a value now, and take it back if the action fails | `guess x := v` (x is a source or an equation) |
 | `pending? x` true while the action runs | `affects x` |
-| Land a UI write now and keep it (close a menu, clear a message) | `onFlush(() => { x := v })` (EF-8) |
+| Land a UI write now and keep it (close a menu, clear an input) | `onFlush(() => { x := v })` (EF-8) |
 | Record the server's answer | `x := answer` after the `await` |
 | Show why it failed | `try { … } catch (e) { error := e.message }` |
 
@@ -448,7 +462,7 @@ A `source` can be declared in a module, a component or a region. Give each value
 - **A plain write in an action doesn't show until the server answers.** Use `guess` or `onFlush` (the table above).
 - **A declined row guess stays until another action's re-ask lands.** See "When a guess holds" above.
 - **A click waits for an action it has nothing to do with.** A plain write to a source an action in flight has
-  written or guessed joins that action's hold (H-2): a click that clears the action's error waits for the
+  written or guessed joins that action's hold (H-2): a "dismiss" button that clears the action's error waits for the
   server. Keep such a write off the action's sources, or make it an `onFlush` run.
 - **A new filter's list doesn't show until an action ends, though its answer has arrived.** The action read
   `latest filter` while the filter was changing, and so joined that change (R-12). Read `filter`, or pass the value in.

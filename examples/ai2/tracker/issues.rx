@@ -41,6 +41,7 @@ export action select(id: number) {
 
 export action assignToMe(id: number, user: string) {
   assignError := ""
+  guess assignError := ""
   guess issues := list => withAssignee(list, id, user)
   try {
     await assign(id, user)

@@ -1487,7 +1487,7 @@ impl<'a> Checker<'a> {
                     let when = if waits { "comes before an `await` in this action, so it shows".to_string() } else { format!("is in one change with {}, so it shows", by.unwrap()) };
                     let fix = match &f {
                         Some(f) => format!("To show it now and keep it, `onFlush(() => {{ {f}(…) }})` (EF-8); if it is meant to land with the result, call it after the last `await`."),
-                        None => format!("To show it now and keep it, `onFlush(() => {{ {n} := … }})` (EF-8); to show it now and take it back when the work ends, `guess {n} := …` (AC-3); if it is meant to land with the result, write it after the last `await`, beside what it waits for."),
+                        None => format!("To show it now and keep it, `onFlush(() => {{ {n} := … }})` (EF-8); to show it now while the work runs, add `guess {n} := …` beside it (AC-3), and this write is what stays; if it is meant to land with the result, write it after the last `await`, beside what it waits for."),
                     };
                     let msg = format!("{what} {when} only when that work ends (AC-1), however long it takes. {fix}");
                     let (line, span) = ev.w.as_ref().map(|w| (w.line, w.span)).unwrap_or_else(|| call.map(|c| (c.line, c.span)).unwrap());

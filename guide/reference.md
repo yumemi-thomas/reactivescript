@@ -121,8 +121,10 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
   `STARTED_TOGETHER` (AC-1n).
 - A `try` whose JS call nobody awaits catches nothing (`CATCH_WITHOUT_AWAIT`, AC-7), and a guess needs a `refresh` of
   what it guessed (`GUESS_WITHOUT_REFRESH`, AC-3). Both are advice.
+- An action's error: `err := ""` at the start and `err := e.message` in the catch. Add `guess err := ""` to hide the old
+  one at once. Clearing after the `await` can wipe a later run's error (guide/async.md §3).
 - `onFlush(() => { … })`: runs right after this run's instant, even while the action holds it. Use it for a write
-  that must land now, such as clearing an input or an error (EF-8). Each callback gets its own instant,
+  that must land now, such as clearing an input (EF-8). Each callback gets its own instant,
   in registration order. `onSettled(() => { … })` runs when the change
   commits (EF-7).
 - Reading in a handler gives the committed value (what the screen shows). A handler that reads an equation that may
