@@ -1,0 +1,27 @@
+import { threads, openCount } from "./server.rx"
+import { ThreadPage } from "./thread.rx"
+import type { Status } from "./db.js"
+
+const STATUSES: (Status | "all")[] = ["all", "open", "closed"]
+
+export default component App() {
+  source status: Status | "all" := "all"
+  source search := ""
+  source current: number | null := null
+  rows key id = await threads(status, search)
+  open = await openCount() -> 0 catch => 0
+
+  <main>
+    <h1>Inbox <span id="count">{open}</span></h1>
+    <nav>{for s in STATUSES { <button id={s} aria-pressed={s === status ? "true" : "false"} onClick={() => { status := s }}>{s}</button> }}</nav>
+    <input id="search" value={search} onInput={e => { search := e.currentTarget.value }} />
+    {errored fallback(e) { <p role="alert">{e.message}</p> } {
+      {loading fallback { <p>loading</p> } {
+        <ul id="rows">{for r in rows {
+          <li><button onClick={() => { current := r.id }}>{r.subject}</button> <span>{r.status}</span> <i>{r.assignee ?? "nobody"}</i> <b>{r.count}</b></li>
+        }}</ul>
+      }}
+    }}
+    {if current != null { <ThreadPage key={current} id={current} /> }}
+  </main>
+}

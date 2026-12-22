@@ -118,6 +118,30 @@ rule the checker can state precisely.
   code, or a `client` row reaching a server body, is the error at the call
   that crossed.
 
+- **SF-5d (Kept off the page; found by examples/inbox, 2026-12-23).** The
+  client build of a program names no `server` function outside a server
+  function's body, so the module it comes from is not in the client
+  bundle. A JS module is the server's when a module of the program imports
+  it with `import server`, or when every function its `.d.rx` declares is
+  `server`. The error classes such a module declares are not read from it
+  on the page: a stand-in with the declaration's identity (SV-5a) takes
+  the place of each, so `catch (e: Closed)` there takes a failure that
+  crossed. Before this the compiled setup bound every import, and a
+  database module was in the page's files.
+- **SF-5e (Forgotten, 2026-12-23).** A JS import without `server` that only
+  server functions use gets `SERVER_IMPORT`, advice: its module is in the
+  page's files, with whatever it holds.
+- **SF-5f (Not split, 2026-12-23).** A client build that no pass splits
+  (SF-7a: Solid's plugin without `serverFunctions`) would send every body
+  to the page. The compiled body imports its app (SF-7c) from
+  `@reactivescript/runtime/server-function`, which exports nothing for a
+  browser, so that build fails and the file it names says what to set.
+- `server` or `client` on an import takes a function declared for both
+  sides for one; it cannot contradict a declaration that says the other
+  (`IMPORT_ROW_MISMATCH`).
+- A module whose `.d.rx` mixes `server` functions with others is on the
+  page for the others: put the server's in a module of their own.
+
 ## SF-6 — What crosses the wire
 
 - **SF-6a (Arguments and result).** A server function's arguments and its
@@ -131,7 +155,12 @@ rule the checker can state precisely.
   caller as SV-5 says: a declared class with its class and fields, anything
   else as the generic `Error`. A call can also fail in transit, so every
   server function's row includes `fails(Error)` — a caller discharges it
-  like any other `Error` (R-f-4).
+  like any other `Error` (R-f-4). An error class of a server's JS module
+  that its `.d.rx` declares crosses as SV-5a says, with the fields the
+  declaration names.
+- **SF-6c (Said where it happened, 2026-12-23).** What an undeclared
+  failure was is not in what the caller gets, so the server prints it once,
+  with the function's name.
 
 ## SF-7 — Where it runs in `ref/` (and in the product)
 
@@ -158,6 +187,13 @@ rule the checker can state precisely.
   Solid's `handleServerFunctionRequest` (`@solidjs/web/server-functions`),
   run in a request of its own (SV-4), and the runner checks that no server
   body is in the browser bundle. (S-sf-1: four requests after hydration.)
+- **SF-7c (The app of a request, 2026-12-23).** A body runs in an app: the
+  page's while a page is being rendered, else one made for the request
+  (SV-4) and shared by the functions that request runs. The emitted function
+  gets it from the runtime's server build by itself, so a host that
+  only answers server functions (a page rendered in the browser, Solid's
+  Vite plugin with `serverFunctions: true`) sets nothing up. It is never a
+  page's that was rendered before.
 ---
 
 ## Diagnostics this document adds
@@ -167,6 +203,7 @@ rule the checker can state precisely.
 | `SERVER_CAPTURE` | S | SF-3: a server function names reactive state |
 | `SERVER_WRITE` | S | SF-4: a server function writes a source (99) |
 | `SERVER_ONLY` | S | SF-5a: `server` JS called outside a server function |
+| `SERVER_IMPORT` | advice | SF-5e: a JS import only server functions use, not marked `server` |
 | `CLIENT_IN_SERVER` | S | SF-5c: `client` JS reached from a server function |
 | `CLIENT_QUESTION_UNHELD` | S | SV-7b: a client question read where nothing holds it |
 | `CLIENT_NOT_AWAITED` | S | SF-5b: `client` JS called for its value in reactive scope |

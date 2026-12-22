@@ -4238,6 +4238,36 @@ export default component App() {
 }
 ```
 
+### SERVER_IMPORT
+
+Advice: the program compiles. Only server functions use this import, and nothing says that it is the server's (SF-5e). Its
+module is then in the files every visitor gets, with any password or query written in it. `import server` keeps it out, and
+the compiler refuses a later use of it on the page.
+
+```rx advice
+-- module: ./db.d.rx
+export pure fn readUser(id: number): Promise<{ name: string }>
+-- main
+import pure { readUser } from "./db.js"
+server fn load(id: number) { return await readUser(id) }
+export default component App() {
+  user = await load(1) catch (e) => null
+  <p>{user == null ? "" : user.name}</p>
+}
+```
+
+```rx after
+-- module: ./db.d.rx
+export pure fn readUser(id: number): Promise<{ name: string }>
+-- main
+import server pure { readUser } from "./db.js"
+server fn load(id: number) { return await readUser(id) }
+export default component App() {
+  user = await load(1) catch (e) => null
+  <p>{user == null ? "" : user.name}</p>
+}
+```
+
 ### CLIENT_IN_SERVER
 
 A `client` JS import (the browser's API) is called in a server function's body, which runs on the server (SF-5c). Call

@@ -143,7 +143,7 @@ let html = ""; try { const app = createApp({ request: new Request("http://localh
   check("a module compiled before the number", (await load("real", old)).threw?.includes("a module compiled by an older @reactivescript/compiler"));
   // a server function runs in its own request, with the app of that request and no module of the page around it
   const rpc = readFileSync(path.join(compile(ws, "src/rpc.rx"), "ssr/rpc.rx.js"), "utf8");
-  const body = /"use server";?\s*const __rt = globalThis\.__rx_app;\s*if \(__rt\.abi !== \d+\) throw Error\(/.test(rpc);
+  const body = /"use server";?\s*const __rt = globalThis\.__rx_app \?\? s\$app\(\);\s*if \(__rt\.abi !== \d+\) throw Error\(/.test(rpc);
   check("a server function asks the app it runs in", body, rpc.slice(0, 900));
 }
 

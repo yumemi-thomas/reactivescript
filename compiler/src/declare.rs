@@ -36,7 +36,8 @@ pub enum JsDecl {
     /// instantiates (written, or inferred from a ref on either side)
     Fn { name: String, pure: bool, trusted: bool, overlay: bool, params: Vec<String>, rejects: Option<Vec<String>>, line: usize, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, joins: Option<String>, forwards: bool, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, keys: Vec<Option<(bool, Vec<String>)>>, keyed: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, renders: bool, renders_root: bool, carries: Vec<String>, sigs: Vec<bool>, carrier: bool, under: Option<(String, String)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, methods: Vec<String>, cleanup: bool, keeps: Vec<usize>, relays: Vec<[usize; 3]>, updates: Vec<String>, draft_args: Vec<usize> },
     /// SV-5a: `fields`, what of an instance is sent to the client (`export error HttpError(status, code)`); none, name and message only
-    Error { name: String, line: usize, fields: Vec<String> },
+    /// `ftypes`: each field's type as written, for TypeScript
+    Error { name: String, line: usize, fields: Vec<String>, ftypes: Vec<Option<String>> },
     Type { name: String, line: usize, text: String },
     /// a name a TypeScript file imports, or (`exported`) exports under another or from another file: `name` there, in the file
     /// `path` (`""`: one that is not read; none: its own) — `ts::types`
@@ -564,7 +565,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
             c.ws(true);
             let name = c.ident_or("error class name")?;
             c.ws(false);
-            let mut fields = vec![];
+            let (mut fields, mut ftypes) = (vec![], vec![]);
             if c.eat("(") {
                 let t0 = c.i;
                 let mut depth = 1;
@@ -578,9 +579,15 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
                     c.i += ch.len_utf8();
                 }
                 // SV-5a: an optional field keeps its `?` (`code?`): an instance may come without it
-                fields = split_top(&c.src[t0..c.i - 1], ",").iter().map(|f| f.split(':').next().unwrap_or("").chars().filter(|ch| !ch.is_whitespace()).collect::<String>()).filter(|f| !f.is_empty() && f != "?").collect();
+                for f in split_top(&c.src[t0..c.i - 1], ",") {
+                    let (n, t) = f.split_once(':').unwrap_or((&f, ""));
+                    let n: String = n.chars().filter(|ch| !ch.is_whitespace()).collect();
+                    if n.is_empty() || n == "?" { continue; }
+                    fields.push(n);
+                    ftypes.push(Some(t.trim().to_string()).filter(|t| !t.is_empty()));
+                }
             }
-            out.push(JsDecl::Error { name, line, fields });
+            out.push(JsDecl::Error { name, line, fields, ftypes });
             continue;
         }
         if c.keyword("const") {

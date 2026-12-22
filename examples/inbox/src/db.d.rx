@@ -1,0 +1,12 @@
+export type Status = "open" | "closed"
+export type Summary = { id: number; subject: string; status: Status; assignee: string | null; count: number }
+export type Message = { id: number; from: "me" | "customer"; text: string }
+export type Thread = { id: number; subject: string; status: Status; assignee: string | null; messages: Message[] }
+export error Closed(by: string)
+export server pure fn listThreads(status: Status | "all", search: string): Promise<Summary[]>
+export server pure fn readThread(id: number): Promise<Thread | null>
+export server pure fn countOpen(): Promise<number>
+export server pure fn listPeople(): Promise<string[]>
+export server fn insertMessage(id: number, text: string): Promise<Message> rejects(Closed) updates(readThread, listThreads)
+export server fn updateStatus(id: number, status: Status): Promise<void> updates(readThread, listThreads, countOpen)
+export server fn updateAssignee(id: number, who: string | null): Promise<void> updates(readThread, listThreads)

@@ -34,9 +34,9 @@ type ElemOf<X> = 0 extends (1 & X) ? any : X extends Iterable<infer U> ? U : X e
 export declare function each<X>(xs: X, f: (x: ElemOf<X>) => JSX.Element): JSX.Element;
 /** 12 SF-6a: what crosses the wire — data. `Bad<T>` is true where a function or an instance of a class is in it (`any`: not
  *  known here; the run-time check stands). A server fn's parameters and result must not be. */
-type Bad<T> = 0 extends (1 & T) ? false : T extends string | number | boolean | bigint | null | undefined ? false : T extends Function ? true
+type Bad<T> = 0 extends (1 & T) ? false : T extends string | number | boolean | bigint | null | undefined | void ? false : T extends Function ? true
   : T extends readonly (infer U)[] ? Bad<U> : T extends object ? (Object extends T ? false : true extends { [K in keyof T]-?: Bad<T[K]> }[keyof T] ? true : false) : true;
-export declare function wire<A extends unknown[], R>(f: (...a: A) => Promise<R>, ok: true extends Bad<R> ? "WIRE_VALUE: its result is not data (a function, or an instance of a class, does not cross)" : true extends Bad<A[number]> ? "WIRE_VALUE: a parameter is not data" : true): void;
+export declare function wire<A extends unknown[], R>(f: (...a: A) => Promise<R>, ok: true extends Bad<R> ? "WIRE_VALUE: its result is not data (a function, a Date or another instance of a class does not cross: send a date as text)" : true extends Bad<A[number]> ? "WIRE_VALUE: a parameter is not data" : true): void;
 /** 07 §6: a view (`props.children: View`); R-f-10: the class a panic is. */
 export type View = JSX.Element;
 export type Panic = Error;

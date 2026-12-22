@@ -78,6 +78,10 @@ const PANIC = { panic: true } as const;   // R-f-10: statically discharges nothi
  *  declaration, which the compiler writes (`jsClass(C, "people.d.rx#NotFound")`), the same on the server and the client. */
 const jsClassIds = new WeakMap<object, string>();
 const jsClassById = new Map<string, object>();   // the same, by identity: the class an arriving error is given back
+/** SF-5d: what stands on the page for an error class of a module only the server has: the same class for the same
+ *  declaration, which a failure that crossed matches by its identity (`isA`). */
+const sentClasses = new Map<string, unknown>();
+const sentClass = (id: string): unknown => { let c = sentClasses.get(id); if (!c) sentClasses.set(id, (c = class extends Error { static $class = id; })); return c; };
 const isA = (err: unknown, classes: unknown[] | undefined): boolean => !classes || classes.includes(PANIC) || classes.some(c => {
   const k = (c as { cls?: unknown })?.cls ?? c; if (typeof k !== "function") return false;
   if (err instanceof (k as new () => unknown)) return true;
@@ -429,8 +433,9 @@ export function createApp(opts: {
         const question = setup.reading();
         if (question && flights.has(key)) { asked.key(key); return flights.get(key)!; }
         const fl = question ? flight(key) : new Flight(`${key}#${serverSeq++}`);
-        (globalThis as { __rx_app?: unknown }).__rx_app = app;   // the app a body run in place belongs to (it reads it once, at its start)
-        let p: Promise<unknown>; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); }
+        const g = globalThis as { __rx_app?: unknown }, was = g.__rx_app;
+        g.__rx_app = app;   // the app a body run in place belongs to (it reads it once, at its start); a request that comes later has its own
+        let p: Promise<unknown>; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); } finally { g.__rx_app = was; }
         p.then(v => fl.resolve(v), e => fl.reject(e));
         return fl;
       };
@@ -511,6 +516,7 @@ export function createApp(opts: {
     key: componentKey,
     // ---- failures (R-f) ----
     errorClass: (name: string, params: string[], message: (...args: unknown[]) => unknown) => errorClass(name, params, message, `${name}#${classSeq++}`),   // a declaration's identity: the same on both sides (SV-5a)
+    sentClass,
     isA, PANIC, catchMemo: catchAcc, tryCatch, catchRead,
     throw: (e: unknown): never => { throw e; },
     eq: (a: unknown, b: unknown) => a === b || snapshot(a) === snapshot(b),

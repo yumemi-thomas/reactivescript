@@ -39,10 +39,27 @@ impl Asked {
 /// What each function asks and changes, found once.
 #[derive(Default)]
 pub(super) struct Questions { of: RefCell<HashMap<SId, Rc<Asked>>> }
+/// SF-5e: what server functions name, and what the page does.
+#[derive(Default)]
+pub(super) struct Sides { server: HashSet<SId>, page: HashSet<SId> }
+impl Sides {
+    pub(super) fn named(&mut self, s: SId, server: bool) { if server { self.server.insert(s); } else { self.page.insert(s); } }
+}
 fn loader(k: SymKind) -> bool { matches!(k, SymKind::Import | SymKind::Fn | SymKind::Server) }
 struct Step { what: What, name: String, line: i64, at: Vec<*const Stmt> }
 
 impl<'a> Checker<'a> {
+    /// SF-5e (2026-12-23), advice: a JS import only server functions use, which does not say so, is in the page's files.
+    pub(super) fn server_imports(&mut self, p: &Program, root: EId) {
+        for d in &p.decls {
+            let Decl::Import { type_only: false, reexport: false, resolved: None, side: None, names, from, pure, line, span, .. } = d else { continue };
+            if from == "./prelude" { continue; }
+            let used: Vec<SId> = names.iter().filter_map(|n| self.lookup(root, &n.alias)).filter(|&s| self.syms[s].kind == SymKind::Import).collect();
+            if !used.iter().any(|s| self.sides.server.contains(s)) || used.iter().any(|&s| self.sides.page.contains(&s) || self.syms[s].side.is_some()) { continue; }
+            let names = names.iter().map(|n| if n.name == n.alias { n.name.clone() } else { format!("{} as {}", n.name, n.alias) }).collect::<Vec<_>>().join(", ");
+            self.report.advise(*span, *line as i64, "SERVER_IMPORT", "SF-5e", format!("only server functions use what this imports from \"{from}\", and nothing says that it is the server's: the module, with any secret in it, is in the files every visitor gets. Write `import server {}{{ {names} }} from \"{from}\"`", if *pure { "pure " } else { "" }));
+        }
+    }
     /// What a call is named, if what it does takes time and changes something.
     fn work(&self, e: &Expr, env: EId, drop: bool) -> Option<String> {
         let ExprKind::Call { f, .. } = &e.k else { return None };
@@ -116,7 +133,7 @@ impl<'a> Checker<'a> {
                 let g = if let ExprKind::Id(n) = &r.k { self.lookup(env, n) } else { None };
                 if !matches!(f.k, ExprKind::Id(_)) {
                     if matches!(r.k, ExprKind::Use(_)) || g.is_some_and(|g| matches!(self.syms[g].kind, SymKind::Props | SymKind::Import)) { out.asks.insert("*".into()); }
-                } else if let Some(g) = g { calls.insert(g); }
+                } else if let Some(g) = g.filter(|&g| self.syms[g].kind != SymKind::ErrClass) { calls.insert(g); }
             }
             true
         });

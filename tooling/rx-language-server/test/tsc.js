@@ -134,6 +134,10 @@ for (const target of ["submit", "status"]) {
   check("only probing the action itself gives nonblocking progress advice (" + target + ")",
     checkBusy.status === 0 && /warning PENDING_ACTION: .*affects status.*pending\? status/.test(checkBusy.out) === (target === "submit"), checkBusy);
 }
+const advised = run({ file: "early.rx", text: () =>
+  `import pure { fetchProducts } from "./api"\nimport { save } from "./early-api"\nexport default component Page() {\n  rows = await fetchProducts() -> [] catch => []\n  <button onClick={() => { save(1); refresh rows }}>{rows.length}</button>\n}\n` }, { file: "early-api.d.rx", text: () => "export fn save(n: number): Promise<void>\n" },
+  { file: "early-api.ts", text: () => "export async function save(n: number): Promise<void> {}\n" });
+check("advice is printed, once, and fails nothing", advised.status === 0 && advised.out.split("warning REFRESH_TOO_EARLY").length === 2, advised);
 for (const [method, copy] of [["toSorted", "sort"], ["toReversed", "reverse"]]) {
   const using = expr => run({ file: "rank.rx", text: () => "export fn rank(rows: number[]) => " + expr + "()\n" });
   const bad = using("rows." + method);

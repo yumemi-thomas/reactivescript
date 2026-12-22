@@ -86,19 +86,20 @@ function rxReport(all, native) {
   }
   // MO-8l (2026-12-14, after review): a refusal a project accepted as advice (`"reactivescript": { "drafts": "advice" }`)
   // is printed, every one, and counted; under strict declarations it is an error (`drafts` cannot loosen MO-8j)
-  const draftAdvice = [], draftBy = new Set();
+  const draftAdvice = [], draftBy = new Set(), advised = new Set();
   for (const { file, result } of all) {
     if (result.drafts) draftBy.add(result.drafts);
     for (const d of result.advice ?? []) {
       if (d.code === "DRAFT_UNDECIDED") draftAdvice.push({ file: d.file ?? file, d });
-      // These patterns often pass types and miss an edit or a busy state.
-      // They remain advice, independently of declaration strictness.
-      if (d.code === "KEPT_IDENTITY" || d.code === "PENDING_ACTION") {
+      // Advice passes the types and leaves an old answer, a lost edit or a page that looks idle, so every one is printed,
+      // once. It fails no check, whatever the declarations' strictness.
+      else {
         const where = d.range ? `${d.range.start.line}:${d.range.start.column + 1}` : "1:1";
-        out(`${path.relative(process.cwd(), d.file ?? file)}:${where} - warning ${d.code}: ${d.message} (${d.rule})\n`);
+        advised.add(`${path.relative(process.cwd(), d.file ?? file)}:${where} - warning ${d.code}: ${d.message} (${d.rule})\n`);
       }
     }
   }
+  for (const line of advised) out(line);
   const draftLines = draftAdvice.map(({ file, d }) => `${path.relative(process.cwd(), file)}:${d.range ? `${d.range.start.line}:${d.range.start.column + 1}` : "1:1"} - LEVEL DRAFT_UNDECIDED: ${d.message} (${d.rule})\n`);
   // TY-6: each .d.rx against the JS module it declares
   const { cfg, parsed } = native;

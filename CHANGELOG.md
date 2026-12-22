@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**Server functions in an app, 2026-12-23**
+
+- **A `server` module was in the page's files.** `import server { readThread } from "./db.js"` in a module the page imports
+  put `db.js` in the client bundle, though only server functions called it. It is no longer there. Rebuild an app that
+  uses `import server` or `export server`, and change any secret written in such a module.
+- New advice `SERVER_IMPORT`: only server functions use an import, and it is not marked `server`, so its module is on the
+  page. `import server { … }` is accepted for a function whose declaration is for both sides.
+- A `server fn` answers a request where no page is rendered on the server, as with `solid({ serverFunctions: true })`: each
+  call was a 500, since only a page's render set up what it runs in. After a render it ran in that page's app, another
+  visitor's. Each request has its own now.
+- A build that does not split server functions (`solid()` without `serverFunctions: true`) put their bodies in the page. It
+  fails now, and names the option.
+- An error class a server module's `.d.rx` declares reaches the page with its fields and is caught by its class. It was
+  "Internal Server Error". What an undeclared failure was is printed on the server.
+- A `server fn` that answers nothing is no longer `WIRE_VALUE` in `rx-tsc`, and that error is now at the function.
+- `e.by` of `export error Closed(by: string)` in a `.d.rx` has its type.
+- `rx-tsc` prints all advice, as warnings. It printed two codes of it.
+- [Server functions](guide/server.md) in the guide, and [examples/inbox](examples/inbox), an app made with them.
+
 **One change across files, 2026-12-23**
 
 - Reading after a write in the same change gives the old value, and was refused only inside one component. It is

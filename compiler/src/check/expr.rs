@@ -32,6 +32,7 @@ impl<'a> Checker<'a> {
     }
     /// 12 SF-3/SF-5: what a name may be on this side.
     fn sided(&mut self, s: SId, ctx: Ctx) {
+        self.sides.named(s, ctx.server);
         let (name, kind, side) = (self.syms[s].name.clone(), self.syms[s].kind, self.syms[s].side);
         if !ctx.server {
             if side == Some(Side::Server) {

@@ -33,9 +33,9 @@ const solid = (await import(pathToFileURL(path.join(pluginDir, "dist/esm/index.m
 const { chromium } = createRequire(import.meta.url)("playwright");
 const runtime = path.join(repo, "runtime");   // @reactivescript/runtime, built (`npm run build` there)
 
-// notes/ calls server functions: with no server behind the static build, it shows its own error boundary
+// server functions: examples/inbox/test.mjs builds and drives them (examples/notes has no database of its own to build with)
 const apps = {
-  todo: "todo.rx", cart: "cart.rx", signup: "signup.rx", users: "users.rx", shop: "shop/main.rx", notes: "notes/main.rx",
+  todo: "todo.rx", cart: "cart.rx", signup: "signup.rx", users: "users.rx", shop: "shop/main.rx",
   "ai-feed": "ai/feed.rx", "ai-grid": "ai/grid.rx", "ai-wizard": "ai/wizard.rx",
   "ai2-search": "ai2/search/main.rx", "ai2-settings": "ai2/settings/main.rx", "ai2-tracker": "ai2/tracker/main.rx",
   router: "router/main.rx",

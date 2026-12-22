@@ -1424,6 +1424,7 @@ class Checker {
   }
   /** What \`run\` checks once the walk has bound every name, pass by pass; a pass that reaches the depth limit ends it. */
   private afterWalk(p: Program, root: Env) {
+    this.serverImports(p, root);
     this.collectHeld(p, root);
     // RG-6d: reading a getter observes only its own rows. Keep prop
     // dependencies and other rows on the call until they can be discharged.
@@ -2286,7 +2287,7 @@ class Checker {
       const draftIO = this.opts.generated?.has(d.declared!) && (installed === d.declared || installed.startsWith(".rx-types/")) && !x.trusted && !x.cleanup;
       const io = !x.pure && !(d.pure && draftIO);
       if (d.pure && io) this.err("IMPORT_ROW_MISMATCH", "MO-8", `${name} is declared io in ${file} (\`export fn\`, not \`export pure fn\`); \`pure\` on the import cannot lower it`);
-      if (d.side && x.side !== d.side) this.err("IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared ${x.side ? `\`${x.side}\`` : "for both sides"} in ${file}; \`${d.side}\` on the import cannot restate it`);
+      if (d.side && x.side && x.side !== d.side) this.err("IMPORT_ROW_MISMATCH", "SF-5", `${name} is declared \`${x.side}\` in ${file}; \`${d.side}\` on the import cannot restate it`);
       const aliases = jsAliases(decls, x.tparams);
       const ret = x.ret && jsReturnType(x.ret, aliases);
       // a rest parameter takes every argument from there on: its items, the first eight
@@ -2300,7 +2301,7 @@ class Checker {
       const manualHost = !x.pure && !x.uses?.length && !x.refs?.some(Boolean) && present.length === 1 && tyDisposer(present[0]);
       if (x.instantiates) { this.bind(env, alias, { kind: "fn", answerTy: ret, records, ...(value && { value }), name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, manualHost, foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held.map(([p, held, fails]) => [p, held, fails.map(errorKey)] as [string, boolean, string[]]) } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.keys ? { keys: x.keys } : {}), ...(x.keyed ? { keyed: x.keyed } : {}), sigKeeps: x.keeps, ...(x.relays ? { sigRelays: x.relays } : {}), ...(x.renders ? { renders: true } : {}), ...(x.rendersRoot ? { rendersRoot: true } : {}), ...(x.carries ? { carries: jsKeys(x.carries) } : {}), ...(x.carrier ? { carrier: true } : {}), ...(x.under ? { under: x.under } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.forwards ? { forwards: true } : {}), ...(x.methods ? { methods: x.methods } : {}), ...(ret ? { retTy: ret } : {}), ...(x.ret !== undefined && tyAdmitsNothing(x.ret) ? { retNothing: true } : {}), ...(generated ? { generated } : {}) }); continue; }   /* R-g (2026-12-14): retTy is the declared answer through its aliases (\`Router\` is its record), so a method's declared type is read */   // MO-10a: a primitive is an instantiation (RG-6)
       const readBinding = io && draftIO && !(ret && (["void", "never", "undefined"].includes((promisePayload(ret) ?? ret).trim()) || tyDisposer(ret))) ? name : undefined;
-      this.bind(env, alias, { kind: "import", answerTy: ret, records, readBinding, ...(value && { value }), name: alias, region: env.region, line: d.line, io, ...(x.ret !== undefined && tyAdmitsNothing(x.ret) ? { retNothing: true } : {}), returnsPromise: x.kind === "fn" && (!!x.rejects || ret !== undefined && promisePayload(ret) !== undefined), waits: params.flatMap((t, i) => { const item = t && tyStep(t, "elem"); return item && promisePayload(item) !== undefined ? [i] : []; }), ...(!x.pure && ret !== undefined && tyDisposer(ret) ? { value: { ...value, disposer: true } } : {}), rejects: new Set(x.rejects?.map(errorKey) ?? ["Error"]), side: x.side, ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.keys ? { keys: x.keys } : {}), ...(x.kind === "fn" && x.keyed ? { keyed: x.keyed } : {}), sigKeeps: x.kind === "fn" ? x.keeps : undefined, ...(x.kind === "fn" && x.relays ? { sigRelays: x.relays } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.kind === "fn" && x.forwards ? { forwards: true } : {}), ...(x.kind === "fn" && x.rejects?.length ? { rejectsDeclared: true } : {}), ...(x.kind === "fn" ? { row: `${d.declared}#${name}`, ...(x.updates && { updates: x.updates.map(n => `${d.declared}#${n}`) }), declaredFn: true, openResult: !ret || /^(any|unknown|object)$/.test(ret.trim()) } : {}), ...(generated ? { generated } : {}) });
+      this.bind(env, alias, { kind: "import", answerTy: ret, records, readBinding, ...(value && { value }), name: alias, region: env.region, line: d.line, io, ...(x.ret !== undefined && tyAdmitsNothing(x.ret) ? { retNothing: true } : {}), returnsPromise: x.kind === "fn" && (!!x.rejects || ret !== undefined && promisePayload(ret) !== undefined), waits: params.flatMap((t, i) => { const item = t && tyStep(t, "elem"); return item && promisePayload(item) !== undefined ? [i] : []; }), ...(!x.pure && ret !== undefined && tyDisposer(ret) ? { value: { ...value, disposer: true } } : {}), rejects: new Set(x.rejects?.map(errorKey) ?? ["Error"]), side: x.side ?? d.side, ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.keys ? { keys: x.keys } : {}), ...(x.kind === "fn" && x.keyed ? { keyed: x.keyed } : {}), sigKeeps: x.kind === "fn" ? x.keeps : undefined, ...(x.kind === "fn" && x.relays ? { sigRelays: x.relays } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.kind === "fn" && x.forwards ? { forwards: true } : {}), ...(x.kind === "fn" && x.rejects?.length ? { rejectsDeclared: true } : {}), ...(x.kind === "fn" ? { row: `${d.declared}#${name}`, ...(x.updates && { updates: x.updates.map(n => `${d.declared}#${n}`) }), declaredFn: true, openResult: !ret || /^(any|unknown|object)$/.test(ret.trim()) } : {}), ...(generated ? { generated } : {}) });
     }
   }
   /** CN-3d: `e` can have no value on the first load: it awaits without a first paint, here or in an equation it reads,
@@ -4009,9 +4010,22 @@ class Checker {
     }
     return undefined;
   }
+  private readonly onServer = new Set<Sym>();
+  private readonly onPage = new Set<Sym>();
+  /** SF-5e (2026-12-23), advice: a JS import only server functions use, which does not say so, is in the page's files. */
+  private serverImports(p: Program, root: Env) {
+    for (const d of p.decls) {
+      if (d.k !== "import" || d.typeOnly || d.reexport || d.resolved || d.side || d.from === "./prelude") continue;
+      const used = d.names.flatMap(n => { const s = root.lookup(n.alias); return s?.kind === "import" ? [s] : []; });
+      if (!used.some(s => this.onServer.has(s)) || used.some(s => this.onPage.has(s) || s.side)) continue;
+      const names = d.names.map(n => n.name === n.alias ? n.name : `${n.name} as ${n.alias}`).join(", ");
+      this.advice.push({ code: "SERVER_IMPORT", rule: "SF-5e", line: d.line, msg: `only server functions use what this imports from "${d.from}", and nothing says that it is the server's: the module, with any secret in it, is in the files every visitor gets. Write \`import server ${d.pure ? "pure " : ""}{ ${names} } from "${d.from}"\``, ...(this.opts.file ? { file: this.opts.file } : {}) });
+    }
+  }
   /** 12 SF-3/SF-5: what a name may be on this side. In a server body: nothing reactive (captured by kind, not position), and
    *  no `client` JS; elsewhere: no `server` JS. */
   private sided(s: Sym, ctx: Ctx) {
+    (ctx.server ? this.onServer : this.onPage).add(s);
     if (!ctx.server) { if (s.side === "server") this.err("SERVER_ONLY", "SF-5a", `${s.name} is \`server\` JS: it is not in the client bundle — call it in a \`server fn\` body`); return; }
     if (s.side === "client") { this.err("CLIENT_IN_SERVER", "SF-5c", `${s.name} is \`client\` JS and this is a server function's body`); return; }
     const what = reactiveKinds.has(s.kind) ? (s.kind === "source" ? "a source" : s.kind === "eq" ? "an equation" : "the component's props") : s.kind === "context" ? "a context" : s.kind === "comp" ? "a component" : s.kind === "action" ? "a client action" : null;
@@ -8036,7 +8050,7 @@ class Checker {
     if (e.k === "call") {
       const r = rootOf(e.f), g = r.k === "id" ? env.lookup(r.name) : undefined;
       if (e.f.k !== "id") { if (r.k === "use" || g?.kind === "props" || g?.kind === "import") out.asks.add("*"); }
-      else if (g) calls.add(g);
+      else if (g && g.kind !== "errclass") calls.add(g);
     }
     for (const v of Object.values(n)) this.callsIn(v, env, out, calls);
   }

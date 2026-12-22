@@ -370,12 +370,13 @@ impl<'a> Checker<'a> {
                     if *pure && io {
                         self.err("IMPORT_ROW_MISMATCH", "MO-8", format!("{} is declared io in {} (`export fn`, not `export pure fn`); `pure` on the import cannot lower it", name, file));
                     }
-                    if let Some(sd) = side {
-                        if *xside != Some(*sd) {
+                    // a function declared for both sides may be imported for one (SF-5a)
+                    if let (Some(sd), Some(xsd)) = (side, xside) {
+                        if xsd != sd {
                             self.err(
                                 "IMPORT_ROW_MISMATCH",
                                 "SF-5",
-                                format!("{} is declared {} in {}; `{}` on the import cannot restate it", name, xside.map(|x| format!("`{}`", x.as_str())).unwrap_or_else(|| "for both sides".into()), file, sd.as_str()),
+                                format!("{} is declared `{}` in {}; `{}` on the import cannot restate it", name, xsd.as_str(), file, sd.as_str()),
                             );
                         }
                     }
@@ -453,7 +454,7 @@ impl<'a> Checker<'a> {
                     s.row = Some(format!("{declared}#{name}"));
                     s.updates = xupdates.iter().map(|n| format!("{declared}#{n}")).collect();
                     s.open_result = matches!(ret.map(str::trim), None | Some("any" | "unknown" | "object"));
-                    s.side = *xside;
+                    s.side = xside.or(*side);
                     s.cbs = xcbs.clone();
                     s.keys = xkeys.clone();
                     s.keyed = xkeyed.clone();

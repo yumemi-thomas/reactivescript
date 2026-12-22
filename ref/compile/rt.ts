@@ -381,8 +381,9 @@ export function createApp(opts: { api?: Record<string, (...a: any[]) => unknown>
         const question = setup.reading();
         if (question && flights.has(key)) { asked.key(key); return flights.get(key)!; }
         const fl = question ? flight(key) : new Flight(`${key}#${serverSeq++}`);
-        (globalThis as { __rx_app?: unknown }).__rx_app = app;   // the app a body run in place belongs to (it reads it once, at its start)
-        let p: Promise<unknown>; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); }
+        const g = globalThis as { __rx_app?: unknown }, was = g.__rx_app;
+        g.__rx_app = app;   // the app a body run in place belongs to (it reads it once, at its start); a request that comes later has its own
+        let p: Promise<unknown>; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); } finally { g.__rx_app = was; }
         p.then(v => fl.resolve(v), e => fl.reject(e));
         return fl;
       };

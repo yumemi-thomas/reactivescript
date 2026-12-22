@@ -314,7 +314,10 @@ pub(crate) fn declaration_file(decls: &[JsDecl]) -> String {
             // R-g: a declared type keeps its words for the checker; TypeScript reads it without them
             JsDecl::Type { text, .. } => format!("export {}", crate::ty::plain(text)),
             JsDecl::From { .. } => String::new(),
-            JsDecl::Error { name, .. } => format!("export declare class {name}$ extends Error {{}}\nexport declare const {name}: (message?: string) => {name}$;\nexport type {name} = {name}$;"),
+            JsDecl::Error { name, fields, ftypes, .. } => {
+                let own: String = fields.iter().zip(ftypes).filter(|(f, _)| !matches!(f.trim_end_matches('?'), "name" | "message" | "stack" | "cause")).map(|(f, t)| format!(" {f}: {};", crate::ty::plain(t.as_deref().unwrap_or("any")))).collect();
+                format!("export declare class {name}$ extends Error {{{own}{}}}\nexport declare const {name}: (message?: string) => {name}$;\nexport type {name} = {name}$;", if own.is_empty() { "" } else { " " })
+            }
             JsDecl::Fn { name, params, ptypes, ret, tparams, refs, shape, opts, sigs, .. } => {
                 // MO-10a: a `ref` parameter is an accessor in JS; MO-8e: an optional one is `?`; MO-10h: a `signal` one a pair
                 let ps = params.iter().enumerate().map(|(i, n)| {
@@ -627,7 +630,7 @@ impl Proj<'_> {
                     self.w.emit(Code::of(&format!("{ind}}}")), *line);
                     if matches!(d, Decl::Server { .. }) {
                         // SF-6a, statically where the types are known
-                        self.w.emit(Code::of(&format!("{ind}__.wire({name}, true);")), *line);
+                        self.w.emit(Code::of(&format!("{ind}__.wire({name}, ")).c(Code::of("true").from(sp)).t(");"), *line);
                     }
                 }
                 _ => {}

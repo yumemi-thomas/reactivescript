@@ -1032,6 +1032,7 @@ pub struct Checker<'a> {
     factory_inf: Option<(EId, Inference)>,
     /// (2026-12-18) what inferences share: a closure's text, and while nothing can change, values and summaries
     questions: unasked::Questions,
+    sides: unasked::Sides,
     sharing: Sharing,
     /// (2026-12-18, CP-9b) how deep inferences are open, and where the reading was cut
     depth: Depth,
@@ -1204,6 +1205,7 @@ impl<'a> Checker<'a> {
             later: vec![],
             factory_inf: None,
             questions: Default::default(),
+            sides: Default::default(),
             sharing: Default::default(),
             depth: Default::default(),
             rows_busy: HashSet::new(),
@@ -1416,6 +1418,7 @@ impl<'a> Checker<'a> {
 
     /// What `run` checks once the walk has bound every name, pass by pass.
     fn after_walk(&mut self, p: &'a Program, root: EId) {
+        self.server_imports(p, root);
         // C-3, O-4b (2026-12-18): every write is known now: what each source may hold
         self.collect_held(p, root);
         // RG-6d: read the rows of a live record at each field, not at

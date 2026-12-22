@@ -64,7 +64,11 @@ function errorClass(name: string, params: string[], message: (...args: unknown[]
   const f = ((...args: unknown[]) => new C(...args)) as ErrorClass; f.cls = C; f.errorClass = name; (f as { $class?: string }).$class = id; return f;
 }
 const PANIC = { panic: true } as const;
-const isA = (err: unknown, classes: unknown[] | undefined): boolean => !classes || classes.includes(PANIC) || classes.some(c => { const k = (c as { cls?: unknown })?.cls ?? c; return typeof k === "function" && err instanceof (k as new () => unknown); });
+/** SF-5d: what stands on the page for an error class of a module only the server has: the same class for the same
+ *  declaration, which a failure that crossed matches by its identity (`isA`). */
+const sentClasses = new Map<string, unknown>();
+const sentClass = (id: string): unknown => { let c = sentClasses.get(id); if (!c) sentClasses.set(id, (c = class extends Error { static $class = id; })); return c; };
+const isA = (err: unknown, classes: unknown[] | undefined): boolean => !classes || classes.includes(PANIC) || classes.some(c => { const k = (c as { cls?: unknown })?.cls ?? c, id = (c as { $class?: string })?.$class, sent = err as { $class?: string; $classes?: string[] } | null; return typeof k === "function" && err instanceof (k as new () => unknown) || !!id && !!sent && typeof sent === "object" && (sent.$class === id || !!sent.$classes?.includes(id)); });
 /** The server renders once: an errored read throws where it is read, so a catch is an ordinary try around the read. (The
  *  client's is an error boundary: its ids are reserved.) */
 function catchAcc(f: () => unknown, match: (err: unknown) => boolean, alt: (err: unknown) => unknown, _truth?: () => unknown): () => unknown {
@@ -86,7 +90,7 @@ function wireCopy(v: unknown, where: string, fail: (msg: string) => never): unkn
   if (typeof v === "object") { const proto = Object.getPrototypeOf(v); if (proto === Object.prototype || proto === null) { const o: Record<string, unknown> = {}; for (const k of Object.keys(v as object)) o[k] = wireCopy((v as Record<string, unknown>)[k], `${where}.${k}`, fail); return o; } }
   return fail(`${where} is ${typeof v === "function" ? "a function" : `an instance of ${(v as object).constructor?.name ?? "a class"}`}, which the wire cannot carry: send data`);
 }
-const wireFailure = (err: unknown): unknown => err instanceof Error && (err.constructor as { declared?: boolean }).declared ? err : new Error("Internal Server Error");
+const sentFailure = (err: unknown): unknown => err instanceof Error && (err.constructor as { declared?: boolean }).declared ? err : new Error("Internal Server Error");
 
 // ---------------------------------------------------------------- flights (the harness's async)
 /** As rt.ts's Flight. A rejection is sent as it is only when its class is declared (SV-5): `errorClass` marks those. */
@@ -385,8 +389,9 @@ export function createApp(opts: {
         const question = setup.reading();
         if (question && flights.has(key)) return flights.get(key)!;
         const fl = question ? flight(key) : new Flight(`${key}#${serverSeq++}`);
-        (globalThis as { __rx_app?: unknown }).__rx_app = app;   // the app a body run in place belongs to (it reads it once, at its start)
-        let p: Promise<unknown>; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); }
+        const g = globalThis as { __rx_app?: unknown }, was = g.__rx_app;
+        g.__rx_app = app;   // the app a body run in place belongs to (it reads it once, at its start); a request that comes later has its own
+        let p: Promise<unknown>; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); } finally { g.__rx_app = was; }
         p.then(v => fl.resolve(v), e => fl.reject(e));
         return fl;
       };
@@ -396,6 +401,8 @@ export function createApp(opts: {
     serverCall(name: string, gen: (...a: unknown[]) => Generator<unknown, unknown, unknown>, args: unknown[]): Promise<unknown> {
       return new Promise((resolve, reject) => {
         const fail = (msg: string): never => { throw new Error(`WIRE_VALUE: ${name}: ${msg}`); };
+        // SF-6c: what the caller gets says nothing of an undeclared failure, so it is said here, where the server's owner reads
+        const wireFailure = (e: unknown): unknown => { const known = app.markSendable(e); if (known) return known; const sent = sentFailure(e); if (sent !== e) console.error(`[reactivescript] the server function ${name} failed; its caller gets "Internal Server Error".`, e); return sent; };
         let g: Generator<unknown, unknown, unknown>;
         try { g = gen(...args.map((a, i) => wireCopy(a, `argument ${i + 1}`, fail))); } catch (e) { reject(e); return; }
         const step = (input: unknown, thrown: boolean) => {
@@ -440,6 +447,7 @@ export function createApp(opts: {
     /** RG-2e: a component's `key`, refused when it is no primitive. */
     key: componentKey,
     errorClass: (name: string, params: string[], message: (...args: unknown[]) => unknown) => errorClass(name, params, message, `${name}#${classSeq++}`),   // a declaration's identity, sent with its failures (SV-5a)
+    sentClass,
     isA, PANIC, catchMemo: catchAcc, tryCatch, catchRead,
     throw: (e: unknown): never => { throw e; },
     eq: (a: unknown, b: unknown) => a === b,
@@ -568,6 +576,12 @@ export function functions<T extends Record<string, unknown>>(factory: (rt: unkno
   };
   return new Proxy({} as T, { get: (_, k) => typeof k !== "string" ? undefined : made.get(k) ?? (made.set(k, (...args: unknown[]) =>
     ((appNow().module(factory, factory as never) as Record<string, (...p: unknown[]) => unknown>)[k])(...args)), made.get(k)) });
+}
+/** SF-7c: the app a server function runs in when no page is asking: one for each request (SV-4), as `components`' is. */
+export function serverApp(): ReturnType<typeof createApp> {
+  const ev = getRequestEvent() as { request: Request; locals?: Record<PropertyKey, unknown> } | undefined;
+  if (!ev?.locals) return createApp(ev && { request: ev.request });
+  return (ev.locals[REQUEST_APP] ?? (ev.locals[HOST_APP] ??= createApp({ request: ev.request }))) as ReturnType<typeof createApp>;
 }
 // the server's contexts are entries on the owner (as `provide` above)
 const APP = Symbol("reactivescript.rendering-app");

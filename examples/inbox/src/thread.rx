@@ -1,0 +1,62 @@
+import { thread, threads, openCount, reply, setStatus, assign, people, Missing } from "./server.rx"
+import { Closed } from "./db.js"
+
+export component ThreadPage(props: { id: number }) {
+  t = await thread(props.id)
+  messages key id = t.messages
+  who = await people() -> [] catch => []
+  source draft := ""
+  source failure := ""
+
+  action send(text: string) {
+    guess t := old => ({ ...old, messages: [...old.messages, { id: -1, from: "me", text }] })
+    failure := ""
+    guess failure := ""
+    onFlush(() => { draft := "" })
+    try {
+      try { await reply(props.id, text) } catch (e: Closed) { failure := `${e.by} closed this thread` }
+    } catch (e) {
+      failure := e.message
+      draft := now => now === "" ? text : now
+    }
+    refresh t
+    refresh threads
+  }
+  action close() {
+    failure := ""
+    guess failure := ""
+    try { await setStatus(props.id, "closed") } catch (e) { failure := e.message }
+    refresh t
+    refresh threads
+    refresh openCount
+  }
+  action give(name: string | null) {
+    failure := ""
+    guess failure := ""
+    try { await assign(props.id, name) } catch (e) { failure := e.message }
+    refresh t
+    refresh threads
+  }
+
+  <section id="thread">
+    {errored fallback(e: Missing) { <p role="alert">{e.message}</p> } {
+      {errored fallback(e) { <p role="alert">could not load: {e.message}</p> } {
+        {loading fallback { <p>loading</p> } {
+          <h2>{t.subject}</h2>
+          <p id="state">{t.status}</p>
+          <label>Assignee <select id="who" value={t.assignee ?? ""} onChange={e => { give(e.currentTarget.value === "" ? null : e.currentTarget.value) }}>
+            <option value="">nobody</option>
+            {for p in who { <option value={p}>{p}</option> }}
+          </select></label>
+          <ul id="messages">{for m in messages { <li data-from={m.from}>{m.text}</li> }}</ul>
+          <form onSubmit={e => { e.preventDefault(); send(draft) }}>
+            <input id="draft" value={draft} onInput={e => { draft := e.currentTarget.value }} />
+            <button id="send">Send</button>
+          </form>
+          <button id="close" disabled={t.status === "closed"} onClick={close}>Close</button>
+        }}
+      }}
+    }}
+    <p id="failure" role="alert">{failure}</p>
+  </section>
+}

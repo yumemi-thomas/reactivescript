@@ -61,9 +61,9 @@ type ElemOf<X> = 0 extends (1 & X) ? any : X extends Iterable<infer U> ? U : X e
 export declare function each<X>(xs: X, f: (x: ElemOf<X>) => JSX.Element): JSX.Element;
 /** 12 SF-6a: what crosses the wire — data. \`Bad<T>\` is true where a function or an instance of a class is in it (\`any\`: not
  *  known here; the run-time check stands). A server fn's parameters and result must not be. */
-type Bad<T> = 0 extends (1 & T) ? false : T extends string | number | boolean | bigint | null | undefined ? false : T extends Function ? true
+type Bad<T> = 0 extends (1 & T) ? false : T extends string | number | boolean | bigint | null | undefined | void ? false : T extends Function ? true
   : T extends readonly (infer U)[] ? Bad<U> : T extends object ? (Object extends T ? false : true extends { [K in keyof T]-?: Bad<T[K]> }[keyof T] ? true : false) : true;
-export declare function wire<A extends unknown[], R>(f: (...a: A) => Promise<R>, ok: true extends Bad<R> ? "WIRE_VALUE: its result is not data (a function, or an instance of a class, does not cross)" : true extends Bad<A[number]> ? "WIRE_VALUE: a parameter is not data" : true): void;
+export declare function wire<A extends unknown[], R>(f: (...a: A) => Promise<R>, ok: true extends Bad<R> ? "WIRE_VALUE: its result is not data (a function, a Date or another instance of a class does not cross: send a date as text)" : true extends Bad<A[number]> ? "WIRE_VALUE: a parameter is not data" : true): void;
 /** 07 §6: a view (\`props.children: View\`); R-f-10: the class a panic is. */
 export type View = JSX.Element;
 export type Panic = Error;
@@ -176,7 +176,7 @@ function declarationFile(decls: JsDecl[]): string {
     if (d.kind === "type") return `export ${d.text ? plainType(d.text) : `type ${d.name} = any`}`;   // R-g: the words are the checker's
     if (d.kind === "comp") return members.has(d.name) ? `export declare const ${d.name}: (${fnOf(d)}) & ${objectOf(d.name)};` : `export declare function ${d.name}(props: { ${d.props.map(p => `${p.name}${p.optional ? "?" : ""}: ${p.type ?? "any"};`).join(" ")} }): View;`;
     if (d.kind === "value") return `export declare const ${d.name}: ${d.type !== undefined ? plainType(d.type) : "any"};`;   // MO-8g
-    if (d.kind === "error") return `export declare class ${d.name}$ extends Error {}\nexport declare const ${d.name}: (message?: string) => ${d.name}$;\nexport type ${d.name} = ${d.name}$;`;
+    if (d.kind === "error") return `export declare class ${d.name}$ extends Error {${(d.fields ?? []).filter(f => !/^(name|message|stack|cause)\??$/.test(f)).map(f => ` ${f}: ${plainType(d.ftypes?.[d.fields!.indexOf(f)] ?? "any")};`).join("")}${d.fields?.some(f => !/^(name|message|stack|cause)\??$/.test(f)) ? " " : ""}}\nexport declare const ${d.name}: (message?: string) => ${d.name}$;\nexport type ${d.name} = ${d.name}$;`;
     const ps = d.params.map((n, i) => { const o = d.opts?.[i] ? "?" : ""; return d.sigs?.[i] ? `${n}${o}: import("solid-js").Signal<${d.ptypes?.[i] ?? "any"}>` : d.refs?.[i] ? `${n}${o}: (() => ${d.ptypes?.[i] ?? "any"})` : d.ptypes?.[i] ? `${n}${o}: ${d.ptypes[i]}` : o ? `${n}?: any` : n; }).join(", ");   // MO-8e: an optional parameter   // MO-10a: a `ref` parameter is an accessor in JS
     return `export declare function ${d.name}${d.tparams ?? ""}(${ps}): ${accessorResult(d.ret !== undefined ? plainType(d.ret) : undefined, d.shape)};`;
   })].join("\n") + "\n";

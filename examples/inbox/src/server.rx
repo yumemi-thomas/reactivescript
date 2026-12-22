@@ -1,0 +1,22 @@
+import server { listThreads, readThread, countOpen, listPeople, insertMessage, updateStatus, updateAssignee } from "./db.js"
+import type { Status, Summary, Message, Thread } from "./db.js"
+
+export error Missing(id: number) => `there is no thread ${id}`
+export error Refused(why: string) => why
+
+export server fn threads(status: Status | "all", search: string) {
+  return await listThreads(status, search)
+}
+export server fn thread(id: number) {
+  const found = await readThread(id)
+  if (found == null) { throw Missing(id) }
+  return found
+}
+export server fn openCount() { return await countOpen() }
+export server fn people() { return await listPeople() }
+export server fn reply(id: number, text: string) {
+  if (text.trim() === "") { throw Refused("write something first") }
+  return await insertMessage(id, text.trim())
+}
+export server fn setStatus(id: number, status: Status) { await updateStatus(id, status) }
+export server fn assign(id: number, who: string | null) { await updateAssignee(id, who) }

@@ -1,0 +1,25 @@
+{
+  "name": "rx-inbox-example",
+  "private": true,
+  "type": "module",
+  "description": "A support inbox whose data comes from server functions, with no API layer.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node dist/server/node.js",
+    "check": "rx-tsc --noEmit"
+  },
+  "dependencies": {
+    "@reactivescript/compiler": "file:../../compiler",
+    "@reactivescript/language-server": "file:../../tooling/rx-language-server",
+    "@reactivescript/runtime": "file:../../runtime",
+    "@solidjs/signals": "2.0.6",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6",
+    "vite": "8.4.2"
+  },
+  "devDependencies": {
+    "tsrs": "^7.1.0"
+  }
+}

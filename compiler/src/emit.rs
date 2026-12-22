@@ -4,7 +4,7 @@
 //! `const`. Names are mangled (`v$x` the value or accessor, `w$x` a source's writer, `p$x` a companion `pre` memo). The
 //! module is a tree (`js.rs`), never text (CP-3).
 
-use crate::ast::{Decl, Expr, ExprKind, Lit, Markup, MarkupKind, PathSeg, Program, Stmt, StmtKind};
+use crate::ast::{Decl, Expr, ExprKind, Lit, Markup, MarkupKind, PathSeg, Program, Side, Stmt, StmtKind};
 use crate::visit::{children, free_names, Node, Sub};
 use crate::awaits::{inner_catches, is_handler, non_tail_awaits, view_readers};
 use crate::reads::instantiates;
@@ -353,6 +353,30 @@ impl<'p> Gen<'p> {
     fn js_import(&self, from: &str) -> bool {
         !from.starts_with('.') || (self.by_source && from != "./prelude")
     }
+    /// SF-5a: a JS function that runs only on the server, by its import or by its declaration.
+    fn server_only(&self, d: &Decl, name: &str) -> bool {
+        let Decl::Import { side, declared_side, declared_errors, .. } = d else { return false };
+        !declared_errors.as_ref().is_some_and(|e| e.iter().any(|x| x == name))
+            && (*side == Some(Side::Server) || declared_side.as_ref().is_some_and(|ds| ds.iter().any(|(k, s)| k == name && *s == Side::Server)))
+    }
+    /// SF-5d: a JS module only the server has: a module of the program imports it so, or every function it declares is so.
+    fn server_module(&self, d: &Decl) -> bool {
+        let Decl::Import { side, declared, .. } = d else { return false };
+        if *side == Some(Side::Server) { return true; }
+        let Some(at) = declared else { return false };
+        let mut sides = self.set.declarations.get(at).into_iter().flatten().filter_map(|y| if let JsDecl::Fn { side, .. } = y { Some(*side == Some(Side::Server)) } else { None }).peekable();
+        sides.peek().is_some() && sides.all(|s| s)
+            || self.set.programs.values().any(|p| p.decls.iter().any(|x| matches!(x, Decl::Import { side: Some(Side::Server), declared: Some(y), .. } if y == at)))
+    }
+    /// SV-5a: `class`, a JS error class `d`'s declaration declares, with its identity and the fields that are sent.
+    fn js_class(&self, d: &Decl, class: E, name: &str) -> E {
+        let Decl::Import { from, declared, declared_error_fields, .. } = d else { unreachable!() };
+        let mut a = vec![class, str(format!("{}#{}", self.class_module(from, declared.as_deref()), name))];
+        if let Some((_, fs)) = declared_error_fields.as_ref().and_then(|xs| xs.iter().find(|(k, _)| k == name)) {
+            a.push(E::Arr(fs.iter().map(|f| str(f.clone())).collect()));
+        }
+        rtc("jsClass", a)
+    }
     /// SV-5a: the module a declared JS error class is identified by: a package's specifier, or the app's own `.d.rx`
     /// as `modules::package_relative` names it — after its named package, else below the nearest package.json above it,
     /// else by its own name: the same from every entry, in every checkout and on every machine. No machine path in a
@@ -573,6 +597,14 @@ impl<'p> Gen<'p> {
         for x in decls {
             match x {
                 Decl::Import { type_only: false, resolved: None, names, from, declared_errors, .. } => {
+                    // SV-5a: the error classes a server module's declaration declares, known to the request's app: no
+                    // page's setup runs there
+                    if self.js_import(from) && self.server_module(x) {
+                        for name in declared_errors.iter().flatten() {
+                            let class = match names.iter().find(|n| &n.name == name) { Some(n) => id(format!("w${}", n.alias)), None => dot(id(errors_ns(from)), name) };
+                            pre.push(sexpr(self.js_class(x, class, name)));
+                        }
+                    }
                     for n in names {
                         if self.js_import(from) {
                             self.set(env, &n.alias, val(format!("w${}", n.alias)));
@@ -619,7 +651,16 @@ impl<'p> Gen<'p> {
         let penv = self.params(env, params);
         let keeps = self.keep_in(body, params, env, &[]);
         let body = [keeps, self.stmts(body, penv, &Ctx { imp: true, gen: true, ..Ctx::default() }, false)?].concat();
-        let mut fbody = vec![konst("__rt", dot(id("globalThis"), "__rx_app")), abi_check(&self.file), konst("__B", dot(id("__rt"), "b"))];
+        // SF-7c: the request's app. A bundler takes it from an entry of the runtime that a browser build does not have, so
+        // a build that did not split the module (SF-7a) fails instead of sending this body to the page (SF-5f)
+        let app = if self.by_source {
+            const SPLIT: &str = "@reactivescript/runtime/server-function";
+            if !self.top.iter().any(|s| matches!(s, S::ImportNamed(_, from) if from == SPLIT)) { self.top.push(S::ImportNamed(vec![("serverApp".into(), "s$app".into())], SPLIT.into())); }
+            id("s$app")
+        } else {
+            dot(E::Await(Box::new(call(id("import"), vec![str("@reactivescript/runtime/server")]))), "serverApp")
+        };
+        let mut fbody = vec![konst("__rt", E::Bin("??", Box::new(dot(id("globalThis"), "__rx_app")), Box::new(call(app, vec![])))), abi_check(&self.file), konst("__B", dot(id("__rt"), "b"))];
         fbody.extend(pre);
         fbody.push(S::Return(Some(rtc(
             "serverCall",
@@ -815,8 +856,8 @@ impl<'p> Gen<'p> {
                             continue;
                         }
                         let mut b = val(mg(&n.alias));
-                        b.client = *side == Some(crate::ast::Side::Client)
-                            || declared_side.as_ref().is_some_and(|ds| ds.iter().any(|(k, s)| *k == n.name && *s == crate::ast::Side::Client));
+                        b.client = *side == Some(Side::Client)
+                            || declared_side.as_ref().is_some_and(|ds| ds.iter().any(|(k, s)| *k == n.name && *s == Side::Client));
                         if let Some(JsDecl::Fn { drafts, part_drafts, draft_args, .. }) = x {
                             b.drafts = drafts.clone();
                             b.part_drafts = part_drafts.clone();
@@ -899,7 +940,7 @@ impl<'p> Gen<'p> {
             }
         }
         for d in decls {
-            let Decl::Import { type_only: false, resolved: None, names, from, declared_errors, declared_error_fields, declared, .. } = d else { continue };
+            let Decl::Import { type_only: false, resolved: None, names, from, declared_errors, declared, .. } = d else { continue };
             let n0 = out.len();
             for n in names {
                 let (name, alias) = (&n.name, &n.alias);
@@ -907,14 +948,13 @@ impl<'p> Gen<'p> {
                 if declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).is_some_and(|ds| ds.iter().any(|y| matches!(y, JsDecl::Type { name: tn, .. } if tn == name))) {
                     continue;
                 }
+                // SF-5d: a page's setup that named it would keep its module in the client bundle
+                if self.server_only(d, name) { continue; }
                 let v = if self.js_import(from) {
                     if declared_errors.as_ref().is_some_and(|e| e.contains(name)) {
                         // SV-5a: a declared JS error class, by its declaration's identity (the same on server and client)
-                        let mut a = vec![id(format!("w${alias}")), str(format!("{}#{}", self.class_module(from, declared.as_deref()), name))];
-                        if let Some((_, fs)) = declared_error_fields.as_ref().and_then(|xs| xs.iter().find(|(k, _)| k == name)) {
-                            a.push(E::Arr(fs.iter().map(|f| str(f.clone())).collect()));
-                        }
-                        rtc("jsClass", a)
+                        if self.server_module(d) { rtc("sentClass", vec![str(format!("{}#{}", self.class_module(from, declared.as_deref()), name))]) }
+                        else { self.js_class(d, id(format!("w${alias}")), name) }
                     } else {
                         id(format!("w${alias}"))
                     }
@@ -936,14 +976,8 @@ impl<'p> Gen<'p> {
             }
             // SV-5a: a class its declaration declares is sent as itself whether or not the program names it: a question the
             // program awaits rejects with it all the same (the program's own boundary is untyped, or another module's)
-            if self.js_import(from) {
-                for name in unnamed_errors(d) {
-                    let mut a = vec![dot(id(errors_ns(from)), &name), str(format!("{}#{}", self.class_module(from, declared.as_deref()), name))];
-                    if let Some((_, fs)) = declared_error_fields.as_ref().and_then(|xs| xs.iter().find(|(k, _)| *k == name)) {
-                        a.push(E::Arr(fs.iter().map(|f| str(f.clone())).collect()));
-                    }
-                    out.push(sexpr(rtc("jsClass", a)));
-                }
+            if self.js_import(from) && !self.server_module(d) {
+                for name in unnamed_errors(d) { out.push(sexpr(self.js_class(d, dot(id(errors_ns(from)), &name), &name))); }
             }
             at(&mut out, n0, d.line());
         }

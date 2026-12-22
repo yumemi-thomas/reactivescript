@@ -5,6 +5,7 @@
 // oracle's (ref/oracle/lower.ts); this file only makes them at compile time.
 import { BUILTINS, SCALAR_BUILTINS } from "../src/prelude.ts";
 import { appliedBy, instantiates, factoryFields, viewValue, componentKeyOf, literal, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
+type ImportDecl = Extract<Decl, { k: "import" }>;
 import { runtimeOrder, singleModule, type ModuleSet } from "../src/modules.ts";
 import { heldAnswers, innerCatches, nonTailAwaits, PROMISE_ALL, viewReaders } from "../src/awaits.ts";
 import { first } from "../src/locals.ts";
@@ -202,11 +203,29 @@ class Gen {
     this.top.push(`const ${f} = ${chain(e)};`);
     return f;
   }
+  /** SF-5a: a JS function that runs only on the server, by its import or by its declaration. */
+  private serverOnly(d: ImportDecl, name: string): boolean {
+    return !d.declaredErrors?.includes(name) && (d.side === "server" || !!this.declaredIn(d)?.some(y => y.kind === "fn" && y.name === name && y.side === "server"));
+  }
+  /** SF-5d: a JS module only the server has: a module of the program imports it so, or every function it declares is so. */
+  private serverModule(d: ImportDecl): boolean {
+    if (d.side === "server") return true;
+    if (!d.declared) return false;
+    const fns = this.declaredIn(d)?.filter(y => y.kind === "fn") ?? [];
+    return fns.length > 0 && fns.every(y => y.kind === "fn" && y.side === "server")
+      || [...this.mods?.set.programs.values() ?? []].some(p => p.decls.some(x => x.k === "import" && x.side === "server" && x.declared === d.declared));
+  }
+  private declaredIn(d: ImportDecl) { return d.declared ? this.mods?.set.declarations?.get(d.declared) : undefined; }
   private serverHoist(d: { name: string; params: string[]; body: Stmt[] }, expression = false): string {
     const f = this.serverNames.get(d.name) && !expression && !this.top.some(t => t.includes(`function ${this.serverNames.get(d.name)}(`)) ? this.serverNames.get(d.name)! : `sf$${d.name}$${this.sfSeq++}`;
     const env = new Env(null); const pre: string[] = [];
     for (const x of this.modDecls) {
-      if (x.k === "import" && !x.resolved) for (const { name, alias } of x.names) {
+      // SV-5a: the error classes a server module's declaration declares, known to the request's app: no page's setup runs there
+      if (x.k === "import" && !x.typeOnly && !x.resolved && !x.from.startsWith(".") && this.serverModule(x)) for (const name of x.declaredErrors ?? []) {
+        const named = x.names.find(n => n.name === name);
+        pre.push(`__rt.jsClass(${named ? `w$${named.alias}` : `${errorsNs(x.from)}.${name}`}, ${J(`${x.from}#${name}`)}${x.declaredErrorFields?.[name] ? `, ${J(x.declaredErrorFields[name])}` : ""});`);
+      }
+      if (x.k === "import" && !x.typeOnly && !x.resolved) for (const { name, alias } of x.names) {
         if (!x.from.startsWith(".")) { env.vars.set(alias, { kind: "val", js: `w$${alias}` }); continue; }   // a package's: module level
         env.vars.set(alias, { kind: "val", js: mg(alias) });
         if (x.from === "./prelude" && (name === "log" || BUILTINS.has(name))) { pre.push(`const ${mg(alias)} = __B.${name};`); continue; }
@@ -218,7 +237,7 @@ class Gen {
     }
     for (const x of this.modDecls) if (x.k === "fn" && env.vars.get(x.name)?.fn === x) pre.push(this.fn(x, env, 0));   // declared again inside: the body is extracted with it (found by S-app-notes)
     const body = this.keepIn(d.body, d.params, env, "    ") + this.stmts(d.body, this.params(env, d.params), { imp: true, gen: true }, 2);
-    const fn = `async function ${f}(...__a) {\n  "use server";\n  const __rt = globalThis.__rx_app;\n  ${abiCheck(this.file)}\n  const __B = __rt.b;\n  ${pre.join("\n  ")}\n  return __rt.serverCall(${J(d.name)}, function* (${d.params.map(mg).join(", ")}) {\n${body}\n  }, __a);\n}`;
+    const fn = `async function ${f}(...__a) {\n  "use server";\n  const __rt = globalThis.__rx_app ?? (await import("@reactivescript/runtime/server")).serverApp();\n  ${abiCheck(this.file)}\n  const __B = __rt.b;\n  ${pre.join("\n  ")}\n  return __rt.serverCall(${J(d.name)}, function* (${d.params.map(mg).join(", ")}) {\n${body}\n  }, __a);\n}`;
     if (expression) return fn;
     this.top.push(fn);
     return f;
@@ -344,14 +363,15 @@ class Gen {
     }
     for (const d of decls) if (d.k === "import" && !d.typeOnly && !d.resolved) for (const { name, alias } of d.names) {
       if (d.declared && this.mods?.set.declarations?.get(d.declared)?.some(y => y.kind === "type" && y.name === name)) continue;   // a type its declaration file declares binds nothing
-      const v = !d.from.startsWith(".") ? (d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : `w$${alias}`) /* SV-5a: a declared JS error class, by its declaration's identity */ : d.from === "./prelude" && (name === "log" || BUILTINS.has(name)) ? `__B.${name}` : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
+      if (this.serverOnly(d, name)) continue;   // SF-5d: a page's setup that named it would keep its module in the client bundle
+      const v = !d.from.startsWith(".") ? (d.declaredErrors?.includes(name) && this.serverModule(d) ? `__rt.sentClass(${J(`${d.from}#${name}`)})` : d.declaredErrors?.includes(name) ? `__rt.jsClass(w$${alias}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""})` : `w$${alias}`) /* SV-5a: a declared JS error class, by its declaration's identity */ : d.from === "./prelude" && (name === "log" || BUILTINS.has(name)) ? `__B.${name}` : d.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : d.from.endsWith("/api") ? `__rt.api(${J(name)})` : isPrims(d.from) ? `__rt.prim(${J(name)})` : null;   // MO-10: the prelude's Solid primitives
       if (!v) throw new CompileError(`${name} from "${d.from}" is not in the scenario prelude`);
       const js = env.lookup(alias)?.kind === "comp" ? cm(alias) : mg(alias);
       out.push(`${pad}const ${js} = ${v};\n${pad}__rt.reg(${J(alias)}, { value: ${js} });`);
     }
     // SV-5a: a class its declaration declares is sent as itself whether or not the program names it: a question the program
     // awaits rejects with it all the same (the program's own boundary is untyped, or another module's)
-    for (const d of decls) if (d.k === "import" && !d.typeOnly && !d.resolved && !d.from.startsWith(".")) for (const name of unnamedErrors(d)) {
+    for (const d of decls) if (d.k === "import" && !d.typeOnly && !d.resolved && !d.from.startsWith(".") && !this.serverModule(d)) for (const name of unnamedErrors(d)) {
       out.push(`${pad}__rt.jsClass(${errorsNs(d.from)}.${name}, ${J(`${d.from}#${name}`)}${d.declaredErrorFields?.[name] ? `, ${J(d.declaredErrorFields[name])}` : ""});`);
     }
     for (const d of decls) if (d.k === "error") {

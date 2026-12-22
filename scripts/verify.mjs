@@ -109,7 +109,7 @@ export function plan(mode, changes) {
     add("vite", ...["node", "drafts", "vite-cache"].map(test));
     add("edits", test("edits"), ...["1000 --controls", "500 5001 --prod", "1000 --record"].map(a => test("edits-schedules") + " " + a));
     if (!bench) add("confined", test("confined"));
-    for (const name of ["ssr-setup-wait", "ssr-module-host", "ssr-text", "ssr-host-state", "ssr-held", "followup"]) add(name, test(name));
+    for (const name of ["ssr-setup-wait", "ssr-module-host", "ssr-text", "ssr-host-state", "ssr-held", "server-functions", "followup"]) add(name, test(name));
   }
   if (editor || runtime) add("browser-hosts", "node " + server + "/test/browser.js");
   if (full) {

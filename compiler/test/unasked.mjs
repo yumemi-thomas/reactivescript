@@ -198,7 +198,8 @@ const DB = { "db.d.rx": `export server pure fn taskById(id: number): Promise<{ i
 export server pure fn allTasks(): Promise<{ id: number; title: string }[]>
 export server fn saveTitle(id: number, t: string): Promise<void> updates(taskById, allTasks)
 `, "db.js": "", "server.rx": `import server { taskById, allTasks, saveTitle } from "./db.js"
-export server fn one(id: number) { return await taskById(id) }
+export error Missing(id: number)
+export server fn one(id: number) { let t = await taskById(id); if (t == null) { throw Missing(id) }; return t }
 export server fn list() { let xs = await allTasks(); return xs }
 export server fn rename(id: number, t: string) { await saveTitle(id, t) }
 export server fn twice(id: number, t: string) { await rename(id, t); await rename(id, t) }
@@ -224,3 +225,27 @@ stale("one of a ring calls the command", STALE, `try { await step(2) } catch (e)
 export fn step(id: number) => id > 1 ? again(id) : move(id)
 export fn again(id: number) => step(id - 1)
 ` } });
+
+// ---- a JS import only server functions use, that does not say so (SF-5e): its module is in the page's files
+const SIDE = { "db.d.rx": `export pure fn read(id: number): Promise<string>
+export fn put(id: number): Promise<void>
+export pure fn short(text: string): string
+export error Gone(id: number)
+`, "marked.d.rx": "export server pure fn readServer(id: number): Promise<string>\n" };
+const side = (id, advice, body, view = "", want = []) => cases.push({ id: "unasked: server import, " + id, want, advice, files: { ...SIDE, "main.rx": `${body}
+export default component App() {
+  source n := 0
+  ${view}
+  <p>{n}</p><button onClick={() => { n := v => v + 1 }} />
+}
+` } });
+const LOAD = "export server fn load(id: number) { return await read(id) }", IMPORTS = ["SERVER_IMPORT"];
+side("a read", IMPORTS, `import pure { read } from "./db.js"\n${LOAD}`);
+side("two, one with an error class and another name", ["SERVER_IMPORT", "SERVER_IMPORT"], `import pure { read } from "./db.js"\nimport { put as set, Gone } from "./db.js"\n${LOAD}\nexport server fn save(id: number) { await set(id) }`);
+side("said", [], `import server pure { read } from "./db.js"\n${LOAD}`);
+side("said by its declaration", [], `import pure { readServer } from "./marked.js"\nexport server fn load(id: number) { return await readServer(id) }`);
+side("the page reads it too", [], `import pure { read } from "./db.js"\n${LOAD}`, `t = await read(n) -> "" catch => ""`);
+side("one of its names is the page's", [], `import pure { read, short } from "./db.js"\n${LOAD}`, `t = short("x")`);
+side("a function here calls it", [], `import pure { read } from "./db.js"\nfn one(id: number) => read(id)\nexport server fn load(id: number) { return await one(id) }`);
+side("nothing uses it", [], `import pure { read } from "./db.js"`);
+side("the other side's", [], `import client pure { read } from "./db.js"\n${LOAD}`, "", ["CLIENT_IN_SERVER"]);

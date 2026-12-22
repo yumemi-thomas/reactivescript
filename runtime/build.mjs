@@ -15,6 +15,13 @@ rmSync(dist, { recursive: true, force: true }); mkdirSync(dist);
 for (const [from, to] of [["rt-web.ts", "web"], ["rt-server.ts", "server"]]) {
   await build({ entryPoints: [path.join(src, from)], outfile: path.join(dist, `${to}.js`), format: "esm", platform: "neutral", target: "es2022", bundle: true, packages: "external", logLevel: "warning" });
 }
+// SF-5f: where a compiled server function takes its app. The browser's build of it exports nothing, and its name says why:
+// a bundler that was not told to split server functions stops here, before it sends one to the page.
+writeFileSync(path.join(dist, "server-function.js"), `export { serverApp } from "./server.js";\n`);
+writeFileSync(path.join(dist, "SERVER_FUNCTION_IN_THE_BROWSER--set-serverFunctions-true-in-solid.js"), `// A \`server fn\` was about to be sent to the page, body and imports. Solid's Vite plugin splits them when it is told to:
+//   plugins: [solid({ serverFunctions: true })]
+export {};
+`);
 // declarations, unchecked: the runtime uses Solid internals its types leave out (createErrorBoundary, sharedConfig,
 // runInServerComponentScope); Solid's types resolve from this package's node_modules
 const tsrs = path.join(path.dirname(createRequire(import.meta.url).resolve("tsrs/package.json")), "bin/tsrs");

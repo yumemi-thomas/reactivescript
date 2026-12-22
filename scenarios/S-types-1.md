@@ -199,3 +199,14 @@ export default component App() {
 ```
 
 A promise on one branch is enough: on that branch Solid consumes it.
+
+```rx
+server fn touch(id: number) { let n = id + 1 }
+export default component App() {
+  source done := 0
+  action go() { try { await touch(1); done := 1 } catch (e) { done := 2 } }
+  <button onClick={go}>{done}</button>
+}
+```
+
+A server function that answers nothing: nothing is data (SF-6a).

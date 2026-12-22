@@ -39,6 +39,11 @@
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
     },
+    "./server-function": {
+      "worker": "./dist/server-function.js",
+      "browser": "./dist/SERVER_FUNCTION_IN_THE_BROWSER--set-serverFunctions-true-in-solid.js",
+      "default": "./dist/server-function.js"
+    },
     "./rx-lib": {
       "types": "./rx-lib.d.ts"
     }

@@ -1,7 +1,7 @@
 # Write an app
 
 This page is enough for most apps. The rest is for looking things up: [the language](language.md),
-[async](async.md), [the rules on one page](reference.md) and [a fix for each diagnostic](diagnostics.md).
+[async](async.md), [server functions](server.md), [the rules on one page](reference.md) and [a fix for each diagnostic](diagnostics.md).
 
 ## Set up
 
@@ -77,7 +77,8 @@ Test for a missing value with `== null` or `!= null`, in markup too: `{if task !
 ## Ask the server
 
 Describe the server's JavaScript once, in a `.d.rx` beside it. `pure fn` only reads and can be asked again. A plain
-`fn` changes something. A module that has TypeScript types needs no such file.
+`fn` changes something. A module that has TypeScript types needs no such file. With no HTTP API to call, write the server's
+side in `.rx` too: [Server functions](server.md).
 
 ```rx
 // api.d.rx, beside api.js
@@ -278,6 +279,8 @@ three times and leave 7. The updater leaves 10.
 - **A page shown for one id starts over for the next** with `<TaskPage key={id} id={id} />`.
 - **Key rows by a stable id.** With `source rows key id := …`, moving a row keeps its local state and input node.
   A reorder can preserve focus and the caret. Clicking a button can still move focus to that button.
+- **A list inside an answer needs its own key**: `messages key id = thread.messages`, then `{for m in messages { … }}`.
+  Without it every row is built again each time the thread is asked again.
 - **Handler props start with `on`**: `<Row onPick={() => { choose(t.id) }} />`, and `props.onPick()` in the row.
 - **Browser globals** (`document`, `window`, `Date`) are read in a JavaScript module you import.
 - **Styles** go in one `<style>` beside the outer element. It styles the elements this component renders directly.
@@ -286,6 +289,7 @@ three times and leave 7. The updater leaves 10.
 
 ## Check it
 
-`npx rx-tsc --noEmit` checks the project, types included. `npx rx-audit main.rx` lists the declarations and trust
+`npx rx-tsc --noEmit` checks the project, types included. An `error` stops it. A `warning` is advice about a page that
+compiles and shows an old answer, loses an edit or looks idle: read each one. `npx rx-audit main.rx` lists the declarations and trust
 decisions it used. `import pure` is your word that a read can be repeated: a promise type alone does not say so.
 To share a contract for a package, see [declaring a library](libraries.md).

@@ -4,6 +4,7 @@ compiler/*.node
 compiler/test/.out/
 packages/*/dist/
 examples/desk/dist/
+examples/inbox/dist/
 examples/packages/*/dist/
 examples/packages/*/*.tgz
 compiler/artifacts/
