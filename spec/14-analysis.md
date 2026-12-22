@@ -642,6 +642,11 @@ Every suite runs the two checkers and compares their diagnostics.
   five statements that move a rejecting function and a source's list
   through closures, helpers, records, choices and JS functions, and call or
   change them. `--modules` puts the helpers in a module of their own.
+- **`ref/overlaps.ts`** (`npm run overlaps`) writes two to four actions that
+  read, wait, write and call one another, starts every ordered pair of them
+  and lets their answers arrive in five orders. An update the program loses
+  is what must be refused (06 AC-1h). `--modules` puts some of the actions
+  in a module of their own.
 - **`ref/soundness.ts`** holds the reviews' programs, one verdict of
   JavaScript's each (§9.8); `compiler/test/followup.mjs` runs the last
   review's in Chromium, the valid ones as compiled now and the faulty ones

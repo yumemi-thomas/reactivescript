@@ -91,7 +91,7 @@ export function parseScenario(name: string, md: string, baseDir = "."): Scenario
     else if (/^(Rejected|Accepted)/.test(s.title)) {
       for (const m of s.body.matchAll(/```[^\n]*\n([\s\S]*?)```/g)) {
         const [first, ...rest] = m[1].split("\n");
-        const accept = /^--\s*accept(?:\s*:\s*(whole-program))?\s*$/.exec(first.trim());
+        const accept = /^--\s*accept\b(?:\s*:\s*(whole-program)?.*)?$/.exec(first.trim());   // a note may follow: `-- accept: why`
         if (accept) {
           const expected = rest.filter(l => /^\s*--\s*advice:/.test(l)).map(l => l.slice(l.indexOf(":") + 1).trim());
           accepted.push({ program: rest.filter(l => !l.trim().startsWith("--")).join("\n"), whole: !!accept[1],
@@ -99,6 +99,7 @@ export function parseScenario(name: string, md: string, baseDir = "."): Scenario
           continue;
         }
         const r = /--\s*(reject|warn|types):\s*([\w-]+)/.exec(first);
+        if (!r && /^\s*--(?!\s*module:)/.test(first)) throw new Error(`${name}: "${first}" under "## ${s.title}" is not read: a block says \`-- accept\`, \`-- reject: CODE\`, \`-- warn: CODE\` or \`-- types: CODE\` first`);
         if (r) rejected.push({ rule: r[2], warn: r[1] === "warn", types: r[1] === "types", program: rest.filter(l => !l.trim().startsWith("--")).join("\n"),
           handlers: rest.map(l => /--\s*handler:\s*(.*)/.exec(l)?.[1]).filter((x): x is string => !!x), ...(rest.some(l => /^\s*--\s*spa\s*$/.test(l)) ? { spa: true } : {}), ...(rest.some(l => /^\s*--\s*whole-program\s*$/.test(l)) ? { whole: true } : {}), ...(rest.some(l => /^\s*--\s*host:/.test(l)) ? { hosts: rest.flatMap(l => { const m = /^\s*--\s*host:\s*(\S+)/.exec(l); return m ? [m[1]] : []; }) } : {}) });   // host: a module a JS host imports with ?rx-lib (CP-4d)
       }

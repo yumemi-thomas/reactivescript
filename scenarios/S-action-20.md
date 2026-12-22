@@ -181,3 +181,22 @@ export default component App() {
   <button onClick={() => { for (const r of rows) { let id = r.id; onFlush(() => { save(id) }) } }}>go</button>
 }
 ```
+
+```rx
+-- accept: a copy of a list of one item is one item too, so its closure runs once
+export default component App() {
+  source rows := ["a"]
+  action keep(k: string) { ["x"].map(p => p + k).forEach(p => { rows := [...rows, p] }) }
+  <button onClick={() => { keep("b") }}>{rows.length}</button>
+}
+```
+
+```rx
+-- reject: STALE_OWN_READ
+-- of two items, the second turn reads what the first replaced
+export default component App() {
+  source rows := ["a"]
+  action keep(k: string) { ["x", "y"].map(p => p + k).forEach(p => { rows := [...rows, p] }) }
+  <button onClick={() => { keep("b") }}>{rows.length}</button>
+}
+```

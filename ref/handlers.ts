@@ -26,8 +26,9 @@ const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const arg = (name: string, d: number) => { const i = process.argv.indexOf(name); return i < 0 ? d : Number(process.argv[i + 1]); };
 const seed = arg("--seed", 20261216), count = arg("--cases", 1500), modules = process.argv.includes("--modules");
 const fixed = seed === 20261216 && count === 1500 && !modules;
-/** The fixed run's valid programs refused: wrongly, and for how they are written. */
-const CEILING = { refused: 2, written: 273 };
+/** The fixed run's valid programs refused: wrongly (a source named in a branch that never runs, `on ? a : on ? src : b`), and for
+ *  how they are written. */
+const CEILING = { refused: 1, written: 273 };
 if (!process.env.NO_BUILD && !process.env.RXC) execFileSync("cargo", ["build", "--release", "--quiet", "--bin", "rxc"], { cwd: join(root, "compiler"), stdio: "inherit" });
 const bin = process.env.RXC ?? join(root, "compiler/target/release/rxc");
 

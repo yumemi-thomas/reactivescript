@@ -87,6 +87,8 @@ pub(super) struct Runs<'a> {
 }
 impl<'a> Runs<'a> {
     pub(super) fn stmts(&self, run: usize) -> &'a [Stmt] { self.bodies[run].stmts }
+    /// Each run by where its statements are.
+    pub(super) fn by_body(&self) -> HashMap<*const Stmt, usize> { self.bodies.iter().enumerate().map(|(i, b)| (b.stmts.as_ptr(), i)).collect() }
     /// Whether a run is an effect's apply block.
     pub(super) fn applies_empty(&self) -> bool { self.applies.is_empty() }
     pub(super) fn applied(&self, run: usize) -> bool { self.applies.iter().any(|a| a.run == run) }
@@ -1278,43 +1280,38 @@ impl<'a> Checker<'a> {
         // `tail`: held only when two runs overlap
         let (mut joined, mut tail) = (HashSet::new(), HashSet::<*const Stmt>::new());
         let mut firm: HashSet<*const Stmt> = held.values().flatten().map(|w| w.stmt).collect();
-        /// The sources of other modules a call of `a` computes from their old value, in its caller's change (`counts`).
+        /// The sources of other modules a call of `a` computes from their old value, in its caller's change or, where
+        /// it awaits, after its work (`counts`).
         /// `own`: and those of this module, for its row.
-        fn counted(syms: &Names, runs: &[LostRun], action_run: &IndexMap<SId, usize>, own: &HashMap<SId, Vec<String>>, a: SId, seen: &mut HashSet<SId>, out: &mut IndexSet<String>) {
-            if syms[a].awaits || !seen.insert(a) { return; }
+        fn counted(cx: (&Names, &[LostRun], &HashMap<*const Stmt, usize>), action_run: &IndexMap<SId, usize>, own: &[Vec<String>], a: SId, seen: &mut HashSet<SId>, out: &mut IndexSet<String>) {
+            if !seen.insert(a) { return; }
+            let (syms, runs, bodies) = cx;
             let Some(&i) = action_run.get(&a) else { out.extend(syms[a].counts.iter().cloned()); return };
-            out.extend(own.get(&a).into_iter().flatten().cloned());
-            let (f, env, ..) = &runs[i];
-            for c in &f.calls { if let Some(b) = syms.callee_action(c.f, *env) { counted(syms, runs, action_run, own, b, seen, out); } }
+            for i in larger::with_inline(runs, bodies, i) {
+                out.extend(own.get(i).into_iter().flatten().cloned());
+                let (f, env, ..) = &runs[i];
+                for c in &f.calls { if let Some(b) = syms.callee_action(c.f, *env) { counted(cx, action_run, own, b, seen, out); } }
+            }
         }
-        let own: HashMap<SId, Vec<String>> = action_run.iter().map(|(&a, &i)| {
-            let f = &runs[i].0;
-            (a, rmws.iter().filter(|w| !w.7 && (f.writes.iter().any(|x| w.5 == x.stmt.cast()) || f.calls.iter().any(|c| c.site == w.5))).map(|w| w.1.clone()).collect())
-        }).collect();
+        let bodies = self.runs.by_body();
+        let own: Vec<Vec<String>> = runs.iter().map(|(f, ..)| rmws.iter().filter(|w| !w.7 && (f.writes.iter().any(|x| w.5 == x.stmt.cast()) || f.calls.iter().any(|c| c.site == w.5))).map(|w| w.1.clone()).collect()).collect();
         for &a in action_run.keys() {
             let mut all = IndexSet::new();
-            counted(&self.syms, &runs, &action_run, &own, a, &mut HashSet::new(), &mut all);
+            counted((&self.syms, &runs, &bodies), &action_run, &own, a, &mut HashSet::new(), &mut all);
             if !all.is_empty() { self.syms.edit(a).counts = all.into_iter().collect(); }
         }
-        /// The sources a call of `a` writes or guesses in its caller's change: what two overlapping callers share. A write of an
-        /// `onFlush` is none (it lands at once), nor is `affects`.
-        fn joins_of(syms: &Names, runs: &[LostRun], action_run: &IndexMap<SId, usize>, is_src: &dyn Fn(EId, &str) -> bool, a: SId, seen: &mut HashSet<SId>, out: &mut std::collections::BTreeSet<String>) {
-            if syms[a].awaits || !seen.insert(a) { return; }
-            let Some(&i) = action_run.get(&a) else { out.extend(syms[a].joins.iter().cloned()); return };
-            let (f, env, ..) = &runs[i];
-            out.extend(f.guessed.iter().map(|w| w.name.clone()));
-            out.extend(f.writes.iter().filter(|w| is_src(*env, &w.name)).map(|w| w.name.clone()));
-            for c in &f.calls { if let Some(b) = syms.callee_action(c.f, *env) { joins_of(syms, runs, action_run, is_src, b, seen, out); } }
-        }
-        for &a in action_run.keys() {
-            let mut all = Default::default();
-            joins_of(&self.syms, &runs, &action_run, &|e, n| src(self, e, n).is_some(), a, &mut HashSet::new(), &mut all);
-            if !all.is_empty() { self.syms.edit(a).joins = all.into_iter().collect(); }
-        }
+        // the sources a call of an action writes or guesses in its caller's change: what two overlapping callers share. A write
+        // of an `onFlush` is none (it lands at once), nor is `affects`
+        let pending_of: Vec<_> = runs.iter().map(|(f, env, ..)| f.writes.iter().find_map(|w| src(self, *env, &w.name).and_then(|t| pend.get(&t)).and_then(|ps| ps.iter().find(|(p, _)| overlaps_path(p, &w.path))).map(|(_, eq)| (w.name.clone(), eq.clone(), w.line)))).collect();
+        let mut changes = self.run_changes(&runs, &action_run, pending_of);
+        for (a, all) in std::mem::take(&mut changes.joins) { self.syms.edit(a).joins = all; }
+        for a in std::mem::take(&mut changes.strays) { self.syms.edit(a).strays = true; }
+        // the writes an action called in a larger change makes last, with that change
+        let mut within_by: HashMap<*const Stmt, (String, larger::Larger)> = HashMap::new();
         let mut lost: Vec<(i64, Span, SId, String)> = vec![];
-        for (f, env, action, ..) in &runs {
-            let pending_w = f.writes.iter().find_map(|w| src(self, *env, &w.name).and_then(|t| pend.get(&t)).and_then(|ps| ps.iter().find(|(p, _)| overlaps_path(p, &w.path))).map(|(_, eq)| (w.name.clone(), eq.clone(), w.line)));
-            let launches = f.inline || f.calls.iter().any(|c| self.awaits_at(c.f, *env) || self.invoked_awaits(c, *env));
+        for (i, (f, env, action, me, _)) in runs.iter().enumerate() {
+            let (pending_w, up) = (&changes.pending[i], changes.within.get(&i));
+            let launches = changes.starts[i] || up.is_some_and(|u| u.firm);
             let written = |c: &crate::infer::RunCall| {
                 let mut out = vec![];
                 if let Some(b) = self.syms.callee_action(c.f, *env).filter(|b| !self.syms[*b].awaits) { all_writes(&self.syms, &runs, &action_run, b, &mut HashSet::new(), &mut out); }
@@ -1322,13 +1319,17 @@ impl<'a> Checker<'a> {
             };
             // (2026-12-22) an action that guesses or writes before its last `await`: two runs that overlap share that source,
             // so they are one change, and what the first writes after its work waits for the second's
-            let joins = *action && !launches && pending_w.is_none()
-                && (!f.held.is_empty() || f.guessed.iter().any(|w| w.epoch < f.epochs) || f.calls.iter().any(|c| c.epoch < f.epochs && self.syms.callee_action(c.f, *env).is_some_and(|b| !self.syms[b].joins.is_empty())));
+            let joins = *action && !launches && pending_w.is_none() && !changes.shares[i].is_empty();
             if joins { joined.insert(std::ptr::from_ref(f)); }
+            else if let Some(up) = up.filter(|_| !changes.starts[i] && pending_w.is_none()) {
+                let name = me.map_or("This `action { … }`".to_string(), |s| format!("{}(…)", self.syms[s].name));
+                for w in f.writes.iter().filter(|w| w.epoch >= f.epochs) { within_by.insert(w.stmt, (name.clone(), up.clone())); }
+            }
+            let joins = joins || up.is_some() && !launches;
             let ws: &[RunWrite] = if launches || pending_w.is_some() || joins { &f.writes } else if *action { &f.held } else { &[] };
             for w in ws {
                 if let Some(t) = src(self, *env, &w.name) {
-                    if !launches { if let Some(p) = &pending_w { held_by.insert(w.stmt, p.clone()); } }
+                    if !launches { if let Some(p) = pending_w { held_by.insert(w.stmt, p.clone()); } }
                     if joins && w.epoch >= f.epochs { tail.insert(w.stmt); } else { firm.insert(w.stmt); }
                     held.entry(t).or_default().push(w);
                 }
@@ -1341,11 +1342,12 @@ impl<'a> Checker<'a> {
                     held.entry(t).or_default().push(w);
                 }
                 // across modules (2026-12-22): the row of an action that reads what it replaces says so (`counts`)
-                let Some(b) = self.syms.callee_action(c.f, *env) else { continue };
+                let Some(b) = self.syms.callee_action(c.f, *env).filter(|b| !self.syms[*b].awaits) else { continue };
                 let mut out = IndexSet::new();
-                counted(&self.syms, &runs, &action_run, &HashMap::new(), b, &mut HashSet::new(), &mut out);
+                counted((&self.syms, &runs, &bodies), &action_run, &[], b, &mut HashSet::new(), &mut out);
                 if let Some(n) = out.first() { lost.push((c.line as i64, c.span, b, n.clone())); }
             }
+            lost.append(&mut changes.counted[i]);
         }
         tail.retain(|s| !firm.contains(s));
         for (line, span, b, n) in lost {
@@ -1407,8 +1409,8 @@ impl<'a> Checker<'a> {
         // AC-1h, two sources: `m := n + 1; n := 2` in a change that is held. The run computes what it stores in `m` from a
         // plain read of `n`, and moves `n` in the same change: until that change lands the read sees the committed `n`, so a
         // second run computes `m` from the value the first one already moved on from.
-        for (f, env, ..) in &runs {
-            let launches = f.inline || f.calls.iter().any(|c| self.awaits_at(c.f, *env) || self.invoked_awaits(c, *env));
+        for (i, (f, env, ..)) in runs.iter().enumerate() {
+            let launches = changes.starts[i] || changes.within.contains_key(&i);
             for &(a, z) in &f.together {
                 for (i, j) in [(a, z), (z, a)] {
                     let (m, n) = (&f.events[i], &f.events[j]);
@@ -1552,6 +1554,8 @@ impl<'a> Checker<'a> {
                 format!("{via}(…) is given a value computed from {n} as this run reads it, and writes it to {n}; but an action holds a write to {n} until its work ends (line {}): while it is held, the read sees the committed value, so this write drops the held one — a lost update when the two overlap (a second click, another action). Hand {via} the change, not the new value: a function it applies with `{n} := f` (W-6)", by.line)
             } else if let Some((s, eq, sl)) = held_by.get(&by.stmt) {
                 format!("A second click can overwrite the first change to {n}. Writing {s} on line {sl} starts {} {eq}, so {n} can still show its old value. Use `{n} := v => …` and compute the next value from v (W-6).", if eq.contains("{await …}") { "the view read" } else { "the pending equation" })
+            } else if let Some((a, l)) = within_by.get(&by.stmt) {
+                format!("{a} runs inside a larger change: {} starts it on line {}, and that change ends later than this. So the write to {n} on line {} can wait, and the next run reads the old value and overwrites it. Use `{n} := v => …` and compute the next value from v (W-6).", l.by, l.line, by.line)
             } else if tail.contains(&by.stmt) {
                 format!("Two runs of an action that overlap land together when it guesses or writes before its `await` (AC-1), so the write to {n} on line {} can wait for another run, and the next one reads the old value and overwrites it. Use `{n} := v => …` and compute the next value from v (W-6).", by.line)
             } else {
@@ -1809,7 +1813,7 @@ impl<'a> Checker<'a> {
             self.prop_writes(runs, action_run, x, xenv, seen, out);
         }
     }
-    fn invoked_awaits(&self, c: &crate::infer::RunCall, env: EId) -> bool {
+    pub(super) fn invoked_awaits(&self, c: &crate::infer::RunCall, env: EId) -> bool {
         let f = self.value(unsafe { &*c.f }, env);
         if f.result.is_none() && f.adapters.is_empty() { return false; }
         let args: Vec<crate::value::Value> = c.args.iter().map(|&a| self.value(unsafe { &*a }, env)).collect();

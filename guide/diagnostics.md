@@ -623,6 +623,11 @@ value as it stands at the write, held writes included. In the example, `onFlush`
 write after an action's last `await` lands when the action returns, unless the action guesses or writes something
 before the `await`: then two runs that overlap land together, and `n := n + 1` at the end counts one for both.
 
+What an awaited action writes is part of its caller's change until the caller ends. So where `go` does `await save()`,
+or starts `save()` beside a guess or other work, `n := n + 1` at the end of `save` can be read too early by the next run:
+write `n := v => v + 1` in `save`. The message names the caller. A count after the call, `await save(); n := n + 1`, is
+fine where `save` writes and guesses nothing.
+
 An action you import can count too. `notify(text)` that does `let id = last + 1; last := id` gives two overlapping runs
 one id. Write `let id = latest last + 1` in it: `latest` includes the writes still on their way.
 

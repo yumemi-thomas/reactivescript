@@ -75,8 +75,9 @@ export type RunPass = { ix: number; name: string; path: string[]; line?: number 
  *  it, and where in the source its value is put. The module knows whether that name is an equation or a `fn` over the source. */
 export type RunBehind = { name: string; line?: number; s: Stmt; reads: { k: string; path: Path; to: Path }[] };
 /** 2026-12-16: a plain write (with what its value was computed from) or a call, in the order the run meets them. `held`:
- *  an `await` of this action follows it, so the action's change still holds it there. */
-export type RunEvent = { w?: RunWrite; from?: Uses; c?: RunCall; inline?: Stmt; held?: boolean };
+ *  an `await` of this action follows it, so the action's change still holds it there. `later`: of a call or an inline action, one
+ *  other than its own; `at`: how many `await`s came before an inline action. */
+export type RunEvent = { w?: RunWrite; from?: Uses; c?: RunCall; inline?: Extract<Stmt, { k: "action" }>; at?: number; held?: boolean; later?: boolean };
 /** `together`: pairs of events (indices into `events`, in order) that one path runs with no `await` between them, so in one
  *  change: the two arms of an `if`, what follows a `return`, and a `try` body beside its `catch` are not together.
  *  `repeated`: the calls that each turn of a loop makes again with no `await` since its last turn, so in one change with
@@ -85,6 +86,9 @@ export type RunEvent = { w?: RunWrite; from?: Uses; c?: RunCall; inline?: Stmt; 
  *  which show at once. */
 export type RunFacts = { afterCalls: { name: string; path: Path; latest: boolean; s: Stmt; prior: number[] }[]; reads: { name: string; path: Path; latest: boolean }[]; awaits: boolean; epochs: number; inline: boolean; calls: RunCall[]; writes: RunWrite[]; held: RunWrite[]; rmw: RunWrite[]; kept: { s: Stmt; from: Uses }[]; passes: RunPass[]; behind: RunBehind[]; events: RunEvent[]; together: [number, number][]; repeated: Set<number>; waited: Set<number>; guessed: RunWrite[] };
 const addW = (ws: RunWrite[], w: RunWrite) => { if (!ws.some(x => x.s === w.s)) ws.push(w); };
+/** A list written with at most one item, or a copy made of one: what goes through it has one turn. */
+const oneItem = (e: Expr): boolean => e.k === "arr" ? e.items.length < 2 && e.items.every(i => i.k !== "spread" || oneItem(i.e))
+  : e.k === "call" && e.f.k === "member" && ["map", "filter", "slice", "toSorted", "toReversed"].includes(e.f.p) && oneItem(e.f.o);
 export const runFacts = (): RunFacts => ({ afterCalls: [], reads: [], awaits: false, epochs: 0, inline: false, calls: [], writes: [], held: [], rmw: [], kept: [], passes: [], behind: [], events: [], together: [], repeated: new Set(), waited: new Set(), guessed: [] });
 export type RunOpts = { source?: (name: string) => boolean; ptypes?: (string | undefined)[]; answered?: (name: string) => boolean; stateful?: (name: string) => boolean; facts?: RunFacts; most?: [walks: number, facts: number] };   // most: `WALKS` and `FACTS`; a test sets less
 /** AC-1: whether a body's own statements suspend (not closures in it, which are their own runs). */
@@ -100,7 +104,7 @@ export function firstAwait(ss: Stmt[]): Stmt | undefined {
 }
 type Dep = { k: string; path: Path; epoch: number };                    // what a value was computed from: a source's key, the path read, and the awaits passed (`Uses`)
 // taint: the source reads each local's value was computed from; epoch: the awaits passed on this path (the most, after a merge)
-type State = { written: Map<string, Path[]>; held: Set<string>; dead: boolean; taint: Map<string, Read[]>; epoch: number; pend: RunWrite[]; from: Map<string, Uses>; calls: Map<string, Uses>; seen: number[]; prior: number[] };   // seen: the events since the last `await`   // AC-1h: pend, plain writes since the last `await`; from, what each local was computed from; calls, what calling each local closure reads
+type State = { written: Map<string, Path[]>; held: Set<string>; dead: boolean; taint: Map<string, Read[]>; epoch: number; pend: RunWrite[]; from: Map<string, Uses>; calls: Map<string, Uses>; seen: number[]; prior: number[]; past: number[] };   // seen: the events since the last `await`   // AC-1h: pend, plain writes since the last `await`; from, what each local was computed from; calls, what calling each local closure reads
 /** The reads of a taint, each once, in the order first met: a local that names the one before twice (`let a1 = on ? { ...a0 } :
  *  a0`) doubled the list at each step, 2^n for a chain of n (2026-12-15). The crate's `unique_deps`. */
 function uniqueDeps(d: Dep[]): Dep[] {
@@ -121,8 +125,8 @@ function waitsFirst(ss: Stmt[]): boolean {
 }
 /** Each path once: every `if` joins two states, and doubled what was written before it (2026-12-21). */
 const uniquePaths = (ps: Path[]): Path[] => [...new Map(ps.map(p => [JSON.stringify(p), p])).values()];
-const newState = (o: Partial<State> = {}): State => ({ written: new Map(), held: new Set(), dead: false, taint: new Map(), epoch: 0, pend: [], from: new Map(), calls: new Map(), seen: [], prior: [], ...o });
-const clone = (s: State): State => ({ written: new Map([...s.written].map(([k, v]) => [k, [...v]])), held: new Set(s.held), dead: s.dead, taint: new Map(s.taint), epoch: s.epoch, pend: [...s.pend], from: new Map(s.from), calls: new Map(s.calls), seen: [...s.seen], prior: [...s.prior] });
+const newState = (o: Partial<State> = {}): State => ({ written: new Map(), held: new Set(), dead: false, taint: new Map(), epoch: 0, pend: [], from: new Map(), calls: new Map(), seen: [], prior: [], past: [], ...o });
+const clone = (s: State): State => ({ written: new Map([...s.written].map(([k, v]) => [k, [...v]])), held: new Set(s.held), dead: s.dead, taint: new Map(s.taint), epoch: s.epoch, pend: [...s.pend], from: new Map(s.from), calls: new Map(s.calls), seen: [...s.seen], prior: [...s.prior], past: [...s.past] });
 /** A read of now, on a path that passed `from` `await`s, is one of now where it joins a path that passed `to`. */
 const atEpoch = (r: Read, from: number, to: number): Read => r.epoch === from && !isParam(r) ? { ...r, epoch: to } : r;
 const merge = (...ss: State[]): State => {
@@ -131,6 +135,7 @@ const merge = (...ss: State[]): State => {
   for (const s of live) {
     for (const x of s.prior) if (!out.prior.includes(x)) out.prior.push(x);
     for (const x of s.seen) if (!out.seen.includes(x)) out.seen.push(x);
+    for (const x of s.past) if (!out.past.includes(x)) out.past.push(x);
     for (const [to, ms] of [[out.from, s.from], [out.calls, s.calls]]) for (const [k, v] of ms) to.set(k, uniqueDeps([...(to.get(k) ?? []), ...v]));
     for (const w of s.pend) addW(out.pend, w);
     for (const [k, v] of s.written) { const had = out.written.get(k); if (had !== v) out.written.set(k, had ? uniquePaths([...had, ...v]) : v); } s.held.forEach(h => out.held.add(h));
@@ -350,10 +355,10 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
   const ofTurn = (e: Expr): boolean => { if (!items.length) return false; const ns = new Set<string>(); freeNames(e, new Set(), ns); return items.some(n => ns.has(n)); };
   /** `body` is walked turn after turn, each going on from all that the ones before may leave, until it leaves nothing they did
    *  not: then no later one does. What a local may hold is bounded (`MANY` in taken.ts), so there is an end; `TURNS` bounds it.
-   *  A list written with one item has one turn. */
+   *  A list of one item has one turn (`oneItem`). */
   const turns = (list: Expr, go: (st: State) => State, start: State): State => {
     let all = go(start); const once = all.dead;
-    if (list.k === "arr" && list.items.length < 2 && list.items.every(i => i.k !== "spread")) return all;
+    if (oneItem(list)) return all;
     age(all);
     const turned = facts?.repeated.size ?? 0, outer = turn; turn = arms.length;
     let settled = false;
@@ -366,6 +371,16 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
     turn = outer;
     if (once) for (const x of [...facts?.repeated ?? []].slice(turned)) facts!.repeated.delete(x);
     return all;
+  };
+  /** A block that runs here and whose `return` ends only it: a local closure's body where it is called, an inline action's. */
+  const inPlace = (ss: Stmt[], start: State, st: State, inner: Set<string>, local: Closures, depth: Set<Fn>, mark: number, fnMark: number) => {
+    const outer = returns, mine: Ways = returns = { hidden: mark, at: 0 };
+    const after = walk(ss, start, inner, local, depth);
+    show(mark, after); fns.length = fnMark; returns = outer;
+    // what it changed on each way out of it (`keep.push(r)`)
+    if (mine.st) takeLocals(after, after.dead ? mine.st : merge(after, mine.st));
+    version++;
+    const { dead: _, ...rest } = after; Object.assign(st, rest);
   };
   /** The statements `ss`, or the expression `whole` a closure answers. */
   const walk = (ss: Stmt[], st: State, shadow: Set<string>, cl: Closures, depth: Set<Fn>, whole?: Expr): State => {
@@ -404,14 +419,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
               const mark = hidden.length, fnMark = fns.length, start = { ...clone(st), dead: false }, inner = new Set(sh), args = x.args;
               const given = c.params.map((_, i) => args[i] ? uniqueReads(deps(args[i], true)) : []);
               c.params.forEach((p, i) => { hide(p, start, sh); inner.add(p); start.taint.set(p, given[i]); });
-              const outer = returns, mine: Ways = returns = { hidden: mark, at: 0 };
-              const after = walk(c.stmts!, start, inner, local, new Set([...depth, c]));
-              show(mark, after); fns.length = fnMark; returns = outer;
-              // what it changed on each way out of it (`keep.push(r)`)
-              if (mine.st) takeLocals(after, after.dead ? mine.st : merge(after, mine.st));
-              version++;
-              st.taint = after.taint; st.from = after.from; st.calls = after.calls;
-              st.written = after.written; st.held = after.held; st.epoch = after.epoch; st.pend = after.pend; st.seen = after.seen; st.prior = after.prior;
+              inPlace(c.stmts!, start, st, inner, local, new Set([...depth, c]), mark, fnMark);
             }
             return;
           }
@@ -505,6 +513,10 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
     const onAwait = () => {
       if (facts) { facts.awaits = true; facts.epochs = Math.max(facts.epochs, st.epoch); if (action) for (const w of st.pend) addW(facts.held, w); }
       if (facts && action) for (const x of st.seen) { facts.events[x].held = true; for (const y of st.seen) if (paired.has(pairOf(x, y))) facts.waited.add(pairOf(x, y)); }
+      if (facts && action) {   // `past`: the calls whose own `await` this path has passed
+        for (const x of st.past) facts.events[x].later = true;
+        for (const x of st.seen) { const e = facts.events[x]; if (!e.c?.awaited) e.later = true; else if (!st.past.includes(x)) st.past.push(x); }
+      }
       st.pend = []; st.seen = [];
       if (action) { st.held.forEach(h => report("HELD_WRITE", h)); st.held.clear(); } else { st.written.clear(); st.prior = []; }
     };
@@ -670,8 +682,9 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           version++;
           break;
         }
-        // an inline action is its own run, checked on its own
-        case "action": if (facts) { if (ownAwait(s.body)) { facts.inline = true; meet(s, { inline: s }, st); } const from: Uses = []; usesInBody(s.body, st, sh, from); const f = uniqueDeps(from); tell(2, s, 1 + f.length); facts.kept.push({ s, from: f }); } break;
+        // an inline action that awaits is its own run, checked on its own; one that does not is part of this one's change
+        case "action": if (!ownAwait(s.body)) { inPlace(s.body, { ...clone(st), dead: false }, st, new Set(sh), local, depth, hidden.length, fns.length); break; }
+          if (facts) { facts.inline = true; meet(s, { inline: s, at: st.epoch }, st); const from: Uses = []; usesInBody(s.body, st, sh, from); const f = uniqueDeps(from); tell(2, s, 1 + f.length); facts.kept.push({ s, from: f }); } break;
         case "refresh": case "affects": break;
       }
     }

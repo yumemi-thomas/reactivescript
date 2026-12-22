@@ -419,6 +419,9 @@ export default component App() {
 - **A component is a value only where something takes one:** in a factory's arguments (`component: Home`), or on a
   prop typed `Component` (`<Shell header={Title} />`, a JS component's or your own). Given to any other JS call, it is checked under a root
   of its own, with nothing above the call credited (MO-11s); applied nowhere else, it is `COMPONENT_AS_VALUE`.
+- **A flag may choose a route when the table is made:** `component: beta ? NewHome : Home`, or a whole route or list by
+  `? :`. Both sides are checked. The table is made once, so for a choice that changes while the app runs, give the route
+  a component whose view has the `if`.
 - **Each component you hand over is checked as if it were applied there:** its failures need an `errored` above
   `<Router />` (or inside the page), the contexts it uses need a `provide` above `<Router />`, and in a client-only
   app its first load needs a `loading` above it.

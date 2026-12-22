@@ -97,6 +97,7 @@ export function plan(mode, changes) {
     add("cargo", "cd compiler && cargo test --locked --release", "cd compiler && cargo test --locked --release --test installed_types -- --ignored");
     add("safety", test("safety"), test("draft-callbacks"));
     add("roundtrip", test("roundtrip"));
+    add("overlaps", ...["", " --modules"].map(a => "npm --prefix ref run -s overlaps --" + a));
   }
   if (runtime) {
     add("runtime", "npm --prefix runtime test", test("shared-pending"), test("reconcile"), test("kept-functions"));
@@ -115,6 +116,7 @@ export function plan(mode, changes) {
       "node ref/cuts.ts compiler/target/release/rxc compiler/target/verify/requests.json");
     add("extended", ts("props.ts --extended"), ...[2, 3, 2027].map(s => ts("props.ts --extended --seed " + s + " --cases 10000")));
     add("handlers", ts("conform-controls.ts"), ts("handlers.ts"), ts("handlers.ts --seed 2 --cases 10000"), ts("handlers.ts --seed 3 --cases 10000 --modules"));
+    add("overlaps-long", ...["--seed 2", "--seed 3 --modules"].map(a => "npm --prefix ref run -s overlaps -- --cases 1500 " + a));
   }
   const alone = new Map();
   if (bench) alone.set("composition", ["RX_BROWSER=chromium node bench/misuse/apps/primitives/composition.mjs"]);

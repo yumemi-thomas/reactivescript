@@ -4,7 +4,7 @@
 // built-in (`data_expr`), so the work grows with the program, not with the nesting.
 //
 // The verdicts are exact and machine-independent; the time bounds are loose backstops (the old cost was 100–1000×
-// over them), so a busy machine does not fail them.
+// over them), and of processor time, so a busy machine does not fail them.
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -13,12 +13,20 @@ fn bound() -> Duration {
     if cfg!(debug_assertions) { Duration::from_secs(60) } else { Duration::from_secs(8) }
 }
 
-/// Checks `entry` in `dir` and gives the error codes printed, the exit code and the wall time.
+/// What the shell's `times` says of its children, its last line: `0m1.23s 0m0.04s`, user and system.
+fn cpu(text: &str) -> Option<Duration> {
+    let secs = |s: &str| { let (m, s) = s.strip_suffix('s')?.split_once('m')?; Some(m.parse::<f64>().ok()? * 60.0 + s.replace(',', ".").parse::<f64>().ok()?) };
+    text.lines().last()?.split_whitespace().map(secs).sum::<Option<f64>>().map(Duration::from_secs_f64)
+}
+
+/// Checks `entry` in `dir` and gives the error codes printed, the exit code and the processor time it took. A wall clock says
+/// how busy the machine is (2026-12-22: 12 s for a check of 3 s, at a load of 25); without a shell, it is what there is.
 fn check(dir: &std::path::Path, entry: &str) -> (Vec<String>, Option<i32>, Duration) {
     let rxc = env!("CARGO_BIN_EXE_rxc");
     let t = Instant::now();
-    let out = Command::new(rxc).current_dir(dir).args(["check", "--json", entry]).output().unwrap();
-    let took = t.elapsed();
+    let mut run = if cfg!(unix) { let mut sh = Command::new("sh"); sh.args(["-c", "\"$0\" \"$@\"; c=$?; times >&2; exit $c", rxc]); sh } else { Command::new(rxc) };
+    let out = run.current_dir(dir).args(["check", "--json", entry]).output().unwrap();
+    let took = cpu(&String::from_utf8_lossy(&out.stderr)).unwrap_or_else(|| t.elapsed());
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&out.stderr)));
     let codes = json["diagnostics"].as_array().unwrap().iter()
         .filter(|d| d["severity"] != "warning" && d["severity"] != "info")

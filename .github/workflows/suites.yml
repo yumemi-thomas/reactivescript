@@ -166,6 +166,13 @@ jobs:
           npm run handlers
           npm run handlers -- --seed 2 --cases 10000
           npm run handlers -- --seed 3 --cases 10000 --modules
+      - name: "seeded actions that overlap: no update Solid loses is accepted, the crate and ref/ alike (spec/14-analysis.md §9.6)"
+        working-directory: ref
+        run: |
+          npm run overlaps
+          npm run overlaps -- --modules
+          npm run overlaps -- --seed 2 --cases 1500
+          npm run overlaps -- --seed 3 --cases 1500 --modules
       - name: "bounded signatures and time, the same text from the crate and ref/ (spec/14-analysis.md §9.5)"
         working-directory: ref
         run: npm run bounds

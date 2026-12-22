@@ -203,6 +203,7 @@ export default component App() {
 An action's value stays fixed. Probe the affected source for progress.
 
 ```rx
+-- accept
 -- advice: PENDING_ACTION
 export default component App() {
   source status := "idle"
@@ -215,6 +216,7 @@ export default component App() {
 ```
 
 ```rx
+-- accept
 -- advice: none
 export default component App() {
   source status := "idle"

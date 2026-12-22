@@ -9,6 +9,15 @@
   too. Before, `<props.icon />` was built as an HTML element of that name, and said nothing.
 - `Component` is a known type in `.rx`. A prop typed `Component` no longer takes a named view, `{view icon () { … }}`:
   type that one as a function, `icon: () => View`.
+- A route table may choose: `component: beta ? NewHome : Home`, or a whole route or list by `? :`. Both sides are checked.
+
+**Actions that call actions, 2026-12-22**
+
+- What an awaited action writes is its caller's change until the caller ends. `n := n + 1` at the end of an action that
+  another one awaits, or that starts in a larger change (`guess busy := true; save()`, `save(); other()`), could count one
+  for two quick clicks, and said nothing. It is `LOST_UPDATE`, across modules too. `v => v + 1` counts both.
+- `await save(); n := n + 1` is accepted when `save` writes and guesses nothing. It was refused.
+- A signature says it: `counts` and `joins` for actions that await, and `strays`. Version 16 covers it.
 
 **What writing an app from the guide showed, 2026-12-22** (`examples/desk`)
 

@@ -362,6 +362,7 @@ export default component App() {
 Nor on a function type's parameter; the field's own word (`k: key …`) is read and is not refused.
 
 ```rx
+-- accept
 fn useTop(ref o: Extra & { save: handler (v: number) => void; mode?: "inner: handler x" }) {
   { run: () => o.save(1) }
 }

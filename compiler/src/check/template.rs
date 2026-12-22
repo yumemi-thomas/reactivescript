@@ -440,6 +440,11 @@ impl<'a> Checker<'a> {
                         }
                     }
                 }
+                ExprKind::If { t, f, .. } if std::ptr::eq(crate::locals::first(e), e) => {
+                    // either side may be what is given
+                    walk(c, t, env, mark, out);
+                    walk(c, f, env, mark, out);
+                }
                 ExprKind::Call { f, args, .. } => {
                     if let ExprKind::Id(g) = &f.k {
                         if c.lookup(env, g).is_some_and(|t| (c.syms[t].kind == SymKind::Import || (c.syms[t].kind == SymKind::Fn && c.syms[t].foreign.is_some())) && c.syms[t].forwards) {
@@ -484,6 +489,11 @@ impl<'a> Checker<'a> {
                             names_in(c, x, env, out);
                         }
                     }
+                }
+                ExprKind::If { t, f, .. } if std::ptr::eq(crate::locals::first(e), e) => {
+                    // either side may be what is given
+                    names_in(c, t, env, out);
+                    names_in(c, f, env, out);
                 }
                 ExprKind::Call { f, args, .. } => {
                     if let ExprKind::Id(g) = &f.k {
@@ -574,6 +584,11 @@ impl<'a> Checker<'a> {
                         }
                     }
                 }
+                ExprKind::If { t, f, .. } if std::ptr::eq(crate::locals::first(e), e) => {
+                    // either side may be what is given
+                    walk(c, t, env, out);
+                    walk(c, f, env, out);
+                }
                 ExprKind::Call { f, args, .. } => {
                     if let ExprKind::Id(g) = &f.k {
                         if c.lookup(env, g).is_some_and(|t| c.syms[t].kind == SymKind::Import || (c.syms[t].kind == SymKind::Fn && c.syms[t].foreign.is_some())) {
@@ -630,6 +645,11 @@ impl<'a> Checker<'a> {
                             walk(c, x, fenv, out);
                         }
                     }
+                }
+                ExprKind::If { t, f, .. } if std::ptr::eq(crate::locals::first(e), e) => {
+                    // either side may be what is given
+                    walk(c, t, fenv, out);
+                    walk(c, f, fenv, out);
                 }
                 ExprKind::Call { f, args, .. } => {
                     // MO-11g: a JS call inside the arguments (`defineRoute({ … })`) hands what it is given on to the factory
@@ -734,21 +754,39 @@ impl<'a> Checker<'a> {
                     ExprKind::Id(g) if c.lookup(fenv, g).is_some_and(|t| (c.syms[t].kind == SymKind::Import || (c.syms[t].kind == SymKind::Fn && c.syms[t].foreign.is_some())) && c.syms[t].forwards) => args.iter().flat_map(|a| walk(c, a, fenv, nests)).collect(),
                     _ => vec![],
                 },
+                ExprKind::If { t, f, .. } if std::ptr::eq(crate::locals::first(e), e) => {
+                    let mut out = walk(c, t, fenv, nests);
+                    out.extend(walk(c, f, fenv, nests));
+                    out
+                }
                 ExprKind::Rec(fields) => {
                     let kv = |name: &str| fields.iter().position(|x| matches!(x, Field::Kv { key, .. } if key == name));
                     let (host, kids) = match nests {
                         Some((k, i)) => (kv(i), kv(k)),
                         None => (None, None),
                     };
-                    let host_tag = host.and_then(|h| if let Field::Kv { v, .. } = &fields[h] { value(v) } else { None });
-                    let Some(tag) = host_tag else {
+                    let mut hosts = vec![];
+                    if let Some(Field::Kv { v, .. }) = host.map(|h| &fields[h]) {
+                        sides(v, &mut hosts);
+                    }
+                    if !hosts.iter().any(|h| value(h).is_some()) {
                         return fields.iter().flat_map(|x| if let Field::Kv { v, .. } = x { walk(c, v, fenv, nests) } else { vec![] }).collect();
-                    };
+                    }
                     let nested = match kids {
                         Some(k) => if let Field::Kv { v, .. } = &fields[k] { walk(c, v, fenv, nests) } else { vec![] },
                         None => vec![],
                     };
-                    let mut out = vec![VTree { tag, kids: nested }];
+                    // `component: c ? A : B`: the children are given to whichever it is, and to nothing where a side is no component
+                    let mut out = vec![];
+                    for h in hosts {
+                        match value(h) {
+                            Some(tag) => out.push(VTree { tag, kids: nested.clone() }),
+                            None => {
+                                out.extend(walk(c, h, fenv, nests));
+                                out.extend(nested.iter().cloned());
+                            }
+                        }
+                    }
                     for (i, x) in fields.iter().enumerate() {
                         if Some(i) == host || Some(i) == kids {
                             continue;
@@ -1012,18 +1050,25 @@ impl<'a> Names<'a> {
             let p = self.lookup(cenv, n)?;
             (self[p].carried.is_some() && seen.contains(&p)).then_some(p)
         };
-        // a carried value's component, at its `inside` field
-        let mut tags: IndexMap<SId, String> = IndexMap::new();
-        let host = |s: SId, inside: &str, tags: &mut IndexMap<SId, String>| {
+        // a carried value's component, at its `inside` field: either of `c ? A : B`, and None for a side that is none
+        let mut tags: IndexMap<SId, Vec<Option<String>>> = IndexMap::new();
+        let host = |s: SId, inside: &str, tags: &mut IndexMap<SId, Vec<Option<String>>>| {
             if tags.contains_key(&s) {
                 return;
             }
             let Some((_, cenv)) = self[s].carried else { return };
             if let Some(v) = field(s, inside) {
-                if let ExprKind::Id(n) = &v.k {
-                    if is_upper_tag(n) && self.lookup(cenv, n).is_some_and(|t| self[t].kind == SymKind::Comp) {
-                        tags.insert(s, n.clone());
-                    }
+                let mut at = vec![];
+                sides(v, &mut at);
+                let at: Vec<Option<String>> = at
+                    .into_iter()
+                    .map(|x| match &x.k {
+                        ExprKind::Id(n) if is_upper_tag(n) && self.lookup(cenv, n).is_some_and(|t| self[t].kind == SymKind::Comp) => Some(n.clone()),
+                        _ => None,
+                    })
+                    .collect();
+                if at.iter().any(|t| t.is_some()) {
+                    tags.insert(s, at);
                 }
             }
         };
@@ -1051,12 +1096,18 @@ impl<'a> Names<'a> {
             }
             parent.insert(s, p.filter(|p| tags.contains_key(p) && !up.contains(&s)));
         }
-        fn build(s: SId, tags: &IndexMap<SId, String>, parent: &IndexMap<SId, Option<SId>>) -> VTree {
-            let kids = tags.keys().filter(|&&k| parent.get(&k).copied().flatten() == Some(s)).map(|&k| build(k, tags, parent)).collect();
-            VTree { tag: tags[&s].clone(), kids }
+        fn build(s: SId, tags: &IndexMap<SId, Vec<Option<String>>>, parent: &IndexMap<SId, Option<SId>>) -> Vec<VTree> {
+            let kids: Vec<VTree> = tags.keys().filter(|&&k| parent.get(&k).copied().flatten() == Some(s)).flat_map(|&k| build(k, tags, parent)).collect();
+            tags[&s]
+                .iter()
+                .flat_map(|t| match t {
+                    Some(tag) => vec![VTree { tag: tag.clone(), kids: kids.clone() }],
+                    None => kids.clone(),
+                })
+                .collect()
         }
-        let mut top: Vec<VTree> = tags.keys().filter(|&&s| parent.get(&s).copied().flatten().is_none()).map(|&s| build(s, &tags, &parent)).collect();
-        let placed: HashSet<&String> = tags.values().collect();
+        let mut top: Vec<VTree> = tags.keys().filter(|&&s| parent.get(&s).copied().flatten().is_none()).flat_map(|&s| build(s, &tags, &parent)).collect();
+        let placed: HashSet<&String> = tags.values().flatten().flatten().collect();
         let mut uniq: IndexSet<String> = IndexSet::new();
         for n in names {
             uniq.insert(n);
@@ -1072,5 +1123,16 @@ impl<'a> Names<'a> {
     pub(super) fn unplaced_fn(&self, s: SId) -> bool {
         let y = &self[s];
         (y.kind == SymKind::Import || (y.kind == SymKind::Fn && y.foreign.is_some())) && !y.renders && !y.carrier && y.foreign != Some(FShape::Comp)
+    }
+}
+
+/// The values an expression may be: either side of `c ? A : B`.
+fn sides<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
+    match &e.k {
+        ExprKind::If { t, f, .. } if std::ptr::eq(crate::locals::first(e), e) => {
+            sides(t, out);
+            sides(f, out);
+        }
+        _ => out.push(e),
     }
 }

@@ -18,6 +18,7 @@
     "bounds": "node --experimental-strip-types bounds.ts",
     "focused": "node --experimental-strip-types focused.ts",
     "handlers": "node --experimental-strip-types handlers.ts",
+    "overlaps": "node --experimental-strip-types --conditions=browser --conditions=development overlaps.ts",
     "soundness": "node --experimental-strip-types soundness.ts",
     "model": "node --experimental-strip-types model.ts"
   },

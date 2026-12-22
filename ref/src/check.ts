@@ -285,6 +285,7 @@ type Sym = {
   keepOf?: { keeper: Keeper; at: V.At };   // O-4a: not a name but a parameter (2026-12-19: or a part of one), stored — what its callers pass is kept there
   sigKeeps?: V.At[];                   // O-4a: an imported fn or action: the argument positions its signature says it keeps beyond the call
   awaits?: boolean;                    // AC-1h: an action whose launch holds its caller's writes until its work ends (it awaits, or launches one that does)
+  strays?: boolean;                    // AC-1h (2026-12-22): an action that awaits also starts work its promise does not wait for
   joins?: string[];                    // AC-1h (2026-12-22): the sources an action that does not await writes or guesses, in its caller's change
   counts?: string[];                   // AC-1h (2026-12-22): an action's sources whose new value it computes from a plain read of the old one: a caller may not hold that write
   nowait?: number[];                   // AC-1h: an action's parameters it calls where its writes may be held: an argument there may not be an action that awaits
@@ -945,7 +946,7 @@ export type ExportSig =
   | { kind: "source"; records?: string[][]; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
   | { kind: "eq"; records?: string[][]; value?: V.Value; rows: string[]; fails: string[]; io: boolean; fixed?: boolean }   // fixed: E-5a, its value never changes
   | { kind: "fn"; records?: string[][]; lists?: ("return" | number)[]; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; mutates?: V.At[]; accepts?: [number, string[]][]; answers?: [number, string[]][]; answersData?: boolean }   // answersData (2026-12-21): its declared answer is data (`dataExpr`); never printed, so a package's importer reads none
-  | { kind: "action"; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; counts?: string[]; joins?: string[]; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
+  | { kind: "action"; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; strays?: boolean; counts?: string[]; joins?: string[]; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
   | { kind: "comp"; sig: CompSig }
@@ -2079,7 +2080,7 @@ class Checker {
           // no such callback in a computation (else the module refused it, or the row was edited)
           { const types = x.params.map(p => p.type), keys = marked(types, "key"), keyed = marked(types, "keyed"), cbs = provenHandlers(marked(types, "handler"), x.value ?? {})[0]; if (keys) sym.keys = keys; if (keyed) sym.keyed = keyed; if (cbs) sym.cbs = cbs; }
           break;
-        case "action": sym = { kind: "action", sigMutates: x.mutates, lists: x.lists, ...(x.value && { value: x.value }), sigWrites: x.writes, ...(x.stores?.length && { sigStores: x.stores }), name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.counts?.length ? { counts: x.counts } : {}), ...(x.joins?.length ? { joins: x.joins } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
+        case "action": sym = { kind: "action", sigMutates: x.mutates, lists: x.lists, ...(x.value && { value: x.value }), sigWrites: x.writes, ...(x.stores?.length && { sigStores: x.stores }), name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.strays ? { strays: true } : {}), ...(x.counts?.length ? { counts: x.counts } : {}), ...(x.joins?.length ? { joins: x.joins } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
           arity: x.params && [x.params.filter(n => !n.endsWith("?")).length, x.params.length] }; break;
         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
         case "errclass": sym = { kind: "errclass", errorKey: sig.origins?.has(name) ? key : name, name: alias, region: env.region, line: d.line }; break;
@@ -2622,7 +2623,7 @@ class Checker {
             // (2026-12-21) declared to answer data, a fixed type of its own: its importers read calls on the answer as built-ins
             ...(d.k === "fn" && this.declaredData(s) ? { answersData: true } : {}) }); break;
         }
-        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...this.exportedLists(s), ...(this.exportedMutates(s).length && { mutates: this.exportedMutates(s) }), ...(!V.empty(value) && { value: V.shared(value) }), ...(s.sigWrites?.length && { writes: s.sigWrites }), ...(() => { const stores = this.closedStores(this.storesOf(s)); return stores.length ? { stores } : {}; })(), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.counts?.length ? { counts: s.counts } : {}), ...(s.joins?.length ? { joins: s.joins } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
+        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...this.exportedLists(s), ...(this.exportedMutates(s).length && { mutates: this.exportedMutates(s) }), ...(!V.empty(value) && { value: V.shared(value) }), ...(s.sigWrites?.length && { writes: s.sigWrites }), ...(() => { const stores = this.closedStores(this.storesOf(s)); return stores.length ? { stores } : {}; })(), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.strays ? { strays: true } : {}), ...(s.counts?.length ? { counts: s.counts } : {}), ...(s.joins?.length ? { joins: s.joins } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
         case "comp": {
@@ -6849,39 +6850,101 @@ class Checker {
     // G6: a run that writes a source a pending equation reads holds all its writes until the equation settles
     const pend = this.pendingSources();
     const heldBy = new Map<Stmt, [string, string, number]>(), joined = new Set<RunFacts>(), tail = new Set<Stmt>(), firm = new Set<Stmt>([...held.values()].flat().map(w => w.s));   // `tail`: held only when two runs overlap
-    /** The sources of other modules a call of `a` computes from their old value, in its caller's change (`counts`). */
+    type Run = (typeof this.runs)[number];
+    const bodies = new Map(this.runs.map(r => [r.stmts, r] as const));
+    /** A run and those of the inline actions in it, which are its caller's change too. */
+    const withInline = (r: Run): Run[] => [r, ...r.facts.events.flatMap(e => { const x = e.inline && bodies.get(e.inline.body); return x ? withInline(x) : []; })];
+    /** The sources of other modules a call of `a` computes from their old value, in its caller's change or, where it awaits,
+     *  after its work (`counts`). */
     // `own`: and those of this module, for its row
-    const counted = (a: Sym, own?: Map<Sym, string[]>, seen = new Set<Sym>()): string[] => {
-      const r = actionRun.get(a); if (a.awaits || seen.has(a)) return []; seen.add(a);
-      return r ? [...new Set([...own?.get(a) ?? [], ...r.facts.calls.flatMap(c => { const b = callee(c.f, r.env); return b ? counted(b, own, seen) : []; })])] : a.counts ?? [];
+    const counted = (a: Sym, own?: Map<Run, string[]>, seen = new Set<Sym>()): string[] => {
+      const r = actionRun.get(a); if (seen.has(a)) return []; seen.add(a);
+      return r ? [...new Set(withInline(r).flatMap(x => [...own?.get(x) ?? [], ...x.facts.calls.flatMap(c => { const b = callee(c.f, x.env); return b ? counted(b, own, seen) : []; })]))] : a.counts ?? [];
     };
-    const own = new Map([...actionRun].map(([a, r]) => [a, rmws.filter(w => !w.beside && (r.facts.writes.some(x => x.s === w.s) || r.facts.calls.some(c => c.s === w.s))).map(w => w.name)]));
+    const own = new Map(this.runs.map(r => [r, rmws.filter(w => !w.beside && (r.facts.writes.some(x => x.s === w.s) || r.facts.calls.some(c => c.s === w.s))).map(w => w.name)]));
     for (const a of actionRun.keys()) { const all = counted(a, own); if (all.length) a.counts = all; }
     // the sources a call of `a` writes or guesses in its caller's change: what two overlapping callers share. A write of an
     // `onFlush` is none (it lands at once), nor is `affects`
-    const joinsOf = (a: Sym, seen = new Set<Sym>()): string[] => {
-      const r = actionRun.get(a); if (a.awaits || seen.has(a)) return []; seen.add(a);
-      return r ? [...r.facts.guessed.map(w => w.name), ...r.facts.writes.flatMap(w => src(r.env, w.name) ? [w.name] : []), ...r.facts.calls.flatMap(c => { const b = callee(c.f, r.env); return b ? joinsOf(b, seen) : []; })] : a.joins ?? [];
+    const touches = (a: Sym, seen = new Set<Sym>()): string[] => {
+      const r = actionRun.get(a); if (seen.has(a)) return []; seen.add(a);
+      return !r ? a.joins ?? [] : withInline(r).flatMap(x => [...x.facts.guessed.map(w => w.name), ...x.facts.writes.flatMap(w => src(x.env, w.name) ? [w.name] : []), ...x.facts.calls.flatMap(c => { const b = callee(c.f, x.env); return b ? touches(b, seen) : []; })]);
     };
-    for (const a of actionRun.keys()) { const all = joinsOf(a); if (all.length) a.joins = [...new Set(all)].sort(); }
+    // (2026-12-22) an action that awaits, called in a larger change. `await save()` is over when the run goes on, unless
+    // `save` starts work it does not wait for (`strays`); what it wrote is then the caller's as if written in its place
+    const waits = (c: RunCall, env: Env) => awaitsAt(c.f, env) || this.invokedAwaits(c, env);
+    const pendingOf = (r: Run): [string, string, number] | undefined => {
+      for (const w of r.facts.writes) { const t = src(r.env, w.name); const hit = t && pend.get(t)?.find(([p]) => overlapsPath(p, w.path)); if (hit) return [w.name, hit[1], w.line ?? this.line]; }
+    };
+    const stray = new Map<RunFacts, boolean>();
+    const strays = (r: Run): boolean => {
+      const had = stray.get(r.facts); if (had !== undefined) return had;
+      stray.set(r.facts, true);   // one that calls itself
+      const v = r.facts.inline || !!pendingOf(r) || r.facts.calls.some(c => waits(c, r.env) && !over(c, r.env));
+      stray.set(r.facts, v); return v;
+    };
+    const over = (c: RunCall, env: Env): boolean => {
+      const b = c.awaited && callee(c.f, env); if (!b) return false;
+      const r = actionRun.get(b); return r ? !strays(r) : !b.strays;
+    };
+    // what a run writes or guesses before its last `await`, which two runs that overlap share
+    const shares = (r: Run): string[] => {
+      return [...r.facts.held.map(w => w.name), ...r.facts.guessed.filter(w => w.epoch < r.facts.epochs).map(w => w.name), ...r.facts.events.flatMap(e => {
+        const b = e.c && callee(e.c.f, r.env); if (!b) return [];
+        return (b.awaits ? e.c!.awaited : e.c!.epoch < r.facts.epochs) ? touches(b) : [];   // what an awaited one it writes last too: where one answer resumes two runs, the first has not ended yet
+      })];
+    };
+    for (const [a, r] of actionRun) { const all = touches(a); if (all.length) a.joins = [...new Set(all)].sort(); if (a.awaits && strays(r)) a.strays = true; }
+    /** What goes on in the run beside or after the awaiting call at `i`, or was shared by then: so the call's last writes wait
+     *  too. A run that waits for the call ends after it, if only by a moment: enough where one answer resumes two runs.
+     *  `firm`: for more work of this run; else for another run that overlaps it. */
+    type Larger = { firm: boolean; by: string; line?: number };
+    const within = new Map<RunFacts, Larger>();
+    const larger = (r: Run, i: number): Larger | undefined => {
+      const { events, together, guessed, repeated } = r.facts, { c, inline, at, later } = events[i], epoch = c?.epoch ?? at!, up = within.get(r.facts);
+      const so = (firm: boolean): Larger => ({ firm, by: r.self ? `${r.self.name}(…)` : "a handler", line: c?.line ?? (inline as { line?: number }).line });
+      const beside = (j: number) => together.some(([a, b]) => a === i && b === j || a === j && b === i);
+      const by = (e: number, j: number) => e < epoch || e === epoch && beside(j);
+      if (up?.firm || later || pendingOf(r) || !c?.awaited && repeated.has(i)) return so(true);
+      if (events.some((y, j) => j !== i && (y.inline ? y.at! > epoch || by(y.at!, j) : !!y.c && waits(y.c, r.env) && (beside(j) || y.c.epoch > epoch || y.c.epoch < epoch && !over(y.c, r.env))))) return so(true);
+      if (c?.awaited || up || guessed.some(w => w.epoch <= epoch)) return so(false);
+      return events.some((y, j) => {
+        if (j === i) return false;
+        if (y.w) return !!src(r.env, y.w.name) && by(y.w.epoch, j);
+        const b = y.c && callee(y.c.f, r.env); if (!b) return false;
+        return touches(b).length > 0 && (b.awaits ? y.c!.epoch < epoch : by(y.c!.epoch, j));
+      }) ? so(false) : undefined;
+    };
+    for (let more = true; more;) {
+      more = false;
+      for (const r of this.runs) for (const [i, e] of r.facts.events.entries()) {
+        const b = e.c && callee(e.c.f, r.env), x = e.inline ? bodies.get(e.inline.body) : b?.awaits ? actionRun.get(b) : undefined; if (!x) continue;
+        const had = within.get(x.facts); if (had?.firm) continue;
+        const now = larger(r, i); if (now && (!had || now.firm)) { within.set(x.facts, now); more = true; }
+      }
+    }
+    const withinBy = new Map<Stmt, [string, Larger]>();
     const lost: [number | undefined, Stmt, Sym, string][] = [];
     for (const r of this.runs) {
-      let pendingW: [string, string, number] | undefined;
-      for (const w of r.facts.writes) { const t = src(r.env, w.name); const hit = t && pend.get(t)?.find(([p]) => overlapsPath(p, w.path)); if (hit) { pendingW = [w.name, hit[1], w.line ?? this.line]; break; } }
-      const launches = r.facts.inline || r.facts.calls.some(c => awaitsAt(c.f, r.env) || this.invokedAwaits(c, r.env));
+      const pendingW = pendingOf(r), up = within.get(r.facts);
+      const starts = r.facts.inline || r.facts.calls.some(c => waits(c, r.env) && !over(c, r.env)), launches = starts || !!up?.firm;
       // (2026-12-22) an action that guesses or writes before its last `await`: two runs that overlap share that source, so
       // they are one change, and what the first writes after its work waits for the second's
       const early = (epoch: number) => epoch < r.facts.epochs;
-      if (r.action && !launches && !pendingW && (r.facts.held.length || r.facts.guessed.some(w => early(w.epoch)) || r.facts.calls.some(c => { const b = early(c.epoch) && callee(c.f, r.env); return b && joinsOf(b).length; }))) joined.add(r.facts);
-      const joins = joined.has(r.facts);
+      if (r.action && !launches && !pendingW && shares(r).length) joined.add(r.facts);
+      else if (up && !starts && !pendingW) for (const w of r.facts.writes) if (!early(w.epoch)) withinBy.set(w.s, [r.self ? `${r.self.name}(…)` : "This `action { … }`", up]);
+      const joins = joined.has(r.facts) || !!up && !launches;
       for (const w of launches || pendingW || joins ? r.facts.writes : r.action ? r.facts.held : []) { const t = src(r.env, w.name); if (t) { if (!launches && pendingW) heldBy.set(w.s, pendingW); (joins && !early(w.epoch) ? tail : firm).add(w.s); held.set(t, [...(held.get(t) ?? []), w]); } }
       for (const c of r.facts.calls) if (launches || joins || (r.action && early(c.epoch))) {
         const b = callee(c.f, r.env);
         if (joins && !early(c.epoch)) tail.add(c.s);
         if (b && !b.awaits) for (const [t, w] of allWrites(b)) { (joins && !early(c.epoch) ? tail : firm).add(w.s); held.set(t, [...(held.get(t) ?? []), w]); }
         // across modules (2026-12-22): the row of an action that reads what it replaces says so (`counts`)
-        const [n] = b ? counted(b) : [];
+        const [n] = b && !b.awaits ? counted(b) : [];
         if (n !== undefined) lost.push([c.line, c.s, b!, n]);
+      }
+      for (const [i, e] of r.facts.events.entries()) {
+        const b = e.c && callee(e.c.f, r.env); if (!b?.awaits || actionRun.has(b) || !b.counts?.length || !larger(r, i)) continue;
+        lost.push([e.c!.line, e.c!.s, b, b.counts[0]]);
       }
     }
     for (const s of firm) tail.delete(s);
@@ -6934,7 +6997,7 @@ class Checker {
     // read of `n`, and moves `n` in the same change: until that change lands the read sees the committed `n`, so a second run
     // computes `m` from the value the first one already moved on from.
     for (const r of this.runs) {
-      const launches = r.facts.inline || r.facts.calls.some(c => awaitsAt(c.f, r.env) || this.invokedAwaits(c, r.env));
+      const launches = within.has(r.facts) || r.facts.inline || r.facts.calls.some(c => waits(c, r.env) && !over(c, r.env));
       for (const pair of r.facts.together) for (const [i, j] of [pair, [pair[1], pair[0]]]) {
         const m = r.facts.events[i], n = r.facts.events[j];
         if (!m.w || n.inline || !src(r.env, m.w.name) || m.w.s === (n.w?.s ?? n.c!.s)) continue;
@@ -7007,6 +7070,7 @@ class Checker {
         : w.via
         ? `${w.via}(…) is given a value computed from ${w.name} as this run reads it, and writes it to ${w.name}; but an action holds a write to ${w.name} until its work ends (line ${by.line}): while it is held, the read sees the committed value, so this write drops the held one — a lost update when the two overlap (a second click, another action). Hand ${w.via} the change, not the new value: a function it applies with \`${w.name} := f\` (W-6)`
         : heldBy.has(by.s) ? (([ws, eq, sl]) => `A second click can overwrite the first change to ${w.name}. Writing ${ws} on line ${sl} starts ${eq.includes("{await …}") ? "the view read" : "the pending equation"} ${eq}, so ${w.name} can still show its old value. Use \`${w.name} := v => …\` and compute the next value from v (W-6).`)(heldBy.get(by.s)!)
+        : withinBy.has(by.s) ? (([a, l]) => `${a} runs inside a larger change: ${l.by} starts it on line ${l.line}, and that change ends later than this. So the write to ${w.name} on line ${by.line} can wait, and the next run reads the old value and overwrites it. Use \`${w.name} := v => …\` and compute the next value from v (W-6).`)(withinBy.get(by.s)!)
         : tail.has(by.s) ? `Two runs of an action that overlap land together when it guesses or writes before its \`await\` (AC-1), so the write to ${w.name} on line ${by.line} can wait for another run, and the next one reads the old value and overwrites it. Use \`${w.name} := v => …\` and compute the next value from v (W-6).`
         : `An action holds a write to ${w.name} on line ${by.line}. Another update can read the old value and overwrite that change. Use \`${w.name} := v => …\` and compute the next value from v (W-6).`);
     }
@@ -9589,12 +9653,14 @@ class Checker {
   /** MO-11o, MO-11p: the carried components as applied: each value carried `under(parent in inside)` is its `inside`
    *  component, applied among the children of its parent's (where that one's `outlet` renders them, `<Outlet />`); the
    *  rest, and any whose parent is not carried here, side by side. */
+  private sides(e: Expr): Expr[] { return e.k === "if" && first(e) === e ? [...this.sides(e.t), ...this.sides(e.f)] : [e]; }
   private carriedTree(seen: Set<Sym>, names: string[], line?: number): Markup[] {
     const field = (s: Sym, key: string): Expr | undefined => { for (const a of s.carried!.args) if (a.k === "rec") for (const x of a.fields) if (!("spread" in x) && x.key === key) return x.v; return undefined; };
-    const els = new Map<Sym, Extract<Markup, { k: "el" }>>();
-    const host = (s: Sym, inside: string) => {   // a carried value's component, at its `inside` field
-      const v = field(s, inside);
-      if (!els.has(s) && v?.k === "id" && /^[A-Z]/.test(v.name) && s.carried!.env.lookup(v.name)?.kind === "comp") els.set(s, this.applied([v.name], line)[0] as Extract<Markup, { k: "el" }>);
+    const tags = new Map<Sym, (string | undefined)[]>();
+    const host = (s: Sym, inside: string) => {   // a carried value's component, at its `inside` field: either of `c ? A : B`, and undefined for a side that is none
+      const v = field(s, inside); if (!v || tags.has(s)) return;
+      const at = this.sides(v).map(x => x.k === "id" && /^[A-Z]/.test(x.name) && s.carried!.env.lookup(x.name)?.kind === "comp" ? x.name : undefined);
+      if (at.some(t => t !== undefined)) tags.set(s, at);
     };
     const parentOf = (s: Sym): Sym | undefined => {
       if (!s.carried?.under) return undefined;
@@ -9603,15 +9669,19 @@ class Checker {
       return p?.carried && seen.has(p) ? p : undefined;
     };
     for (const s of seen) if (s.carried?.under) { host(s, s.carried.under.inside); const p = parentOf(s); if (p) host(p, s.carried.under.inside); }   // a parent with no `under` of its own (the root) is found by its child's field
-    const top: Markup[] = []; const placed = new Set<string>();
-    for (const [s, el] of els) {
-      placed.add(el.tag);
+    const top: Sym[] = []; const kids = new Map<Sym, Sym[]>();
+    for (const s of tags.keys()) {
       const p = parentOf(s); const up = new Set<Sym>();   // a parent chain that comes back to s is a cycle: s stays side by side
-      for (let q = p; q && els.has(q) && !up.has(q); q = parentOf(q)) up.add(q);
-      if (p && els.has(p) && !up.has(s)) els.get(p)!.children.push(el); else top.push(el);
+      for (let q = p; q && tags.has(q) && !up.has(q); q = parentOf(q)) up.add(q);
+      if (p && tags.has(p) && !up.has(s)) kids.set(p, [...(kids.get(p) ?? []), s]); else top.push(s);
     }
-    for (const n of [...new Set(names)]) if (!placed.has(n)) top.push(...this.applied([n], line));
-    return top;
+    const build = (s: Sym): Markup[] => tags.get(s)!.flatMap(t => {
+      const inner = (kids.get(s) ?? []).flatMap(build); if (t === undefined) return inner;
+      const el = this.applied([t], line)[0] as Extract<Markup, { k: "el" }>; el.children = inner; return [el];
+    });
+    const out = top.flatMap(build); const placed = new Set([...tags.values()].flat());
+    for (const n of [...new Set(names)]) if (!placed.has(n)) out.push(...this.applied([n], line));
+    return out;
   }
   /** MO-11o: the props that render what their value carries, by component: a JS component's props declared `renders`,
    *  and an .rx component's props it gives on to such a prop (`forwardedProps`; an imported one's, from its signature). */
@@ -9766,6 +9836,7 @@ class Checker {
       if (e.k === "id" && /^[A-Z]/.test(e.name) && env.lookup(e.name)?.kind === "comp") { if (mark) { this.valueIds.add(e); this.carriedPending.push({ e, name: e.name, line: this.line, by }); } else this.carriedRendered.add(e); out.push(e.name); }
       else if (e.k === "rec") { for (const x of e.fields) if (!("spread" in x)) walk(x.v); }
       else if (e.k === "arr") { for (const x of e.items) if (x.k !== "spread") walk(x); }
+      else if (e.k === "if" && first(e) === e) { walk(e.t); walk(e.f); }   // either side may be what is given
       else if (e.k === "call" && e.f.k === "id") { const g = env.lookup(e.f.name); if (g && (g.kind === "import" || (g.kind === "fn" && g.foreign !== undefined)) && !!g.forwards) e.args.forEach(walk); }
     };
     args.forEach(walk); return out;
@@ -9809,6 +9880,7 @@ class Checker {
       if (e.k === "id" && /^[A-Z]/.test(e.name) && f.env.lookup(e.name)?.kind === "comp") { this.valueIds.add(e); out.push(e.name); }   // a value is applied by its tag, so it is capitalised as one
       else if (e.k === "rec") { for (const x of e.fields) if (!("spread" in x)) walk(x.v); }
       else if (e.k === "arr") { for (const x of e.items) if (x.k !== "spread") walk(x); }
+      else if (e.k === "if" && first(e) === e) { walk(e.t); walk(e.f); }   // either side may be what is given
       else if (e.k === "call" && e.f.k === "id") { const g = f.env.lookup(e.f.name); if (g && (g.kind === "import" || (g.kind === "fn" && g.foreign !== undefined)) && !!g.forwards) e.args.forEach(walk); }   // MO-11g: a JS call inside the arguments (`defineRoute({ … })`) hands what it is given on to the factory
     };
     f.args.forEach(walk);
@@ -9825,6 +9897,7 @@ class Checker {
       if (e.k === "id" && /^[A-Z]/.test(e.name) && env.lookup(e.name)?.kind === "comp" && !this.valueIds.has(e)) { this.valueIds.add(e); out.push(e.name); }
       else if (e.k === "rec") { for (const x of e.fields) if (!("spread" in x)) walk(x.v); }
       else if (e.k === "arr") { for (const x of e.items) if (x.k !== "spread") walk(x); }
+      else if (e.k === "if" && first(e) === e) { walk(e.t); walk(e.f); }   // either side may be what is given
       else if (e.k === "call" && e.f.k === "id") { const g = env.lookup(e.f.name); if (g && (g.kind === "import" || (g.kind === "fn" && g.foreign !== undefined))) e.args.forEach(walk); }
     };
     args.forEach(walk);
@@ -9851,13 +9924,19 @@ class Checker {
       if (isValue(e)) return this.applied([e.name], line);
       if (e.k === "arr") return e.items.flatMap(x => x.k === "spread" ? [] : walk(x));
       if (e.k === "call") return e.f.k === "id" && (() => { const g = f.env.lookup(e.f.name); return !!g && (g.kind === "import" || (g.kind === "fn" && g.foreign !== undefined)) && !!g.forwards; })() ? e.args.flatMap(walk) : [];
+      if (e.k === "if" && first(e) === e) return [...walk(e.t), ...walk(e.f)];
       if (e.k !== "rec") return [];
       const kv = (name: string) => e.fields.find(x => !("spread" in x) && x.key === name) as { key: string; v: Expr } | undefined;
       const host = n ? kv(n.inside) : undefined; const kids = n ? kv(n.kids) : undefined;
-      if (!host || !isValue(host.v)) return e.fields.flatMap(x => "spread" in x ? [] : walk(x.v));
-      const el = this.applied([host.v.name], line)[0] as Extract<Markup, { k: "el" }>;
-      el.children = kids ? walk(kids.v) : [];
-      return [el, ...e.fields.flatMap(x => "spread" in x || x === host || x === kids ? [] : walk(x.v))];
+      const hosts = host ? this.sides(host.v) : [];
+      if (!hosts.some(isValue)) return e.fields.flatMap(x => "spread" in x ? [] : walk(x.v));
+      // `component: c ? A : B`: the children are given to whichever it is, and to nothing where a side is no component
+      const els = hosts.flatMap(h => {
+        const kidEls = kids ? walk(kids.v) : [];
+        if (!isValue(h)) return [...walk(h), ...kidEls];
+        const el = this.applied([h.name], line)[0] as Extract<Markup, { k: "el" }>; el.children = kidEls; return [el];
+      });
+      return [...els, ...e.fields.flatMap(x => "spread" in x || x === host || x === kids ? [] : walk(x.v))];
     };
     return f.args.flatMap(walk);
   }

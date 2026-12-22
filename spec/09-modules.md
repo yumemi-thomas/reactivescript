@@ -900,9 +900,12 @@ defines the build layout.
   - Version 16 (2026-12-22) says which sources an exported action computes
     from their own value with a plain write, `counts(["last"])` (06 AC-1h):
     a caller whose run holds that write loses a count, and is refused. It
-    also says which sources an action that does not await writes or guesses in
+    also says which sources an action writes or guesses in
     its caller's change, `joins(["asked"])`: two overlapping callers share
     them, so they land together. An importer reading version 15 accepted both.
+    Both are said of an action that awaits too, whenever in its body it
+    writes, inline actions included; and the bare word `strays` says that it starts work it does not wait for, so
+    `await` of it does not end the change.
   - *How an old version is told.* The signature of an installed package
     that another version printed is `STALE_PACKAGE`, at the import. A
     printed signature that lies beside its importer (`./lib.d.rx`, no
@@ -1925,7 +1928,9 @@ export default component App() {
   or imported, and named with a capital as its tag would be, may be the value of a JS component's prop whose declared type
   is `Component` (`<Shell header={Title} />`; an `.rx` component's too, RG-4e,
   where it is checked on the paths that apply it), or sit anywhere inside the
-  record and array literals of a factory's arguments (MO-11f). Those are the
+  record and array literals of a factory's arguments (MO-11f), or on either
+  side of a `c ? A : B` there, where both sides are checked (S-module-78):
+  a layout chosen this way is checked with the nested routes inside each. Those are the
   only places a component is a value (`COMPONENT_AS_VALUE` elsewhere). Given to
   JS, the checker checks it
   as applied there, with no arguments, among the children of the

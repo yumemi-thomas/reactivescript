@@ -435,6 +435,21 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
     signature says `joins(["asked"])`. A write in its `onFlush` lands at
     once and joins nothing. Not seen: such an action reached through a prop
     or a record. S-action-27.
+  - *An action that awaits, called by another.* [2026-12-22] What an
+    awaited action writes is its caller's change until the caller ends.
+    `await save()` is over when the caller goes on, so by itself it holds
+    nothing the caller writes last: `await save(); n := n + 1` is accepted
+    where `save` writes and guesses nothing. Where it does, two runs of the
+    caller share that. An action that starts work it does not wait for
+    (`log()` where `log` awaits, an inline `action { … }`) is not over, and
+    holds the caller's writes. The other way round, `n := n + 1` at the end
+    of `save` is `LOST_UPDATE` where another action awaits `save`, or starts
+    it in a change with other work, a guess or a write, itself or in what
+    called it (a handler, a loop). A caller that only awaits ends a moment
+    later, which is enough: a promise that a cache hands to two runs resumes
+    both at once. Both were accepted, and two clicks counted one, in plain
+    Solid too. S-action-28; `ref/overlaps.ts` runs seeded actions that call
+    each other in Solid, with the starts overlapping, against the verdict.
   - *Beside a functional write.* [2026-12-16] A functional write reads
     nothing, but a plain read of the same source in the same run does:
     `let n = seq + 1; seq := v => v + 1; add(n)` mints an id from the

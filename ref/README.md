@@ -128,7 +128,8 @@ the unsafe acceptance and regression counts.
 
 Run `npm run props:extended -- --cases 10000 --seed 2027` for generated
 programs, and `npm run handlers -- --cases 10000 --seed 2` for generated
-handlers (analysis specification §9.6). A valid program refused is counted
+handlers, and `npm run overlaps -- --cases 1500 --seed 2` for generated
+actions that overlap (analysis specification §9.6). A valid program refused is counted
 separately from a missed refusal, a crash or a disagreement between
 implementations, and apart when it is refused for how it is written
 (`restrictions.ts`).

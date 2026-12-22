@@ -210,7 +210,8 @@ pub struct RunPass {
     pub line: u32,
 }
 /// 2026-12-16: a plain write (with what its value was computed from) or a call (its index in `calls`), in the order the run
-/// meets them (`RunEvent`). `held`: an `await` of this action follows it, so the action's change still holds it there.
+/// meets them (`RunEvent`). `held`: an `await` of this action follows it, so the action's change still holds it there. `later`:
+/// of a call or an inline action, one other than its own; `epoch`: how many `await`s came before it.
 #[derive(Clone, Debug)]
 pub struct RunEvent {
     pub w: Option<RunWrite>,
@@ -219,7 +220,19 @@ pub struct RunEvent {
     /// an inline `action { … }` that awaits: neither a write nor a call
     pub inline: bool,
     pub held: bool,
+    pub later: bool,
+    pub epoch: u32,
+    /// an inline action's
+    pub line: u32,
     node: usize,
+}
+impl RunEvent {
+    /// Where the statements of an inline action are: its run has the same.
+    pub fn inline_body(&self) -> Option<*const Stmt> {
+        if !self.inline { return None; }
+        // SAFETY: an inline action's node is its statement, of the program being checked
+        match &unsafe { &*(self.node as *const Stmt) }.k { StmtKind::Action(body) => Some(body.as_ptr()), _ => None }
+    }
 }
 /// AC-1h: what a run tells the module-wide lost-update check (`RunFacts` in `ref/src/infer.ts`). `awaits`: it suspends;
 /// `inline`: it launches an inline action that suspends; `calls`: the calls its own statements make; `writes`: its plain
@@ -256,6 +269,14 @@ pub struct RunFacts {
     pub guessed: Vec<RunWrite>,
     /// an action by AC-1b
     pub inferred: bool,
+}
+/// A list written with at most one item, or a copy made of one: what goes through it has one turn.
+fn one_item(e: &Expr) -> bool {
+    match &e.k {
+        ExprKind::Arr(items) => items.len() < 2 && items.iter().all(|i| if let ExprKind::Spread(x) = &i.k { one_item(x) } else { true }),
+        ExprKind::Call { f, .. } => matches!(&f.k, ExprKind::Member { o, p, .. } if matches!(p.as_str(), "map" | "filter" | "slice" | "toSorted" | "toReversed") && one_item(o)),
+        _ => false,
+    }
 }
 fn add_w(ws: &mut Vec<RunWrite>, w: RunWrite) {
     if !ws.iter().any(|x| x.stmt == w.stmt) {
@@ -332,6 +353,8 @@ struct State {
     calls: IndexMap<String, Uses>,
     /// the events since the last `await`
     seen: Vec<usize>,
+    /// the calls whose own `await` this path has passed
+    past: Vec<usize>,
     prior: Vec<usize>, // AC-1d: calls on a reaching path, retained across an action await
 }
 /// What a name held where another took it over (a loop item, a `let` of a block, a `catch`'s failure): it stands again after.
@@ -413,6 +436,7 @@ fn merge(ss: &[&State]) -> State {
         }
         for x in &s.prior { if !out.prior.contains(x) { out.prior.push(*x); } }
         for x in &s.seen { if !out.seen.contains(x) { out.seen.push(*x); } }
+        for x in &s.past { if !out.past.contains(x) { out.past.push(*x); } }
         for w in &s.pend {
             add_w(&mut out.pend, w.clone());
         }
@@ -510,12 +534,12 @@ impl<'o> Walker<'o> {
     /// Something is recorded of this node (`kind`: a call, a read after calls, a value kept), of this size.
     fn tell(&mut self, kind: u8, node: usize, size: usize) { if !self.told.insert((kind, node)) { self.again += size; } }
     /// The run meets a write or a call: it is in one change with everything since the last `await` on this path.
-    fn meet(&mut self, node: usize, w: Option<RunWrite>, from: Uses, c: Option<usize>, st: &mut State) {
+    fn meet(&mut self, node: usize, w: Option<RunWrite>, from: Uses, c: Option<usize>, line: u32, st: &mut State) {
         let f = &mut self.facts;
         let ix = match f.events.iter().position(|e| e.node == node) {
             // a loop's second turn
             Some(ix) => { for d in from { if !f.events[ix].from.contains(&d) { f.events[ix].from.push(d); self.again += 1; } } ix }
-            None => { f.events.push(RunEvent { inline: w.is_none() && c.is_none(), w, from, c, held: false, node }); f.events.len() - 1 }
+            None => { f.events.push(RunEvent { inline: w.is_none() && c.is_none(), w, from, c, held: false, later: false, epoch: st.epoch, line, node }); f.events.len() - 1 }
         };
         for &x in &st.seen {
             let (a, b) = (&f.events[x], &f.events[ix]);
@@ -577,25 +601,7 @@ impl<'o> Walker<'o> {
                         }
                         let mut d = depth.to_vec();
                         d.push(c as *const Expr);
-                        let outer = std::mem::replace(&mut self.returns, Some(Ways { hidden: mark, st: None, at: 0 }));
-                        let mut after = self.walk(body, start, &inner, local, &d);
-                        self.show(mark, &mut after);
-                        self.fns.truncate(fns);
-                        // what it changed on each way out of it (`keep.push(r)`)
-                        if let Some(back) = std::mem::replace(&mut self.returns, outer).and_then(|w| w.st) {
-                            let ways = if after.dead { back } else { merge(&[&after, &back]) };
-                            after.take_locals(&ways);
-                        }
-                        self.version += 1;
-                        st.taint = after.taint;
-                        st.from = after.from;
-                        st.calls = after.calls;
-                        st.written = after.written;
-                        st.held = after.held;
-                        st.epoch = after.epoch;
-                        st.pend = after.pend;
-                        st.seen = after.seen;
-                        st.prior = after.prior;
+                        self.in_place(body, start, st, &inner, local, &d, (mark, fns));
                     }
                     return;
                 }
@@ -615,7 +621,7 @@ impl<'o> Walker<'o> {
                     let n = self.facts.calls.len() - 1;
                     let first = *self.first_call.entry(std::ptr::from_ref(x) as usize).or_insert(n);
                     if !st.prior.contains(&first) { st.prior.push(first); }
-                    self.meet(x as *const Expr as usize, None, vec![], Some(self.facts.calls.len() - 1), st);
+                    self.meet(x as *const Expr as usize, None, vec![], Some(self.facts.calls.len() - 1), 0, st);
                 }
                 self.may_fail(st);
                 self.read(f, st, sh, local, depth);
@@ -753,13 +759,28 @@ impl<'o> Walker<'o> {
         free_names(e, &HashSet::new(), &mut ns);
         self.items.iter().any(|n| ns.contains(n))
     }
+    /// A block that runs here and whose `return` ends only it: a local closure's body where it is called, an inline action's.
+    #[allow(clippy::too_many_arguments)]
+    fn in_place<'a>(&mut self, body: &'a [Stmt], start: State, st: &mut State, inner: &IndexSet<String>, local: &Closures<'a>, depth: &[*const Expr], (mark, fns): (usize, usize)) {
+        let outer = std::mem::replace(&mut self.returns, Some(Ways { hidden: mark, st: None, at: 0 }));
+        let mut after = self.walk(body, start, inner, local, depth);
+        self.show(mark, &mut after);
+        self.fns.truncate(fns);
+        // what it changed on each way out of it (`keep.push(r)`)
+        if let Some(back) = std::mem::replace(&mut self.returns, outer).and_then(|w| w.st) {
+            let ways = if after.dead { back } else { merge(&[&after, &back]) };
+            after.take_locals(&ways);
+        }
+        self.version += 1;
+        *st = State { dead: st.dead, ..after };
+    }
     /// `go` is walked turn after turn, each going on from all that the ones before may leave, until it leaves nothing they did
     /// not: then no later one does. What a local may hold is bounded (`taken::MANY`), so there is an end; `TURNS` bounds it.
-    /// A list written with one item has one turn.
+    /// A list of one item has one turn (`one_item`).
     fn turns(&mut self, list: &Expr, start: State, go: &mut dyn FnMut(&mut Self, State) -> State) -> State {
         let mut all = go(self, start);
         let once = all.dead;
-        if matches!(&list.k, ExprKind::Arr(items) if items.len() < 2 && items.iter().all(|i| !matches!(i.k, ExprKind::Spread(_)))) { return all; }
+        if one_item(list) { return all; }
         all.age();
         let (turned, turn) = (self.facts.repeated.len(), std::mem::replace(&mut self.turn, self.arms.len()));
         let mut settled = false;
@@ -864,6 +885,11 @@ impl<'o> Walker<'o> {
                         self.facts.epochs = self.facts.epochs.max(st.epoch);
                         let seen = std::mem::take(&mut st.seen);
                         if self.action {
+                            for &x in &st.past { self.facts.events[x].later = true; }
+                            for &x in &seen {
+                                let own = self.facts.events[x].c.is_some_and(|c| self.facts.calls[c].awaited);
+                                if !own { self.facts.events[x].later = true; } else if !st.past.contains(&x) { st.past.push(x); }
+                            }
                             for &x in &seen {
                                 self.facts.events[x].held = true;
                                 for &y in &seen { if self.facts.paired.contains(&(x, y)) { self.facts.waited.insert((x, y)); } }
@@ -1010,7 +1036,7 @@ impl<'o> Walker<'o> {
                             st.pend.push(w.clone());
                         }
                         add_w(&mut self.facts.writes, w.clone());
-                        self.meet(s as *const Stmt as usize, Some(w), from, None, &mut st);
+                        self.meet(s as *const Stmt as usize, Some(w), from, None, 0, &mut st);
                     }
                     // AC-1h: a plain write of what a parameter carries — the caller's argument is this write's value
                     if self.action && matches!(s.k, StmtKind::Write { .. }) && !matches!(e.k, ExprKind::Fn { .. }) && !target.is_ctx() {
@@ -1148,12 +1174,16 @@ impl<'o> Walker<'o> {
                     // next place that may fail adds its own.
                     self.version += 1;
                 }
-                // an inline action is its own run, checked on its own; one that suspends holds this run's writes (AC-1h)
+                // an inline action that does not suspend is part of this run's change
+                StmtKind::Action(body) if first_await(body).is_none() => {
+                    let at = (self.hidden.len(), self.fns.len());
+                    let start = alive(&st);
+                    self.in_place(body, start, &mut st, &sh, &local, depth, at);
+                }
+                // one that does is its own run, checked on its own, and holds this run's writes (AC-1h)
                 StmtKind::Action(body) => {
-                    if first_await(body).is_some() {
-                        self.facts.inline = true;
-                        self.meet(s as *const Stmt as usize, None, vec![], None, &mut st);
-                    }
+                    self.facts.inline = true;
+                    self.meet(s as *const Stmt as usize, None, vec![], None, s.line as u32, &mut st);
                     let mut d = vec![];
                     uses_in_body(body, &st, &sh, &mut d);
                     let d = unique_deps(d);
