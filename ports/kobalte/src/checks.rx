@@ -132,8 +132,10 @@ component CheckInput(props: CheckInputProps & { state: CheckState }) {
     callHandler(event, onChange)
     event.stopPropagation()
     if (!isInternal(event)) {
-      state.request(readCheck(event))
+      // the input shows what the state says until a change is accepted: the effect below moves it then
+      let next = readCheck(event)
       syncInput(element, state.checked, state.indeterminate)
+      state.request(next)
     }
   }
   // Browser checkbox clicks reset the indeterminate IDL property.

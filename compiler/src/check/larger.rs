@@ -23,8 +23,8 @@ pub(super) struct Changes {
     pub within: HashMap<usize, Larger>,
     pub joins: Vec<(SId, Vec<String>)>,
     pub strays: Vec<SId>,
-    /// the calls of imported actions that count after their work, in a larger change
-    pub counted: Vec<Vec<(i64, Span, SId, String)>>,
+    /// the calls of what is no action of this module, by their place in the run's, whose change ends after them
+    pub outlasted: Vec<Vec<usize>>,
 }
 struct Reach<'c, 'a> {
     c: &'c Checker<'a>,
@@ -142,19 +142,16 @@ impl Checker<'_> {
                 }
             }
         }
-        let mut counted = vec![];
-        for i in 0..runs.len() {
-            let mut out = vec![];
-            for (x, e) in runs[i].0.events.iter().enumerate() {
-                let Some(c) = e.c.map(|c| &runs[i].0.calls[c]) else { continue };
-                let Some(b) = r.callee(i, c).filter(|b| self.syms[*b].awaits && !action_run.contains_key(b)) else { continue };
-                let Some(n) = self.syms[b].counts.first() else { continue };
-                if r.larger(i, x).is_some() { out.push((c.line as i64, c.span, b, n.clone())); }
-            }
-            counted.push(out);
-        }
+        let outlasted = (0..runs.len()).map(|i| {
+            let events = &runs[i].0.events;
+            (0..events.len()).filter_map(|x| {
+                let c = events[x].c?;
+                if r.callee(i, &runs[i].0.calls[c]).is_some_and(|b| action_run.contains_key(&b)) { return None; }
+                r.larger(i, x).map(|_| c)
+            }).collect()
+        }).collect();
         let starts = (0..runs.len()).map(|i| r.starts(i)).collect();
         let shares = (0..runs.len()).map(|i| { let mut all = BTreeSet::new(); r.shares(i, &mut all); all.into_iter().collect() }).collect();
-        Changes { pending: r.pending, starts, shares, within: r.within, joins, strays, counted }
+        Changes { pending: r.pending, starts, shares, within: r.within, joins, strays, outlasted }
     }
 }

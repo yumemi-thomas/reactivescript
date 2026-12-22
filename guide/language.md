@@ -22,9 +22,11 @@ cycle of runtime imports is an error. For a public npm entry, see [native packag
 is declared once in a [`.d.rx`](libraries.md) and then used like .rx.
 
 A file's top level is imports, exports and declarations. A `source` at the top level is app state; inside a
-component it is that instance's state. Only the block that declares a source writes it: importers, props, function
-parameters and contexts are read-only, at every path into a store. To let other code write it, hand it an action that
-does (`export action select(id) { selected := id }`, or an action passed as a prop or provided in a context).
+component it is that instance's state. On the server each request runs the app on its own, so top-level state, and
+what an equation there made (`client = createClient()`), is never shared between two users. A variable in a JavaScript
+module is. Only the block that declares a source writes it: importers, props, function parameters and contexts are
+read-only, at every path into a store. To let other code write it, hand it an action that does (`export action
+select(id) { selected := id }`, or an action passed as a prop or provided in a context).
 
 ## Declarations
 

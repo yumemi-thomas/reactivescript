@@ -474,7 +474,14 @@ const TYPE_WORDS = new Set(["cleanup", "io", "draft", "ref", "pending", "fails",
 export const typeWords = (t: string): TypeWord[] => scanType(t).words;
 /** The names a type's text may mention as types: not a field's own name, nor what follows a dot. */
 export const typeNames = (t: string): string[] => scanType(t).names;
-function scanType(t: string): { words: TypeWord[]; names: string[] } {
+type Scan = { words: TypeWord[]; names: string[] };
+const scans = new Map<string, Scan>();   // a program says the same few types over and over
+function scanType(t: string): Scan {
+  let s = scans.get(t); if (s) return s;
+  if (scans.size > 4096) scans.clear();
+  scans.set(t, s = scan(t)); return s;
+}
+function scan(t: string): Scan {
   const m = blanked(t), names: string[] = [], out: TypeWord[] = [], open: string[] = []; let before = "", broke = false;
   for (const x of m.matchAll(/(\s+)|=>|[-+]\?|[\w$\u0080-\uffff]+|["'`]_*|[^]/g)) {
     const w = x[0]; if (x[1] !== undefined) { broke ||= w.includes("\n"); continue; }

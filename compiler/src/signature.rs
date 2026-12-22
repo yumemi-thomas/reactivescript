@@ -95,9 +95,39 @@ pub struct Own {
     pub what: String,
     pub at: Option<String>,
 }
+/// RG-2e: a draft a component keeps while its props move on: the source, what of the props it starts from (empty: what is
+/// typed in it), each read of the props it is used beside with the props that comes from (none: not known which), and the
+/// component it is in where that is not the one the row is of.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Draft {
+    pub name: String,
+    pub seed: String,
+    pub uses: Vec<Vec<String>>,
+    pub inner: Option<String>,
+}
+impl Draft {
+    fn json(&self) -> serde_json::Value {
+        let mut row = vec![serde_json::json!(self.name), serde_json::json!(self.seed), serde_json::json!(self.uses)];
+        row.extend(self.inner.as_ref().map(|i| serde_json::json!(i)));
+        row.into()
+    }
+    fn read(v: &serde_json::Value) -> Option<Draft> {
+        let row = v.as_array().filter(|r| matches!(r.len(), 3 | 4))?;
+        let text = |v: &serde_json::Value| v.as_str().filter(|s| !s.is_empty()).map(String::from);
+        let uses = row[2].as_array()?.iter().map(|u| u.as_array().filter(|u| !u.is_empty())?.iter().map(text).collect()).collect::<Option<Vec<Vec<String>>>>().filter(|u| !u.is_empty())?;
+        Some(Draft { name: text(&row[0])?, seed: row[1].as_str()?.into(), uses, inner: match row.get(3) { Some(i) => Some(text(i)?), None => None } })
+    }
+}
 /// MO-3: an exported component as an importer sees it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompSig {
+    /// RG-2e: the drafts it keeps
+    pub drafts: Vec<Draft>,
+    /// AC-1d, AC-1h (2026-12-23): what it does in one change with what it is given (`props` is its own), to be settled where it
+    /// is given
+    pub changes: Vec<crate::places::Crossing>,
+    /// what each context it provides is, in its module's state
+    pub gives: Vec<(String, crate::places::State)>,
     pub borrows: Vec<Vec<String>>,
     /// First segment is the context identity or the empty string for props.
     pub calls: Vec<Vec<String>>,
@@ -152,7 +182,7 @@ pub enum ExportSig {
     /// `[r, p, a]`: it calls its parameter `r` with its parameter `a` at position `p`; `invokes` (C-3, 2026-12-17), the
     /// argument positions it calls before its call ends
     /// `value`: what a call of it answers that undoes something (EF-5a)
-    Action { params: Option<Vec<String>>, mutates: Vec<At>, lists: Vec<ListUse>, value: Box<Value>, writes: Vec<String>, stores: Vec<(At, Vec<String>)>, keeps: Vec<At>, relays: Vec<Relay>, invokes: Vec<At>, awaits: bool, counts: Vec<String>, joins: Vec<String>, strays: bool, nowait: Vec<usize>, rejects: Vec<String>, accepts: Vec<(usize, Vec<String>)>, answers: Vec<(usize, Vec<String>)>, data: Vec<usize> },
+    Action { params: Option<Vec<String>>, mutates: Vec<At>, lists: Vec<ListUse>, value: Box<Value>, writes: Vec<String>, stores: Vec<(At, Vec<String>)>, keeps: Vec<At>, relays: Vec<Relay>, invokes: Vec<At>, awaits: bool, joins: Vec<String>, strays: bool, nowait: Vec<usize>, rejects: Vec<String>, accepts: Vec<(usize, Vec<String>)>, answers: Vec<(usize, Vec<String>)>, data: Vec<usize> },
     Server { io: bool, params: Vec<String>, rejects: Vec<String> },
     ErrClass { params: Vec<String> },
     Comp { sig: CompSig },
@@ -168,6 +198,9 @@ pub struct ModSig {
     pub exports: IndexMap<String, ExportSig>,
     // Type exports can share a spelling with a runtime binding.
     pub types: IndexMap<String, TypeViews>,
+    /// AC-1d (2026-12-23): where an equation, a function or an action stands in the module's state, and what a call of it writes
+    /// and reads there in its caller's change
+    pub states: IndexMap<String, crate::places::State>,
     /// (2026-12-18, CP-9b) the module was refused at the analysis limit, itself or through what it imports: its exports
     /// claim nothing, and an importer is refused at the import. Never printed: a refused module is never built.
     pub cut: bool,
@@ -379,7 +412,7 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
                 .collect();
             let own: IndexSet<String> = s.own.iter().map(|o| o.cls.clone()).collect();
             format!(
-                "export component {}(props: {}){}{}{}{}{}{}{}{}{}{}{}",
+                "export component {}(props: {}){}{}{}{}{}{}{}{}{}{}{}{}{}{}",
                 name,
                 if props.is_empty() { "{}".to_string() } else { format!("{{ {} }}", props.join("; ")) },
                 format!("{}{}", if s.made { " made" } else { "" }, if s.outlet { " outlet" } else { "" }),
@@ -402,18 +435,28 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
                     let ps: Vec<[Vec<String>; 2]> = s.forwards.iter().map(|(f, t)| [rel(f), rel(t)]).collect();
                     format!(" forwards({})", serde_json::json!(ps))
                 },
+                if s.changes.is_empty() { String::new() } else { format!(" changes({})", serde_json::to_string(&s.changes).unwrap()) },
+                if s.gives.is_empty() { String::new() } else { format!(" gives({})", serde_json::to_string(&s.gives).unwrap()) },
                 if s.nowait.is_empty() { String::new() } else {
                     let ps: Vec<Vec<String>> = s.nowait.iter().map(|p| { let mut p = p.clone(); if !p[0].is_empty() { p[0] = relative(&p[0]); } p }).collect();
                     format!(" nowait({})", serde_json::json!(ps))
                 },
                 if s.pends.is_empty() { String::new() } else { format!(" pends({})", serde_json::json!(s.pends)) },
-                if s.drops.is_empty() { String::new() } else { format!(" drops({})", serde_json::json!(s.drops)) }
+                if s.drops.is_empty() { String::new() } else { format!(" drops({})", serde_json::json!(s.drops)) },
+                if s.drafts.is_empty() { String::new() } else { format!(" drafts({})", s.drafts.iter().map(Draft::json).collect::<serde_json::Value>()) }
             )
         }
     }
 }
 
 // Error identities in failure rows move with a signature, like context keys.
+/// A place's key, or a context's (`use …`).
+fn place_key(k: &mut String, key: &dyn Fn(&mut String)) {
+    if let Some(c) = k.strip_prefix(crate::places::USE) { let mut c = c.to_string(); key(&mut c); *k = format!("{}{c}", crate::places::USE); } else { key(k); }
+}
+fn map_state(s: &mut crate::places::State, map: &dyn Fn(&str) -> String) {
+    s.map_keys(&|k| place_key(k, &|s| if s.contains('#') { *s = map(s); }));
+}
 fn map_errors(x: &mut ExportSig, map: impl Fn(&str) -> String) {
     let key = |s: &mut String| { if s.contains('#') { *s = map(s); } };
     if let ExportSig::Source { value, .. } | ExportSig::Eq { value, .. } | ExportSig::Fn { value, .. } | ExportSig::Action { value, .. } | ExportSig::Context { value, .. } = x {
@@ -433,6 +476,8 @@ fn map_errors(x: &mut ExportSig, map: impl Fn(&str) -> String) {
         ExportSig::Fn { fails, rejects, .. } => fails.iter_mut().chain(rejects).for_each(key),
         ExportSig::Server { rejects, .. } | ExportSig::Action { rejects, .. } => rejects.iter_mut().for_each(key),
         ExportSig::Comp { sig } => {
+            for c in &mut sig.changes { c.map_keys(&|k| place_key(k, &key)); }
+            for (k, s) in &mut sig.gives { key(k); s.map_keys(&|k| place_key(k, &key)); }
             for o in &mut sig.own { key(&mut o.cls); }
             for p in sig.props.values_mut() {
                 catches(&mut p.f);
@@ -501,10 +546,11 @@ pub fn print_package_signature(sig: &ModSig, deps: &[(String, Vec<String>)]) -> 
 /// (a value there may be wider than its type), on which version 14 is silent. A call may be one that may happen (`"may"`): what a
 /// JS function's answer may call, and a call an action makes with its own parameters, with what such a call `stores`.
 /// A path may hold `At::GIVEN`: any part of the value there, for an answer whose type does not say which.
-/// Version 16 says which sources an action computes from their old value (`counts`) and which it writes or guesses in its
+/// Version 16 says which sources an action writes or guesses in its
 /// caller's change (`joins`): a version 15 signature is silent, and a
 /// call of it in a held change lost an update. `strays` says that one that awaits also starts work it does not
-/// wait for.
+/// wait for. `state` says where in its module's sources an export stands, what it reads there and what a call writes there in
+/// its caller's change, and `changes` and `gives` what a component does with what it is given and what it provides of them.
 pub(crate) const VERSION: &str = "16";
 
 // Version 12. A branching cycle repeats identical subtrees many times.
@@ -575,7 +621,8 @@ fn print_with(sig: &ModSig, relative: &dyn Fn(&str) -> String) -> String {
             }
         }
         let mut printed = x.clone();
-        map_errors(&mut printed, |k| relative(k).replace('%', "%25").replace(' ', "%20").replace('(', "%28").replace(')', "%29").replace('|', "%7C"));
+        let written = |k: &str| relative(k).replace('%', "%25").replace(' ', "%20").replace('(', "%28").replace(')', "%29").replace('|', "%7C");
+        map_errors(&mut printed, written);
         let mut text = line(relative, n, &printed);
         if let ExportSig::Source { value, .. } | ExportSig::Eq { value, .. } | ExportSig::Fn { value, .. } | ExportSig::Action { value, .. } | ExportSig::Context { value, .. } = &printed {
             if !value.empty() {
@@ -617,10 +664,9 @@ fn print_with(sig: &ModSig, relative: &dyn Fn(&str) -> String) -> String {
             if !stores.is_empty() { text.push_str(&format!(" stores({})", serde_json::json!(stores))); }
         }
         // AC-1h
-        if let ExportSig::Action { awaits, counts, joins, strays, nowait, .. } = x {
+        if let ExportSig::Action { awaits, joins, strays, nowait, .. } = x {
             if *awaits { text.push_str(" awaits"); }
             if *strays { text.push_str(" strays"); }
-            if !counts.is_empty() { text.push_str(&format!(" counts({})", serde_json::json!(counts))); }
             if !joins.is_empty() { text.push_str(&format!(" joins({})", serde_json::json!(joins))); }
             if !nowait.is_empty() { text.push_str(&format!(" nowait({})", serde_json::json!(nowait))); }
         }
@@ -639,6 +685,12 @@ fn print_with(sig: &ModSig, relative: &dyn Fn(&str) -> String) -> String {
             let paths = |xs: &[(usize, Vec<String>)]| serde_json::json!(xs.iter().map(|(i, p)| std::iter::once(i.to_string()).chain(p.iter().cloned()).collect::<Vec<_>>().join(".")).collect::<Vec<_>>());
             if !accepts.is_empty() { text.push_str(&format!(" accepts({})", paths(accepts))); }
             if !answers.is_empty() { text.push_str(&format!(" answers({})", paths(answers))); }
+        }
+        // AC-1d (2026-12-23)
+        if let Some(s) = sig.states.get(n) {
+            let mut s = s.clone();
+            map_state(&mut s, &written);
+            text.push_str(&format!(" state({})", serde_json::to_string(&s).unwrap()));
         }
         // Keep a physical row per export for MO-9 and declaration locations.
         // A newline may separate TS fields, so flattening it loses information.
@@ -949,7 +1001,7 @@ fn link_id(s: &str) -> bool {
 struct Rows(Vec<(&'static str, Option<String>)>);
 impl Rows {
     /// `actions`, an older printer's for `value`, is read still (MO-9b).
-    const WORDS: [&'static str; 24] = ["records", "strays", "counts", "joins", "lists", "writes", "stores", "answers", "accepts", "mutates", "nowait", "awaits", "relays", "invokes", "keeps", "lends", "borrows", "value", "actions", "drops", "pends", "forwards", "calls", "data"];
+    const WORDS: [&'static str; 27] = ["records", "state", "changes", "gives", "strays", "joins", "lists", "writes", "stores", "answers", "accepts", "mutates", "nowait", "awaits", "relays", "invokes", "keeps", "lends", "borrows", "value", "actions", "drops", "pends", "drafts", "forwards", "calls", "data"];
     /// Takes them out of `s`, read once from `i`, the end of the export's name: a row stands outside every bracket and quote,
     /// so a literal type that spells one, `" borrows(["`, stays part of its type. `Err`: what is wrong.
     fn take(s: &mut String, mut i: usize, kind: Kind) -> Read<Rows> {
@@ -993,7 +1045,7 @@ impl Rows {
             ("awaits", _) => kind == if json.is_some() { Kind::Comp } else { Kind::Action },
             ("strays", _) => json.is_none() && kind == Kind::Action,
             ("answers" | "accepts" | "relays" | "keeps", _) => matches!(kind, Kind::Action | Kind::Fn),
-            ("writes" | "stores" | "counts" | "joins", _) => kind == Kind::Action,
+            ("writes" | "stores" | "joins", _) => kind == Kind::Action,
             ("invokes" | "data" | "lists", _) => matches!(kind, Kind::Action | Kind::Fn),
             ("nowait", _) => matches!(kind, Kind::Action | Kind::Comp),
             ("borrows", _) => matches!(kind, Kind::Comp | Kind::Fn),
@@ -1001,12 +1053,19 @@ impl Rows {
             ("records", _) => matches!(kind, Kind::Fn | Kind::Eq | Kind::Source),
             ("value", _) => matches!(kind, Kind::Source | Kind::Eq | Kind::Fn | Kind::Action | Kind::Context),
             ("actions", _) => matches!(kind, Kind::Eq | Kind::Context),
+            ("state", _) => matches!(kind, Kind::Eq | Kind::Fn | Kind::Action | Kind::Context),
             _ => kind == Kind::Comp,
         })
     }
     fn read<T: serde::de::DeserializeOwned + Default>(&self, word: &str) -> Result<T, ()> {
         let Some((_, json)) = self.0.iter().find(|(w, _)| *w == word) else { return Ok(T::default()) };
         serde_json::from_str(json.as_deref().ok_or(())?).map_err(|_| ())
+    }
+    /// As it would be printed: no list that is empty, no word that says no.
+    fn exact<T: serde::de::DeserializeOwned + serde::Serialize + Default>(&self, word: &str) -> Result<T, ()> {
+        let (x, said): (T, serde_json::Value) = (self.read(word)?, self.read(word)?);
+        if !said.is_null() && serde_json::from_str::<serde_json::Value>(&serde_json::to_string(&x).map_err(|_| ())?).map_err(|_| ())? != said { return Err(()); }
+        Ok(x)
     }
     /// A list that is written only when it holds something.
     fn list<T: serde::de::DeserializeOwned>(&self, word: &str) -> Result<Vec<T>, ()> {
@@ -1096,6 +1155,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
     }
     let mut origins = IndexMap::new();
     let mut exports = IndexMap::new();
+    let mut states: IndexMap<String, crate::places::State> = IndexMap::new();
     let mut types = IndexMap::new();
     for (i, raw) in src.split('\n').enumerate() {
         let t = signature_row(raw);
@@ -1136,7 +1196,6 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
         let nowait: Vec<usize> = if action { rows.list("nowait").map_err(|_| fail("nowait positions"))? } else { vec![] };
         let bare = |word: &str| action && rows.0.iter().any(|(w, _)| *w == word);
         let (awaits, strays) = (bare("awaits"), bare("strays"));
-        let counts: Vec<String> = rows.list("counts").map_err(|_| fail("counted sources"))?;
         let joins: Vec<String> = rows.list("joins").map_err(|_| fail("shared sources"))?;
         let relays: Vec<Relay> = rows.list("relays").map_err(|_| fail("relayed arguments"))?;
         let keeps: Vec<At> = rows.read("keeps").map_err(|_| fail("kept arguments"))?;
@@ -1177,7 +1236,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
             let writes: Vec<String> = rows.list("writes").map_err(|_| fail("written sources"))?;
             // `*`: any source (a function it was given from elsewhere, C-3)
             if writes.iter().any(|k| k != crate::value::ANY_WRITE && !k.contains('#')) { return Err(fail("written sources")); }
-            ExportSig::Action { params, value, keeps, relays, invokes, writes, stores, awaits, counts, joins, strays, nowait, rejects, accepts, answers, data, lists, mutates }
+            ExportSig::Action { params, value, keeps, relays, invokes, writes, stores, awaits, joins, strays, nowait, rejects, accepts, answers, data, lists, mutates }
         }
         Kind::Error => ExportSig::ErrClass { params: Reader::names(r.group('(', ')').unwrap_or("")).map_err(|_| fail("an error's parameters"))? },
         Kind::Source => {
@@ -1260,7 +1319,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
             ExportSig::Context { value, key: format!("{file}#{name}"), source, dflt: given.is_some(), rows, fails, ty: (!ty.is_empty()).then(|| ty.to_string()) }
         }
         Kind::Comp => {
-            let mut sig = CompSig { borrows, provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], calls: vec![], nowait: vec![], pends: vec![], drops: vec![], made: false, outlet: false, own: vec![], requires: vec![], readers: IndexMap::new(), props: IndexMap::new(), shape: None, stored: IndexMap::new(), lends };
+            let mut sig = CompSig { drafts: vec![], changes: vec![], gives: vec![], borrows, provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], calls: vec![], nowait: vec![], pends: vec![], drops: vec![], made: false, outlet: false, own: vec![], requires: vec![], readers: IndexMap::new(), props: IndexMap::new(), shape: None, stored: IndexMap::new(), lends };
             let mut head = Reader(r.group('(', ')').ok_or_else(|| fail("a component's props"))?);
             let fields = if head.word("props") && head.eat(":") { head.group('{', '}') } else { None };
             let mut f = Reader(fields.filter(|_| head.done()).ok_or_else(|| fail("a component's props"))?);
@@ -1283,10 +1342,15 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
             if sig.drops.iter().any(String::is_empty) { return Err(fail("drops props")); }
             sig.pends = rows.list("pends").map_err(|_| fail("pends props"))?;
             if sig.pends.iter().any(|row| row.len() < 2 || row[0].is_empty() || row[1].is_empty()) { return Err(fail("pends props")); }
+            sig.drafts = rows.list::<serde_json::Value>("drafts").ok().and_then(|ds| ds.iter().map(Draft::read).collect()).ok_or_else(|| fail("drafts"))?;
             // AC-1h: what it hands on that is awaited by nobody, the provisions it makes that await, and a provided member
             // that is what the component was given
             sig.nowait = keyed("nowait", "nowait paths", true)?;
             sig.provided_awaits = keyed("awaits", "awaits paths", false)?;
+            sig.changes = rows.exact("changes").map_err(|_| fail("changes across props"))?;   // AC-1d
+            sig.gives = rows.exact("gives").map_err(|_| fail("provided places"))?;
+            if sig.changes.is_empty() && rows.0.iter().any(|(w, _)| *w == "changes") || !sig.changes.iter().all(crate::places::Crossing::sound) { return Err(fail("changes across props")); }
+            if sig.gives.is_empty() && rows.0.iter().any(|(w, _)| *w == "gives") || !sig.gives.iter().all(|(k, s)| k.contains('#') && s.sound()) { return Err(fail("provided places")); }
             sig.forwards = rows.list("forwards").map_err(|_| fail("forwards"))?;
             for (f, t) in &mut sig.forwards { at_key(f, false).and_then(|_| at_key(t, true)).ok_or_else(|| fail("forwards"))?; }
             let mut lists: Vec<Vec<Vec<String>>> = rows.read("calls").map_err(|_| fail("call paths"))?;
@@ -1316,15 +1380,20 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
         }
         };
         if !r.done() { return Err(fail(&format!("{} rows {}", kind.of(), r.near()))); }
+        if rows.0.iter().any(|(w, _)| *w == "state") {
+            let s: crate::places::State = rows.exact("state").map_err(|_| fail("places in the module's state"))?;
+            if !s.sound() { return Err(fail("places in the module's state")); }
+            states.insert(name.clone(), s);
+        }
         exports.insert(name, x);
     }
-    for x in exports.values_mut() {
-        map_errors(x, |k| abs_key(file, &k.replace("%7C", "|").replace("%29", ")").replace("%28", "(").replace("%20", " ").replace("%25", "%")));
-    }
+    let read = |k: &str| abs_key(file, &k.replace("%7C", "|").replace("%29", ")").replace("%28", "(").replace("%20", " ").replace("%25", "%"));
+    for x in exports.values_mut() { map_errors(x, read); }
+    for s in states.values_mut() { map_state(s, &read); }
     if let Some(prefix) = missing.into_inner() {
         return Err(SignatureError(format!("{file}: missing package link {prefix}/")));
     }
-    Ok(ModSig { file: file.into(), exports, types, origins, links: vec![], cut: false })
+    Ok(ModSig { file: file.into(), exports, types, origins, states, links: vec![], cut: false })
 }
 
 #[cfg(test)]

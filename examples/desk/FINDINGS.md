@@ -9,7 +9,7 @@ edits shown before the server answers, comments, a form the server can refuse, s
 | --- | --- |
 | The app's own `./api` was not imported: the page threw at start | it is an import like any other |
 | `rx-tsc` passed a page the build refused (nothing on screen until the first answer) | `rx-tsc` and the editor say it too, and name the component that reads |
-| Two edits finishing together gave two notices one id (`let id = last + 1; last := id`), and nothing said so | `LOST_UPDATE`; `notices.rx` reads `latest last` |
+| Two edits finishing together gave two notices one id (`let id = last + 1; last := id`), and nothing said so | `LOST_UPDATE`. Two `notify` calls in one change still gave one id with `latest last`: that is `STALE_OWN_READ` now, and `notices.rx` computes the id inside the write |
 | A guess after `if (row == null) return` was a type error | accepted |
 | `text := t => t === "" ? sent : t`, which keeps newer typing, was refused as stale | accepted |
 | `let saved = await f(); ticket := saved` needed two lines | `ticket := await f()` |

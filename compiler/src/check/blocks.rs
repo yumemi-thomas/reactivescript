@@ -172,7 +172,7 @@ impl<'a> Checker<'a> {
                     s.ctx = Some(CtxInfo { key: key.clone(), source: *source, dflt: dflt.is_some(), contract });
                     self.bind(env, name, s);
                     if let Some(e) = dflt {
-                        self.walk.provides(Provision { dflt: true, line: self.line, key, e, env });
+                        self.walk.provides(Provision { of: None, dflt: true, line: self.line, key, e, env });
                     }
                     continue;
                 }
@@ -300,7 +300,7 @@ impl<'a> Checker<'a> {
                             let r = self.region(None, "imported", true, Some(sym.name.clone()));
                             let mut props = IndexMap::new();
                             props.insert("*".to_string(), PropSig { sync_result: false, view: None, f: Catch::Set(IndexSet::new()), p: Catch::Set(gives), rendered: true, action: None, component: false, renders: false, takes: vec![] });
-                            self.regions.edit(r).sig = Some(CompSig { borrows: vec![], provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], calls: vec![], nowait: vec![], pends: vec![], drops: vec![], made: false, outlet: false, own: vec![], requires: vec![], readers: IndexMap::new(), props, shape: Some(crate::content::Shape { children_at: vec![vec![]], ..Default::default() }), stored: IndexMap::new(), lends: IndexMap::new() });
+                            self.regions.edit(r).sig = Some(CompSig { drafts: vec![], changes: vec![], gives: vec![], borrows: vec![], provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], calls: vec![], nowait: vec![], pends: vec![], drops: vec![], made: false, outlet: false, own: vec![], requires: vec![], readers: IndexMap::new(), props, shape: Some(crate::content::Shape { children_at: vec![vec![]], ..Default::default() }), stored: IndexMap::new(), lends: IndexMap::new() });
                             sym.kind = SymKind::Comp;
                             sym.comp_region = Some(r);
                             sym.factory = Some((args.as_slice(), env));
@@ -470,6 +470,7 @@ impl<'a> Checker<'a> {
     fn signature_of(&mut self, p: &'a Program) -> ModSig {
         let mut origins = IndexMap::new();
         let mut exports = IndexMap::new();
+        let mut states = IndexMap::new();
         let mut types = IndexMap::new();
         let env = self.syms.root();
         let arr = |x: IndexSet<String>| -> Vec<String> { x.into_iter().collect() };
@@ -506,6 +507,7 @@ impl<'a> Checker<'a> {
                         }
                     }
                     exports.insert(n.alias.clone(), x.unwrap().clone());
+                    if let Some(st) = resolved.as_ref().and_then(|r| self.opts.sigs.get(r)).and_then(|m| m.states.get(&n.name)) { states.insert(n.alias.clone(), st.clone()); }
                 }
                 continue;
             }
@@ -629,7 +631,7 @@ impl<'a> Checker<'a> {
                         if optional_from.is_some_and(|first| i >= first) { format!("{n}?") } else { n.clone() }
                     }).collect()),
                     _ => None,
-                }, keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), awaits: self.syms[s].awaits, counts: self.syms[s].counts.clone(), joins: self.syms[s].joins.clone(), strays: self.syms[s].strays, nowait: { let mut n = self.syms[s].nowait.clone(); n.sort(); n }, rejects: self.syms[s].rejects.iter().flatten().cloned().collect(), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d) } },
+                }, keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), awaits: self.syms[s].awaits, joins: self.syms[s].joins.clone(), strays: self.syms[s].strays, nowait: { let mut n = self.syms[s].nowait.clone(); n.sort(); n }, rejects: self.syms[s].rejects.iter().flatten().cloned().collect(), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d) } },
                 SymKind::Server => {
                     let rejects = if self.syms[s].server_rejects.is_some() { self.sym_server_rejects(s) } else { IndexSet::new() };
                     ExportSig::Server { io: self.syms[s].io, params: self.syms[s].params.clone().unwrap_or_default().into_iter().map(|p| p.name).collect(), rejects: arr(rejects) }
@@ -668,9 +670,12 @@ impl<'a> Checker<'a> {
             if let ExportSig::Source { value, .. } | ExportSig::Eq { value, .. } | ExportSig::Fn { value, .. } | ExportSig::Context { value, .. } | ExportSig::Action { value, .. } = &mut x {
                 value.any |= self.lookup(env, name).is_some_and(|s| self.name_untyped(s, 0));
             }
+            if let (ExportSig::Eq { .. } | ExportSig::Fn { .. } | ExportSig::Action { .. } | ExportSig::Context { .. }, Some(s)) = (&x, self.lookup(env, name)) {
+                if let Some(state) = self.exported_state(s) { states.insert(name.to_string(), state); }
+            }
             exports.insert(name.to_string(), x);
         }
-        ModSig { file: self.opts.file.clone().unwrap_or_default(), exports, types, origins, links: vec![], cut: false }
+        ModSig { file: self.opts.file.clone().unwrap_or_default(), exports, types, origins, states, links: vec![], cut: false }
     }
 
     pub(super) fn cycles(&mut self, decls: &'a [Decl], env: EId) {
@@ -935,7 +940,7 @@ impl<'a> Checker<'a> {
                 let info = self.syms[c].ctx.clone().unwrap();
                 let region = self.reg(env);
                 self.regions.edit(region).provides.insert(info.key.clone());
-                self.walk.provides(Provision { dflt: false, line: self.line, key: info.key.clone(), e, env });
+                self.walk.provides(Provision { of: Some(c), dflt: false, line: self.line, key: info.key.clone(), e, env });
                 if let Some(contract) = info.contract {
                     let line = self.line;
                     self.later.push(Later::Provide { name: name.clone(), e, env, line, contract });

@@ -1,6 +1,8 @@
 //! What a component is given, used once it may say something else: after a wait (SC-2e), and beside a draft (RG-2e).
 
 use super::*;
+use super::runs::Editor;
+use crate::signature::Draft;
 
 /// What an event's dispatch is steered with: nothing once it is over.
 const EVENT_CONTROLS: [&str; 3] = ["preventDefault", "stopPropagation", "stopImmediatePropagation"];
@@ -39,7 +41,7 @@ impl<'a> Checker<'a> {
                     let narrowed = me.lookup(r.env, root).is_some_and(|s| me.narrowed_here(r.env, root, s));
                     let given = narrowed || aliases.contains(root) || me.lookup(r.env, root).is_some_and(|s| me.syms.of_props(s, &mut HashSet::new()));
                     let narrowed = narrowed.then(|| root.to_string());
-                    if given && said.insert((span.start, span.end)) { found.push((path, span, waited, narrowed)); }
+                    if given && said.insert((span.start, span.end)) { found.push((path, span, waited, narrowed, me.line_at(e, span))); }
                 }
             }
         };
@@ -80,9 +82,7 @@ impl<'a> Checker<'a> {
                     let root = read_root(&path);
                     let given = aliases.contains(root) || self.lookup(env, root).is_some_and(|s| self.syms.of_props(s, &mut HashSet::new()) || self.narrowed_here(env, root, s));
                     if given && said.insert((span.start, span.end)) {
-                        let at = Sub::E(e).first(|n| match n { Node::E(x) if x.span == span => Some(x), _ => None });
-                        let line = at.and_then(|x| self.walk.node(x)).map(|&(_, _, l)| l);
-                        paired.push((path, span, took.clone(), line));
+                        paired.push((path, span, took.clone(), self.line_at(e, span)));
                     }
                 }
             }
@@ -92,7 +92,8 @@ impl<'a> Checker<'a> {
             let name = match path.rsplit_once('.') { Some((_, n)) => n.to_string(), None => format!("{path}0") };
             self.err_site(span, "PROP_AFTER_AWAIT", "SC-2e", format!("this closure runs later, after the run that made it, and reads {path} beside {took}, which the run took as it made the closure: by then {path} may be another entity's, or gone, and {took} would be sent as that one's. Take it with {took}, `let {name} = {path}` before the closure, and use {name} in it; if what it is when the closure runs is what you mean, say so: `peek({path})`"));
         }
-        for (path, span, later, narrowed) in found {
+        for (path, span, later, narrowed, line) in found {
+            if let Some(l) = line { self.line = l; }
             let (why, pass) = if later { ("this runs after a caller's `await` and", " and pass it") } else { ("after an `await`, this", "") };
             let name = match path.rsplit_once('.') { Some((_, n)) => n.to_string(), None => format!("{path}0") };
             let what = match narrowed {
@@ -102,6 +103,11 @@ impl<'a> Checker<'a> {
             };
             self.err_site(span, "PROP_AFTER_AWAIT", "SC-2e", format!("{why} reads {path}{what}, and the work would go on with the wrong one. Take it before the `await`{pass}, `let {name} = {path}`; if what it is at that moment is what you mean, say so: `peek({path})`"));
         }
+    }
+    /// The line of the part of `e` at `span`.
+    fn line_at(&self, e: &Expr, span: Span) -> Option<i64> {
+        let at = Sub::E(e).first(|n| match n { Node::E(x) if x.span == span => Some(x), _ => None })?;
+        self.walk.node(at).map(|&(_, _, l)| l)
     }
     /// RG-1c, SC-2e: whether `name`, read in `env`, is the value a `{if name { … }}` around it narrows.
     fn narrowed_here(&self, env: EId, name: &str, s: SId) -> bool {
@@ -135,47 +141,64 @@ impl<'a> Checker<'a> {
             true
         });
     }
-    /// RG-2e: an editor that keeps a draft seeded from its props while they move on to another entity, and uses the draft
-    /// beside what they say now. Advice: the program may mean to keep it. Three facts of the text: the component writes a
-    /// `source x := peek(props.…)`; an action or a closure of its reads x and another field of the props; what that field is
-    /// given here can be replaced.
+    /// RG-2e: an editor that keeps a draft while its props move on to another entity, and uses the draft beside what they say
+    /// now. Advice: the program may mean to keep it. What an imported one keeps is in its signature (`drafts`).
     pub(super) fn draft_identity(&mut self) {
-        let mut said = vec![];
-        for (d, attrs, env, span, line) in self.runs.take_editors() {
-            let Decl::Component { name: tag, props: root, decls, view, .. } = d else { continue };
-            let mut given: HashSet<&str> = HashSet::from([root.as_str()]); // the props, and the equations that read them
-            for x in decls {
-                let Decl::Eq { name, e, .. } = x else { continue };
-                let mut ns = IndexSet::new();
-                reads_outside_peek(Node::E(e), &mut ns);
-                if ns.iter().any(|n| given.contains(n.as_str())) { given.insert(name); }
-            }
-            let moves = |field: &Option<String>| attrs.iter().any(|a| field.as_ref().is_none_or(|f| *f == a.name) && self.replaceable(&a.e, env, &mut HashSet::new()) && !self.row_keyed(&a.e, env));
-            let (mut runs, mut settles, mut written) = (vec![], HashSet::new(), HashSet::new());
-            for part in [Sub::D(decls), Sub::M(view)] {
-                part.visit(&mut |n| {
-                    match n {
-                        Node::S(Stmt { k: StmtKind::Write { target, .. }, .. }) => { written.insert(target.name.as_str()); }
-                        Node::D(Decl::Effect { body, .. }) => Sub::S(body).visit(&mut |n| { if let Node::S(Stmt { k: StmtKind::Write { target, .. }, .. }) = n { settles.insert(target.name.as_str()); } true }),
-                        Node::D(Decl::Action { body, .. }) | Node::S(Stmt { k: StmtKind::Action(body), .. }) => runs.push(Sub::S(body)),
-                        Node::E(Expr { k: ExprKind::Fn { body, stmts, .. }, .. }) => runs.push(stmts.as_deref().map_or(Sub::E(body), Sub::S)),
-                        _ => {}
+        let editors = self.runs.take_editors();
+        let (mut given, mut drafts): (HashMap<RId, PropReads>, HashMap<RId, Vec<Draft>>) = Default::default();
+        for (r, d) in self.syms.declared_components() {
+            let g = given_names(d);
+            drafts.insert(r, drafts_of(d, &g));
+            given.insert(r, g);
+        }
+        // a component that hands on its own prop has the draft of the one it hands it to
+        let mut more = true;
+        while std::mem::take(&mut more) {
+            for ed in &editors {
+                let Some(owner) = self.regions[self.reg(ed.env)].component.filter(|o| drafts.contains_key(o)) else { continue };
+                for Draft { name, seed, uses, inner } in self.drafts_in(ed, &drafts).to_vec() {
+                    let inner = inner.unwrap_or_else(|| self.syms[ed.comp].name.clone());
+                    for a in uses.iter().flat_map(|u| self.giving(ed, &u[1..])) {
+                        let (reads, _) = given_reads(Sub::E(&a.e), &given[&owner]);
+                        for (path, fields) in reads {
+                            let root = path.split(['.', '[', '?']).next().unwrap();
+                            if !self.lookup(ed.env, root).is_some_and(|s| matches!(self.syms[s].kind, SymKind::Props | SymKind::Eq)) { continue; }
+                            let mine = drafts.get_mut(&owner).unwrap();
+                            let i = mine.iter().position(|d| d.name == name && d.inner.as_ref() == Some(&inner)).unwrap_or_else(|| {
+                                mine.push(Draft { name: name.clone(), seed: seed.clone(), uses: vec![], inner: Some(inner.clone()) });
+                                mine.len() - 1
+                            });
+                            if mine[i].uses.iter().any(|u| u[0] == path) { continue; }
+                            mine[i].uses.push(std::iter::once(path).chain(fields).collect());
+                            more = true;
+                        }
                     }
-                    true
-                });
-            }
-            let used: Vec<_> = runs.iter().map(|r| given_reads(*r, root, &given)).collect();
-            for x in decls {
-                let Decl::Source { name, init: init @ Expr { k: ExprKind::Peek(_), .. }, question: false, .. } = x else { continue };
-                if !written.contains(name.as_str()) || settles.contains(name.as_str()) { continue; }
-                let (seed, _) = given_reads(Sub::E(init), root, &given);
-                let Some(first) = seed.keys().next() else { continue };
-                let other = used.iter().filter(|(_, names)| names.contains(name.as_str())).flat_map(|(props, _)| props).find(|(path, field)| !seed.contains_key(*path) && moves(field));
-                let Some((other, _)) = other else { continue };
-                said.push((span, line, format!("<{tag}> takes {name} from {first} once, and uses it beside {other}, which can change to another entity's here: what was typed for one is then sent as the other's. Give the editor a key, `<{tag} key={{…id}} … />`, so that it starts over, or write {name} in an `effect changes (…)` to keep it on purpose")));
+                }
             }
         }
+        let mut said = vec![];
+        for ed in &editors {
+            let tag = &self.syms[ed.comp].name;
+            for Draft { name, seed, uses, inner } in self.drafts_in(ed, &drafts) {
+                let Some(other) = uses.iter().find(|u| self.giving(ed, &u[1..]).any(|a| self.replaceable(&a.e, ed.env, &mut HashSet::new()))) else { continue };
+                let who = inner.as_ref().map_or(format!("<{tag}>"), |i| format!("the <{i}> in <{tag}>"));
+                let keeps = if seed.is_empty() { format!("keeps in {name} what is typed") } else { format!("takes {name} from {seed} once") };
+                let beside = if inner.is_some() { format!("<{tag}> gives it") } else { "uses it beside".into() };
+                said.push((ed.span, ed.line, format!("{who} {keeps}, and {beside} {}, which can change to another entity's here: what was typed for one is then sent as the other's. Give the editor a key, `<{tag} key={{…id}} … />`, so that it starts over, or write {name} in an `effect changes (…)` to keep it on purpose", other[0])));
+            }
+        }
+        self.runs.keep_drafts(drafts);
         for (span, line, msg) in said { self.report.advise(span, line, "DRAFT_IDENTITY", "RG-2e", msg); }
+    }
+    fn drafts_in<'d>(&'d self, ed: &Editor, own: &'d HashMap<RId, Vec<Draft>>) -> &'d [Draft] {
+        let Some(r) = self.syms[ed.comp].comp_region else { return &[] };
+        own.get(&r).or(self.regions[r].sig.as_ref().map(|s| &s.drafts)).map_or(&[], Vec::as_slice)
+    }
+    /// The attributes of an application that give one of `fields` (any, where it is not known which), but for what a row
+    /// around it renews.
+    fn giving<'s>(&'s self, ed: &Editor<'a>, fields: &'s [String]) -> impl Iterator<Item = &'a Attr> + 's {
+        let env = ed.env;
+        ed.attrs.iter().filter(move |a| (fields.is_empty() || fields.contains(&a.name)) && !self.row_keyed(&a.e, env))
     }
     /// RG-2e (2026-12-17): whether a row around `env` over a list of one identity of what `e` reads, `for k in [cur.id]`
     /// around `note={cur}`, ends the application whenever that changes: as `key={cur.id}` does.
@@ -216,22 +239,24 @@ impl<'a> Checker<'a> {
         })
     }
 }
-/// What `part` reads of the props, by its text with the field it starts at, and every name it reads. What it calls is no
-/// read of data.
-fn given_reads<'e>(part: Sub<'e>, root: &str, given: &HashSet<&str>) -> (IndexMap<String, Option<String>>, HashSet<&'e str>) {
+/// The props' name, and the equations that read them, each with the props it reads.
+type PropReads<'e> = HashMap<&'e str, Option<Vec<String>>>;
+/// What `part` reads of the props, by its text with the props that comes from (none: not known which), and every name it
+/// reads. What it calls is no read of data.
+fn given_reads<'e>(part: Sub<'e>, given: &PropReads) -> (IndexMap<String, Vec<String>>, HashSet<&'e str>) {
     let (mut props, mut names) = (IndexMap::new(), HashSet::new());
     part.visit(&mut |n| {
         let Node::E(x) = n else { return true };
         let path = match &x.k { ExprKind::Id(n) => Some((n.as_str(), vec![])), _ => field_path(x) };
         if let Some((from, path)) = path {
             names.insert(from);
-            if given.contains(from) { props.insert(show(x), if from == root { path.into_iter().next().flatten() } else { None }); }
+            if let Some(of) = given.get(from) { props.insert(show(x), of.clone().unwrap_or_else(|| path.into_iter().next().flatten().into_iter().collect())); }
             return false;
         }
         if let ExprKind::Call { f, args, .. } = &x.k {
             if matches!(f.k, ExprKind::Id(_)) || field_path(f).is_some() {
                 for a in args {
-                    let (p, ns) = given_reads(Sub::E(a), root, given);
+                    let (p, ns) = given_reads(Sub::E(a), given);
                     props.extend(p);
                     names.extend(ns);
                 }
@@ -241,6 +266,94 @@ fn given_reads<'e>(part: Sub<'e>, root: &str, given: &HashSet<&str>) -> (IndexMa
         true
     });
     (props, names)
+}
+fn given_names(d: &Decl) -> PropReads<'_> {
+    let Decl::Component { props, decls, .. } = d else { return HashMap::new() };
+    let mut given: PropReads = HashMap::from([(props.as_str(), None)]);
+    for x in decls {
+        let Decl::Eq { name, e, .. } = x else { continue };
+        let mut ns = IndexSet::new();
+        reads_outside_peek(Node::E(e), &mut ns);
+        if !ns.iter().any(|n| given.contains_key(n.as_str())) { continue; }
+        let (from, _) = given_reads(Sub::E(e), &given);
+        let known = from.values().all(|f| !f.is_empty());
+        given.insert(name, Some(if known { from.into_values().flatten().collect::<IndexSet<_>>().into_iter().collect() } else { vec![] }));
+    }
+    given
+}
+/// The last name of a path that says which entity it is about.
+static NAMES_ENTITY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(^|\.)(id|key|slug|uuid)$|(Id|ID|Slug|Uuid)$").unwrap());
+static TYPED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(currentTarget|target)\.value\b").unwrap());
+/// RG-2e: the drafts a component keeps, by its text: a source it writes and no effect does, that either starts from a prop
+/// (`peek`) or holds what an event brought, and that an action or a closure uses beside another read of the props. One that
+/// starts from no prop counts only where what is done names an entity: `send(props.id, draft)`. So does what a call made
+/// with such a prop, `form = createForm({ initial: peek(props.note) })`, that no effect touches.
+fn drafts_of(d: &Decl, given: &PropReads) -> Vec<Draft> {
+    let Decl::Component { decls, view, .. } = d else { return vec![] };
+    let (mut runs, mut settles, mut written, mut typed, mut handlers, mut reset) = (vec![], HashSet::new(), HashSet::new(), HashSet::new(), HashSet::new(), HashSet::new());
+    for part in [Sub::D(decls), Sub::M(view)] {
+        part.visit(&mut |n| {
+            match n {
+                Node::S(Stmt { k: StmtKind::Write { target, e }, .. }) => {
+                    written.insert(target.name.as_str());
+                    if TYPED.is_match(&show(e)) { typed.insert(target.name.as_str()); }
+                }
+                Node::D(Decl::Effect { body, .. }) => {
+                    reset.extend(given_reads(Sub::S(body), given).1);
+                    Sub::S(body).visit(&mut |n| { if let Node::S(Stmt { k: StmtKind::Write { target, .. }, .. }) = n { settles.insert(target.name.as_str()); } true });
+                }
+                Node::D(Decl::Action { body, .. }) | Node::S(Stmt { k: StmtKind::Action(body), .. }) => runs.push((Sub::S(body), true)),
+                Node::M(Markup { kind: MarkupKind::El { attrs, .. }, .. }) => for a in attrs.iter().filter(|a| a.name.strip_prefix("on").is_some_and(|n| n.starts_with(|c: char| c.is_ascii_uppercase()))) {
+                    let ExprKind::Fn { params, .. } = &a.e.k else { continue };
+                    handlers.insert(std::ptr::from_ref(&a.e));
+                    Sub::E(&a.e).visit(&mut |n| {
+                        if let Node::S(Stmt { k: StmtKind::Write { target, e }, .. }) = n {
+                            let (_, names) = given_reads(Sub::E(e), given);
+                            if params.iter().any(|p| names.contains(p.as_str())) { typed.insert(target.name.as_str()); }
+                        }
+                        true
+                    });
+                },
+                Node::E(f @ Expr { k: ExprKind::Fn { body, stmts, .. }, .. }) => runs.push((stmts.as_deref().map_or(Sub::E(body), Sub::S), handlers.contains(&std::ptr::from_ref(f)))),
+                _ => {}
+            }
+            true
+        });
+    }
+    let used: Vec<_> = runs.iter().map(|(r, acts)| (given_reads(*r, given), *acts)).collect();
+    decls.iter().filter_map(|x| {
+        let (name, seed, made) = match x {
+            Decl::Source { name, init, question: false, .. } if written.contains(name.as_str()) && !settles.contains(name.as_str()) => {
+                let seed = if matches!(init.k, ExprKind::Peek(_)) { given_reads(Sub::E(init), given).0 } else { IndexMap::new() };
+                if seed.is_empty() && !typed.contains(name.as_str()) { return None; }
+                (name, seed, false)
+            }
+            Decl::Eq { name, e: Expr { k: ExprKind::Call { args, .. }, .. }, .. } if !reset.contains(name.as_str()) => {
+                // what it takes once as it is made: not in a closure
+                let mut seed = IndexMap::new();
+                for a in args {
+                    Sub::E(a).visit(&mut |n| match n {
+                        Node::E(Expr { k: ExprKind::Peek(e), .. }) => { seed.extend(given_reads(Sub::E(e), given).0); false }
+                        Node::E(Expr { k: ExprKind::Fn { .. }, .. }) => false,
+                        _ => true,
+                    });
+                }
+                if seed.is_empty() { return None; }
+                (name, seed, true)
+            }
+            _ => return None,
+        };
+        let any = !made && !seed.is_empty();
+        let mut uses: Vec<Vec<String>> = vec![];
+        for ((props, names), acts) in &used {
+            if !names.contains(name.as_str()) || seed.is_empty() && !acts { continue; }
+            for (path, fields) in props {
+                if seed.contains_key(path) || !any && !NAMES_ENTITY.is_match(path) || uses.iter().any(|u| u[0] == *path) { continue; }
+                uses.push(std::iter::once(path).chain(fields).cloned().collect());
+            }
+        }
+        (!uses.is_empty()).then(|| Draft { name: name.clone(), seed: seed.into_keys().next().unwrap_or_default(), uses, inner: None })
+    }).collect()
 }
 impl Names<'_> {
     /// The props, or an equation that reads them.

@@ -355,6 +355,19 @@ ordered collection. Each element has a row region.
   too) say nothing. The fix is a key (`<Editor key={note.id} … />`), which
   starts the draft over. It is advice, not an error: an editor may mean to
   keep what was typed.
+  Three more shapes are the same mistake (2026-12-23). *A draft that starts
+  empty* and holds what an event brought (`draft := e.currentTarget.value`,
+  or a handler's parameter): it counts where an action or an event handler
+  uses it beside a read of the props whose last name is an identity's (`id`,
+  `key`, `slug`, `uuid`, `…Id`), since any other field may change under it
+  with nothing lost. *What a call makes* with a prop taken once, `form =
+  createForm({ initial: peek(props.note) })`, used beside such an identity,
+  unless an effect touches it (`reset(form)`). *A component that hands on its
+  own prop*, unkeyed, to one that keeps a draft: `<Page note={cur} />`, where
+  `Page` applies `<Editor id={props.note.id} />`; the advice is at the
+  application that can replace the entity, and names the inner one. What a
+  component keeps is in its signature (`drafts`, 09 MO-3), so the advice is
+  given across modules and packages.
   `key` is not a prop: the component is not given it. A component with a prop
   named `key` — its declared props, its signature, or its body reading
   `props.key` — cannot take one this way, and `key={…}` on it is

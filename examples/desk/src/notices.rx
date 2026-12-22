@@ -3,12 +3,9 @@ import { after } from "./browser"
 type Notice = { id: number; text: string; bad: boolean }
 
 source notices: Notice[] key id := []
-source last := 0
 
 export action notify(text: string, bad: boolean) {
-  let id = latest last + 1
-  last := id
-  notices := ns => [...ns, { id, text, bad }]
+  notices := ns => [...ns, { id: 1 + Math.max(0, ...ns.map(n => n.id)), text, bad }]
 }
 action dismiss(id: number) { notices := ns => ns.filter(n => n.id !== id) }
 

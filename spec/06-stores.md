@@ -296,11 +296,31 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   before its first suspension count against subsequent reads in the
   caller and calls it makes on the same path. Pass the replacement
   as an argument (S-infer-called-action).
+  What is computed from the source keeps its value until the change ends
+  too (2026-12-23): after `items := ["a"]`, reading `total = items.length`
+  or calling `fn count() => items.length` is `STALE_OWN_READ` (S-infer-16).
+  The rule follows a call wherever it is declared (2026-12-23): through an
+  import, an instance of a hook, a record, a context and a prop. A source
+  is named by its declaration and the path in it (a *place*), and an
+  export's signature says where it stands, what a call writes before its
+  first `await` and what it reads (09 MO-3, `state`). `add("a"); save()`
+  is refused where `save` reads what `add` wrote, whichever modules they
+  come from. A component cannot say whether `props.set(…)` writes what
+  `props.n` reads. Its signature says that it does the one and then the
+  other (`changes`), and each application, or the provision a context is
+  read from, says whether they are one source. The error is at the
+  application and names the component. Constants, functional writes,
+  another field, another instance of a hook and a guess (it shows at once)
+  are none of this. A value the checker cannot name, from JavaScript or
+  through an index, makes no claim. S-module-79; `ref/shapes.ts` writes one
+  program in sixteen shapes and asks one verdict of all.
   A `catch` goes on from where its `try` can fail (2026-12-21): the plain
   writes of constants and of the run's own locals that end a `try` cannot
   fail, so a `catch` never follows them, and `try { await save(); step :=
   "done" } catch (e) { note(step) }` reads `step` as committed. A write before
-  the last thing that can fail still counts.
+  the last thing that can fail still counts. Nor can a last call of an
+  action that catches everything (2026-12-23), given arguments that call
+  nothing.
   Every other read is
   the committed snapshot it always was, with no error. The fix is the local
   the value came from (`let n = seq + 1; seq := n; … n`) or a functional
@@ -428,13 +448,30 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
     `LOST_UPDATE`. `affects` alone does not join runs. The same holds for an
     action of another module that computes a source from its own value
     (`notify(…)` with `let id = last + 1; last := id`): its signature says
-    `counts(["last"])` (09 MO-3) and the call is refused where this run holds
-    the write. There write `last := v => …`, or read `latest last`, which
+    it `counts` that source (09 MO-3) and the call is refused where this run
+    holds the write. There write `last := v => …`, or read `latest last`, which
     includes the held writes. An imported action that writes or guesses in
     its caller's change joins the runs as one of this module does: its
     signature says `joins(["asked"])`. A write in its `onFlush` lands at
-    once and joins nothing. Not seen: such an action reached through a prop
-    or a record. S-action-27.
+    once and joins nothing. [2026-12-23] An action reached through a record,
+    a hook, a context, a prop or a closure counts the same. Where the write
+    is this module's, it is the write that is refused, and the message says
+    which call holds it. Where it is not, it is the call, or the import or
+    the equation through which it enters this module. S-action-27,
+    S-module-81; `ref/overlaps.ts --shapes` asks nine ways to reach one
+    action for one verdict.
+  - *Across modules, hooks, contexts and props.* [2026-12-23] `set(n + 1)`
+    writes what it read of `n`, wherever `set` is declared. It is refused
+    where an action of any module between the two holds a write to `n`: a
+    signature says which of the sources an export writes are held there
+    (`held`), and what a component gives to a prop or a context's function
+    is settled where it is applied (AC-1d, `changes`). `<Step n={n}
+    set={set} />`, where `Step` calls `props.set(props.n + 1)`, is accepted
+    until an action holds `n`. The fix is a function that takes the change
+    and not the new value (`bump={() => { n := v => v + 1 }}`). An equation
+    or a `fn` between the read and the write counts too: `set(total + 1)`.
+    Not seen: a module that holds a source another module's component
+    writes, where neither imports the other. S-module-79.
   - *An action that awaits, called by another.* [2026-12-22] What an
     awaited action writes is its caller's change until the caller ends.
     `await save()` is over when the caller goes on, so by itself it holds
@@ -461,8 +498,10 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
     (`bump()`). What counts is that the value leaves the run, in what is
     given to an action that awaits. A guard (`if (seq > 5) return`), a log
     and a message computed from the value before do not. `latest seq` reads
-    what the held write moves the source toward (R-12). Not seen: a write
-    in an action of another module. See S-infer-15.
+    what the held write moves the source toward (R-12). It is seen across
+    modules, hooks, records, contexts and props (2026-12-23): `add({ id:
+    nextId }); bump()` in one change, where `bump` writes `nextId` as a
+    function of its value. See S-infer-15, S-module-79.
   - *Through another source.* [2026-12-16] `m := n + 1; n := 2` in a change
     that is held stores in `m` a value computed from `n`, and moves `n`, in
     one run. Until the change lands every read answers the committed `n`, so

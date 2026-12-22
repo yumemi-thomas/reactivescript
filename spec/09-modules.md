@@ -170,6 +170,37 @@ A component's summary is what the static application tree needs from it
   closure passed for one is checked at the application against that
   place. `.d.rx`: `retains(onPick: module, onFocus: ./form.rx#fields)`.
 
+- **what it does in one change (06 AC-1d, AC-1h) [2026-12-23]:** two
+  things it does with what it is given, where only the application knows
+  whether they are one source: it calls `props.set` and then reads
+  `props.n`. `.d.rx`: `changes([{"kind":"stale","first":{"asks":[["props",
+  "set"]]},"then":{"at":[["props","n"]]},"names":["props.set(…)",
+  "props.n"]}])`. The kinds are `stale` (it writes, then reads), `lost` (it
+  gives a function a value computed from what that function replaces),
+  `beside` (one part writes `n` as a function of its value, another sends
+  what it read there) and `holds` (what it calls in a change that ends later:
+  `first` at once, `then` also after an `await`). `gives` says what each
+  context it provides is.
+- **what an action of it cannot catch for its caller (04 R-f-6)
+  [2026-12-23]:** `await props.save(id)` in an action, outside a `try`. The
+  component's `props` row then has a member named after the call,
+  `"save()"`: what is given there may not reject. Each application is held to
+  it.
+
+An equation, a function and an action also say where they stand in their
+module's sources: `state({"moves":[["./cart.rx#items"]],"sees":…})`. A
+place is the declaration's key and a path in it. `from` and `uses` are what
+reading the value reads; `moves`, `sees`, `turns`, `hands` and `puts` what a
+call writes before its first `await`, what it reads, what it writes as a
+function of the value there, what the values it stores or sends were
+computed from, and where it puts each argument; `held` those an action of
+the module holds; `late` what a call writes after its first `await`, and
+`counts` what it computes from the value it replaces, whenever it does.
+`"made":true` is a value some call answered: what a method of it does is not
+known. `"safe":[]` is a function whose promise never rejects (04 R-f-6). A hook's own sources stand under `own`, which each
+instance replaces with its name. A signature without these words claims
+nothing: version 16 always prints them where there is something to say.
+
 The summary is exact for the checks it serves: a class escapes a set of
 paths iff it is missing from the intersection of what the paths discharge.
 
@@ -897,10 +928,10 @@ defines the build layout.
     call to be certain. A path may hold the step `"\u0000given"`: any part
     of the value there, for an answer typed `any`, `unknown`, `object` or
     `Function`, or a part of a type parameter (04 R-io-3b).
-  - Version 16 (2026-12-22) says which sources an exported action computes
-    from their own value with a plain write, `counts(["last"])` (06 AC-1h):
-    a caller whose run holds that write loses a count, and is refused. It
-    also says which sources an action writes or guesses in
+  - Version 16 (2026-12-22) says which sources an export computes
+    from their own value with a plain write, `counts` in its `state(…)` (06
+    AC-1h): a caller whose run holds that write loses a count, and is refused.
+    It also says which sources an action writes or guesses in
     its caller's change, `joins(["asked"])`: two overlapping callers share
     them, so they land together. An importer reading version 15 accepted both.
     Both are said of an action that awaits too, whenever in its body it
@@ -1018,6 +1049,13 @@ defines the build layout.
     call consumes the promise and does not impose this requirement.
     This rule covers direct reads and ordinary callback props. It does
     not infer how arbitrary JS components consume callbacks.
+  - A component's `drafts([["draft","",[["props.id","id"]]]])` lists the
+    drafts it keeps while its props move on (03 RG-2e): the source, what it
+    starts from (empty: what is typed in it), and each read of the props it
+    is used beside, with the props that comes from. A fourth part names the
+    component it is in, when this one only hands its prop on. An unkeyed
+    application that gives one of those props something that can be replaced
+    is advised (`DRAFT_IDENTITY`).
   - A component's `drops(["click"])` lists the props it calls where what
     the call answers is dropped (a handler, a statement, a local never
     awaited, a component it gives the prop to that drops it), so an

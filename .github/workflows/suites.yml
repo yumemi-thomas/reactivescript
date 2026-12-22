@@ -169,10 +169,12 @@ jobs:
       - name: "seeded actions that overlap: no update Solid loses is accepted, the crate and ref/ alike (spec/14-analysis.md §9.6)"
         working-directory: ref
         run: |
+          npm run shapes
+          npm run shapes -- --seed 2 --cases 400
           npm run overlaps
-          npm run overlaps -- --modules
+          npm run overlaps -- --shapes
           npm run overlaps -- --seed 2 --cases 1500
-          npm run overlaps -- --seed 3 --cases 1500 --modules
+          npm run overlaps -- --seed 3 --cases 1500 --shapes
       - name: "bounded signatures and time, the same text from the crate and ref/ (spec/14-analysis.md §9.5)"
         working-directory: ref
         run: npm run bounds

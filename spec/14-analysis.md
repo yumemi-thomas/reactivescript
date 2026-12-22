@@ -646,7 +646,16 @@ Every suite runs the two checkers and compares their diagnostics.
   read, wait, write and call one another, starts every ordered pair of them
   and lets their answers arrive in five orders. An update the program loses
   is what must be refused (06 AC-1h). `--modules` puts some of the actions
-  in a module of their own.
+  in a module of their own, and `--shapes` also hands them to a component
+  through a record, a hook, props, closures and a context, of its own
+  module and of another. How an action is reached changes nothing of what
+  it does, so what loses an update is refused in all nine.
+- **`ref/shapes.ts`** (`npm run shapes`) writes one click, a few calls that
+  read and write two sources, in sixteen shapes: with names of the
+  component, of a module, of a hook, of a record, of a context and of
+  props, and through another component or module. The verdict must be the
+  same in each. A model of a few lines says which programs lose something
+  in one change, and Solid must end where the model does.
 - **`ref/soundness.ts`** holds the reviews' programs, one verdict of
   JavaScript's each (§9.8); `compiler/test/followup.mjs` runs the last
   review's in Chromium, the valid ones as compiled now and the faulty ones

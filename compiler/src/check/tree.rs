@@ -2,6 +2,7 @@
 //! nothing above it discharges, on the paths that render it. `summary.rs` builds the tree and reports what escapes it.
 
 use super::*;
+use crate::places::CALLED;
 
 /// The tree itself: each prop's reads, and what each reader and argument can fail with and needs.
 #[derive(Default)]
@@ -125,7 +126,7 @@ impl<'a> Tree<'a> {
     pub(super) fn pf(&mut self, regions: &Regions, g: RId, field: &str) -> Vec<PFEntry> {
         if let Some(sig) = &regions[g].sig {
             // a spread ("*") goes wherever any field goes
-            let ss: Vec<_> = if field == "*" { sig.props.iter().filter(|(k, _)| !k.starts_with('<')).map(|(_, v)| v).collect() } else { sig.props.get(field).or_else(|| sig.props.get("*")).into_iter().collect() };
+            let ss: Vec<_> = if field.ends_with(CALLED) { sig.props.get(field).into_iter().collect() } else if field == "*" { sig.props.iter().filter(|(k, _)| !k.starts_with('<') && !k.ends_with(CALLED)).map(|(_, v)| v).collect() } else { sig.props.get(field).or_else(|| sig.props.get("*")).into_iter().collect() };
             let mut out = vec![];
             for s in ss {
                 out.push(PFEntry { chain: vec![Step { f: Some(s.f.clone()), p: Some(s.p.clone()) }], term: None });
@@ -146,7 +147,7 @@ impl<'a> Tree<'a> {
         self.pf_busy.insert(k.clone());
         let mut out = vec![];
         for o in occ.iter() {
-            if o.field == field || !field.starts_with('<') && (field == "*" && !o.field.starts_with('<') || o.field == "*" && !o.excluded.iter().any(|k| k == field)) {
+            if o.field == field || !field.ends_with(CALLED) && !o.field.ends_with(CALLED) && !field.starts_with('<') && (field == "*" && !o.field.starts_with('<') || o.field == "*" && !o.excluded.iter().any(|k| k == field)) {
                 for v in self.via(regions, &o.via) {
                     let mut c = o.pre.clone();
                     c.extend(v.chain);
@@ -278,7 +279,7 @@ impl<'a> Tree<'a> {
                         break;
                     }
                 }
-                if !actions.is_empty() { self.uncaught.push((aline, uncaught_prop(&actions, atag, &field, cl, aline))); }
+                if !actions.is_empty() { self.uncaught.push((aline, if field.ends_with(CALLED) { uncaught_call(&actions, atag, &field, cl, aline) } else { uncaught_prop(&actions, atag, &field, cl, aline) })); }
             }
         }
         self.esc_busy.remove(&c);
@@ -427,6 +428,16 @@ pub(crate) fn contract_of(ty: Option<&str>) -> (IndexSet<String>, IndexSet<Strin
     (rows, fails)
 }
 
+/// R-f-6 (2026-12-23): the same of a function an action awaits.
+fn uncaught_call(actions: &[String], tag: &str, field: &str, cl: &str, line: i64) -> String {
+    let names = match actions {
+        [one] => format!("action {one}"),
+        [init @ .., last] => format!("actions {} and {last}", init.join(", ")),
+        [] => unreachable!(),
+    };
+    let (awaits, does) = if actions.len() == 1 { ("awaits", "does") } else { ("await", "do") };
+    format!("{names} in <{tag}> {awaits} props.{}(…) and {does} not catch it, and the function given here can fail with {cl} (line {line}): nobody would see the failure (R-f-6). Give an action that catches what it awaits, or put the `await` in <{tag}> inside a `try`", &field[..field.len() - 2])
+}
 /// R-f-6: actions of `<tag>` that read `props.field` and let its failure out. A boundary above the application guards what
 /// the component shows, not what its actions read: an action can run after the value has failed (one resumed after an
 /// `await`), and a source seeded from the prop is made at its first read, which can be that action's.

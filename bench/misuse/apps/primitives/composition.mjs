@@ -48,7 +48,7 @@ export default component App() {
   source saves := 0
   source err := ""
   action setBusy(b: boolean) { busy := b }
-  action saved() { saves := saves + 1 }
+  action saved() { saves := v => v + 1 }
   action failed(m: string) { err := m }
   action close() { open := false }
   ${parent}

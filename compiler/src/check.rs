@@ -41,6 +41,7 @@ mod clicked;
 mod transient;
 mod closures;
 mod confine;
+mod crossing;
 mod depth;
 mod editor;
 mod effects;
@@ -236,7 +237,7 @@ impl Fails {
     /// R-f-6 (2026-12-22): what a clicked read finds in a prop is the caller's to show, at each application. All the props
     /// (`*`) are not: the object is kept, and its fields are read when they are asked for.
     fn clicked(mut self) -> Fails {
-        for p in &mut self.props { p.clicked |= p.field != "*"; }
+        for p in &mut self.props { p.clicked |= p.field != "*" && !p.field.ends_with(crate::places::CALLED); }
         self
     }
 }
@@ -502,9 +503,6 @@ struct Sym<'a> {
     answers_data: bool,
     /// AC-1h: an action whose launch holds its caller's writes until its work ends (it awaits, or launches one that does)
     awaits: bool,
-    /// AC-1h (2026-12-22): an action's sources whose new value it computes from a plain read of the old one: a caller may
-    /// not hold that write
-    counts: Vec<String>,
     /// AC-1h (2026-12-22): the sources an action that does not await writes or guesses, in its caller's change
     joins: Vec<String>,
     strays: bool,
@@ -526,6 +524,8 @@ struct Sym<'a> {
     origin: String,
     error_key: Option<String>,
     export_key: Option<String>,
+    /// AC-1d (2026-12-23): of an import, where it stands in its module's state and what a call writes and reads there
+    state: Option<crate::places::State>,
     /// an action declared here: how many arguments a call passes (AC-1f)
     arity: Option<(usize, usize)>,
     /// RG-4b: the props of `component C()`, which declares none — C's name: reading them is UNBOUND
@@ -642,7 +642,6 @@ impl<'a> Sym<'a> {
             sig_data: None,
             answers_data: false,
             awaits: false,
-            counts: vec![],
             joins: vec![],
             strays: false,
             nowait: vec![],
@@ -655,6 +654,7 @@ impl<'a> Sym<'a> {
             origin: String::new(),
             error_key: None,
             export_key: None,
+            state: None,
             arity: None,
             no_props: None,
         }
@@ -939,6 +939,8 @@ struct ObligeCx<'r> {
     capture: Option<(bool, Vec<(RId, Vec<String>)>)>,
 }
 struct Provision<'a> {
+    /// the context it is of; none for a default
+    of: Option<SId>,
     dflt: bool,
     line: i64,
     key: String,
@@ -1334,12 +1336,15 @@ impl<'a> Checker<'a> {
         let mut given = HashMap::new();
         let first = known.is_none();
         let mut calculations = known.unwrap_or_default();
+        let (mut used, mut owners) = ((HashSet::new(), HashSet::new()), HashSet::new());
         p.visit(&mut |n| {
+            runs::mentions(n, &mut used, &mut owners);
             if let (true, Node::D(d)) = (first, n) {
                 if let Some(tail) = blocks::calculation(d) { calculations.insert(tail); }
             }
             arg_calls(n, &mut given)
         });
+        self.runs.mention(used);
         self.calls.classify(calculations);
         self.closures = Closures::new(given);
         self.drops = Drops::new(uses_of(&p.decls, &p.view));

@@ -28,6 +28,7 @@ pub mod kept;
 pub mod value;
 // modules: their paths, their signatures, and what each imports
 pub mod paths;
+pub mod places;
 pub mod signature;
 pub mod contract;
 pub mod packages;

@@ -373,7 +373,7 @@ export default component App() {
 }
 ```
 
-An imported action says it in its signature: `counts([…])` what it computes
+An imported action says it in its signature: `counts` in `state(…)` what it computes
 from its old value, `joins([…])` what it writes or guesses, and `strays` that it starts work it does not wait for.
 
 ```rx

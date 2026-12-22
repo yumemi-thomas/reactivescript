@@ -431,15 +431,17 @@ pub fn unwrap_server(e: &Expr) -> Option<&Expr> {
     }
 }
 /// What an expression-bodied arrow calls as its body, `() => save()`, `() => ok && save()`: not what it is given.
-pub(crate) fn tail_calls(e: &Expr) -> Option<Vec<*const Expr>> {
-    fn of(x: &Expr, params: &[String], out: &mut Vec<*const Expr>) {
+pub(crate) fn tail_calls(e: &Expr) -> Option<Vec<*const Expr>> { Some(tails(e)?.into_iter().map(|(f, _)| f as *const Expr).collect()) }
+/// … each with its arguments
+pub(crate) fn tails(e: &Expr) -> Option<Vec<(&Expr, &[Expr])>> {
+    fn of<'e>(x: &'e Expr, params: &[String], out: &mut Vec<(&'e Expr, &'e [Expr])>) {
         match &x.k {
             ExprKind::Bin { op, l, r } if matches!(op.as_str(), "&&" | "||" | "??") => { of(l, params, out); of(r, params, out); }
             ExprKind::If { t, f, .. } => { of(t, params, out); of(f, params, out); }
-            ExprKind::Call { f, .. } => {
+            ExprKind::Call { f, args, .. } => {
                 let mut r: &Expr = f;
                 while let ExprKind::Member { o, .. } | ExprKind::Index { o, .. } = &r.k { r = o; }
-                if let ExprKind::Id(n) = &r.k { if !params.contains(n) { out.push(&**f as *const Expr); } }
+                if let ExprKind::Id(n) = &r.k { if !params.contains(n) { out.push((f, args)); } }
             }
             _ => {}
         }

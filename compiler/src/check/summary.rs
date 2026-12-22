@@ -56,6 +56,8 @@ impl<'a> Checker<'a> {
             let shown = arg.is_some_and(|&(_, e, env)| self.arg_shown(self.walk.apps()[i].site, e, env));
             (i, field, f, shown)
         }).collect();
+        let asked = act_f.iter().flat_map(|(_, _, f)| &f.props).filter(|p| p.field.ends_with(crate::places::CALLED)).map(|p| (p.comp, p.field.clone())).collect();
+        let arg_f: Vec<_> = arg_f.into_iter().chain(self.given_calls(asked).into_iter().map(|(i, field, f)| (i, field, f, false))).collect();
         self.sharing.boundary(false);
         let pre = |cs: &[Catch]| -> Vec<Step> { cs.iter().map(|f| Step { f: Some(f.clone()), p: None }).collect() };
         let mut occ = vec![];
@@ -158,6 +160,7 @@ impl<'a> Checker<'a> {
                 self.report.draft_advice(Span::NONE, self.line, "CONTEXT_NOT_FOUND", "RG-7b", format!("{what}: no provision of {} (declared in {file}) above this region on any path that renders it", key_name(&x)), &g, q);
             }
         }
+        self.keep_safe();
         for (name, line, f) in act_f {
             if !f.cls.is_empty() {
                 self.line = line;
@@ -254,6 +257,7 @@ impl<'a> Checker<'a> {
         }
         let (nowait, awaited, forwards, pends) = self.runs.component(g);
         for p in awaited { if !provided_awaits.contains(&p) { provided_awaits.push(p); } }
-        CompSig { borrows: self.borrows(Consumer::Component(g)), provided_actions, provided_io, provided_awaits, forwards, calls: self.calls.inputs(g), nowait, pends, drops: widest(self.drops.props(g)), made: false, outlet: self.views.has_outlet(g), own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), readers, props, shape: Some(shape), stored, lends: self.kept.lent(g) }
+        let (changes, gives) = self.exported_crossings(g);
+        CompSig { drafts: self.runs.drafts_of(g).to_vec(), changes, gives, borrows: self.borrows(Consumer::Component(g)), provided_actions, provided_io, provided_awaits, forwards, calls: self.calls.inputs(g), nowait, pends, drops: widest(self.drops.props(g)), made: false, outlet: self.views.has_outlet(g), own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), readers, props, shape: Some(shape), stored, lends: self.kept.lent(g) }
     }
 }

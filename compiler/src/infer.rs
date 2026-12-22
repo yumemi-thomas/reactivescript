@@ -246,8 +246,9 @@ pub struct RunFacts {
     pub epochs: u32,
     pub inline: bool,
     /// AC-1d: external reads made by an action in this change (name, path, latest).
-    pub reads: IndexSet<(String, Path, bool)>,
-    pub after_calls: Vec<(String, Path, bool, u32, Span, Vec<usize>)>,
+    /// The last: the read is of what a call calls, `rows.includes` of `rows.includes(x)`.
+    pub reads: IndexSet<(String, Path, bool, bool)>,
+    pub after_calls: Vec<AfterCall>,
     pub calls: Vec<RunCall>,
     pub writes: Vec<RunWrite>,
     pub held: Vec<RunWrite>,
@@ -269,6 +270,28 @@ pub struct RunFacts {
     pub guessed: Vec<RunWrite>,
     /// an action by AC-1b
     pub inferred: bool,
+}
+/// Reading it calls nothing and throws nothing.
+fn calm(e: &Expr) -> bool {
+    match &e.k {
+        ExprKind::Call { .. } | ExprKind::Throw(_) => false,
+        ExprKind::Fn { .. } => true,
+        _ => { let mut all = true; e.exprs(&mut |x| all &= calm(x)); all }
+    }
+}
+/// AC-1d: a name read after a call or a write of this change.
+#[derive(Debug)]
+pub struct AfterCall {
+    pub name: String,
+    pub path: Path,
+    pub latest: bool,
+    pub called: bool,
+    /// the statement
+    pub site: *const (),
+    pub line: u32,
+    pub span: Span,
+    pub prior: Vec<usize>,
+    pub before: IndexMap<String, IndexSet<Path>>,
 }
 /// A list written with at most one item, or a copy made of one: what goes through it has one turn.
 fn one_item(e: &Expr) -> bool {
@@ -328,6 +351,8 @@ pub fn scalar_type(t: &str) -> bool {
 pub struct RunOpts<'o> {
     pub ptypes: Vec<Option<String>>,
     pub source: Option<&'o dyn Fn(&str) -> bool>,
+    /// an action that cannot fail
+    pub sure: Option<&'o dyn Fn(&str) -> bool>,
     pub answered: Option<&'o dyn Fn(&str) -> bool>,
     /// names of sources and equations in scope
     pub stateful: Option<&'o dyn Fn(&str) -> bool>,
@@ -489,6 +514,7 @@ struct Walker<'o> {
     answered: Option<&'o dyn Fn(&str) -> bool>,
     stateful: Option<&'o dyn Fn(&str) -> bool>,
     source: Option<&'o dyn Fn(&str) -> bool>,
+    sure: Option<&'o dyn Fn(&str) -> bool>,
     facts: RunFacts,
     bound: Vec<String>,
     /// the items of the loops being walked, and the locals computed from them
@@ -551,6 +577,9 @@ impl<'o> Walker<'o> {
         else if f.events[ix].c.is_some_and(|c| f.calls[c].arms == self.arms) && self.arms.len() <= self.turn { f.repeated.insert(ix); }
     }
     fn read<'a>(&mut self, e: &'a Expr, st: &mut State, sh: &IndexSet<String>, local: &Closures<'a>, depth: &[*const Expr]) {
+        self.read_as(e, false, st, sh, local, depth);
+    }
+    fn read_as<'a>(&mut self, e: &'a Expr, called: bool, st: &mut State, sh: &IndexSet<String>, local: &Closures<'a>, depth: &[*const Expr]) {
         let (x, path) = rooted(e, &mut |i| self.read(i, st, sh, local, depth));
         // A latest probe skips held-read taint, but still misses this run's writes.
         let latest = matches!(x.k, ExprKind::Latest(_));
@@ -568,11 +597,13 @@ impl<'o> Walker<'o> {
             if st.written.get(&k).is_some_and(|ws| ws.iter().any(|w| overlaps(w, &path))) {
                 self.report_via(Code::StaleOwnRead, k.clone(), latest.then(|| "latest".into()));
             }
-            if !st.prior.is_empty() && self.source.is_some_and(|is_source| is_source(&k)) {
+            // what the module asks of a name read after a call or a write of this change: an equation keeps its value until the
+            // change ends too
+            if !st.prior.is_empty() || !st.written.is_empty() {
                 self.tell(1, std::ptr::from_ref(e) as usize, 1 + st.prior.len());
-                if let Some((_, line, span)) = self.cur { self.facts.after_calls.push((k.clone(), path.clone(), latest, line, span, st.prior.clone())); }
+                if let Some((site, line, span)) = self.cur { self.facts.after_calls.push(AfterCall { site, name: k.clone(), path: path.clone(), latest, called, line, span, prior: st.prior.clone(), before: st.written.clone() }); }
             }
-            if self.action { self.facts.reads.insert((k, path, latest)); }
+            self.facts.reads.insert((k, path, latest, called));
             return;
         }
         if latest { return; }
@@ -624,7 +655,7 @@ impl<'o> Walker<'o> {
                     self.meet(x as *const Expr as usize, None, vec![], Some(self.facts.calls.len() - 1), 0, st);
                 }
                 self.may_fail(st);
-                self.read(f, st, sh, local, depth);
+                self.read_as(f, true, st, sh, local, depth);
                 self.each_item(f, args, st, sh, local, depth);
             }
             ExprKind::Await { e, init, .. } => {
@@ -1039,7 +1070,7 @@ impl<'o> Walker<'o> {
                         self.meet(s as *const Stmt as usize, Some(w), from, None, 0, &mut st);
                     }
                     // AC-1h: a plain write of what a parameter carries — the caller's argument is this write's value
-                    if self.action && matches!(s.k, StmtKind::Write { .. }) && !matches!(e.k, ExprKind::Fn { .. }) && !target.is_ctx() {
+                    if matches!(s.k, StmtKind::Write { .. }) && !matches!(e.k, ExprKind::Fn { .. }) && !target.is_ctx() {
                         for ix in self.parameters(e, &st, &sh) {
                             if !self.facts.passes.iter().any(|p| p.ix == ix && p.name == k && p.line == s.line && p.path == path) {
                                 self.facts.passes.push(RunPass { ix, name: k.clone(), path: path.clone(), line: s.line });
@@ -1101,8 +1132,10 @@ impl<'o> Walker<'o> {
                 StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
                     let before = st.clone();
                     // AC-1d (2026-12-21): a `try` that ends by writing constants and its own values is past failing there: its
-                    // `catch` never follows those writes
-                    let settled = |s: &Stmt| matches!(&s.k, StmtKind::Write { target, e } if target.path.is_empty() && !target.is_ctx() && match &e.k {
+                    // `catch` never follows those writes. Nor (2026-12-23) a last call of an action that cannot fail, given what
+                    // is there to read
+                    let settled = |s: &Stmt| matches!(&s.k, StmtKind::Expr(Expr { k: ExprKind::Call { f, args, .. }, .. })
+                        if matches!(&f.k, ExprKind::Id(n) if !sh.contains(n) && self.sure.is_some_and(|sure| sure(n))) && args.iter().all(calm)) || matches!(&s.k, StmtKind::Write { target, e } if target.path.is_empty() && !target.is_ctx() && match &e.k {
                         ExprKind::Lit(_) => true,
                         ExprKind::Id(n) => sh.contains(n) || self.bound.contains(n) || body.iter().any(|s| matches!(&s.k, StmtKind::Let { name, .. } if name == n)),
                         _ => false,
@@ -1209,7 +1242,7 @@ impl<'o> Walker<'o> {
 /// its awaits (AC-1); a plain run's change ends at each `await`. `inferred`: an action by AC-1b, the only kind HELD_WRITE
 /// applies to. `bound`: the run's parameters. Each finding once per name, in source order.
 pub fn run_findings(stmts: &[Stmt], expression: Option<(&Expr, u32)>, action: bool, bound: &[String], inferred: bool, opts: &RunOpts) -> (Vec<Finding>, RunFacts) {
-    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, source: opts.source, answered: opts.answered, stateful: opts.stateful, facts: RunFacts { inferred, ..RunFacts::default() }, bound: bound.to_vec(), cur: None, whole: None, arms: vec![], items: vec![], locals: HashMap::new(), turn: 0, awaiting: false, last: None, hidden: vec![], fns: vec![], fails: None, returns: None, version: 1, walks: 0, told: HashSet::new(), again: 0, most: opts.most.unwrap_or((WALKS, FACTS)), first_call: std::collections::HashMap::new() };
+    let mut w = Walker { out: vec![], said: HashSet::new(), action, inferred, source: opts.source, sure: opts.sure, answered: opts.answered, stateful: opts.stateful, facts: RunFacts { inferred, ..RunFacts::default() }, bound: bound.to_vec(), cur: None, whole: None, arms: vec![], items: vec![], locals: HashMap::new(), turn: 0, awaiting: false, last: None, hidden: vec![], fns: vec![], fails: None, returns: None, version: 1, walks: 0, told: HashSet::new(), again: 0, most: opts.most.unwrap_or((WALKS, FACTS)), first_call: std::collections::HashMap::new() };
     let sh: IndexSet<String> = bound.iter().cloned().collect();
     let mut taint: IndexMap<String, Vec<Read>> = IndexMap::new();
     for (i, p) in bound.iter().enumerate() {

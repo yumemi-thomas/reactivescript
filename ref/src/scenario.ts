@@ -31,7 +31,7 @@ export function signaturesInPlace(set: ModuleSet): string | null {
   const norm = (x: ExportSig) => JSON.stringify(x, (k, v) => {
     if (k === "answersData" || k === "readers") return undefined;   // `readers`: where a requirement is read, for a message
     if (v instanceof Set || Array.isArray(v) && ["rows", "fails", "rejects"].includes(k)) return [...v].sort();
-    if (k === "own") return [...new Set((v as { cls: string }[]).map(o => o.cls))].sort();
+    if (k === "own" && Array.isArray(v)) return [...new Set((v as { cls: string }[]).map(o => o.cls))].sort();
     if (v && typeof v === "object" && !Array.isArray(v)) return Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]]));
     return v;
   });

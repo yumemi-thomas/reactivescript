@@ -247,7 +247,7 @@ export default component App() {
   // callback (`runs`) and of what it retains (`relays`).
   const part = (i, ...path) => ({ args: [[0, i, path]] });
   const runRow = (target, ...args) => `value(${JSON.stringify({ runs: [[target, args, "sync"]] })})`;
-  const actionRow = (sig, expected) => assert.ok(sig.split("\n").includes("export action " + expected), expected);
+  const actionRow = (sig, expected) => assert.ok(sig.split("\n").some(l => l.replace(/ state\(.*\)$/, "") === "export action " + expected), expected);   // where it stands in the module's state is checked elsewhere
   actionRow(ignoring, `pack(o, read) ${runRow(part(0, "send"), part(1))} relays([[0,0,1,["send"]]]) invokes([[0,["send"]],[1,["**"]]])`);
   actionRow(ignoring, `pair(o) ${runRow(part(0, "send"), part(0, "read"))} relays([[0,0,[0,["read"]],["send"]]]) invokes([[0,["read","**"]],[0,["send"]]])`);
   for (const call of ["pack({send:register},F)", "pair({send:register,read:F})"]) {
@@ -545,7 +545,7 @@ export fn mk() {
   pBarrels();
   actionRow(pSig(pleaf), `hofW(o) ${runRow(part(0), { effect: "action", writes: ["./index.rx#count"] })} invokes([0]) writes(["./index.rx#count"]) lists([0])`);
   actionRow(pSig(pleaf), `fwd(o, f) ${runRow(part(0), part(1))} relays([[0,0,1]]) invokes([0,[0,["()"]],[1,["**"]]]) lists([0])`);
-  for (const name of [pleaf, pone, ptwo]) assert.match(pSig(name), /^export action emit\(\) writes\(\["\*"\]\)$/m);
+  for (const name of [pleaf, pone, ptwo]) assert.match(pSig(name), /^export action emit\(\) writes\(\["\*"\]\)( state\(.*\))?$/m);
   assert.match(pSig(pleaf), /^export pure fn mk\(\) .*\["c",\{"reads":\["\.\/index\.rx#mk\.c"\]/m);
   for (const s of ["hofW(invoke)", "hofW(ignore)", "fwd((g) => g, bump)", "fwd(ignore, bump)", "emit()"]) check(pFx(s), C3);
   for (const s of ["fwd(invoke, poke)", "listen(poke)", "invoke(poke)"]) check(pFx(s));

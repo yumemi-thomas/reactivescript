@@ -88,5 +88,5 @@ add("guess, a parent asks", [], `component Row(props: { id: number; onDone: () =
   <button disabled={pending? task} onClick={save}>{task.title}{failure}</button>
 }
 export default component App() { source n := 0
-  {errored fallback(e) { <p>{e.message}</p> } { <div><Row id={1} onDone={() => { n := n + 1 }} />{n}</div> }} }
+  {errored fallback(e) { <p>{e.message}</p> } { <div><Row id={1} onDone={() => { n := v => v + 1 }} />{n}</div> }} }
 `);

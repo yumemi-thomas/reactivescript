@@ -42,7 +42,7 @@ impl<'a> Checker<'a> {
                     if is_upper_tag(tag) {
                         if self.sites.is_some() { self.note_site(tag, m.span, env); }
                         let s = self.lookup(env, tag);
-                        if let Some(d) = s.and_then(|id| self.syms[id].comp).filter(|_| self.syms.here(env, crate::ast::KEY_ROW).is_none()) { self.runs.editor((d, attrs, env, m.span, self.line)); }
+                        if let Some(comp) = s.filter(|&s| self.syms[s].kind == SymKind::Comp && self.syms.here(env, crate::ast::KEY_ROW).is_none()) { self.runs.editor(super::runs::Editor { comp, attrs, env, span: m.span, line: self.line }); }
                         let is_comp = s.is_some_and(|s| self.syms[s].kind == SymKind::Comp);
                         if !is_comp {
                             if let Some(s) = s.filter(|s| self.syms[*s].kind == SymKind::Import) {

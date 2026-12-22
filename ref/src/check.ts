@@ -4,6 +4,7 @@
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
 import { BUILTINS, SCALAR_BUILTINS, NAMESPACES } from "./prelude.ts";
 import * as V from "./value.ts";
+import * as P from "./places.ts";
 import { CHANGES, fresh, listMethod, madeList, method, turns, usesOf, type Frame, type Lent, type Turns, type Use, type Uses } from "./uses.ts";
 import { appliedBy, instantiates, readsContext, factoryFields, componentKeyOf, KEY_ROW, narrows, nothing } from "./ast.ts";
 import type { Decl, Expr, Markup, Param, Program, Stmt } from "./ast.ts";
@@ -37,6 +38,11 @@ const uncaughtProp = (actions: string[], tag: string, field: string, cls: string
   const names = actions.length === 1 ? `action ${actions[0]}` : `actions ${actions.slice(0, -1).join(", ")} and ${actions[actions.length - 1]}`;
   const [reads, does] = actions.length === 1 ? ["reads", "does"] : ["read", "do"];
   return `${names} in <${tag}> ${reads} props.${field}, which can fail with ${cls} here (line ${line}), and ${does} not catch it — a boundary above guards what <${tag}> shows, not what an action reads: an action can run after the value has failed, and a source seeded from props.${field} is made at its first read (R-f-6). Read props.${field}, and what is seeded or computed from it, inside each action's \`try\`. A click may read it too, before the action's first \`await\`, where only clicks, keys, typing or a submit start the action and what always shows around them reads the value, as a \`key\` taken from it does`;
+};
+/** R-f-6 (2026-12-23): the same of a function an action awaits. The crate's `uncaught_call`. */
+const uncaughtCall = (actions: string[], tag: string, field: string, cls: string, line: number) => {
+  const f = field.slice(0, -2), one = actions.length === 1, names = one ? `action ${actions[0]}` : `actions ${actions.slice(0, -1).join(", ")} and ${actions[actions.length - 1]}`;
+  return `${names} in <${tag}> ${one ? "awaits" : "await"} props.${f}(…) and ${one ? "does" : "do"} not catch it, and the function given here can fail with ${cls} (line ${line}): nobody would see the failure (R-f-6). Give an action that catches what it awaits, or put the \`await\` in <${tag}> inside a \`try\``;
 };
 /** R-io-2 (2026-12-21): an equation of an instantiating fn that calls a command. The crate's \`setup_computes\`. */
 const setupComputes = (f: string) => `${f}(…) is io, and this fn declares state: its equations compute, again whenever what they read changes. Call it in an action the fn answers, \`action save(…) { await ${f}(…) }\``;
@@ -177,6 +183,72 @@ type PFEntry = { chain: Step[]; term: null | { line: number; name: string; click
 const caught = (c: Catch, cls: string) => c === "all" || (cls !== "Error" && c.has(cls));
 const escF = (chain: Step[], cls: string) => !chain.some(s => s.f && caught(s.f, cls));
 const escP = (chain: Step[], name: string) => !chain.some(s => s.p && (s.p === "all" || s.p.has(name === FIRST ? HOLD : name)));
+/** RG-2e: a draft a component keeps while its props move on: the source, what of the props it starts from (none: what is typed
+ *  in it), each read of the props it is used beside with the props that read comes from (none: not known which), and the
+ *  component it is in where that is not the one the row is of. */
+export type Draft = [name: string, seed: string, uses: [string, ...string[]][], inner?: string];
+/** The props' name, and the equations that read them, each with the props it reads. */
+type PropReads = Map<string, string[] | undefined>;
+/** What `x` reads of the props, by its text, and every name it reads; what it calls is no read of data. */
+function givenReads(x: Expr | Stmt, given: PropReads, props: Map<string, string[]>, names: Set<string>): void {
+  const p = x.k === "id" ? { root: x.name, path: [] } : fieldPath(x as Expr);
+  if (p) { names.add(p.root); if (given.has(p.root)) props.set(show(x as Expr), given.get(p.root) ?? (p.path[0] === undefined ? [] : [p.path[0]])); }
+  else if (x.k === "call" && (x.f.k === "id" || fieldPath(x.f))) x.args.forEach(a => givenReads(a, given, props, names));
+  else subExprs(x as Expr).forEach(y => givenReads(y, given, props, names));
+}
+function givenNames(d: Extract<Decl, { k: "component" }>): PropReads {
+  const given: PropReads = new Map([[d.props, undefined]]);
+  for (const x of d.decls) if (x.k === "eq") {
+    const ns = new Set<string>(); readsOutsidePeek(x.e, ns); if (![...ns].some(n => given.has(n))) continue;
+    const from = new Map<string, string[]>(); givenReads(x.e, given, from, new Set());
+    const fs = [...from.values()]; given.set(x.name, fs.length && fs.every(f => f.length) ? [...new Set(fs.flat())] : []);
+  }
+  return given;
+}
+/** What `e` takes of the props once, `peek(props.…)`, as it is evaluated: not in a closure it makes. */
+function peeked(e: Expr, given: PropReads, seed: Map<string, string[]>): void {
+  if (e.k === "peek") givenReads(e.e, given, seed, new Set());
+  else if (e.k !== "fn") subExprs(e).forEach(x => peeked(x, given, seed));
+}
+/** The last name of a path that says which entity it is about. */
+const NAMES_ENTITY = /(^|\.)(id|key|slug|uuid)$|(Id|ID|Slug|Uuid)$/;
+const TYPED = /\b(currentTarget|target)\.value\b/;
+/** RG-2e: the drafts a component keeps, by its text: a source it writes and no effect does, that either starts from a prop
+ *  (`peek`) or holds what an event brought, and that an action or a closure uses beside another read of the props. One that
+ *  starts from no prop counts only where what is done names an entity: `send(props.id, draft)`. So does what a call made
+ *  with such a prop, `form = createForm({ initial: peek(props.note) })`, that no effect touches. */
+function draftsOf(d: Extract<Decl, { k: "component" }>, given: PropReads): Draft[] {
+  const runs: { run: (Expr | Stmt)[]; acts: boolean }[] = [], settles = new Set<string>(), written = new Set<string>(), typed = new Set<string>(), handlers = new Map<object, string[]>(), reset = new Set<string>();
+  const visit = (x: unknown, effect = false, event: string[] = []): void => {
+    if (!x || typeof x !== "object") return;
+    const n = x as { k?: string; stmts?: Stmt[]; body: unknown; params?: string[]; target?: { name: string }; e?: Expr; attrs?: { name: string; e: Expr }[] };
+    if (n.k === "write") {
+      const names = new Set<string>(); if (n.e) givenReads(n.e, given, new Map(), names);
+      (effect ? settles : written).add(n.target!.name);
+      if (!effect && n.e && (TYPED.test(show(n.e)) || event.some(p => names.has(p)))) typed.add(n.target!.name);
+    }
+    if (n.k === "effect" && Array.isArray(n.body)) (n.body as Stmt[]).forEach(y => givenReads(y, given, new Map(), reset));
+    if (n.k === "el") for (const a of n.attrs!) if (/^on[A-Z]/.test(a.name) && a.e.k === "fn") handlers.set(a.e, a.e.params);
+    if (n.k === "action" && Array.isArray(n.body)) runs.push({ run: n.body as Stmt[], acts: true });
+    else if (n.k === "fn" && !("decls" in n)) runs.push({ run: n.stmts ?? [n.body as Expr], acts: handlers.has(n) });
+    const inside = handlers.get(n) ?? event;
+    Object.values(x).forEach(y => visit(y, effect || n.k === "effect", inside));
+  };
+  visit(d.decls); visit(d.view);
+  const used = runs.map(({ run, acts }) => { const props = new Map<string, string[]>(), names = new Set<string>(); run.forEach(y => givenReads(y, given, props, names)); return { props, names, acts }; });
+  return d.decls.flatMap((x): Draft[] => {
+    const seed = new Map<string, string[]>(), made = x.k === "eq" && x.e.k === "call" ? x.e : undefined;
+    if (made && x.k === "eq") { if (!reset.has(x.name)) made.args.forEach(a => peeked(a, given, seed)); if (!seed.size) return []; }
+    else {
+      if (x.k !== "source" || x.question || !written.has(x.name) || settles.has(x.name)) return [];
+      if (x.init.k === "peek") givenReads(x.init.e, given, seed, new Set());
+      if (!seed.size && !typed.has(x.name)) return [];
+    }
+    const uses = new Map<string, string[]>(), any = !made && seed.size > 0;
+    for (const r of used) if (r.names.has(x.name) && (seed.size || r.acts)) for (const [path, fields] of r.props) if (!seed.has(path) && (any || NAMES_ENTITY.test(path)) && !uses.has(path)) uses.set(path, fields);
+    return uses.size ? [[x.name, [...seed.keys()][0] ?? "", [...uses].map(([p, fs]) => [p, ...fs])]] : [];
+  });
+}
 /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
 type RenderProp = { render: true; optional: boolean; plain: boolean };
@@ -185,7 +257,7 @@ type RenderProp = { render: true; optional: boolean; plain: boolean };
 type ComponentPart = { name: string; env: Env } | { comp: Region; field: string };   // one component a value may be: named, or given to a prop
 const componentSlot = (field: string) => `<${field}>`;
 export type TypeViews = { render: boolean; plain: boolean; slots: [string, Omit<RenderProp, "render">][]; data?: string[]; component?: true };   // data: C-3, O-4b (2026-12-18, follow-ups 3), a value of it holds no function (`TypeScope.data`); 2026-12-19: its fields (`id`, `due?`) or literals (`=a`); component: RG-4e, a value of it is a component; its fields that are one are slots named `<icon>`
-export type CompSig = { borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; readers?: Record<string, string>; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string; clicked?: true }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
+export type CompSig = { drafts?: Draft[]; changes?: P.Crossing[]; gives?: [string, P.State][]; borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; readers?: Record<string, string>; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string; clicked?: true }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 export const keyName = (k: string) => k.split("#").pop()!.replace(/@\d+$/, "");
@@ -287,7 +359,6 @@ type Sym = {
   awaits?: boolean;                    // AC-1h: an action whose launch holds its caller's writes until its work ends (it awaits, or launches one that does)
   strays?: boolean;                    // AC-1h (2026-12-22): an action that awaits also starts work its promise does not wait for
   joins?: string[];                    // AC-1h (2026-12-22): the sources an action that does not await writes or guesses, in its caller's change
-  counts?: string[];                   // AC-1h (2026-12-22): an action's sources whose new value it computes from a plain read of the old one: a caller may not hold that write
   nowait?: number[];                   // AC-1h: an action's parameters it calls where its writes may be held: an argument there may not be an action that awaits
   sigAccepts?: [number, string[]][];   // R-f-6a: the paths into an imported fn's or action's parameters where a function that rejects may be given
   sigAnswers?: [number, string[]][];   // … and those of them whose answer is its own
@@ -296,6 +367,7 @@ type Sym = {
   sigStores?: [V.At, string[]][];      // IO-2 (2026-12-21): an imported action's, where it stores its arguments (`stores(…)`)
   answersData?: boolean; // (2026-12-21) an imported fn declared, in its own module, to answer data (`ExportSig` fn's `answersData`)
   sigData?: number[];    // C-3, O-4b (2026-12-18, follow-ups 3): an imported fn's or action's parameter positions declared as data (\`data(…)\`); set (even empty) on every import
+  state?: P.State;       // AC-1d (2026-12-23): of an import, where it stands in its module's state and what a call writes and reads there (`state(…)`)
   sigInvokes?: V.At[];   // C-3 (2026-12-17): an action's parameter positions it calls before its call ends (its body's, computed by `reachCalls`, or an import's signature, `invokes(…)`)
   sigRelays?: V.Relay[];   // O-4b: an imported fn or action: [r, p, a], it calls its parameter r with its parameter a at position p
   mapsRecords?: boolean;               // an unkeyed equation that maps into fresh records (ST-4b)
@@ -310,7 +382,7 @@ type Sym = {
   rejects?: Set<string>;               // an import: what its promises reject with (R-f-8)
   imported?: string;                   // a source imported from an .rx module: read-only here (MO-2)
   fromModule?: string;                 // MO-11o: an equation or source imported from this .rx module
-  ctx?: { key: string; source: boolean; dflt: boolean; contract: { rows: Set<string>; fails: Set<string> } | null };
+  ctx?: { key: string; source: boolean; dflt: boolean; state?: P.State; contract: { rows: Set<string>; fails: Set<string> } | null };   // state (R-f-6): of an import, what every provision of it gives that cannot reject
   side?: "server" | "client";          // 12 SF-5: JS that runs on one side only
   ioVia?: string;                      // 12 SF-1: a server fn that is io — the call in its body that makes it so
   serverRejects?: () => Set<string>;   // SF-6b: what a call's promise rejects with — its body's failures, and Error (transit)
@@ -552,13 +624,14 @@ function copiesUsed(ss: Stmt[]): boolean[] {
  *  (`bound`) give nothing; a closure's own locals (`locals`) give what their values do. `use c` is written `use:c`, for
  *  the checks that must know a value came from where they cannot look. */
 /** What an expression-bodied arrow calls as its body, `() => save()`, `() => ok && save()`: not what it is given. */
-function tailCalls(e: Extract<Expr, { k: "fn" }>): Expr[] {
-  const of = (x: Expr): Expr[] => {
+const tailCalls = (e: Extract<Expr, { k: "fn" }>): Expr[] => tailsOf(e).map(c => c.f);
+function tailsOf(e: Extract<Expr, { k: "fn" }>): Extract<Expr, { k: "call" }>[] {
+  const of = (x: Expr): Extract<Expr, { k: "call" }>[] => {
     if (x.k === "bin") return ["&&", "||", "??"].includes(x.op) ? [...of(x.l), ...of(x.r)] : [];
     if (x.k === "if") return [...of(x.t), ...of(x.f)];
     if (x.k !== "call") return [];
     let r = x.f; while (r.k === "member" || r.k === "index") r = r.o;
-    return r.k === "id" && !e.params.includes(r.name) ? [x.f] : [];
+    return r.k === "id" && !e.params.includes(r.name) ? [x] : [];
   };
   return of(e.body);
 }
@@ -584,6 +657,17 @@ export function argCalls(v: unknown, out: Map<string, [string, number][]>, possi
     if (calculation(d)) possible.add(d.tail);
   }
   for (const x of Object.values(v)) argCalls(x, out, possible);
+}
+/** What a module does with its names: those it uses whole (`c`, `save("a")`, an export), and the fields it takes of any. */
+export function mentions(v: unknown, whole: Set<string>, fields: Set<string>): void {
+  if (Array.isArray(v)) { for (const x of v) mentions(x, whole, fields); return; }
+  if (!v || typeof v !== "object") return;
+  const e = v as Expr, lit = e.k === "index" && e.i.k === "lit" ? e.i.v : undefined;
+  if ((v as { exported?: boolean }).exported && "name" in v) whole.add(String(v.name));
+  if (e.k === "id") whole.add(e.name);
+  else if (e.k === "member" || typeof lit === "string" || typeof lit === "number") {
+    const o = e as { o: Expr; p?: string }; fields.add(o.p ?? String(lit)); if (o.o.k !== "id") mentions(o.o, whole, fields);
+  } else for (const x of Object.values(v)) mentions(x, whole, fields);
 }
 /** ST-4d: a key two rows of a list literal share — `[{ id: 1, … }, { id: 1, … }]` keyed by `id` — as written. */
 function duplicateKey(e: Expr, key: string): string | undefined {
@@ -944,13 +1028,13 @@ const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
 /** MO-3: what an importer sees of each export — rows, parameters, and for a component its summary. Never its body. */
 export type ExportSig =
   | { kind: "source"; records?: string[][]; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
-  | { kind: "eq"; records?: string[][]; value?: V.Value; rows: string[]; fails: string[]; io: boolean; fixed?: boolean }   // fixed: E-5a, its value never changes
-  | { kind: "fn"; records?: string[][]; lists?: ("return" | number)[]; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; mutates?: V.At[]; accepts?: [number, string[]][]; answers?: [number, string[]][]; answersData?: boolean }   // answersData (2026-12-21): its declared answer is data (`dataExpr`); never printed, so a package's importer reads none
-  | { kind: "action"; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; strays?: boolean; counts?: string[]; joins?: string[]; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
+  | { kind: "eq"; state?: P.State; records?: string[][]; value?: V.Value; rows: string[]; fails: string[]; io: boolean; fixed?: boolean }   // fixed: E-5a, its value never changes
+  | { kind: "fn"; state?: P.State; records?: string[][]; lists?: ("return" | number)[]; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; mutates?: V.At[]; accepts?: [number, string[]][]; answers?: [number, string[]][]; answersData?: boolean }   // answersData (2026-12-21): its declared answer is data (`dataExpr`); never printed, so a package's importer reads none
+  | { kind: "action"; state?: P.State; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; strays?: boolean; joins?: string[]; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
   | { kind: "comp"; sig: CompSig }
-  | { kind: "context"; value?: V.Value; key: string; source: boolean; dflt: boolean; rows: string[]; fails: string[]; type?: string }
+  | { kind: "context"; state?: P.State; value?: V.Value; key: string; source: boolean; dflt: boolean; rows: string[]; fails: string[]; type?: string }
   | { kind: "type"; views: TypeViews };                                                                   // `export type T`: importable, binds no value (MO-6c)   // an exported context: its written type is the contract (RG-7e)
 export type ModSig = { file: string; types?: Map<string, TypeViews>; origins?: Map<string, [string, number]>; exports: Map<string, ExportSig>; cut?: boolean };   // cut: CP-9b (2026-12-18), refused at the analysis limit, itself or through an import: its exports claim nothing (never printed)
 export type SetupCalls = Map<Expr, "native" | "host">;
@@ -1285,6 +1369,7 @@ class Checker {
   }
   run(p: Program, first: boolean) {
     argCalls(p, this.argCalls, first ? this.opts.calculations : undefined);
+    mentions(p, this.usedWhole, this.usedFields);
     this.stands = usesOf(p);
     const root = new Env(null, this.region(null, "program")); this.rootEnv = root;
     if (p.legacyView) { this.line = p.view[0]?.line ?? 1; this.err("TOP_LEVEL_MARKUP", "MO-1c", "markup at a module's top level: a module is declarations; the app's view is a component — `export default component App() { … }`"); }
@@ -2080,14 +2165,15 @@ class Checker {
           // no such callback in a computation (else the module refused it, or the row was edited)
           { const types = x.params.map(p => p.type), keys = marked(types, "key"), keyed = marked(types, "keyed"), cbs = provenHandlers(marked(types, "handler"), x.value ?? {})[0]; if (keys) sym.keys = keys; if (keyed) sym.keyed = keyed; if (cbs) sym.cbs = cbs; }
           break;
-        case "action": sym = { kind: "action", sigMutates: x.mutates, lists: x.lists, ...(x.value && { value: x.value }), sigWrites: x.writes, ...(x.stores?.length && { sigStores: x.stores }), name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.strays ? { strays: true } : {}), ...(x.counts?.length ? { counts: x.counts } : {}), ...(x.joins?.length ? { joins: x.joins } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
+        case "action": sym = { kind: "action", sigMutates: x.mutates, lists: x.lists, ...(x.value && { value: x.value }), sigWrites: x.writes, ...(x.stores?.length && { sigStores: x.stores }), name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.strays ? { strays: true } : {}), ...(x.joins?.length ? { joins: x.joins } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
           arity: x.params && [x.params.filter(n => !n.endsWith("?")).length, x.params.length] }; break;
         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
         case "errclass": sym = { kind: "errclass", errorKey: sig.origins?.has(name) ? key : name, name: alias, region: env.region, line: d.line }; break;
         case "comp": { const r = this.region(null, "imported", { component: true, name: alias }); r.sig = x.sig; r.key = key; sym = { kind: "comp", name: alias, region: env.region, line: d.line, compRegion: r, ...(x.sig.outlet ? { outlet: true } : {}) };   /* MO-11p */ { const cp = Object.entries(x.sig.props).filter(([, v]) => v.renders).map(([k]) => k); if (cp.length) this.carriedProps.set(r, new Set(cp)); } { const ph = Object.entries(x.sig.props).flatMap(([k, v]) => (v.takes ?? []).map(([p, h, c]) => [`${k}.${p}`, h, c] as [string, boolean, string[]])); if (ph.length) this.propHeld.set(r, ph); } break; }   // E-5a; MO-11o: the props it renders what they carry
-        case "context": sym = { kind: "context", value: x.value, name: alias, region: env.region, line: d.line, ctx: { key: x.key, source: x.source, dflt: x.dflt, contract: { rows: new Set(x.rows), fails: new Set(x.fails) } } }; break;
+        case "context": sym = { kind: "context", value: x.value, name: alias, region: env.region, line: d.line, ctx: { key: x.key, source: x.source, dflt: x.dflt, contract: { rows: new Set(x.rows), fails: new Set(x.fails) }, ...(x.state && { state: x.state }) } }; break;
       }
       sym.origin = origin;
+      if ("state" in x && x.state) sym.state = x.state;
       if (sym.kind === "source" || sym.kind === "eq" || sym.kind === "fn") sym.exportKey = key;   // E-5a
       if (d.pure && sym.io) this.err("IMPORT_ROW_MISMATCH", "MO-4", `${name} is io in ${d.from}'s signature; \`pure\` cannot lower an .rx row`);
       this.bind(env, alias, sym);
@@ -2623,7 +2709,7 @@ class Checker {
             // (2026-12-21) declared to answer data, a fixed type of its own: its importers read calls on the answer as built-ins
             ...(d.k === "fn" && this.declaredData(s) ? { answersData: true } : {}) }); break;
         }
-        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...this.exportedLists(s), ...(this.exportedMutates(s).length && { mutates: this.exportedMutates(s) }), ...(!V.empty(value) && { value: V.shared(value) }), ...(s.sigWrites?.length && { writes: s.sigWrites }), ...(() => { const stores = this.closedStores(this.storesOf(s)); return stores.length ? { stores } : {}; })(), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.strays ? { strays: true } : {}), ...(s.counts?.length ? { counts: s.counts } : {}), ...(s.joins?.length ? { joins: s.joins } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
+        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...this.exportedLists(s), ...(this.exportedMutates(s).length && { mutates: this.exportedMutates(s) }), ...(!V.empty(value) && { value: V.shared(value) }), ...(s.sigWrites?.length && { writes: s.sigWrites }), ...(() => { const stores = this.closedStores(this.storesOf(s)); return stores.length ? { stores } : {}; })(), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.strays ? { strays: true } : {}), ...(s.joins?.length ? { joins: s.joins } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
         case "comp": {
@@ -2642,6 +2728,10 @@ class Checker {
       if ((x.kind === "fn" || x.kind === "action") && V.empty(value)) delete x.data;
       const said: V.Value = s && this.nameUntyped(s, 0) ? { ...value, any: true } : value;
       if (x.value || !V.empty(said)) x.value = V.canonical(said);
+      if (x.kind === "context") { if (s?.ctx) { const state = this.safeIn(s.ctx.key); if (state) x.state = state; } }
+      else if (s && x.kind !== "source") {
+        const { safe, ...own } = this.stateOfName(s, 0), state = this.publishedState(x.kind === "eq" && safe ? { ...own, safe } : own); if (state) x.state = state;   // what a call of its name rejects with, its own row says
+      }
     }
     return { file: this.opts.file ?? "", exports, types, origins };
   }
@@ -2782,6 +2872,7 @@ class Checker {
         const c = this.ctxOf(d.name, env); if (!c) return;
         env.region.provides.add(c.ctx!.key); this.provisions.push({ key: c.ctx!.key, e: d.e, env, line: this.line });
         const contract = c.ctx!.contract; const line = this.line;
+        if (c.ctx!.state) this.kept.push({ name: d.name, e: d.e, env, line, state: c.ctx!.state });
         if (contract) this.later.push(() => {                                              // RG-7e: a provision is checked against the declared rows
           const rows = this.rowsThunk(d.e, env)(); const f = this.failsOf(d.e, env, "shown", new Map());
           this.line = line;
@@ -6738,6 +6829,8 @@ class Checker {
         more = true;
       }
     }
+    for (const r of this.runs) { if (r.self) this.runOf.set(r.self, r); if (r.fn) this.runOf.set(r.fn, r); }
+    this.states.clear();   // the runs are all known now
     // the marks are settled: the rest of the pass changes nothing an inference reads, and keeps sharing
     // the sources an action's parameter is written to, through the actions it hands it to
     type Pass = { ix: number; t: Sym; path: string[]; line?: number };
@@ -6779,6 +6872,7 @@ class Checker {
         f = v.e; env = v.env;   // a name for one: `add = props.onAdd`, `cmd = use Cmd`
       }
     };
+    this.leavesRun = leavesRun;
     // AC-1e (2026-12-21) through an equation or a `fn`: what it said before the `await` was computed from the source
     for (const r of this.runs) {
       const told = new Set<Sym>();
@@ -6854,20 +6948,22 @@ class Checker {
     const bodies = new Map(this.runs.map(r => [r.stmts, r] as const));
     /** A run and those of the inline actions in it, which are its caller's change too. */
     const withInline = (r: Run): Run[] => [r, ...r.facts.events.flatMap(e => { const x = e.inline && bodies.get(e.inline.body); return x ? withInline(x) : []; })];
-    /** The sources of other modules a call of `a` computes from their old value, in its caller's change or, where it awaits,
-     *  after its work (`counts`). */
-    // `own`: and those of this module, for its row
-    const counted = (a: Sym, own?: Map<Run, string[]>, seen = new Set<Sym>()): string[] => {
-      const r = actionRun.get(a); if (seen.has(a)) return []; seen.add(a);
-      return r ? [...new Set(withInline(r).flatMap(x => [...own?.get(x) ?? [], ...x.facts.calls.flatMap(c => { const b = callee(c.f, x.env); return b ? counted(b, own, seen) : []; })]))] : a.counts ?? [];
-    };
-    const own = new Map(this.runs.map(r => [r, rmws.filter(w => !w.beside && (r.facts.writes.some(x => x.s === w.s) || r.facts.calls.some(c => c.s === w.s))).map(w => w.name)]));
-    for (const a of actionRun.keys()) { const all = counted(a, own); if (all.length) a.counts = all; }
+    // what a run computes from the value it replaces, for whoever holds it (`counts`)
+    for (const r of this.runs) this.ownCounts.set(r.facts, rmws.filter(w => !w.beside && (r.facts.writes.some(x => x.s === w.s) || r.facts.calls.some(c => c.s === w.s))).map(w => [this.placeKey(w.t), ...w.path]));
+    this.states.clear();
     // the sources a call of `a` writes or guesses in its caller's change: what two overlapping callers share. A write of an
     // `onFlush` is none (it lands at once), nor is `affects`
     const touches = (a: Sym, seen = new Set<Sym>()): string[] => {
       const r = actionRun.get(a); if (seen.has(a)) return []; seen.add(a);
       return !r ? a.joins ?? [] : withInline(r).flatMap(x => [...x.facts.guessed.map(w => w.name), ...x.facts.writes.flatMap(w => src(x.env, w.name) ? [w.name] : []), ...x.facts.calls.flatMap(c => { const b = callee(c.f, x.env); return b ? touches(b, seen) : []; })]);
+    };
+    const holding: Parameters<typeof this.cross>[0] = [];
+    /** `r` calls `c` in a change that ends later: what the call writes at once waits, or with `late` what it writes after its `await`. */
+    const holds = (r: Run, c: RunCall, late: boolean) => {
+      const b = callee(c.f, r.env); if (b && actionRun.has(b) && (late || b.awaits)) return;   // it is read as a run of its own
+      const s = this.stateOf(c.f, this.ownEnv(c.f, r.env)), who = `${r.self ? `${r.self.name}(…) calls` : "a handler calls"} ${show(c.f)}(…)`, line = c.line ?? this.line;
+      for (const p of (late ? s.late : s.moves) ?? []) this.holders.push({ p, who, line });
+      const asks = P.asked(s); if (asks.length) holding.push({ c: P.crossing("holds", [[], late ? [] : asks], [[], late ? asks : []], [who, ""]), site: r.env.region, line });
     };
     // (2026-12-22) an action that awaits, called in a larger change. `await save()` is over when the run goes on, unless
     // `save` starts work it does not wait for (`strays`); what it wrote is then the caller's as if written in its place
@@ -6923,7 +7019,6 @@ class Checker {
       }
     }
     const withinBy = new Map<Stmt, [string, Larger]>();
-    const lost: [number | undefined, Stmt, Sym, string][] = [];
     for (const r of this.runs) {
       const pendingW = pendingOf(r), up = within.get(r.facts);
       const starts = r.facts.inline || r.facts.calls.some(c => waits(c, r.env) && !over(c, r.env)), launches = starts || !!up?.firm;
@@ -6937,23 +7032,26 @@ class Checker {
       for (const c of r.facts.calls) if (launches || joins || (r.action && early(c.epoch))) {
         const b = callee(c.f, r.env);
         if (joins && !early(c.epoch)) tail.add(c.s);
+        holds(r, c, false);
         if (b && !b.awaits) for (const [t, w] of allWrites(b)) { (joins && !early(c.epoch) ? tail : firm).add(w.s); held.set(t, [...(held.get(t) ?? []), w]); }
-        // across modules (2026-12-22): the row of an action that reads what it replaces says so (`counts`)
-        const [n] = b && !b.awaits ? counted(b) : [];
-        if (n !== undefined) lost.push([c.line, c.s, b!, n]);
       }
       for (const [i, e] of r.facts.events.entries()) {
-        const b = e.c && callee(e.c.f, r.env); if (!b?.awaits || actionRun.has(b) || !b.counts?.length || !larger(r, i)) continue;
-        lost.push([e.c!.line, e.c!.s, b, b.counts[0]]);
+        const b = e.c && callee(e.c.f, r.env); if (!e.c || b && actionRun.has(b)) continue;
+        const s = this.stateOf(e.c.f, this.ownEnv(e.c.f, r.env)); if ((s.late || P.asked(s).length) && larger(r, i)) holds(r, e.c, true);
       }
     }
     for (const s of firm) tail.delete(s);
-    for (const [line, s, b, n] of lost) { this.line = line ?? this.line; this.errAt(s, "LOST_UPDATE", "AC-1h", `${b.name}(…) computes ${n} from its old value, and this run holds that write until its work ends, or until another run it overlaps does (AC-1): the next run reads the same old value, and one change is lost. Where ${n} is declared, write \`${n} := v => …\` and compute the next value from v (W-6), or read it as \`latest ${n}\` (R-12)`); }
     const line0 = this.line;
+    for (const [t, ws] of held) for (const w of ws) this.heldAt.push([this.placeKey(t), ...w.path]);
+    this.cross(holding, true);
+    this.heldAt = P.places([...this.heldAt, ...this.holders.map(h => h.p)]);
+    this.countedElsewhere(rmws.map(w => [this.placeKey(w.t), ...w.path]), f => { const b = callee(f.f, f.env); return !!b && actionRun.has(b); });
+    const work: Parameters<typeof this.cross>[0] = [];
     // AC-1d. Only a callee's synchronous prefix can write before
     // the caller continues. Resolve aliases at the original call site.
     for (const { facts, env } of this.runs) {
       if (!facts.afterCalls.length && !facts.calls.some(c => c.before || c.prior.length)) continue;
+      const told = new Set<string>(), tell = (s: Stmt, t: Sym) => { told.add(`${this.idOf(s)} ${this.placeKey(t)}`); };
       const calls = facts.calls.map(c => targets(c, env));
       const writes = calls.map(as => as.flatMap(a => firstWrites(a, new Set())));
       const writer = (prior: number[], t: Sym, path: string[]) => prior.find(i => writes[i].some(([s,w]) => s === t && overlapsPath(w.path, path)));
@@ -6961,6 +7059,7 @@ class Checker {
         const t = src(env, name), i = t && writer(prior, t, path);
         if (i === undefined) continue;
         const by = show(facts.calls[i].f);
+        tell(s, t!);
         this.line = s.line ?? line0;
         this.errAt(s, "STALE_OWN_READ", "AC-1d", `${latest ? "latest " : ""}${name} misses the write made by ${by}(…) in this change. Compute the replacement once and pass it to ${by}, then use that same local here.`);
       }
@@ -6969,7 +7068,7 @@ class Checker {
         const read = (t: Sym, path: string[], latest: boolean) => {
           const name = t.name, direct = src(env, name) === t && call.before?.get(name)?.some(w => overlapsPath(w, path));
           if ((!direct && writer(call.prior, t, path) === undefined) || said.has(t)) return;
-          said.add(t);
+          said.add(t); tell(call.s, t);
           this.line = call.line ?? line0;
           this.errAt(call.s, "STALE_OWN_READ", "AC-1d", `${show(call.f)}(…) reads ${latest ? "latest " : ""}${name} after this change wrote ${name}. Pass the replacement as an argument or read before the write.`);
         };
@@ -6992,7 +7091,63 @@ class Checker {
           }
         }
       }
+      // (2026-12-23) the same through an equation, and where a module, a hook, a record or a context stands between
+      const states = facts.calls.map(c => this.stateOf(c.f, this.ownEnv(c.f, env)));
+      type Wrote = { p: P.Place; by?: string };
+      const wrote = (prior: number[], before?: Map<string, string[][]>): Wrote[] => [
+        ...[...before ?? []].flatMap(([n, ps]) => { const t = src(env, n); return t ? ps.map(p => ({ p: [this.placeKey(t), ...p] })) : []; }),
+        ...prior.flatMap(i => (states[i].moves ?? []).map(p => ({ p, by: show(facts.calls[i].f) })))];
+      const stale = (s: Stmt, ws: Wrote[], read: P.Place[], say: (r: P.Place, n: string, by?: string) => string) => {
+        for (const r of read) {
+          const w = ws.find(w => P.meets(w.p, r)), id = `${this.idOf(s)} ${r[0]}`; if (!w || told.has(id)) continue;
+          told.add(id); this.line = s.line ?? line0;
+          this.errAt(s, "STALE_OWN_READ", "AC-1d", say(r, P.placeName(w.p), w.by));
+        }
+      };
+      const crossing = (s: Stmt, line: number | undefined, prior: number[], before: Map<string, string[][]> | undefined, then: [P.Place[], P.Place[]], name: string) => {
+        if (!then[0].length && !then[1].length) return;
+        const all: [P.Place[], P.Place[], string][] = [[wrote([], before).map(w => w.p), [], "a write"], ...prior.map((i): [P.Place[], P.Place[], string] => [states[i].moves ?? [], P.asked(states[i]), show(facts.calls[i].f) + "(…)"])];
+        for (const [at, asks, by] of all) {
+          const c = P.crossing("stale", [at, asks], then, [by, name]);
+          if (!P.idle(c.first) && !P.met(c) && (P.open(c.first) || P.open(c.then))) work.push({ c, site: env.region, line: line ?? line0, s });   // one that meets here is said here
+        }
+      };
+      for (const x of facts.afterCalls) {
+        const { name, path, s, prior, before } = x;
+        const own = src(env, name), read = this.placesRead(x, env); if (!read.length) continue;
+        crossing(s, s.line, prior, before, [read, []], [name.replace(P.USE, ""), ...path].join("."));
+        const shown = [name.replace(P.USE, ""), ...path.slice(0, path.indexOf("*") < 0 ? undefined : path.indexOf("*"))].join(".");
+        stale(s, wrote(prior, own ? undefined : before), read, (r, n, by) => `.${shown}`.endsWith(`.${P.placeName(r)}`)
+          ? `${shown} is read after this change wrote it${by ? ` (${by}(…))` : ""}: the read sees the value from before the change. Read it before the write (\`let v = ${shown}\`), or use the value you wrote.`
+          : `${shown} is computed from ${n}, which this change wrote${by ? ` (${by}(…))` : ""}: it keeps its old value until the change ends. Read it before the write (\`let v = ${shown}\`), or compute it from the value you wrote.`);
+      }
+      for (const [i, c] of facts.calls.entries()) crossing(c.s, c.line, c.prior, c.before, [states[i].sees ?? [], P.asked(states[i])], show(c.f) + "(…)");
+      for (const [i, c] of facts.calls.entries()) stale(c.s, wrote(c.prior, c.before), states[i].sees ?? [], (_, n, by) =>
+        `${show(c.f)}(…) reads ${n} after this change wrote it${by ? ` (${by}(…))` : ""}: it sees the value from before the change. Pass it the new value as an argument, make the two one action that computes both, or call it before the write.`);
     }
+    // AC-1h (2026-12-23): `set(n + 1)`, where a module, a hook, a record, a context or a prop stands between
+    for (const { facts, env } of this.runs) for (const c of facts.calls) {
+      const mine = callee(c.f, env), here = !!mine && actionRun.has(mine); if (!c.reads.some(ds => ds.length)) continue;   // here: what it reads by the source's own name is said below
+      const f = this.stateOf(c.f, this.ownEnv(c.f, env)), from = (f.from ?? []).filter(P.given); if (!f.puts && !from.length) continue;
+      for (const [ix, all] of c.reads.entries()) {
+        const ds = here ? all.filter(d => !src(env, d.k)) : all; if (!ds.length) continue;
+        const x = P.crossing("lost", [this.heldPuts(f, ix), from], this.valueOf(ds, env), [show(c.f) + "(…)", ds.map(d => [d.k, ...d.path].join("."))[0]], ix);
+        if (!P.idle(x.first) && !P.idle(x.then)) work.push({ c: x, site: env.region, line: c.line ?? line0, s: c.s });
+      }
+    }
+    // … and `add(n); bump()`, where bump counts n right and what add was given is not: two items given one id
+    for (const { facts, env } of this.runs) for (const pair of facts.together) for (const [i, j] of [pair, [pair[1], pair[0]]]) {
+      const a = facts.events[i], b = facts.events[j], s = a.c?.s ?? a.w?.s, by = b.c?.s ?? b.w?.s; if (!s || !by || s === by) continue;
+      const f = a.c && this.stateOf(a.c.f, this.ownEnv(a.c.f, env)), own = a.w && src(env, a.w.name);
+      const at = f ? this.heldPuts(f) : own && applies(env, a.w!) ? [[this.placeKey(own), ...a.w!.path]].filter(p => this.heldPlace(p)) : [];
+      const first: [P.Place[], P.Place[]] = [at.filter(p => !rmws.some(m => m.beside && m.s === s && this.placeKey(m.t) === p[0])), f ? P.asked(f) : []]; if (!first[0].length && !first[1].length) continue;
+      const g = b.c && this.stateOf(b.c.f, this.ownEnv(b.c.f, env)), epoch = (b.c ?? b.w)!.epoch, given = b.c ? b.c.awaited || this.takes(b.c.f, env, g!) ? b.c.from.flat() : [] : b.from ?? [];
+      const [reads, asks] = this.valueOf(given.filter(d => d.epoch === epoch && d.epoch === (a.c ?? a.w)!.epoch), env);   // one read before an earlier `await`, round a loop, was not read in this change
+      const c = P.crossing("beside", first, [[...reads, ...g?.hands ?? []], [...asks, ...g ? P.asked(g) : []]], [a.c ? show(a.c.f) + "(…)" : `${a.w!.name} := …`, b.c ? show(b.c.f) + "(…)" : `${b.w!.name} := …`]);
+      if (!P.idle(c.first) && !P.idle(c.then)) work.push({ c, site: env.region, line: s.line ?? line0, s });
+    }
+    this.cross(work);
+    this.line = line0;
     // AC-1h, two sources: `m := n + 1; n := 2` in a change that is held. The run computes what it stores in `m` from a plain
     // read of `n`, and moves `n` in the same change: until that change lands the read sees the committed `n`, so a second run
     // computes `m` from the value the first one already moved on from.
@@ -7063,7 +7218,12 @@ class Checker {
     for (const w of rmws) {
       // beside a functional write, what waits only for an overlapping run counts in that run: another one hands on what was shown
       const by = held.get(w.t)?.find(h => overlapsPath(h.path, w.path) && (!w.beside || !tail.has(h.s) || tail.has(w.s)));
-      if (!by) continue;
+      if (!by) {
+        const at = [this.placeKey(w.t), ...w.path], h = !w.beside && !w.via && this.holders.find(h => this.forms(h.p).some(q => P.meets(q, at))); if (!h) continue;
+        this.line = w.line ?? this.line;
+        this.errAt(w.s, "LOST_UPDATE", "AC-1h", `${h.who} on line ${h.line}, inside a change that ends later, and that writes ${w.name}: the write waits until the change ends (AC-1). Another update can read the old value and overwrite it. Use \`${w.name} := v => …\` and compute the next value from v (W-6).`);
+        continue;
+      }
       this.line = w.line ?? this.line;
       this.errAt(w.s, "LOST_UPDATE", "AC-1h", w.beside
         ? `${w.via ? `${w.via}(…) writes ${w.name} := … as a function of ${w.name}` : `${w.name} := … is a function of ${w.name}`} as it stands at the write, but a value this run hands on was computed from a plain read of ${w.name}, and ${heldBy.has(by.s) ? `the run's writes are held until ${heldBy.get(by.s)![1]} settles` : `an action holds a write to ${w.name} until its work ends (line ${by.line})`}: while it is held, that read sees the committed value, so a second click computes the same one again (two items given one id) — read it as \`latest ${w.name}\` (R-12), the value the held write moves it toward, or read it inside the function`
@@ -7097,7 +7257,10 @@ class Checker {
           return;
         }
       }
-      const v = V.project(this.value(e, env), rest);
+      // a closure awaits where what it calls does: `k => save(k)`
+      const tails = !rest.length && e.k === "fn" && !e.stmts && !seen.has(e) ? tailsOf(e) : [], inner = e.k === "fn" ? this.ownEnv(e.body, env) : env; if (tails.length) seen.add(e);
+      for (const c of tails) if (!awaitsAt(c.f, inner)) oblige(c.f, inner, line, what, why);
+      const said = V.project(this.value(e, env), rest), v = said.awaits || !tails.some(c => awaitsAt(c.f, inner)) && !(e.k === "fn" && this.awaitingArrows.has(e)) ? said : { ...said, awaits: true };
       if (capture) { if (v.awaits) capture.awaits = true; else capture.needs.push(...(v.inputs ?? [])); return; }
       if (v.awaits) { this.line = line ?? this.line; this.err("LOST_UPDATE", "AC-1h", `${what} is given an action that awaits, but ${why}: launching it holds those writes until its work ends (AC-1), and while they are held a read sees the committed value — the read-modify-write drops them (a lost update). Give an action that does not await here, or write functionally there (\`x := v => …\`, W-6), reading it with \`latest x\` where the run needs its value`); return; }
       for (const [region, path] of v.inputs ?? []) this.nowaitNeeded.push({ site: region, path, line: line ?? this.line });
@@ -7566,7 +7729,7 @@ class Checker {
         for (const [path, at] of reads) {
           const root = path.split(".")[0], s = r.env.lookup(root);
           if (said.has(at) || !given(root, r.env, aliases)) continue;
-          said.add(at);
+          said.add(at); this.line = this.nodes.get(at)?.line ?? this.line;
           const what = s && this.narrowedHere(r.env, root, s) ? `, which \`{if ${root} { … }}\` narrows here: ${root} may hold another entity by then (the branch stays open while it does), or be gone` : ": the component may have been given another entity by then, or be gone";
           this.errAt(at, "PROP_AFTER_AWAIT", "SC-2e", `${later ? "this runs after a caller's `await` and" : "after an `await`, this"} reads ${path}${what}, and the work would go on with the wrong one. Take it before the \`await\`${later ? " and pass it" : ""}, \`let ${path.split(".").at(-1)}${path.includes(".") ? "" : "0"} = ${path}\`; if what it is at that moment is what you mean, say so: \`peek(${path})\``);
         }
@@ -7719,7 +7882,7 @@ class Checker {
     if (env) this.runs.push({ facts, env, action, inferred, self, fn, stmts, bound, kept: keeps! });
     // Keep the expression in its original scope. Only the run analysis needs a statement site.
     const body: Stmt[] = fn?.k === "fn" && !fn.stmts ? [{ k: "expr", e: fn.body, line: this.line }] : stmts;
-    const found = runFindings(body, action, bound, inferred, { ...opts, facts, source: n => env?.lookup(n)?.kind === "source" });
+    const found = runFindings(body, action, bound, inferred, { ...opts, facts, source: n => env?.lookup(n)?.kind === "source", sure: n => { const t = env?.lookup(n); return t?.kind === "action" && !t.rejects?.size; } });
     if (keeps?.deep || found.some(f => f.code === "ANALYSIS_TOO_DEEP")) this.err("ANALYSIS_TOO_DEEP", "CP-9b", "this body is too deeply nested for the checker to follow what its locals hold: loops in loops are read again on each turn of the outer one — move the inner loops into an action of their own");
     for (const f of found) {
       if (f.code === "STALE_CAPTURE") { this.err("STALE_CAPTURE", "AC-1g", `${f.name} := … after an \`await\` writes ${f.via}, which is not the server's: ${f.name} is the server's answer, and after the \`await\` it takes only what the server answered, plain arguments (an id, a title, an index) and its own value at the write (\`${f.name} := rs => …\`, finding rows there by id). A row passed in, or read from a source before the \`await\` or after it, is what the screen showed, and may be stale by now (a rename accepted, a reload, an earlier write declined, a write another action holds) — when the answer alone doesn't say where a row is now, re-ask the answers it left and joined (\`refresh\`)`); continue; }
@@ -9300,7 +9463,8 @@ class Checker {
   }
 
   // ---- views ----
-  private editors: { d: Extract<Decl, { k: "component" }>; attrs: Extract<Markup, { k: "el" }>["attrs"]; env: Env; line: number }[] = [];   // unkeyed applications of this module's components
+  private drafts = new Map<Region, Draft[]>();
+  private editors: { s: Sym; attrs: Extract<Markup, { k: "el" }>["attrs"]; env: Env; line: number }[] = [];   // unkeyed applications of a component of rx
   /** RG-2e: an editor that keeps a draft seeded from its props while they move on to another entity, and uses the draft
    *  beside what they say now. Advice: the program may mean to keep it. Three facts of the text: the component writes a
    *  `source x := peek(props.…)`; an action or a closure of its reads x and another field of the props; what that field is
@@ -9319,36 +9483,35 @@ class Checker {
     return names.size > 0 && [...names].every(n => { const s = env.lookup(n); return !!s && keys.includes(s); });
   }
   private draftIdentity() {
-    for (const { d, attrs, env, line } of this.editors) {
-      const given = new Set([d.props]);                                 // the props, and the equations that read them
-      for (const x of d.decls) if (x.k === "eq") { const ns = new Set<string>(); readsOutsidePeek(x.e, ns); if ([...ns].some(n => given.has(n))) given.add(x.name); }
-      const moves = (field?: string) => attrs.some(a => (field === undefined || a.name === field) && this.replaceable(a.e, env) && !this.rowKeyed(a.e, env));
-      /** What `x` reads of the props, by its text, and the names it reads; what it calls is no read of data. */
-      const reads = (x: Expr | Stmt, props: Map<string, string | undefined>, names: Set<string>): void => {
-        const p = x.k === "id" ? { root: x.name, path: [] } : fieldPath(x as Expr);
-        if (p) { names.add(p.root); if (given.has(p.root)) props.set(show(x as Expr), p.root === d.props ? p.path[0] : undefined); }
-        else if (x.k === "call" && (x.f.k === "id" || fieldPath(x.f))) x.args.forEach(a => reads(a, props, names));
-        else subExprs(x as Expr).forEach(y => reads(y, props, names));
-      };
-      const runs: (Expr | Stmt)[][] = [], settles = new Set<string>(), written = new Set<string>();
-      const visit = (x: unknown, effect = false): void => {
-        if (!x || typeof x !== "object") return;
-        const n = x as { k?: string; stmts?: Stmt[]; body: unknown; target?: { name: string } };
-        if (n.k === "write") (effect ? settles : written).add(n.target!.name);
-        if (n.k === "action" && Array.isArray(n.body)) runs.push(n.body as Stmt[]);
-        else if (n.k === "fn" && !("decls" in n)) runs.push(n.stmts ?? [n.body as Expr]);
-        Object.values(x).forEach(y => visit(y, effect || n.k === "effect"));
-      };
-      visit(d.decls); visit(d.view);
-      for (const x of d.decls) {
-        if (x.k !== "source" || x.question || x.init.k !== "peek" || !written.has(x.name) || settles.has(x.name)) continue;
-        const seed = new Map<string, string | undefined>(); reads(x.init.e, seed, new Set());
-        const other = seed.size ? runs.flatMap(run => {
-          const props = new Map<string, string | undefined>(), names = new Set<string>(); run.forEach(y => reads(y, props, names));
-          return names.has(x.name) ? [...props].filter(([path, field]) => !seed.has(path) && moves(field)) : [];
-        })[0] : undefined;
-        if (other) this.advice.push({ line, code: "DRAFT_IDENTITY", rule: "RG-2e", file: this.opts.file,
-          msg: `<${d.name}> takes ${x.name} from ${[...seed.keys()][0]} once, and uses it beside ${other[0]}, which can change to another entity's here: what was typed for one is then sent as the other's. Give the editor a key, \`<${d.name} key={…id} … />\`, so that it starts over, or write ${x.name} in an \`effect changes (…)\` to keep it on purpose` });
+    const given = new Map<Region, PropReads>(), at = new Map<Region, Draft[]>();
+    for (const [r, s] of this.compSyms) if (s.comp && s.compRegion === r) { given.set(r, givenNames(s.comp)); at.set(r, draftsOf(s.comp, given.get(r)!)); }
+    const of = (r: Region) => at.get(r) ?? r.sig?.drafts ?? [];
+    /** The attributes of an application that give one of `fields` (any, where it is not known which), but for what a row around it renews. */
+    const giving = ({ attrs, env }: (typeof this.editors)[number], fields: string[]) => attrs.filter(a => (!fields.length || fields.includes(a.name)) && !this.rowKeyed(a.e, env));
+    // a component that hands on its own prop has the draft of the one it hands it to
+    for (let more = true; more; ) {
+      more = false;
+      for (const ed of this.editors) {
+        const owner = ed.env.region.component, mine = owner && at.get(owner); if (!mine) continue;
+        for (const [name, seed, uses, inner = ed.s.name] of [...of(ed.s.compRegion!)]) for (const [, ...fields] of uses) for (const a of giving(ed, fields)) {
+          const reads = new Map<string, string[]>(); givenReads(a.e, given.get(owner)!, reads, new Set());
+          for (const [path, fs] of reads) {
+            const root = path.split(/[.[?]/, 1)[0], k = ed.env.lookup(root)?.kind; if (k !== "props" && k !== "eq") continue;
+            let row = mine.find(d => d[0] === name && d[3] === inner); if (!row) mine.push(row = [name, seed, [], inner]);
+            if (!row[2].some(u => u[0] === path)) { row[2].push([path, ...fs]); more = true; }
+          }
+        }
+      }
+    }
+    this.drafts = at;
+    for (const ed of this.editors) {
+      const tag = ed.s.name;
+      for (const [name, seed, uses, inner] of of(ed.s.compRegion!)) {
+        const other = uses.find(([, ...fields]) => giving(ed, fields).some(a => this.replaceable(a.e, ed.env)));
+        if (!other) continue;
+        const who = inner ? `the <${inner}> in <${tag}>` : `<${tag}>`;
+        this.advice.push({ line: ed.line, code: "DRAFT_IDENTITY", rule: "RG-2e", file: this.opts.file,
+          msg: `${who} ${seed ? `takes ${name} from ${seed} once` : `keeps in ${name} what is typed`}, and ${inner ? `<${tag}> gives it` : "uses it beside"} ${other[0]}, which can change to another entity's here: what was typed for one is then sent as the other's. Give the editor a key, \`<${tag} key={…id} … />\`, so that it starts over, or write ${name} in an \`effect changes (…)\` to keep it on purpose` });
       }
     }
   }
@@ -9384,7 +9547,7 @@ class Checker {
           const by = appliedBy(m); if (by) { this.appliedTag(m, by, env); break; }
           if (/^[A-Z]/.test(m.tag)) {
             const s = env.lookup(m.tag);
-            if (s?.comp && !env.vars.has(KEY_ROW)) this.editors.push({ d: s.comp, attrs: m.attrs, env, line: this.line });
+            if (s?.kind === "comp" && s.compRegion && !env.vars.has(KEY_ROW)) this.editors.push({ s, attrs: m.attrs, env, line: this.line });
             if (!s || s.kind !== "comp") { this.err("UNKNOWN_COMPONENT", "RG-4a", s?.kind === "import" ? unknownJsComponent(m.tag, s.undeclared) : `<${m.tag}> is not a component declared here`); }
             for (const a of m.attrs) this.sink(a.e, env, `passed to <${m.tag}> as ${a.name}`, s?.compRegion && [s.compRegion, a.name]);
             // MO-11o (revised 2026-11-21): a value another .rx module made carries what that module checked; its signature
@@ -10107,7 +10270,7 @@ class Checker {
   private clickShows(e: Expr, env: Env): boolean { const r = this.seedRoot(e, env); return !!r && this.clicks.every(at => this.shown(at, r)); }
   /** R-f-6 (2026-12-22): what a clicked read finds in a prop is the caller's to show, at each application. All the props
    *  (`*`) are not: the object is kept, and its fields are read when they are asked for. */
-  private clickedProps(f: Fails): Fails { return { cls: f.cls, props: f.props.map(p => p.field === "*" ? p : { ...p, clicked: true as const }) }; }
+  private clickedProps(f: Fails): Fails { return { cls: f.cls, props: f.props.map(p => p.field === "*" || p.field.endsWith(P.CALLED) ? p : { ...p, clicked: true as const }) }; }
   /** The names and fields a seed reads. `false`: it reads something that is not followed here. */
   private seedRoots(e: Expr, env: Env, out: Root[]): boolean {
     if (e.k === "fn" || e.k === "serverfn") return true;
@@ -10194,7 +10357,13 @@ class Checker {
         this.resolvingContextFailures.delete(c.key);
         return out;
       }
-      case "await": go(e.e); if (e.init) go(e.init); for (const c of this.rejects(e.e, env, new Set())) out.cls.add(c); return out;
+      case "await": {
+        go(e.e); if (e.init) go(e.init);
+        const had = this.promised; this.promised = at === "shown" ? undefined : [];
+        for (const c of this.rejects(e.e, env, new Set())) out.cls.add(c);
+        for (const [k, f] of this.promised ?? []) out.props.push({ comp: this.propsAt(k), field: f + P.CALLED, pre: [] });   // R-f-6 (2026-12-23): what is given there answers for it
+        this.promised = had; return out;
+      }
       case "throw": go(e.e); out.cls.add(this.classOf(e.e, env, bound)); return out;
       case "catch": {
         const inner = this.failsOf(e.e, env, at, bound); const c = this.catches(e.classes, env);
@@ -10229,6 +10398,9 @@ class Checker {
       }
     }
   }
+  /** R-f-6 (2026-12-23): while an `await` in an action is read, the props whose call it waits for. */
+  private promised: P.Place[] | undefined;
+  private propsAt(k: string): Region { return [...this.compSyms.keys()].find(r => P.PROPS + r.id === k)!; }
   /** R-f-8: what an awaited value's promise may reject with. A call into a JS import: its declared failure (Error unless narrowed). */
   private rejects(e: Expr, env: Env, seen: Set<Sym>): Set<string> {
     const root = (x: Expr): Expr => x.k === "member" || x.k === "index" ? root(x.o) : x;
@@ -10244,8 +10416,9 @@ class Checker {
       case "await": return this.rejects(e.e, env, seen);
       case "throw": return new Set([this.classOf(e.e, env, new Map())]);
       case "catch": {
-        const c = this.catches(e.classes, env);
-        return new Set([...[...this.rejects(e.e, env, seen)].filter(x => !caught(c, x)), ...this.rejects(e.alt, env, seen)]);
+        const c = this.catches(e.classes, env), had = this.promised?.length;
+        const kept = [...this.rejects(e.e, env, seen)].filter(x => !caught(c, x)); if (c === "all" && this.promised) this.promised.length = had!;
+        return new Set([...kept, ...this.rejects(e.alt, env, seen)]);
       }
       case "call": {
         if (e.f.k === "id" && e.f.name === PROMISE_ALL) {                                    // R-io-5b: what any of the asks may reject with
@@ -10276,13 +10449,17 @@ class Checker {
           if (s?.kind === "fn" && s.rejects) return new Set(s.rejects);                     // an imported fn: its signature (MO-3)
           if (s?.kind === "action") return new Set(s.rejects ?? []);                         // an action fails its caller's await only with what it declares (R-f-6, G7)
         }
-        return new Set(["Error"]);
+        // (2026-12-23) an action or a closure reached through a record, a hook, a context or a prop: what its value says
+        const safe = this.stateOf(e.f, this.ownEnv(e.f, env)).safe;
+        if (!safe || safe.some(p => p.length !== 2 || p[1] === "*" || !this.promised)) return new Set(["Error"]);
+        for (const p of safe) this.promised!.push(p);
+        return new Set();
       }
       case "id": {
         const s = env.lookup(e.name);
         if (s?.expr && s.env && !seen.has(s)) { seen.add(s); return this.rejects(s.expr, s.env, seen); }
         // G7: a local holding a rejecting action's promise (`let p = save()`) rejects with what that action declares
-        if (s?.kind === "value" && s.val && !seen.has(s) && this.droppedAction(e, env, false).name) { seen.add(s); return this.rejects(s.val.e, s.val.env, seen); }
+        if (s?.kind === "value" && s.val && !seen.has(s) && (s.val.e.k === "call" || this.droppedAction(e, env, false).name)) { seen.add(s); return this.rejects(s.val.e, s.val.env, seen); }
         if (s && (s.kind === "source" || s.kind === "value")) return new Set(["Error"]);
         return new Set(["Error"]);
       }
@@ -10293,6 +10470,322 @@ class Checker {
   /** Where an expression stands, once the walk has been there: a closure's parameters and a body's own locals are named in
    *  an env of their own (`env` is its caller's: the closure's, or the component's). The crate's `own_env`. */
   private ownEnv(e: Expr, env: Env): Env { return this.nodes.get(e)?.env ?? env; }
+  private states = new Map<Sym | RunFacts, P.State>();
+  private runOf = new Map<Sym | Expr, (typeof this.runs)[number]>();   // the run of an action, and of a closure
+  private instances = new Map<string, string>();         // the prefix an instance gives the sources of its hook, and theirs there
+  private crossings = new Map<Region, P.Crossing[]>();   // AC-1d: what each component does in one change with what it is given
+  private leavesRun: (f: Expr, env: Env) => boolean = () => false;   // AC-1h: what this call is given may outlive the run (`lostUpdates`)
+  private holders: { p: P.Place; who: string; line: number }[] = [];   // AC-1h: of those, what a call from outside this module's own writes holds, and which
+  private usedWhole = new Set<string>();                  // `mentions`
+  private usedFields = new Set<string>();
+  private ownCounts = new Map<RunFacts, P.Place[]>();     // AC-1h: what a run writes from the value it replaces
+  private heldAt: P.Place[] = [];                        // AC-1h: the places an action holds a write to, here or in the module of what it calls
+  /** AC-1d (2026-12-23): what reading `e` reads of the module's state and what calling it writes and reads there, each place
+   *  named (`places.ts`). at: the name an instance made here goes by. The crate's `state_of`. */
+  private stateOf(e: Expr, env: Env, at?: string, depth = 0): P.State {
+    if (depth > 32) return {};
+    const go = (x: Expr, at?: string) => this.stateOf(x, env, at, depth + 1);
+    const uses = (...xs: Expr[]): P.State => { const u = P.places(xs.flatMap(x => P.reads(go(x)))); return u.length ? { uses: u } : {}; };
+    switch (e.k) {
+      case "id": { const s = env.lookup(e.name); return s ? this.stateOfName(s, depth) : {}; }
+      case "use": {
+        const c = env.lookup(e.name)?.ctx; if (!c) return {};
+        const at = (s: P.State, p: P.Place): P.State => ({ from: [p], ...(s.safe && { safe: s.safe }), ...(s.fields && { fields: s.fields.map(([k, f]): [string, P.State] => [k, at(f, [...p, k])]) }) });
+        return at(c.state ?? this.safeIn(c.key) ?? {}, [P.USE + c.key]);
+      }
+      case "peek": case "omit": case "spread": return go(e.e, at);
+      case "member": return P.step(go(e.o), e.p);
+      case "index": return P.using(P.step(go(e.o), e.i.k === "lit" && ["string", "number"].includes(typeof e.i.v) ? String(e.i.v) : "*"), uses(e.i));
+      case "catch": return P.either(go(e.e, at), go(e.alt, at));
+      case "if": return P.using(P.either(go(e.t, at), go(e.f, at)), uses(e.c));
+      case "bin": return ["??", "||", "&&"].includes(e.op) ? P.either(go(e.l, at), go(e.r, at)) : uses(e.l, e.r);
+      case "un": return uses(e.e);
+      case "tpl": return uses(...e.parts.filter(p => typeof p !== "string"));
+      case "arr": {
+        if (e.items.some(i => i.k === "spread")) return uses(...e.items);
+        return { fields: e.items.map((x, i): [string, P.State] => [String(i), P.shallow(go(x, at && `${at}.${i}`))]) };
+      }
+      case "rec": {
+        let out: P.State = {};
+        for (const f of e.fields) {
+          if ("spread" in f) { const s = go(f.spread, at); out = { ...P.either(out, s), fields: [...new Set([...out.fields ?? [], ...s.fields ?? []].map(([k]) => k))].map(k => [k, s.fields?.some(([n]) => n === k) ? P.step(s, k) : P.either(P.step(out, k), P.step(s, k))]) }; }
+          else if (f.computed) out = P.either(out, uses(f.v));
+          else out = { ...out, fields: [...(out.fields ?? []).filter(([k]) => k !== f.key), [f.key, P.shallow(go(f.v, at && `${at}.${f.key}`))]] };
+        }
+        return out;
+      }
+      case "call": {
+        if (e.f.k === "id" && !env.lookup(e.f.name)) return uses(...e.args);
+        const f = go(e.f), given: P.State = { ...uses(...e.args), made: true };
+        if (f.own && at) this.instances.set(at + ".", f.own);
+        return f.result ? P.using(P.instance(f.result, f.own, at), given) : P.either(P.reads(f).length ? { uses: P.reads(f) } : {}, given);
+      }
+      case "fn": {
+        const r = this.runOf.get(e), run = r ? this.stateOfRun(r, depth) : {};
+        // a closure that waits for nothing and answers nothing has no promise to reject
+        if (e.stmts) return !this.awaitingArrows.has(e) && !returnedScoped(e.stmts, [], []).length && !firstAwait(e.stmts) ? { ...run, safe: [] } : run;
+        const inner = this.ownEnv(e.body, env), body = this.stateOf(e.body, inner, undefined, depth + 1), tails = tailsOf(e), calls = tails.map(c => this.stateOf(c.f, inner, undefined, depth + 1)), out = this.calling(body, calls, calls, [], this.seen(e.body, inner, depth + 1));
+        // `v => set(v)` puts its argument where `set` does
+        const puts = tails.flatMap((c, i) => (calls[i].puts ?? []).flatMap(([at, p]) => {
+          const names = new Set<string>(); if (c.args[at]) freeNames(c.args[at], new Set(), names);
+          return e.params.flatMap((n, ix): [number, P.Place][] => names.has(n) ? [[ix, p]] : []);
+        }));
+        if (puts.length) out.puts = [...new Map(puts.map(p => [JSON.stringify(p), p])).values()];
+        const hands = P.places([...out.hands ?? [], ...tails.flatMap((c, i) => this.takes(c.f, inner, calls[i]) ? c.args.flatMap(a => P.reads(this.stateOf(a, inner, undefined, depth + 1))) : [])]);
+        if (hands.length) out.hands = hands;
+        const all = P.either(out, run), safe = this.safeAnswer(e.body, inner, depth + 1); if (safe) all.safe = safe;
+        return all;
+      }
+      default: return {};
+    }
+  }
+  /** What evaluating `e` in a function reads then. A `let` was read where it was written, before: only the fields of a hook's
+   *  instance or of what is given are read when they are named. The crate's `seen`. */
+  private seen(e: Expr, env: Env, depth = 0): P.Place[] {
+    const all = (...xs: Expr[]) => xs.flatMap(x => this.seen(x, env, depth + 1));
+    if (depth > 32) return [];
+    switch (e.k) {
+      case "id": return P.reads(this.live(env.lookup(e.name), 0, depth) ?? this.stateOf(e, env, undefined, depth + 1));
+      case "member": case "index": {
+        const path: string[] = [], at: Expr[] = []; let o: Expr = e;
+        while (o.k === "member" || o.k === "index") { path.unshift(o.k === "member" ? o.p : o.i.k === "lit" && ["string", "number"].includes(typeof o.i.v) ? String(o.i.v) : "*"); if (o.k === "index") at.push(o.i); o = o.o; }
+        const live = o.k === "id" ? this.live(env.lookup(o.name), path.length, depth) : undefined;
+        return [...live ? P.reads(path.reduce(P.step, live)) : P.reads(this.stateOf(e, env, undefined, depth + 1)), ...all(...at)];
+      }
+      case "call": return e.f.k === "id" && !env.lookup(e.f.name) ? all(...e.args) : [...this.stateOf(e.f, env, undefined, depth + 1).sees ?? [], ...all(e.f, ...e.args)];
+      case "peek": case "omit": case "spread": case "un": return all(e.e);
+      case "catch": return all(e.e, e.alt);
+      case "if": return all(e.c, e.t, e.f);
+      case "bin": return all(e.l, e.r);
+      case "tpl": return all(...e.parts.filter(p => typeof p !== "string"));
+      case "arr": return all(...e.items);
+      case "rec": return all(...e.fields.map(f => "spread" in f ? f.spread : f.v));
+      default: return [];
+    }
+  }
+  /** Of a `let`, what is read of it when it is named, `steps` fields down; undefined for any other name. */
+  private live(s: Sym | undefined, steps: number, depth: number): P.State | undefined {
+    if (s?.kind !== "value" || !s.val) return undefined;
+    if (s.val.e.k === "rec" || s.val.e.k === "arr") return {};
+    const x = this.stateOfName(s, depth), from = steps ? x.from?.filter(P.given) : undefined;
+    return { ...(from?.length && { from }), ...(x.fields && { fields: x.fields }) };
+  }
+  /** R-f-6 (2026-12-23): the places on which it depends whether the promise `e` answers rejects; none, it cannot; undefined, it may.
+   *  What is no promise is the value itself (R-1). The crate's `safe_answer`. */
+  private safeAnswer(e: Expr, env: Env, depth = 0): P.Place[] | undefined {
+    const both = (a: Expr, b: Expr) => { const x = this.safeAnswer(a, env, depth), y = x && this.safeAnswer(b, env, depth); return x && y && P.places([...x, ...y]); };
+    switch (e.k) {
+      case "lit": case "tpl": case "un": case "arr": case "rec": return [];
+      case "call": return this.stateOf(e.f, env, undefined, depth + 1).safe;
+      case "if": return both(e.t, e.f);
+      case "bin": return e.op === "&&" ? this.safeAnswer(e.r, env, depth) : e.op === "||" || e.op === "??" ? both(e.l, e.r) : [];
+      default: return undefined;
+    }
+  }
+  /** R-f-6: whether a call of what `e` gives can reject: as `safeAnswer`. Nothing given is nothing called. */
+  private safeCall(e: Expr, env: Env, path: string[] = []): P.Place[] | undefined {
+    if (e.k === "lit") return [];
+    if (e.k === "if") { const x = this.safeCall(e.t, env, path), y = this.safeCall(e.f, env, path); return x && y && P.places([...x, ...y]); }
+    return path.reduce(P.step, this.stateOf(e, env)).safe;
+  }
+  private kept: { name: string; e: Expr; env: Env; line: number; state: P.State }[] = [];   // the provisions of imported contexts whose own module promises something
+  private safeContexts = new Map<string, P.State | undefined>();
+  /** R-f-6: the functions that every provision of a context in the module that declares it gives and that cannot reject, or
+   *  undefined. Readers count on them wherever they are, and a provision in another module must keep to it (`keepsSafe`). */
+  private safeIn(key: string): P.State | undefined {
+    if (this.safeContexts.has(key)) return this.safeContexts.get(key);
+    this.safeContexts.set(key, undefined);                                                 // one provided from the one above
+    const only = (s: P.State, depth: number): P.State => {
+      if (s.safe && !s.safe.length) return { safe: [] };
+      const fields = depth ? s.fields?.flatMap(([k, f]): [string, P.State][] => { const x = only(f, depth - 1); return P.nothing(x) ? [] : [[k, x]]; }) : undefined;
+      return fields?.length ? { fields } : {};
+    };
+    const all = this.provisions.filter(p => p.key === key).map(p => only(this.stateOf(p.e, p.env), 2));
+    const s = all.length ? P.published(all.reduce((a, b) => P.either(a, b))) : undefined;
+    this.states.clear();                                                                   // a name read meanwhile did not know it
+    this.safeContexts.set(key, s); return s;
+  }
+  /** Of a function that answers `body`: what it calls before its first `await`, and what it calls at all. */
+  private calling(result: P.State, now: P.State[], all: P.State[], moves: P.Place[] = [], sees: P.Place[] = [], turns: P.Place[] = [], hands: P.Place[] = []): P.State {
+    const out: P.State = {}, set = (k: "moves" | "late" | "counts" | "sees" | "asks" | "turns" | "hands" | "held", ps: P.Place[]) => { const xs = P.places(ps); if (xs.length) out[k] = xs; };
+    set("moves", [...moves, ...now.flatMap(s => s.moves ?? [])]);
+    set("late", all.flatMap(s => [...s.late ?? [], ...now.includes(s) ? [] : s.moves ?? []]));
+    set("counts", all.flatMap(s => s.counts ?? []));
+    set("sees", [...sees, ...all.flatMap(s => s.sees ?? [])]);
+    set("asks", now.flatMap(P.asked));
+    set("turns", [...turns, ...now.flatMap(s => s.turns ?? [])]);
+    set("hands", [...hands, ...now.flatMap(s => s.hands ?? [])]);
+    set("held", now.flatMap(s => s.held ?? []));
+    if (!P.nothing(result)) out.result = result;
+    return out;
+  }
+  /** `declarationKey`, with a component's own sources named by it: an importer meets them through what it provides. */
+  private placeKey(s: Sym): string {
+    if (s.exportKey) return s.exportKey;
+    const f = this.fnRegions.get(s.region), c = s.region.isComponentRoot ? this.compSyms.get(s.region) : undefined;
+    return f?.instantiating ? `${this.placeKey(f)}.${s.name}` : c ? `${this.opts.file ?? ""}#${c.name}.${s.name}` : this.declarationKey(s);
+  }
+  private stateOfName(s: Sym, depth: number): P.State {
+    const had = this.states.get(s); if (had) return had;
+    if (s.kind === "source") return { from: [[this.placeKey(s)]] };
+    if (s.kind === "props") return { from: [[P.PROPS + s.region.id]], safe: [[P.PROPS + s.region.id]] };
+    const sure = (x: P.State): P.State => s.kind === "action" && !s.rejects?.size ? { ...x, safe: [] } : x;   // R-f-6: it catches what it does not declare
+    if (s.state || s.kind === "action" && !this.runOf.has(s)) return sure(s.state ?? {});
+    if (s.fromModule !== undefined || s.imported !== undefined || s.rowOf || s.iterOf || s.paramOf || s.ofFn) return {};
+    this.states.set(s, {});                                                                // one that names itself
+    let out: P.State = {};
+    if (s.kind === "eq" || s.kind === "value") {
+      const v = s.val ?? (s.expr && s.env ? { e: s.expr, env: s.env } : undefined);
+      if (v) out = this.stateOf(v.e, v.env, this.placeKey(s), depth + 1);
+    } else if (s.kind === "fn" && s.fnTail && s.fnEnv) {
+      out = this.calling(this.stateOf(s.fnTail, s.fnEnv, undefined, depth + 1), [], [], [], this.seen(s.fnTail, s.fnEnv, depth + 1));
+      const safe = !s.instantiating && this.safeAnswer(s.fnTail, s.fnEnv, depth + 1); if (safe) out.safe = safe;
+      if (s.instantiating && out.result) out.own = this.placeKey(s) + ".";
+    } else if (s.kind === "action") { const r = this.runOf.get(s); if (r) out = sure(this.stateOfRun(r, depth + 1)); }
+    this.states.set(s, out);
+    return out;
+  }
+  /** AC-1h: the places a function puts its argument `ix` to, or without one those it writes as a function of the value there, where
+   *  an action holds a write. */
+  private heldPuts(s: P.State, ix?: number): P.Place[] {
+    const all = ix === undefined ? s.turns ?? [] : (s.puts ?? []).flatMap(([i, p]) => i === ix ? [p] : []);
+    return all.filter(p => s.held?.some(q => P.meets(p, q)) || this.heldPlace(p));
+  }
+  /** Whether what this call is given may be kept: an action of a record or a hook is one too, and one given from outside may be. */
+  private takes(f: Expr, env: Env, s: P.State): boolean { return !!(s.moves || s.puts) || !!P.asked(s).length || this.leavesRun(f, env); }
+  /** What a value computed from these names reads, and what it calls from outside for it: `count() + 1`. */
+  private valueOf(ds: { k: string; path: string[] }[], env: Env): [P.Place[], P.Place[]] {
+    const all = ds.map(d => this.readOf(d.k.replace(/^\(\)/, ""), d.path, env));
+    return [all.flatMap(s => [...P.reads(s), ...s.sees ?? []]), all.flatMap(P.asked)];
+  }
+  /** A place, and the same one in the hook its source is of. */
+  private forms(p: P.Place): P.Place[] {
+    const out = [p];
+    for (let i = 0; i < 8; i++) { const cut = p[0].lastIndexOf(".") + 1, own = this.instances.get(p[0].slice(0, cut)); if (!own) break; out.push(p = [own + p[0].slice(cut), ...p.slice(1)]); }
+    return out;
+  }
+  /** AC-1h (2026-12-23): a source of another module that something here holds, and that a function of that module computes from its
+   *  old value: said where it is called, or where it enters this module. `local`: the places this module's own statements compute so,
+   *  which are said there. */
+  private countedElsewhere(local: P.Place[], own: (c: { f: Expr; env: Env }) => boolean) {
+    const line0 = this.line, told = new Set<string>();
+    const find = (s: P.State) => s.counts?.find(p => !told.has(p[0]) && this.heldPlace(p) && !this.forms(p).some(q => local.some(l => P.meets(l, q))));
+    const say = (p: P.Place, name: string) => {
+      told.add(p[0]); const n = P.placeName(p), h = this.holders.find(h => P.meets(h.p, p));
+      return `${name} computes ${n} from its old value, and ${h ? `${h.who} on line ${h.line}, inside a change that ends later, and that writes ${n}` : `an action here holds a write to ${n}`}: the write waits until that change ends (AC-1), so the next run reads the same old value, and one change is lost. Where ${n} is declared, write \`${n} := v => …\` and compute the next value from v (W-6), or read it as \`latest ${n}\` (R-12)`;
+    };
+    for (const { facts, env } of this.runs) for (const c of facts.calls) {
+      if (own({ f: c.f, env })) continue;
+      const p = find(this.stateOf(c.f, this.ownEnv(c.f, env))); if (!p) continue;
+      const text = say(p, `${show(c.f)}(…)`); this.line = c.line ?? line0; this.errAt(c.s, "LOST_UPDATE", "AC-1h", text);
+    }
+    // of a record, the parts this module names, or all of it where it is handed on whole
+    const walk = (s: P.State, name: string, line: number, whole = this.usedWhole.has(name), depth = 0) => {
+      const p = whole || depth ? find(s) : undefined; if (p) { const text = say(p, `${name}(…)`); this.line = line; this.err("LOST_UPDATE", "AC-1h", text); }
+      if (depth < 4) for (const [k, f] of s.fields ?? []) if (whole || this.usedFields.has(k)) walk(f, `${name}.${k}`, line, whole, depth + 1);
+    };
+    for (const s of this.importSyms) if (s.state && s.kind !== "context") walk(s.state, s.name, s.line);
+    for (const s of this.eqSyms) if (!this.fnRegions.has(s.region)) walk(this.stateOfName(s, 0), s.name, s.line);
+    for (const a of this.apps) for (const [key, s] of a.comp.sig?.gives ?? []) walk(s, keyName(key), a.line, true);
+    this.line = line0;
+  }
+  /** Held there, or in the hook an instance is of: every instance runs the same actions. */
+  private heldPlace(p: P.Place): boolean {
+    for (let i = 0; i < 8; i++) {
+      if (this.heldAt.some(q => P.meets(p, q))) return true;
+      const cut = p[0].lastIndexOf(".") + 1, own = this.instances.get(p[0].slice(0, cut)); if (!own) return false;
+      p = [own + p[0].slice(cut), ...p.slice(1)];
+    }
+    return false;
+  }
+  /** As an export says it: `heldPuts` is decided here, where the module's actions are known, and what it counts while one of them holds it is refused here. */
+  private publishedState(s: P.State): P.State | undefined {
+    const held = (s: P.State) => P.places([...s.held ?? [], ...[...s.turns ?? [], ...(s.puts ?? []).map(([, p]) => p)].filter(p => this.heldPlace(p))]);
+    const go = (s: P.State): P.State => ({ ...s, ...((s.puts || s.turns) && { held: held(s) }), ...(s.counts && { counts: s.counts.filter(p => !this.heldPlace(p)) }), ...(s.fields && { fields: s.fields.map(([k, f]): [string, P.State] => [k, go(f)]) }), ...(s.result && { result: go(s.result) }) });
+    return P.published(go(s));
+  }
+  /** AC-1d, AC-1h (2026-12-23): what a component does in one change with what it is given, where it is given: at each of its
+   *  applications, and through a context at the provision above the reader. What stays open goes on to the component around, and
+   *  into its signature (`changes`). The crate's `cross`. */
+  private cross(work: { c: P.Crossing; site: Region; line: number; tag?: string; s?: Stmt }[], holds = false) {
+    const done = new Set<string>(), said = new Set<string>();
+    for (const a of new Map(this.apps.map(a => [a.comp, a])).values()) for (const c of a.comp.sig?.changes ?? []) if ((c.kind === "holds") === holds)
+      work.push({ c: P.mapCrossing(c, k => k === "props" ? P.PROPS + a.comp.id : k), site: a.comp, line: a.line });
+    for (let i = 0; i < work.length; i++) {
+      const { site, line, tag, s } = work[i];
+      const c = P.settle(work[i].c, p => p[0].startsWith(P.USE) ? this.providedState(site, p) : undefined, (s, ix) => this.heldPuts(s, ix));
+      const id = JSON.stringify([site.id, line, c]); if (done.has(id) || (holds ? P.idle(c.first) && P.idle(c.then) : P.idle(c.first) || P.idle(c.then))) continue; done.add(id);
+      if (holds) for (const x of [c.first, c.then]) { for (const p of x.at ?? []) if (!P.given(p)) this.holders.push({ p, who: tag ? `<${tag}>: ${c.names[0]}` : c.names[0], line }); delete x.at; }
+      const w = holds ? undefined : P.met(c);
+      if (w) {
+        const n = P.placeName(w), [a, b] = c.names, once = `${line} ${c.kind} ${n} ${a}`; if (said.has(once)) continue; said.add(once);
+        const who = tag ? `<${tag}>` : "this", calls = b.endsWith("(…)"); this.line = line;
+        const text = c.kind === "stale"
+          ? `${who} calls ${a} and then ${calls ? "calls" : "reads"} ${b} in one change. Here the first writes ${n} and the second reads it, so it sees the value from before the change. ${calls ? `Pass ${b} the new value as an argument, or give one action that does both.` : `Read ${b} before the call, or compute it from the value given to ${a}.`}`
+          : c.kind === "beside" ? `${who} calls ${a} and ${b} in one change. Here the first writes ${n} as a function of its value, and what the second stores or sends was computed from a plain read of ${n}. An action holds ${n} until its work ends (AC-1): while it is held, a second click reads the same ${n} again, and two items get one id. Do both in one action, from \`latest ${n}\` (R-12).`
+          : `${who} gives ${a} a value computed from ${b}, and here that is ${n}, which an action holds until its work ends: while it is held, the read sees the committed value, and this write drops the held one (AC-1). Give an action that takes the change, not the new value: \`() => { ${n} := v => … }\``;
+        if (s) this.errAt(s, c.kind === "stale" ? "STALE_OWN_READ" : "LOST_UPDATE", c.kind === "stale" ? "AC-1d" : "AC-1h", text); else this.err(c.kind === "stale" ? "STALE_OWN_READ" : "LOST_UPDATE", c.kind === "stale" ? "AC-1d" : "AC-1h", text);
+        continue;
+      }
+      const all = [c.first, c.then].flatMap(s => [...s.at ?? [], ...s.asks ?? []]).filter(P.given); if (!all.length) continue;
+      const comp = site.component; if (!comp) continue;
+      const mine = P.PROPS + comp.id;
+      // a prop of another component around the provision it came through: whatever its applications give there
+      const other = all.find(p => p[0].startsWith(P.PROPS) && p[0] !== mine)?.[0];
+      if (!other && !comp.sig) this.crossings.set(comp, [...this.crossings.get(comp) ?? [], c]);
+      for (const a of this.apps) if (other ? P.PROPS + a.comp.id === other : a.comp === comp) {
+        const x = P.settle(c, p => p[0] === (other ?? mine) ? this.passedState(a, p.slice(1)) : undefined, (s, ix) => this.heldPuts(s, ix));
+        work.push(other ? { c: x, site, line, tag, s } : { c: x, site: a.site, line: a.line, tag: a.tag });
+      }
+    }
+  }
+  private passedState(a: (typeof this.apps)[number], [f, ...rest]: string[]): P.State {
+    let out: P.State = {};
+    for (const x of [...a.passed].reverse()) {
+      if (f === undefined || x.field !== f && x.field !== "*") continue;
+      out = P.either(out, (x.field === "*" ? [f, ...rest] : rest).reduce(P.step, this.stateOf(x.e, x.env)));
+      if (x.field === f) break;
+    }
+    return out;
+  }
+  /** What the context place `p` is for a reader at `site`, or undefined where no provision stands above it in its component. */
+  private providedState(site: Region, [k, ...path]: P.Place): P.State | undefined {
+    const key = k.slice(P.USE.length), provider = this.providerOf(site, key); if (!provider) return undefined;
+    let out: P.State = {};
+    for (const p of this.provisions) if (p.key === key && !p.dflt && p.env.region === provider) out = P.either(out, this.stateOf(p.e, p.env));
+    for (const [k, s] of provider.sig?.gives ?? []) if (k === key) out = P.either(out, P.mapKeys(s, k => k === "props" ? P.PROPS + provider.id : k));
+    return path.reduce(P.step, out);
+  }
+  /** The places a read is of; of a name that is called, what it is read from: a list's own method reads the list. */
+  private placesRead({ name, path, called }: { name: string; path: string[]; called: boolean }, env: Env, depth = 0): P.Place[] {
+    const live = this.live(env.lookup(name), path.length, depth), s = live ? path.reduce(P.step, live) : this.readOf(name, path, env, depth);
+    return P.reads(called ? P.step(s, P.CALLED) : s);
+  }
+  private readOf(name: string, path: string[], env: Env, depth = 0): P.State {
+    const s = env.lookup(name.startsWith(P.USE) ? name.slice(P.USE.length) : name); if (!s) return {};
+    return path.reduce(P.step, name.startsWith(P.USE) ? s.ctx ? { from: [[P.USE + s.ctx.key]] } : {} : this.stateOfName(s, depth));
+  }
+  private stateOfRun(r: (typeof this.runs)[number], depth: number): P.State {
+    const had = this.states.get(r.facts); if (had) return had;
+    this.states.set(r.facts, {});                                                          // one that calls itself
+    const { writes, calls, reads } = r.facts;
+    const moves = writes.flatMap(w => { const t = w.epoch ? undefined : r.env.lookup(w.name); return t?.kind === "source" ? [[this.placeKey(t), ...w.path]] : []; });
+    const each = calls.map(c => this.stateOf(c.f, this.ownEnv(c.f, r.env), undefined, depth + 1));
+    const turns = writes.flatMap(w => { const t = w.epoch ? undefined : r.env.lookup(w.name); return t?.kind === "source" && (w.value.k === "fn" || this.fnValued(w.value, r.env)) ? [[this.placeKey(t), ...w.path]] : []; });
+    const handed = [...r.facts.kept.flatMap(k => k.from), ...calls.flatMap((c, i) => c.awaited || this.takes(c.f, r.env, each[i]) ? c.from.flat() : [])].filter(d => !d.epoch);
+    const out = this.calling({}, each.filter((_, i) => !calls[i].epoch), each, moves, reads.flatMap(x => this.placesRead(x, r.env, depth + 1)), turns, this.valueOf(handed, r.env)[0]);
+    const late = writes.flatMap(w => { const t = w.epoch ? r.env.lookup(w.name) : undefined; return t?.kind === "source" ? [[this.placeKey(t), ...w.path]] : []; });
+    // an action started inside it is a part of the caller's change, and lands as late as its own work
+    const inside = r.facts.events.flatMap(e => { const x = e.inline && this.runs.find(x => x.stmts === e.inline!.body); return x ? [this.stateOfRun(x, depth + 1)] : []; });
+    const all = P.places([...late, ...out.late ?? [], ...inside.flatMap(s => [...s.moves ?? [], ...s.late ?? []])]); if (all.length) out.late = all;
+    const counts = P.places([...this.ownCounts.get(r.facts) ?? [], ...out.counts ?? [], ...inside.flatMap(s => s.counts ?? [])]); if (counts.length) out.counts = counts;
+    // the places its parameters are written to as they are given, through what it hands them to
+    const puts = r.facts.passes.flatMap((p): [number, P.Place][] => { const t = r.env.lookup(p.name); return t?.kind === "source" ? [[p.ix, [this.placeKey(t), ...p.path]]] : []; });
+    for (const [i, s] of each.entries()) for (const [at, p] of s.puts ?? []) for (const ix of calls[i].params[at] ?? []) puts.push([ix, p]);
+    if (puts.length) out.puts = [...new Map(puts.map(p => [JSON.stringify(p), p])).values()];
+    this.states.set(r.facts, out);
+    return out;
+  }
   /** G7: the action that declares `rejects(…)` whose promise `e` answers (`call` false), or calling `e` answers (`call`
    *  true) — through an alias (`alias = save`, `let f = save`), a named `fn`'s result, a conditional, `&&`, `||`, `??`,
    *  an arrow's result and a statement-bodied arrow's `return`s. `await` ends the search: it handles it. */
@@ -11243,6 +11736,26 @@ class Checker {
       // G7: `return save()` hands save's promise to the action's own, past any `try` in the body
       for (const x of this.rejectingReturns(a.body, a.env)) for (const c of this.rejects(x, a.env, new Set())) f.cls.add(c);
       if (a.rejects) for (const c of [...f.cls]) if (caught(a.rejects, c)) f.cls.delete(c); return { ...a, f }; });
+    // R-f-6 (2026-12-23): `await props.save(x)` in an action: at each application, what a call of the function given there rejects with
+    const asked = actF.flatMap(a => a.f.props.filter(p => p.field.endsWith(P.CALLED)).map((p): [Region, string] => [p.comp, p.field]));
+    for (const a of this.apps) for (const f of Object.keys(a.comp.sig?.props ?? {})) if (f.endsWith(P.CALLED)) asked.push([a.comp, f]);
+    const met = new Set<string>();
+    for (let i = 0; i < asked.length; i++) {
+      const [comp, field] = asked[i], name = field.slice(0, -P.CALLED.length), id = `${comp.id} ${field}`; if (met.has(id)) continue; met.add(id);
+      for (const app of this.apps) if (app.comp === comp) {
+        const f = noFails(); let given = false;
+        for (const x of [...app.passed].reverse()) {
+          if (x.field !== name && x.field !== "*") continue;
+          const v = this.value(x.e, x.env), rejects = x.field === name ? v.rejects : V.members(v).find(([k]) => k === name)?.[1].rejects, safe = this.safeCall(x.e, x.env, x.field === name ? [] : [name]);
+          given = true;
+          if (rejects?.length) for (const c of rejects) f.cls.add(c);
+          else if (!safe || safe.some(p => p.length !== 2 || p[1] === "*")) f.cls.add("Error");
+          else for (const [k, n] of safe) { const c = this.propsAt(k); f.props.push({ comp: c, field: n + P.CALLED, pre: [] }); asked.push([c, n + P.CALLED]); }
+          if (x.field === name) break;
+        }
+        if (given) argF.push({ app, field, f });
+      }
+    }
     this.freezing(false);
     const ck = (c?: Catch) => c === undefined ? "-" : c === "all" ? "*" : [...c].sort().join("|");
     const key = (c: Step[]) => c.map(x => `${ck(x.f)}~${ck(x.p)}`).join("/");
@@ -11283,14 +11796,14 @@ class Checker {
     const pfMemo = new Map<string, PFEntry[]>(); const pfBusy = new Set<string>();
     const PF = (G: Region, field: string): PFEntry[] => {
       if (G.sig) {                                                                           // MO-3: an imported component's summary
-        const ss = field === "*" ? Object.entries(G.sig.props).filter(([k]) => !k.startsWith("<")).map(([, v]) => v) : [G.sig.props[field] ?? G.sig.props["*"]];   // a spread ("*") goes wherever any field goes
+        const ss = field.endsWith(P.CALLED) ? [G.sig.props[field]] : field === "*" ? Object.entries(G.sig.props).filter(([k]) => !k.startsWith("<") && !k.endsWith(P.CALLED)).map(([, v]) => v) : [G.sig.props[field] ?? G.sig.props["*"]];   // a spread ("*") goes wherever any field goes
         const out: PFEntry[] = [];
         for (const s of ss) { if (!s) continue; out.push({ chain: [{ f: s.f, p: s.p }], term: null }); if (s.action) out.push({ chain: [{ f: s.action.f }], term: { line: -1, name: s.action.name, ...(s.action.clicked && { clicked: true as const }) } }); }
         return out;
       }
       const k = `${G.id}:${field}`; if (pfMemo.has(k)) return pfMemo.get(k)!; if (pfBusy.has(k)) return []; pfBusy.add(k);
       const out: PFEntry[] = [];
-      for (const o of occ) if (o.comp === G && (o.field === field || !field.startsWith("<") && (field === "*" && !o.field.startsWith("<") || o.field === "*" && !o.excluded?.includes(field)))) for (const v of o.via()) out.push({ chain: [...o.pre, ...v.chain], term: v.term });
+      for (const o of occ) if (o.comp === G && (o.field === field || !field.endsWith(P.CALLED) && !o.field.endsWith(P.CALLED) && !field.startsWith("<") && (field === "*" && !o.field.startsWith("<") || o.field === "*" && !o.excluded?.includes(field)))) for (const v of o.via()) out.push({ chain: [...o.pre, ...v.chain], term: v.term });
       const res = dedupe(out); pfBusy.delete(k); pfMemo.set(k, res); return res;
     };
     // what escapes each component's root (and the program's): failures and provisions
@@ -11320,7 +11833,7 @@ class Checker {
           if (p.term) { if (escF(p.chain, cls) && !(p.term.clicked && argShown(a)) && !actions.includes(p.term.name)) actions.push(p.term.name); continue; }
           if (routes(a.app.site).some(q => escF([...p.chain, ...q], cls))) { pushF({ cls, line: a.app.line, what: `<${a.app.tag} ${a.field === "*" ? "{...…}" : `${a.field}={…}`}>` }); break; }
         }
-        if (actions.length) { this.line = a.app.line; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", uncaughtProp(actions, a.app.tag, a.field, cls, a.app.line)); }
+        if (actions.length) { this.line = a.app.line; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", (a.field.endsWith(P.CALLED) ? uncaughtCall : uncaughtProp)(actions, a.app.tag, a.field, cls, a.app.line)); }
       }
       const res = { fails, reqs }; escBusy.delete(C); escMemo.set(C, res); return res;
     };
@@ -11338,6 +11851,15 @@ class Checker {
       else if ((x === HOLD || x === FIRST) && this.opts.spa) this.draftAdvice(NO_SITE, "ASYNC_OUTSIDE_LOADING_BOUNDARY", "CN-3d", `${what} can have no value yet, and no \`loading\` region above it holds it on some path that renders it: in a client-only build the first load would show nothing until it answers — put it under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`). Later answers are transitions and need no region`, g, q);
       else if (x === HOLD) this.draftAdvice(NO_SITE, "CLIENT_QUESTION_UNHELD", "SV-7b", `${what} awaits \`client\` JS, and no \`loading\` region above it holds it on any path that renders it: the server never asks a client question, so it could never finish this page — put the reader under \`loading fallback { … } { … }\`, or give the await a first paint (\`await f() -> v\`)`, g, q);
       else this.draftAdvice(NO_SITE, "CONTEXT_NOT_FOUND", "RG-7b", `${what}: no provision of ${keyName(x)} (declared in ${x.split("#")[0].split("/").pop()}) above this region on any path that renders it`, g, q);
+    }
+    // R-f-6 (2026-12-23): readers of an imported context count on what its own module gives there never to reject
+    for (const { name, e, env, line, state } of this.kept) {
+      const go = (s: P.State, path: string[]): void => {
+        for (const [k, f] of s.fields ?? []) go(f, [...path, k]);
+        if (!s.safe || e.k === "rec" && !e.fields.some(f => "spread" in f || f.computed || f.key === path[0]) || this.safeCall(e, env, path)?.length === 0) return;
+        this.line = line; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `what this provides as ${[name, ...path].join(".")} can fail when it is called, and readers of ${name} do not catch it: where ${name} is declared, what is provided there cannot fail (R-f-6). Give an action that catches what it awaits`);
+      };
+      go(state, []);
     }
     for (const a of actF) if (a.f.cls.size) { this.line = a.line; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", `action ${a.name} can fail with ${[...a.f.cls].join(", ")} and does not catch it: a handler cannot (it does not await the action) — \`try { … } catch (e) { … }\` in the body, or declare \`rejects(…)\` after its parameters to hand the failure to the caller's promise`); }
     // MO-3: the summaries an importing module checks against
@@ -11363,7 +11885,9 @@ class Checker {
       const providedAwaits = [...new Map([...values.flatMap(p => V.awaitPaths(p.v).map(path => [p.key, ...path])), ...(this.provAwaits.get(G) ?? [])].map(p => [JSON.stringify(p), p])).values()];   // AC-1h
       const forwards = this.provForwards.get(G) ?? [];
       const borrows = this.borrows(G);
-      return { own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], ...(e.reqs.length ? { readers: Object.fromEntries([...e.reqs].reverse().map(r => [r.name, `${r.what} at ${file}:${r.line}`])) } : {}), props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(this.propDrops.get(G)?.size ? { drops: widest([...this.propDrops.get(G)!.keys()]) } : {}), ...(st ? { stored } : {}), ...(this.lends.get(G)?.size ? { lends: Object.fromEntries([...this.lends.get(G)!].map(([f, ps]) => [f, [...ps].sort((a, b) => a - b)])) } : {}), ...(this.calls.has(G) ? { calls: this.calls.get(G) } : {}), ...(this.nowaits.has(G) ? { nowait: this.nowaits.get(G) } : {}), ...(this.pends.get(G)?.length ? { pends: this.pends.get(G) } : {}), ...(providedAwaits.length ? { providedAwaits } : {}), ...(forwards.length ? { forwards } : {}), ...(providedActions.length ? { providedActions } : {}), ...(providedIo.length ? { providedIo } : {}), ...(borrows.length ? { borrows } : {}), ...(this.outletRegions.has(G) ? { outlet: true } : {}) };
+      const changes = P.publishedCrossings(this.crossings.get(G) ?? [], G.id);
+      const gives = this.provisions.filter(p => !p.dflt && p.env.region === G).flatMap((p): [string, P.State][] => { const s = this.publishedState(P.mapKeys(this.stateOf(p.e, p.env), k => k === P.PROPS + G.id ? "props" : k)); return s ? [[p.key, s]] : []; });
+      return { own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], ...(e.reqs.length ? { readers: Object.fromEntries([...e.reqs].reverse().map(r => [r.name, `${r.what} at ${file}:${r.line}`])) } : {}), props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(this.propDrops.get(G)?.size ? { drops: widest([...this.propDrops.get(G)!.keys()]) } : {}), ...(st ? { stored } : {}), ...(this.lends.get(G)?.size ? { lends: Object.fromEntries([...this.lends.get(G)!].map(([f, ps]) => [f, [...ps].sort((a, b) => a - b)])) } : {}), ...(this.calls.has(G) ? { calls: this.calls.get(G) } : {}), ...(this.nowaits.has(G) ? { nowait: this.nowaits.get(G) } : {}), ...(this.pends.get(G)?.length ? { pends: this.pends.get(G) } : {}), ...(providedAwaits.length ? { providedAwaits } : {}), ...(forwards.length ? { forwards } : {}), ...(this.drafts.get(G)?.length ? { drafts: this.drafts.get(G) } : {}), ...(changes.length ? { changes } : {}), ...(gives.length ? { gives } : {}), ...(providedActions.length ? { providedActions } : {}), ...(providedIo.length ? { providedIo } : {}), ...(borrows.length ? { borrows } : {}), ...(this.outletRegions.has(G) ? { outlet: true } : {}) };
     };
   }
   compSig: ((G: Region) => CompSig) | null = null;

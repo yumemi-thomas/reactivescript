@@ -63,6 +63,8 @@ impl<'a> Names<'a> {
     pub(super) fn component(&self, region: RId) -> Option<SId> {
         self.components.get(&region).copied()
     }
+    pub(super) fn declared_components(&self) -> impl Iterator<Item = (RId, &'a Decl)> + '_ { self.components.iter().filter_map(|(&r, &s)| Some((r, self[s].comp.filter(|_| self[s].comp_region == Some(r))?))) }
+    pub(super) fn component_where(&self, is: impl Fn(RId) -> bool) -> Option<RId> { self.components.keys().copied().find(|&r| is(r)) }
     pub(super) fn import(&mut self, s: SId) {
         self.imports.insert(s);
     }

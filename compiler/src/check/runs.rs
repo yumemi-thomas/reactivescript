@@ -9,9 +9,18 @@ pub(super) struct RunBody<'a> {
     pub(super) env: EId,
     pub(super) me: Option<SId>,
 }
-/// RG-2e: an unkeyed application of a local component.
-pub(super) type Editor<'a> = (&'a Decl, &'a [Attr], EId, Span, i64);
+/// RG-2e: an unkeyed application of a component of rx.
+pub(super) struct Editor<'a> {
+    pub(super) comp: SId,
+    pub(super) attrs: &'a [Attr],
+    pub(super) env: EId,
+    pub(super) span: Span,
+    pub(super) line: i64,
+}
 impl<'a> Runs<'a> {
+    pub(super) fn mention(&mut self, used: (HashSet<String>, HashSet<String>)) { self.used = used; }
+    pub(super) fn keep_drafts(&mut self, drafts: HashMap<RId, Vec<crate::signature::Draft>>) { self.drafts = drafts; }
+    pub(super) fn drafts_of(&self, comp: RId) -> &[crate::signature::Draft] { self.drafts.get(&comp).map_or(&[], Vec::as_slice) }
     /// SC-2e: the runs' bodies, once, for the check after the module is bound.
     pub(super) fn take_bodies(&mut self) -> Vec<RunBody<'a>> { std::mem::take(&mut self.bodies) }
     pub(super) fn narrows(&mut self, env: EId, name: &str, s: SId) { self.narrowed.push((env, name.to_string(), s)); }
@@ -27,6 +36,22 @@ pub(super) struct Apply<'a> {
     env: EId,
     line: i64,
 }
+/// What a module does with its names (`Runs::used`). owners: the names a field of which is taken, met before they are.
+pub(super) fn mentions(n: Node, (whole, fields): &mut (HashSet<String>, HashSet<String>), owners: &mut HashSet<*const Expr>) {
+    match n {
+        Node::D(d) => if let Some(n) = d.name().filter(|_| d.exported()) { whole.insert(n.to_string()); },
+        Node::E(e) => match &e.k {
+            ExprKind::Id(n) => if !owners.contains(&std::ptr::from_ref(e)) { whole.insert(n.clone()); },
+            ExprKind::Member { o, p, .. } => { fields.insert(p.clone()); owners.insert(&**o); }
+            ExprKind::Index { o, i, .. } => {
+                fields.insert(match &i.k { ExprKind::Lit(Lit::Str(s)) => s.clone(), ExprKind::Lit(Lit::Num(n)) => n.to_string(), _ => return });
+                owners.insert(&**o);
+            }
+            _ => {}
+        },
+        _ => {}
+    }
+}
 enum RowOwner { View(RId), Factory(SId) }
 /// AC-1: each imperative run (an action's, a handler's, a closure's), what is kept, written and awaited in it, and what a
 /// component hands on that nobody awaits.
@@ -40,10 +65,15 @@ pub(super) struct Runs<'a> {
     /// AC-1h: every imperative run's writes, reads and calls, with its scope and (for a declared action) its symbol
     all: Vec<(RunFacts, EId, bool, Option<SId>, Option<*const Expr>)>,
     bodies: Vec<RunBody<'a>>,
+    /// AC-1d: the same runs once `lost_updates` has read them, for what the module's exports say of its state
+    known: super::crossing::Known,
+    /// the names this module uses whole (`c`, `save("a")`, an export), and the fields it takes of any
+    used: (HashSet<String>, HashSet<String>),
     /// RG-1c, SC-2e: each `{if x { … }}` that narrows a name: the branch's scope, the name and what it names outside
     narrowed: Vec<(EId, String, SId)>,
-    /// RG-2e: each unkeyed application of a local component: the component, its attributes, scope, span and line
     editors: Vec<Editor<'a>>,
+    /// RG-2e: the drafts each component of this module keeps, or has in one it gives a prop of its own to
+    drafts: HashMap<RId, Vec<crate::signature::Draft>>,
     /// RG-2e: each component's `key`, its component, scope and line
     keys: Vec<(&'a Expr, &'a str, EId, i64)>,
     /// SC-2d: the values the runs keep: what each kept `let` is bound to and each kept loop goes through, and the kept
@@ -86,6 +116,7 @@ pub(super) struct Runs<'a> {
     host_groups: Vec<Vec<(*const Expr, EId)>>,
 }
 impl<'a> Runs<'a> {
+    pub(super) fn known(&self) -> &super::crossing::Known { &self.known }
     pub(super) fn stmts(&self, run: usize) -> &'a [Stmt] { self.bodies[run].stmts }
     /// Each run by where its statements are.
     pub(super) fn by_body(&self) -> HashMap<*const Stmt, usize> { self.bodies.iter().enumerate().map(|(i, b)| (b.stmts.as_ptr(), i)).collect() }
@@ -536,7 +567,7 @@ impl<'a> Checker<'a> {
         let arrow = arrow.map(std::ptr::from_ref);
         let answered = |n: &str| answers_in.and_then(|env| self.lookup(env, n)).map_or(false, |t| self.syms[t].kind == SymKind::Source && self.syms[t].question);
         let stateful = |n: &str| answers_in.and_then(|env| self.lookup(env, n)).map_or(false, |t| self.syms[t].kind == SymKind::Source || self.syms[t].kind == SymKind::Eq);
-        let (found, facts) = run_findings(stmts, expression, action, bound, inferred, &RunOpts { ptypes, most: None, source: Some(&|n| self.lookup(env, n).is_some_and(|s| self.syms[s].kind == SymKind::Source)), answered: if answers_in.is_some() { Some(&answered) } else { None }, stateful: if answers_in.is_some() { Some(&stateful) } else { None } });
+        let (found, facts) = run_findings(stmts, expression, action, bound, inferred, &RunOpts { ptypes, most: None, source: Some(&|n| self.lookup(env, n).is_some_and(|s| self.syms[s].kind == SymKind::Source)), sure: Some(&|n| self.lookup(env, n).is_some_and(|s| self.syms[s].kind == SymKind::Action && self.syms[s].rejects.as_ref().is_none_or(IndexSet::is_empty))), answered: if answers_in.is_some() { Some(&answered) } else { None }, stateful: if answers_in.is_some() { Some(&stateful) } else { None } });
         self.runs.all.push((facts, env, action, me, arrow));
         self.runs.bodies.push(RunBody { stmts, bound, env, me });
         let k = crate::kept::kept(stmts, bound, &|n| self.lookup(env, n).is_some(), false);
@@ -996,7 +1027,7 @@ impl<'a> Checker<'a> {
         out
     }
     /// AC-1h: whether what a call is given may outlast the run: an action, or a function whose caller decides what it is.
-    fn leaves_run(&self, f: *const Expr, env: EId) -> bool {
+    pub(super) fn leaves_run(&self, f: *const Expr, env: EId) -> bool {
         if self.syms.callee_action(f, env).is_some() || self.awaits_at(f, env) { return true; }
         // SAFETY: as above
         let (mut x, mut env, mut steps) = (unsafe { &*f }, env, 0);
@@ -1280,26 +1311,6 @@ impl<'a> Checker<'a> {
         // `tail`: held only when two runs overlap
         let (mut joined, mut tail) = (HashSet::new(), HashSet::<*const Stmt>::new());
         let mut firm: HashSet<*const Stmt> = held.values().flatten().map(|w| w.stmt).collect();
-        /// The sources of other modules a call of `a` computes from their old value, in its caller's change or, where
-        /// it awaits, after its work (`counts`).
-        /// `own`: and those of this module, for its row.
-        fn counted(cx: (&Names, &[LostRun], &HashMap<*const Stmt, usize>), action_run: &IndexMap<SId, usize>, own: &[Vec<String>], a: SId, seen: &mut HashSet<SId>, out: &mut IndexSet<String>) {
-            if !seen.insert(a) { return; }
-            let (syms, runs, bodies) = cx;
-            let Some(&i) = action_run.get(&a) else { out.extend(syms[a].counts.iter().cloned()); return };
-            for i in larger::with_inline(runs, bodies, i) {
-                out.extend(own.get(i).into_iter().flatten().cloned());
-                let (f, env, ..) = &runs[i];
-                for c in &f.calls { if let Some(b) = syms.callee_action(c.f, *env) { counted(cx, action_run, own, b, seen, out); } }
-            }
-        }
-        let bodies = self.runs.by_body();
-        let own: Vec<Vec<String>> = runs.iter().map(|(f, ..)| rmws.iter().filter(|w| !w.7 && (f.writes.iter().any(|x| w.5 == x.stmt.cast()) || f.calls.iter().any(|c| c.site == w.5))).map(|w| w.1.clone()).collect()).collect();
-        for &a in action_run.keys() {
-            let mut all = IndexSet::new();
-            counted((&self.syms, &runs, &bodies), &action_run, &own, a, &mut HashSet::new(), &mut all);
-            if !all.is_empty() { self.syms.edit(a).counts = all.into_iter().collect(); }
-        }
         // the sources a call of an action writes or guesses in its caller's change: what two overlapping callers share. A write
         // of an `onFlush` is none (it lands at once), nor is `affects`
         let pending_of: Vec<_> = runs.iter().map(|(f, env, ..)| f.writes.iter().find_map(|w| src(self, *env, &w.name).and_then(|t| pend.get(&t)).and_then(|ps| ps.iter().find(|(p, _)| overlaps_path(p, &w.path))).map(|(_, eq)| (w.name.clone(), eq.clone(), w.line)))).collect();
@@ -1308,7 +1319,12 @@ impl<'a> Checker<'a> {
         for a in std::mem::take(&mut changes.strays) { self.syms.edit(a).strays = true; }
         // the writes an action called in a larger change makes last, with that change
         let mut within_by: HashMap<*const Stmt, (String, larger::Larger)> = HashMap::new();
-        let mut lost: Vec<(i64, Span, SId, String)> = vec![];
+        let mut known = super::crossing::Known::new(&runs);
+        known.bodies = self.runs.by_body();
+        // the places those writes that compute from the value they replace write, and each run's of them, for whoever holds it
+        let local: Vec<crate::places::Place> = { let at = super::crossing::Reach { c: self, runs: &runs, known: &known }; rmws.iter().map(|m| std::iter::once(at.key(m.0)).chain(m.2.iter().cloned()).collect()).collect() };
+        known.own_counts = runs.iter().map(|(f, ..)| rmws.iter().zip(&local).filter(|(w, _)| !w.7 && (f.writes.iter().any(|x| w.5 == x.stmt.cast()) || f.calls.iter().any(|c| c.site == w.5))).map(|(_, p)| p.clone()).collect()).collect();
+        let (mut holders, mut holding) = (vec![], vec![]);
         for (i, (f, env, action, me, _)) in runs.iter().enumerate() {
             let (pending_w, up) = (&changes.pending[i], changes.within.get(&i));
             let launches = changes.starts[i] || up.is_some_and(|u| u.firm);
@@ -1341,25 +1357,31 @@ impl<'a> Checker<'a> {
                     if joins && c.epoch >= f.epochs { tail.insert(w.stmt); } else { firm.insert(w.stmt); }
                     held.entry(t).or_default().push(w);
                 }
-                // across modules (2026-12-22): the row of an action that reads what it replaces says so (`counts`)
-                let Some(b) = self.syms.callee_action(c.f, *env).filter(|b| !self.syms[*b].awaits) else { continue };
-                let mut out = IndexSet::new();
-                counted((&self.syms, &runs, &bodies), &action_run, &[], b, &mut HashSet::new(), &mut out);
-                if let Some(n) = out.first() { lost.push((c.line as i64, c.span, b, n.clone())); }
+                super::crossing::Reach { c: self, runs: &runs, known: &known }.holds(&runs[i], c, false, &mut holders, &mut holding);
             }
-            lost.append(&mut changes.counted[i]);
+            for &c in &changes.outlasted[i] { super::crossing::Reach { c: self, runs: &runs, known: &known }.holds(&runs[i], &f.calls[c], true, &mut holders, &mut holding); }
         }
         tail.retain(|s| !firm.contains(s));
-        for (line, span, b, n) in lost {
-            self.line = line;
-            let b = self.syms[b].name.clone();
-            self.err_site(span, "LOST_UPDATE", "AC-1h", format!("{b}(…) computes {n} from its old value, and this run holds that write until its work ends, or until another run it overlaps does (AC-1): the next run reads the same old value, and one change is lost. Where {n} is declared, write `{n} := v => …` and compute the next value from v (W-6), or read it as `latest {n}` (R-12)"));
-        }
         let line0 = self.line;
+        let mut holds: Vec<crate::places::Place> = vec![];
+        let open = {
+            let at = super::crossing::Reach { c: self, runs: &runs, known: &known };
+            for (t, ws) in &held { for w in ws { holds.push(std::iter::once(at.key(*t)).chain(w.path.iter().cloned()).collect()); } }
+            at.cross(holding, &mut vec![], Some(&mut holders))
+        };
+        known.keep(open);
+        known.held = crate::places::places(holds.into_iter().chain(holders.iter().map(|h| h.p.clone())));
+        known.holders = holders;
+        let mut out = vec![];
+        super::crossing::Reach { c: self, runs: &runs, known: &known }.counted_elsewhere(&local, &self.runs.used, line0, &mut out);
+        self.crossed(out);
+        let mut work = vec![];
         // AC-1d. Resolve each call in its lexical scope once. Only writes
         // before the callee suspends can precede the caller's next statement.
         for (facts, env, ..) in &runs {
             if facts.after_calls.is_empty() && !facts.calls.iter().any(|c| !c.before.is_empty() || !c.prior.is_empty()) { continue; }
+            let mut told: HashSet<(*const (), String)> = HashSet::new();
+            let key = |c: &Self, t: SId| super::crossing::Reach { c, runs: &runs, known: &known }.key(t);
             let mut writes = vec![];
             let mut reads = vec![];
             for call in &facts.calls {
@@ -1373,7 +1395,7 @@ impl<'a> Checker<'a> {
                     if !visited.insert(a) { continue; }
                     if let Some(&i) = action_run.get(&a) {
                         let (body, at, ..) = &runs[i];
-                        for (n, path, latest) in &body.reads {
+                        for (n, path, latest, _) in &body.reads {
                             if let Some(t) = src(self, *at, n) { rs.push((t, path.clone(), *latest)); }
                         }
                         for c in &body.calls { todo.extend(targets(self, c, *at)); }
@@ -1385,10 +1407,11 @@ impl<'a> Checker<'a> {
                 reads.push(rs);
             }
             let writer = |prior: &[usize], t, p: &[String]| prior.iter().copied().find(|&i| writes[i].iter().any(|(s, w, _)| *s == t && overlaps_path(&w.path, p)));
-            for (n, path, latest, line, span, prior) in &facts.after_calls {
+            for crate::infer::AfterCall { name: n, path, latest, line, span, prior, site, .. } in &facts.after_calls {
                 let Some(t) = src(self, *env, n) else { continue };
                 let Some(i) = writer(prior, t, path) else { continue };
                 let by = show(unsafe { &*facts.calls[i].f });
+                told.insert((*site, key(self, t)));
                 let read = if *latest { "latest " } else { "" };
                 self.line = *line as i64;
                 self.err_site(*span, "STALE_OWN_READ", "AC-1d", format!("{read}{n} misses the write made by {by}(…) in this change. Compute the replacement once and pass it to {by}, then use that same local here."));
@@ -1400,12 +1423,23 @@ impl<'a> Checker<'a> {
                     let direct = src(self, *env, n) == Some(t) && call.before.get(n).is_some_and(|ws| ws.iter().any(|w| overlaps_path(w, &path)));
                     if (!direct && writer(&call.prior, t, &path).is_none()) || !said.insert(t) { continue; }
                     let by = show(unsafe { &*call.f });
+                    told.insert((call.site, key(self, t)));
                     let read = if latest { "latest " } else { "" };
                     self.line = call.line as i64;
                     self.err_site(call.span, "STALE_OWN_READ", "AC-1d", format!("{by}(…) reads {read}{n} after this change wrote {n}. Pass the replacement as an argument or read before the write."));
                 }
             }
+            let mut out = vec![];
+            super::crossing::Reach { c: self, runs: &runs, known: &known }.reads_after_writes(facts, *env, &mut told, &mut work, &mut out);
+            self.crossed(out);
         }
+        let (mut out, at) = (vec![], super::crossing::Reach { c: self, runs: &runs, known: &known });
+        for (facts, env, ..) in &runs { at.values_given(facts, *env, &mut work); }
+        for (facts, env, ..) in &runs { at.given_beside(facts, *env, &|s, key| rmws.iter().any(|m| m.7 && m.5 == s && at.key(m.0) == key), &mut work); }
+        let open = at.cross(work, &mut out, None);
+        known.keep(open);
+        self.crossed(out);
+        self.line = line0;
         // AC-1h, two sources: `m := n + 1; n := 2` in a change that is held. The run computes what it stores in `m` from a
         // plain read of `n`, and moves `n` in the same change: until that change lands the read sees the committed `n`, so a
         // second run computes `m` from the value the first one already moved on from.
@@ -1543,9 +1577,15 @@ impl<'a> Checker<'a> {
         self.kept_identity();
         self.props_after_await();
         self.draft_identity();
-        for (t, n, path, line, span, site, via, beside) in &rmws {
+        for ((t, n, path, line, span, site, via, beside), at) in rmws.iter().zip(&local) {
             // beside a functional write, what waits only for an overlapping run counts in that run: another one hands on what was shown
-            let Some(by) = held.get(t).and_then(|hs| hs.iter().find(|h| overlaps_path(&h.path, path) && (!beside || !tail.contains(&h.stmt) || tail.contains(&site.cast())))) else { continue };
+            let Some(by) = held.get(t).and_then(|hs| hs.iter().find(|h| overlaps_path(&h.path, path) && (!beside || !tail.contains(&h.stmt) || tail.contains(&site.cast())))) else {
+                if *beside || via.is_some() { continue; }
+                let Some(h) = known.holders.iter().find(|h| known.forms(&h.p).iter().any(|q| crate::places::meets(q, at))) else { continue };
+                self.line = *line as i64;
+                self.err_site(*span, "LOST_UPDATE", "AC-1h", format!("{} on line {}, inside a change that ends later, and that writes {n}: the write waits until the change ends (AC-1). Another update can read the old value and overwrite it. Use `{n} := v => …` and compute the next value from v (W-6).", h.who, h.line));
+                continue;
+            };
             let msg = if *beside {
                 let why = match held_by.get(&by.stmt) { Some((_, eq, _)) => format!("the run's writes are held until {eq} settles"), None => format!("an action holds a write to {n} until its work ends (line {})", by.line) };
                 let write = match via { Some(a) => format!("{a}(…) writes {n} := … as a function of {n}"), None => format!("{n} := … is a function of {n}") };
@@ -1686,6 +1726,14 @@ impl<'a> Checker<'a> {
         }
         self.sharing.boundary(false);
         self.line = line0;
+        self.runs.known = known.with(runs);
+    }
+    fn crossed(&mut self, said: Vec<super::crossing::Said>) {
+        for (line, at, kind, msg) in said {
+            self.line = line;
+            let (code, rule) = match kind { crate::places::Crosses::Stale => ("STALE_OWN_READ", "AC-1d"), _ => ("LOST_UPDATE", "AC-1h") };
+            if let Some(span) = at { self.err_site(span, code, rule, msg); } else { self.err(code, rule, msg); }
+        }
     }
 
     /// AC-1h: a call that runs a function it is given, now (its value says so, MO-3a), launches what that function

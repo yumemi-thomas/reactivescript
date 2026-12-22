@@ -48,7 +48,15 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        let v = self.value_of(ex, env).project(rest);
+        let mut v = self.value_of(ex, env).project(rest);
+        // a closure awaits where what it calls does: `k => save(k)`
+        if let (true, ExprKind::Fn { stmts: None, body, .. }) = (rest.is_empty(), &ex.k) {
+            let (inner, tails) = (self.walk.own_env(body, env), crate::reads::tails(ex).unwrap_or_default());
+            if !tails.is_empty() && cx.seen.insert(e) {
+                for (f, _) in &tails { if self.awaits_at(*f, inner) { v.awaits = true; } else { self.oblige(cx, *f, inner, line, what, why, &[]); } }
+            }
+        }
+        v.awaits |= self.runs.holds_caller(ex);
         if let Some((awaits, needs)) = &mut cx.capture {
             if v.awaits { *awaits = true; } else { needs.extend(v.inputs); }
             return;

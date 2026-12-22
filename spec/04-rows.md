@@ -441,7 +441,16 @@ tracked. Inspired by solid-yield's typed failure color; the checks are
   `catch (e: A | B)` discharges `A` and `B` — at run time other classes are
   rethrown; `catch (e)` or a bare `catch` discharges every class; `finally`
   discharges nothing; a nested `action` is its own. Awaiting an action that declares no `rejects(…)` (below) fails
-  with nothing: it cannot fail. An action reading `props.x` is checked at
+  with nothing: it cannot fail. [2026-12-23] That holds however the action is
+  reached. A value says that a call of it cannot reject (`safe`, 09 MO-3), so
+  `await c.add(id)` needs no `try` where `c` is a hook's instance, a record
+  or an equation over one. For a prop the component asks for nothing, and
+  each application answers for the function it gives there: one that may
+  reject is the error, at the application. For a context, the provisions in
+  the module that declares it decide. Where none of them can fail, readers
+  need no `try`, and a provision in another module that can fail is the
+  error. A JS function is taken to be able to reject. A component that JS
+  renders (09 MO-9) is trusted with what JS gives it. S-module-80. An action reading `props.x` is checked at
   each application against that argument, with no boundary to help, but for
   what a click reads:
   *What a click reads (2026-12-22).* `const id = props.task.id` before a

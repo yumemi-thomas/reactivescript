@@ -30,7 +30,7 @@ export component IssuePage() {
       let version = issue.version
       guess issue.title := title
       await patchIssue(target, { title: title, version: version })
-      saves := saves + 1
+      saves := v => v + 1
       refresh issue
     } catch (e) {
       error := e.message

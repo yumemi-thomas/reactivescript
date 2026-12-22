@@ -1,6 +1,7 @@
 // No browser or package installation required. The same programs are checked
 // by the crate and reference directly and with each .rx dependency printed.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { runCompiler } from "../../tooling/rx-language-server/src/rxc-process.js";
 import { fileURLToPath } from "node:url";
 import { loadModules } from "../../ref/src/modules.ts";
@@ -290,6 +291,56 @@ export default component App() {
   <div>${fixed ? "" : '<button onClick={() => { current := { id: 2, body: "new" } }}>next</button>'}${view}</div>
 }`, [], { "host.d.rx": "export fn save(id: number, body: string): void" });
   cases.at(-1).draft = advice;
+}
+// RG-2e (2026-12-23): the same of an editor another module exports, of a draft that starts empty, of one a component hands
+// its prop to, and of what a call made with a prop; the module that applies it learns it from the signature.
+{
+  const files = { "host.d.rx": "export fn save(id: number, body: string): void\nexport pure fn createForm(config: any): any instantiates\nexport fn submit(id: number, form: any): void\nexport fn reset(form: any): void", "ed.rx": `import { save, createForm, submit, reset } from "./host.js"
+export component Empty(props: { id: number; tag?: string }) {
+  source draft := ""
+  <div>{props.tag}<input value={draft} onInput={e => { draft := e.currentTarget.value }} /><button onClick={() => { save(props.id, draft) }}>go</button></div>
+}
+export component Seeded(props: { note: { id: number; body: string } }) {
+  source draft := peek(props.note.body)
+  action send() { save(props.note.id, draft) }
+  <div><input value={draft} onInput={e => { draft := e.currentTarget.value }} /><button onClick={send}>go</button></div>
+}
+export component Made(props: { note: { id: number; body: string } }) {
+  form = createForm({ initial: peek(props.note) })
+  action send() { submit(props.note.id, form) }
+  <button onClick={send}>go</button>
+}
+export component Again(props: { note: { id: number; body: string } }) {
+  form = createForm({ initial: peek(props.note) })
+  effect (props.note.id) { reset(form) }
+  <button onClick={() => { submit(props.note.id, form) }}>go</button>
+}
+export component Search(props: { id: number; tag?: string; names: string[] }) {
+  source q := ""
+  source n := 0
+  <div>{props.names.filter(x => x != String(props.id) && x.includes(q)).length}{n}<input value={q} onInput={e => { q := e.currentTarget.value }} /><button onClick={() => { n := n + 1; save(props.id, "") }}>go</button></div>
+}
+export component Page(props: { note: { id: number; body: string } }) {
+  who = props.note.id
+  <div><Empty id={who} /></div>
+}
+export component Outer(props: { note: { id: number; body: string } }) { <Page note={props.note} /> }
+export component Safe(props: { note: { id: number; body: string } }) { <div><Empty key={props.note.id} id={props.note.id} /></div> }
+export component Rows(props: { note: { id: number; body: string } }) { <div>{for id in [props.note.id] { <Empty id={id} /> }}</div> }` };
+  for (const [view, want] of [
+    ["<Empty id={note.id} />", true], ["<Empty id={7} tag={note.body} />", false], ["<Empty key={note.id} id={note.id} />", false], ["{for id in [note.id] { <Empty id={id} /> }}", false],
+    ["<Seeded note={note} />", true], ["<Seeded key={note.id} note={note} />", false],
+    ["<Made note={note} />", true], ["<Made key={note.id} note={note} />", false], ["<Again note={note} />", false],
+    ["<Search id={note.id} names={[]} />", false],
+    ["<Page note={note} />", true], ["<Page key={note.id} note={note} />", false], ["<Outer note={note} />", true], ["<Safe note={note} />", false], ["<Rows note={note} />", false],
+  ]) {
+    test("draft of another module " + view, `import { Empty, Seeded, Made, Again, Search, Page, Outer, Safe, Rows } from "./ed.rx"
+export default component App() {
+  source note := { id: 1, body: "old" }
+  <div><button onClick={() => { note := { id: 2, body: "new" } }}>next</button>${view}</div>
+}`, [], files);
+    cases.at(-1).draft = want;
+  }
 }
 // SC-2e: what a component was given is taken before a wait; callbacks are called where they stand, and `peek` says it is meant.
 const CHECKED = "let ok = await check(draft)";
@@ -1303,6 +1354,12 @@ export action show() { }
       let t = Date.now();
       const [r] = JSON.parse(runCompiler(bin, ["conform"], { input: JSON.stringify([{ id, entry: "main.rx", files }]), maxBuffer: 1 << 28 }));
       crateMs = Math.min(crateMs, Date.now() - t);
+      // slow by the clock: other work on the machine is no cost of ours, so its own time decides, where `time` can tell it
+      if (crateMs >= 3000) {
+        const own = spawnSync("/usr/bin/time", ["-p", bin, "conform"], { input: JSON.stringify([{ id, entry: "main.rx", files }]), encoding: "utf8", maxBuffer: 1 << 28, timeout: 60_000 });
+        const [user, sys] = ["user", "sys"].map(k => Number(own.stderr?.match(new RegExp(`^${k}\\s+([\\d.]+)`, "m"))?.[1] ?? NaN));
+        if (own.status === 0 && user + sys > 0) crateMs = Math.min(crateMs, Math.round((user + sys) * 1000));
+      }
       const cpu = process.threadCpuUsage();   // this thread's own time, whatever else runs
       const ref = checkModules(loadModules("main.rx", f => files[f]), false);
       const { user, system } = process.threadCpuUsage(cpu); refMs = Math.min(refMs, Math.round((user + system) / 1000));

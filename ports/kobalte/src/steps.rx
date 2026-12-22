@@ -73,10 +73,11 @@ export component Steps(props: StepsProps) {
   allowed: Check = index => index !== current && (!linear || index < current || (index === current + 1 && valid(current)))
   action setStep(index: number) {
     let next = clamp(index, count)
+    let done = completed
     if (next !== current) {
       if (!controlled) { current := next }
       onChange?.(next)
-      if (!completed && next >= count) { onStepComplete?.() }
+      if (!done && next >= count) { onStepComplete?.() }
     }
   }
   action changeStep(index: number) {

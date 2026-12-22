@@ -553,6 +553,32 @@ export default component App() {
 }
 ```
 
+What is computed from a source waits with it. After `items := [...items, id]`, an equation `total = items.length` still has
+its old value in this run, and so does a `fn` that reads `items`. The rule does not depend on where a name comes from: an
+import, a hook, a context or a prop. When the message names a component, as in "`<Twice>` calls props.set(…) and then reads
+props.n in one change", the component is written that way and this application gives it one source for both. Read before
+the write, or give one action that does both.
+
+```rx before
+export default component App() {
+  source items: string[] := []
+  source sent := 0
+  total = items.length
+  action add(id: string) { items := [...items, id] }
+  <button onClick={() => { add("a"); sent := total }}>{total} {sent}</button>
+}
+```
+
+```rx after
+export default component App() {
+  source items: string[] := []
+  source sent := 0
+  total = items.length
+  action addAndSend(id: string) { let next = [...items, id]; items := next; sent := next.length }
+  <button onClick={() => { addAndSend("a") }}>{total} {sent}</button>
+}
+```
+
 A loop is one run too, whether it is a `for` or a `forEach`: each turn reads the same old value, so only the last row
 would count. Write functionally, or work the value out first (`total := rows.reduce((sum, r) => sum + r.price, 0)`).
 
@@ -626,10 +652,15 @@ before the `await`: then two runs that overlap land together, and `n := n + 1` a
 What an awaited action writes is part of its caller's change until the caller ends. So where `go` does `await save()`,
 or starts `save()` beside a guess or other work, `n := n + 1` at the end of `save` can be read too early by the next run:
 write `n := v => v + 1` in `save`. The message names the caller. A count after the call, `await save(); n := n + 1`, is
-fine where `save` writes and guesses nothing.
+fine where `save` writes and guesses nothing. It is the same when `save` comes from a hook, a context or a prop.
 
 An action you import can count too. `notify(text)` that does `let id = last + 1; last := id` gives two overlapping runs
-one id. Write `let id = latest last + 1` in it: `latest` includes the writes still on their way.
+one id. Write `let id = latest last + 1` in it: `latest` includes the writes still on their way. Two `notify` calls in one
+click still get one id, since `latest` misses the click's own write (`STALE_OWN_READ`). An id computed where the list is
+written counts them all: `notices := ns => [...ns, { id: 1 + Math.max(0, ...ns.map(n => n.id)), text }]`.
+
+Give a component what to do, not only what to set. `<Step n={n} set={set} />` that calls `props.set(props.n + 1)` loses a
+write while an action holds `n`. `<Step n={n} onMore={() => { n := v => v + 1 }} />` does not.
 
 An ordinary synchronous increment is fine when each write lands before the next run.
 If changing `attempt` starts an asynchronous equation, the equation can hold the
@@ -2007,6 +2038,12 @@ equation made from them. A place that uses the component, without a key, gives i
 replaced. A fixed entity, a row of an id list, a keyed use (`key={cur.id}`, or the same written as
 `{for id in [cur.id] { <Editor note={cur} /> }}`) and an `effect changes (…)` that writes the draft give no
 advice.
+
+A draft that starts empty (`source draft := ""`) and holds what the user typed is advised in the same way when an
+action or a handler uses it beside an id: `save(props.id, draft)`. So is a form made once from a prop, `form =
+createForm({ initial: peek(props.note) })`. The editor may be in another file or package, or inside the component you
+apply: `<Page id={selected} />` is advised when `Page` hands `props.id` to an editor. The message names the editor.
+
 If replacing the entity should discard the draft, write `<Editor key={current.id} note={current} />`.
 The editor and its registrations then end together. If edits should survive the switch, write the draft in
 `effect changes (props.note.id) { … }` to keep what you mean to keep.
@@ -2426,6 +2463,10 @@ read comes before the first `await`, and something that always shows around the 
 region takes the form away. An action awaited by another action can
 instead declare `rejects(C)` after its parameters: a failure of class `C` then rejects the promise its call answers,
 and the awaiting action handles it (see `REJECTION_DROPPED`).
+
+An action that declares nothing never fails, so awaiting one needs no `try`, also as `cart.add(id)` of a hook or a context.
+`await props.save(id)` needs none in the component either. If an application gives it a function that can fail, the error
+is there: catch in the function you give, or put the `try` in the component.
 
 ```rx before
 export default component App() {

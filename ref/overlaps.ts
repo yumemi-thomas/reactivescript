@@ -8,6 +8,9 @@
 //
 // Usage: node --experimental-strip-types --conditions=browser --conditions=development overlaps.ts [--seed n] [--cases n] [--modules]
 //        --modules puts every action but the last in a module of its own (their signatures are read)
+//        --shapes: --modules, and each of them where the last action is a component's that has the others through a record, a
+//        hook, props, closures or a context, of its module and of another: what it does is the same, so what loses is refused there
+//        too, and the two checkers agree
 //        RXC=<binary>; VERBOSE=1 lists every program refused where nothing was lost
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +22,7 @@ import { Oracle, flush, resetErrorHalt, resetScopes } from "./oracle/lower.ts";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const arg = (name: string, d: number) => { const i = process.argv.indexOf(name); return i < 0 ? d : Number(process.argv[i + 1]); };
-const seed = arg("--seed", 20261222), count = arg("--cases", 400), modules = process.argv.includes("--modules");
+const seed = arg("--seed", 20261222), count = arg("--cases", 400), shapes = process.argv.includes("--shapes"), modules = shapes || process.argv.includes("--modules");
 /** The default run's programs refused where no order tried loses anything, in one module and in two. */
 const CEILING = [0, 6];
 const bin = process.env.RXC ?? join(root, "compiler/target/release/rxc");
@@ -29,7 +32,7 @@ const rnd = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t 
 const pick = <T>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)], chance = (p: number) => rnd() < p;
 
 const SHARED = ["on", "busy", "flag", "seen"], NAMES = ["a0", "a1", "a2", "a3"];
-type Program = { actions: string[]; starts: string[] };
+type Program = { actions: string[]; starts: string[]; waits: boolean[] };
 /** One program: the actions in order, each calling only those before it, so no run is without end. */
 function program(): Program {
   const actions: string[] = [], waits: boolean[] = [];
@@ -66,7 +69,7 @@ function program(): Program {
     actions.push(`action ${NAMES[i]}(k: string) { ${body} }`); waits.push(awaits);
   }
   const pre = chance(.2) ? pick(modules ? ["guess mybusy := true; ", "myflag := 6; ", "n := v => v + 1; "] : ["guess busy := true; ", "flag := 6; ", `${pick(["n", "m"])} := v => v + 1; `]) : "";
-  return { actions, starts: actions.map((_, i) => `${i === total ? pre : ""}${NAMES[i]}("A")`) };
+  return { actions, waits, starts: actions.map((_, i) => `${i === total ? pre : ""}${NAMES[i]}("A")`) };
 }
 const VIEW = `<p>{n} {m}</p>`;
 const flags = (of: string) => `source ${of}on := true\nsource ${of}busy := false\nsource ${of}flag := 0\nsource ${of}seen := 0`;
@@ -77,6 +80,30 @@ const files = (p: Program): Record<string, string> => {
   const lib = p.actions.slice(0, -1);
   return { "/app/lib.rx": `export source m := 0\n${flags("")}\n${lib.map(a => "export " + a).join("\n")}\n`,
     "/app/main.rx": `import { m, ${NAMES.slice(0, lib.length).join(", ")} } from "./lib.rx"\n${app(`source n := 0\n${flags("my")}\n${p.actions.at(-1)}`)}` };
+};
+
+/** The same program where the last action, a component's, reaches the others through something: what it does is the same, so the
+ *  verdict is. Checked only: how a name is reached changes nothing of what runs. */
+type Shape = (p: Program) => Record<string, string>;
+const reach = (p: Program, at: string) => p.actions.at(-1)!.replace(/\ba[0-3]\((?=k \+)/g, x => at + x);
+const lib = (p: Program) => `source m := 0\n${flags("")}\n${p.actions.slice(0, -1).join("\n")}`, names = (p: Program) => NAMES.slice(0, p.actions.length - 1);
+const own = (p: Program, at: string) => `source n := 0\n${flags("my")}\n${reach(p, at)}\n<div>{n}<button onClick={() => { ${p.starts.at(-1)} }}>go</button></div>`;
+const others = (p: Program, at = "") => `<div>{${at}m}{${at}on}{${at}busy}{${at}flag}{${at}seen}${p.starts.slice(0, -1).map(l => `<button onClick={() => { ${at}${l} }}>go</button>`).join("")}</div>`;
+const comp = (name: string, params: string, body: string) => `component ${name}(${params}) {\n${body}\n}\n`, app = (body: string) => "export default " + comp("App", "", body);
+const all = (p: Program) => `{ m, on, busy, flag, seen, ${names(p).join(", ")} }`;
+const type = (p: Program) => `{ ${names(p).map((n, i) => `${n}: (k: string) => ${p.waits[i] ? "Promise<void>" : "void"}`).join("; ")} }`;
+const wide = (p: Program) => type(p).replace("{", "{ m: number; on: boolean; busy: boolean; flag: number; seen: number;");
+const child = (p: Program) => comp("Child", `props: ${type(p)}`, own(p, "props.")), one = (t: string) => ({ "/app/main.rx": t });
+const SHAPES: Record<string, Shape> = {
+  record: p => one(app(`${lib(p)}\napi = ${all(p)}\n${own(p, "api.").replace(/<div>.*/, x => `<div>${x}${others(p)}</div>`)}`)),
+  hook: p => one(`fn useLib() {\n${lib(p)}\n${all(p)}\n}\n${app(`c = useLib()\n${own(p, "c.").replace(/<div>.*/, x => `<div>${x}${others(p, "c.")}</div>`)}`)}`),
+  props: p => one(child(p) + app(`${lib(p)}\n<div><Child ${names(p).map(n => `${n}={${n}}`).join(" ")} />${others(p)}</div>`)),
+  closures: p => one(child(p) + app(`${lib(p)}\n<div><Child ${names(p).map(n => `${n}={k => ${n}(k)}`).join(" ")} />${others(p)}</div>`)),
+  context: p => one(`context ctx: ${wide(p)}\n${comp("Child", "", `c = use ctx\n${own(p, "c.")}`)}${app(`${lib(p)}\nprovide ctx = ${all(p)}\n<div><Child />${others(p)}</div>`)}`),
+  "module's record": p => ({ "/app/lib.rx": `${lib(p).replace(/^(source m|action)/gm, "export $1")}\n`, ...one(`import { m, ${names(p).join(", ")} } from "./lib.rx"\n${app(`api = { ${names(p).join(", ")} }\n${own(p, "api.").replace(/<div>.*/, x => `<div>${x}{m}</div>`)}`)}`) }),
+  "module's hook": p => ({ "/app/lib.rx": `export fn useLib() {\n${lib(p)}\n${all(p)}\n}\n`, ...one(`import { useLib } from "./lib.rx"\n${app(`c = useLib()\n${own(p, "c.").replace(/<div>.*/, x => `<div>${x}${others(p, "c.")}</div>`)}`)}`) }),
+  "module's component": p => ({ "/app/ui.rx": "export " + child(p), ...one(`import { Child } from "./ui.rx"\n${app(`${lib(p)}\n<div><Child ${names(p).map(n => `${n}={${n}}`).join(" ")} />${others(p)}</div>`)}`) }),
+  "module's context": p => ({ "/app/ctx.rx": `export context ctx: ${wide(p)}\nexport ${comp("Provider", "props", `${lib(p)}\nprovide ctx = ${all(p)}\n<div>${others(p)}{props.children}</div>`)}`, ...one(`import { ctx, Provider } from "./ctx.rx"\n${comp("Child", "", `c = use ctx\n${own(p, "c.")}`)}${app("<Provider><Child /></Provider>")}`) }),
 };
 
 const settle = async () => { for (let i = 0; i < 2; i++) { await new Promise(r => setImmediate(r)); flush(); } };
@@ -132,6 +159,18 @@ for (const c of cases) {
   tally.set(`${c.lost ? "loses" : "keeps"} ${[...new Set(ref)].join("+") || "accepted"}`, (tally.get(`${c.lost ? "loses" : "keeps"} ${[...new Set(ref)].join("+") || "accepted"}`) ?? 0) + 1);
   if (c.lost) { unsafe++; if (!ref.length) { missed++; console.log(`MISSED ${c.lost}\n${text}`); } }
   else if (ref.length) { if (ref.every(x => x === "LOST_UPDATE")) { needless++; if (process.env.VERBOSE) console.log(`NEEDLESS\n${text}`); } else other++; }
+}
+if (shapes) {
+  const codes = (files: Record<string, string>) => checkModules(loadModules("/app/main.rx", f => files[f]), true).diags.map(d => d.code).sort();
+  const runs = cases.flatMap(c => Object.entries(SHAPES).map(([shape, f]) => ({ c, shape, id: `${c.id} ${shape}`, files: f(c.p) }))), theirs = new Map<string, string[]>(), more = new Map<string, number>();
+  for (let i = 0; i < runs.length; i += 400) for (const r of await conform(bin, runs.slice(i, i + 400).map(({ id, files }) => ({ id, entry: "/app/main.rx", files, spa: true })), `overlaps seed ${seed} shapes from ${i}`)) theirs.set(String(r.id), r.error || r.panic ? ["CRASH"] : r.diags.map((d: { code: string }) => d.code).sort());
+  for (const { c, shape, id, files } of runs) {
+    const ref = codes(files), got = theirs.get(id)!, text = Object.values(files).join("\n");
+    if (ref.join() !== got.join()) { parity++; console.log(`PARITY in ${shape}: ref/ ${ref.join() || "accepted"}, crate ${got.join() || "accepted"}\n${text}`); }
+    if (c.lost && !ref.length) { missed++; console.log(`MISSED in ${shape}: ${c.lost}\n${text}`); }
+    if (!c.lost && ref.length && !crate.get(c.id)!.length) { more.set(shape, (more.get(shape) ?? 0) + 1); if (process.env.VERBOSE) console.log(`REFUSED only in ${shape}: ${ref}\n${text}`); }
+  }
+  console.log(`${Object.keys(SHAPES).length} shapes of each: ${runs.length} programs; refused only there, where nothing was lost: ${[...more].map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`);
 }
 if (process.env.VERBOSE) for (const [m, k] of [...why, ...[...tally].sort((a, b) => b[1] - a[1])]) console.log(`${k} ${m}`);
 console.log(`seed ${seed}: ${cases.length} programs, ${unsafe} lose an update, ${missed} missed; ${cases.length - unsafe} lose none, ${needless} refused as LOST_UPDATE, ${other} for another reason; ${parity} parity differences; ${invalid} left out`);

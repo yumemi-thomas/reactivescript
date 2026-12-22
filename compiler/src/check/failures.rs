@@ -193,9 +193,11 @@ impl<'a> Checker<'a> {
                     let f = self.fails_of(i, env, at, bound);
                     out.add(f);
                 }
-                for c in self.rejects(inner, env, &mut HashSet::new()) {
+                let mut props = (at != When::Shown).then(Vec::new);
+                for c in self.rejects_in(inner, env, &mut HashSet::new(), &mut props) {
                     out.cls.insert(c);
                 }
+                for p in props.into_iter().flatten() { let r = self.prop_ref(&p); out.props.push(r); }
                 out
             }
             ExprKind::Throw(x) => {
@@ -290,7 +292,9 @@ impl<'a> Checker<'a> {
         }
     }
     /// R-f-8: what an awaited value's promise may reject with.
-    pub(super) fn rejects(&mut self, e: &'a Expr, env: EId, seen: &mut HashSet<SId>) -> IndexSet<String> {
+    pub(super) fn rejects(&mut self, e: &'a Expr, env: EId, seen: &mut HashSet<SId>) -> IndexSet<String> { self.rejects_in(e, env, seen, &mut None) }
+    /// `props`: in an action, takes the props whose call it waits for (R-f-6, 2026-12-23): what is given there answers for it.
+    fn rejects_in(&mut self, e: &'a Expr, env: EId, seen: &mut HashSet<SId>, props: &mut Option<Vec<crate::places::Place>>) -> IndexSet<String> {
         fn root(x: &Expr) -> &Expr {
             match &x.k {
                 ExprKind::Member { o, .. } | ExprKind::Index { o, .. } => root(o),
@@ -300,31 +304,33 @@ impl<'a> Checker<'a> {
         let error = || -> IndexSet<String> { ["Error".to_string()].into_iter().collect() };
         match &e.k {
             // G7: `&&` answers its right side (a promise is truthy), `||` and `??` either side
-            ExprKind::Bin { op, r, .. } if op == "&&" => self.rejects(r, env, seen),
+            ExprKind::Bin { op, r, .. } if op == "&&" => self.rejects_in(r, env, seen, props),
             ExprKind::Bin { op, l, r } if matches!(op.as_str(), "||" | "??") => {
-                let mut a = self.rejects(l, env, seen);
-                a.extend(self.rejects(r, env, seen));
+                let mut a = self.rejects_in(l, env, seen, props);
+                a.extend(self.rejects_in(r, env, seen, props));
                 a
             }
             ExprKind::Lit(_) | ExprKind::Tpl(_) | ExprKind::Arr(_) | ExprKind::Rec(_) | ExprKind::Bin { .. } | ExprKind::Un { .. } => IndexSet::new(),
             ExprKind::If { t, f, .. } => {
-                let mut a = self.rejects(t, env, seen);
-                a.extend(self.rejects(f, env, seen));
+                let mut a = self.rejects_in(t, env, seen, props);
+                a.extend(self.rejects_in(f, env, seen, props));
                 a
             }
             // R-1 (2026-12-21): the answer of a `fn` that waits is settled, so it rejects with what its own wait lets through
-            ExprKind::Await { e, .. } => self.rejects(e, env, seen),
+            ExprKind::Await { e, .. } => self.rejects_in(e, env, seen, props),
             ExprKind::Throw(x) => [self.syms.class_of(x, env, &HashMap::new())].into_iter().collect(),
             ExprKind::Catch { e, classes, alt, .. } => {
                 let c = self.syms.catches(classes, env);
-                let mut out: IndexSet<String> = self.rejects(e, env, seen).into_iter().filter(|x| !c.caught(x)).collect();
-                out.extend(self.rejects(alt, env, seen));
+                let had = props.as_ref().map(Vec::len);
+                let mut out: IndexSet<String> = self.rejects_in(e, env, seen, props).into_iter().filter(|x| !c.caught(x)).collect();
+                if let (Catch::All, Some(ps), Some(n)) = (&c, props.as_mut(), had) { ps.truncate(n); }
+                out.extend(self.rejects_in(alt, env, seen, props));
                 out
             }
             // R-io-5b: what any of the asks may reject with
             ExprKind::Call { f, args, .. } if matches!(&f.k, ExprKind::Id(n) if n == PROMISE_ALL) => match args.first().and_then(asks_together) {
-                Some(Asks::Each(items)) => items.iter().flat_map(|x| self.rejects(x, env, &mut seen.clone())).collect(),
-                Some(Asks::Map(_, Expr { k: ExprKind::Fn { body, .. }, .. })) => self.rejects(body, env, seen),
+                Some(Asks::Each(items)) => items.iter().flat_map(|x| self.rejects_in(x, env, &mut seen.clone(), props)).collect(),
+                Some(Asks::Map(_, Expr { k: ExprKind::Fn { body, .. }, .. })) => self.rejects_in(body, env, seen, props),
                 _ => error(),
             },
             ExprKind::Call { f, args, .. } => {
@@ -364,7 +370,7 @@ impl<'a> Checker<'a> {
                                     seen.insert(s);
                                     // CP-9b: each function it calls in turn is a level deeper
                                     if !self.deeper(t) { return error(); }
-                                    let out = self.rejects(t, te, seen);
+                                    let out = self.rejects_in(t, te, seen, props);
                                     self.depth.leave();
                                     return out;
                                 }
@@ -379,21 +385,25 @@ impl<'a> Checker<'a> {
                         }
                     }
                 }
-                error()
+                // (2026-12-23) an action or a closure reached through a record, a hook, a context or a prop: what its value says
+                match self.safe_callee(f, env) {
+                    Some(ps) if ps.is_empty() || props.is_some() => { if let Some(all) = props { all.extend(ps); } IndexSet::new() }
+                    _ => error(),
+                }
             }
             ExprKind::Id(name) => {
                 if let Some(s) = self.lookup(env, name) {
                     if let Some((x, xe)) = self.syms[s].expr {
                         if !seen.contains(&s) {
                             seen.insert(s);
-                            return self.rejects(x, xe, seen);
+                            return self.rejects_in(x, xe, seen, props);
                         }
                     }
                     // G7: a local holding a rejecting action's promise (`let p = save()`) rejects with what that action declares
                     if let Some((x, xe)) = self.syms[s].val {
-                        if self.syms[s].kind == SymKind::Value && !seen.contains(&s) && self.dropped_action(e, env, false).0.is_some() {
+                        if self.syms[s].kind == SymKind::Value && !seen.contains(&s) && (matches!(x.k, ExprKind::Call { .. }) || self.dropped_action(e, env, false).0.is_some()) {
                             seen.insert(s);
-                            return self.rejects(x, xe, seen);
+                            return self.rejects_in(x, xe, seen, props);
                         }
                     }
                 }

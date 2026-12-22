@@ -29,7 +29,7 @@ const READ: [row: string, said?: Said][] = [
   ['type x views({"render":false,"plain":false,"slots":[],"data":["id","due?"]})'], ['type x views({"render":false,"plain":false,"slots":[],"data":["=a","=*"]})'],
   ["type x"], ['type x views({"render":true,"plain":false,"slots":[["a b",{"optional":true,"plain":false}]]})'],
   ["component x(props: {})"], ["component x(props: { a })"],
-  ['component x(props: { ...props; a: view?|static syncResult; b: renders catches(*) provides(./c.rx#k, ./c.rx#j); c: takes(d pending fails(./e.rx#A | Error), e.f pending, g); d: unrendered action go catches(Error); e: catches(A | B) action (inline) catches(nothing); f: provides(*) }) made outlet fails(./e.rx#A | Error) uses(./c.rx#k, loading) retains(...props: module, a: ./c.rx#k, a: module) shape(roots p div; closes-p; a; form; children-at div; children-at p) calls([[["","a"]],[["./c.rx#k","b"]],[["","c"]]]) awaits([["./c.rx#k","b"]]) forwards([[["./c.rx#k","b"],["","a"]]]) nowait([["","a"]]) pends([["a","y"]]) drops(["a","on*!onClick"]) borrows([["a",".b","()"]]) lends({"a":[0]})'],
+  ['component x(props: { ...props; a: view?|static syncResult; b: renders catches(*) provides(./c.rx#k, ./c.rx#j); c: takes(d pending fails(./e.rx#A | Error), e.f pending, g); d: unrendered action go catches(Error); e: catches(A | B) action (inline) catches(nothing); f: provides(*) }) made outlet fails(./e.rx#A | Error) uses(./c.rx#k, loading) retains(...props: module, a: ./c.rx#k, a: module) shape(roots p div; closes-p; a; form; children-at div; children-at p) calls([[["","a"]],[["./c.rx#k","b"]],[["","c"]]]) awaits([["./c.rx#k","b"]]) forwards([[["./c.rx#k","b"],["","a"]]]) nowait([["","a"]]) pends([["a","y"]]) drops(["a","on*!onClick"]) drafts([["d","",[["props.a.id","a"],["id"]]],["f","props.a",[["props.b.id","b"]],"Inner"]]) borrows([["a",".b","()"]]) lends({"a":[0]})'],
   ["component x(props: { a: unrendered action inferred here (AC-1b: it writes and awaits) catches(nothing) })"],
   // an older printer's
   ['x: pending actions([["a","b"]])', { as: 'x: pending value({"fields":[["a",{"fields":[["b",{"effect":"action"}]]}]]})' }],
@@ -57,6 +57,17 @@ const READ: [row: string, said?: Said][] = [
   ["pure fn x(a) uses(./a)1/t.rx#k) mutates([0])"],
   ["component x(props: { a: provides(./a(1/t.rx#k) }) uses(./a)1/t.rx#k) retains(a: ./a(1/t.rx#k)"],
   ["pure fn x() uses(./bad) uses(./t.rx#k)", { no: "a context's key" }],
+  // AC-1d, AC-1h: places in the module's sources, and what a component does with what it is given
+  ['x state({"uses":[["./m.rx#n"]]})'], ['x state({"uses":[["./m.rx#n"]],"made":true})'], ['x state({"uses":[["./m.rx#n"]],"made":false})', { no: "places in the module's state" }], ['action x(a) state({"moves":[["./m.rx#n","*","done"]],"sees":[["use ./c.rx#k","n"]],"asks":[["use ./c.rx#k","set"]],"turns":[["./m.rx#n"]],"hands":[["./m.rx#n"]],"held":[["./m.rx#n"]],"puts":[[0,["./m.rx#n"]]]})'],
+  ['pure fn x() instantiates state({"own":"./m.rx#x.","result":{"fields":[["set",{"moves":[["./m.rx#x.n"]]}]]}})'], ['x state({"from":[["./(a)/b, c.rx#n"]]})', { as: 'x state({"from":[["./%28a%29/b,%20c.rx#n"]]})' }],
+  ['component x(props: {}) changes([{"kind":"stale","first":{"asks":[["props","set"]]},"then":{"at":[["props","n"]]},"names":["props.set(…)","props.n"]},{"kind":"lost","first":{"asks":[["use ./c.rx#k","set"]]},"then":{"at":[["./m.rx#n"]]},"names":["c.set(…)","n"],"ix":0},{"kind":"beside","first":{"asks":[["props","bump"]]},"then":{"at":[["props","n"]]},"names":["a","b"]}]) gives([["./c.rx#k",{"fields":[["n",{"from":[["./m.rx#x.n"]]}]]}]])'],
+  ...['{"from":[[]]}', '{"moves":[]}', '[]', '{"from":[["n"]]}', '{"puts":[[-1,["./m.rx#n"]]]}', '{"puts":[[0,["./m.rx#n"],true]]}', '{"own":"x"}', '{"reads":[["./m.rx#n"]]}', '{"result":{"from":[["n"]]}}', '{"fields":[["n"]]}'].map((s): [string, Said] => [`x state(${s})`, { no: "places in the module's state" }]),
+  ['action x() awaits state({"late":[["./m.rx#n"]],"counts":[["./m.rx#n"]],"safe":[]})'], ['context x: {} state({"fields":[["add",{"safe":[]}]]})'],
+  ['component x(props: { save; "save()": unrendered action go catches(nothing) }) changes([{"kind":"holds","first":{"asks":[["props","save"]]},"then":{},"names":["go(…) calls props.save(…)",""]}])'],
+  ['action x() counts(["n"])', { no: "an action's rows near" }],
+  ['source x := … state({"from":[["./m.rx#x"]]})', { no: "not an export" }], ['action x changes([])', { no: "not an export" }],
+  ...['[]', '[{}]', '[{"kind":"late","first":{},"then":{},"names":["a","b"]}]', '[{"kind":"lost","first":{},"then":{},"names":["a","b"]}]', '[{"kind":"stale","first":{},"then":{},"names":["a","b"],"ix":0}]', '[{"kind":"stale","first":{"at":[["n"]]},"then":{},"names":["a","b"]}]', '[{"kind":"stale","first":{},"then":{},"names":["a"]}]'].map((s): [string, Said] => [`component x(props: {}) changes(${s})`, { no: "changes across props" }]),
+  ...['[["k",{}]]', '[["./c.rx#k",{"at":1}]]', '[]'].map((s): [string, Said] => [`component x(props: {}) gives(${s})`, { no: "provided places" }]),
   ['x value({"args":[[0,{"context":"./c.rx#k"},[]]]})'],
   ['x value({"args":[[0,{"context":""},[]]]})', { no: "value signature" }],
   ['pure fn x(a) value({"result":{"args":[[0,{"context":"./lib.rxe"},[]]]}})', { no: "value signature" }],
@@ -97,7 +108,7 @@ const READ: [row: string, said?: Said][] = [
   ["component x(props: {}) junk", { no: "a component's rows near 'junk'" }], ["component x(props: {}) fails(Error) junk fails(", { no: "a component's rows near 'junk fails('" }], ["component x(props: {}) fails(Error", { no: "a component's rows near 'fails(Error'" }], ["component x(props: {}) fails(A) fails(B)", { no: "a component's rows near 'fails(B)'" }],
   ["component x(props: {}) madeup", { no: "a component's rows near 'madeup'" }], ["component x(props: {}) outlet made", { no: "a component's rows near 'made'" }], ["component x(props: {}) shape(wibble)", { no: "shape: wibble" }], ["component x(props: {}) retains(a)", { no: "retained props" }],
   ["x value({", { no: "a row's value" }], ['x value({"pending":true}', { no: "a row's value" }], ["x value({}) value({})", { no: "a row written twice" }], ["x keeps([0])", { no: "not an export" }], ["action x value({}) value({})", { no: "a row written twice" }], ["action x awaits([[\"a\"]])", { no: "not an export" }], ["component x(props: {}) awaits", { no: "not an export" }],
-  ['"x: pending', { no: "invalid quoted export" }], ["pure fn x(a) keeps([0]) mutates([])", { no: "changed arguments" }], ["component x(props: {}) drops([])", { no: "drops props" }],
+  ['"x: pending', { no: "invalid quoted export" }], ["pure fn x(a) keeps([0]) mutates([])", { no: "changed arguments" }], ["component x(props: {}) drafts([])", { no: "drafts" }], ["component x(props: {}) drafts([[\"d\",\"\",[]]])", { no: "drafts" }], ["component x(props: {}) drafts([[\"d\",\"\",[[\"a\"]],\"\"]])", { no: "drafts" }], ["component x(props: {}) drops([])", { no: "drops props" }],
 ];
 const rowOf = (row: string) => row.replace(/^NAME /, "");
 /** The export's name: what a barrel asks for. */

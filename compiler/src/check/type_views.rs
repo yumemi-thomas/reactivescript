@@ -34,7 +34,7 @@ pub(crate) fn type_signatures(set: &ModuleSet) -> IndexMap<String, ModSig> {
         }
         for (name, views) in seeds {
             if views == TypeViews::default() { continue; }
-            let sig = sigs.entry(file.to_string()).or_insert_with(|| ModSig { file: file.to_string(), links: vec![], types: IndexMap::new(), origins: IndexMap::new(), exports: IndexMap::new(), cut: false });
+            let sig = sigs.entry(file.to_string()).or_insert_with(|| ModSig { file: file.to_string(), states: IndexMap::new(), links: vec![], types: IndexMap::new(), origins: IndexMap::new(), exports: IndexMap::new(), cut: false });
             let mut known = imported_views(Some(sig), name);
             if merge_views(&mut known, views) {
                 sig.types.insert(name.clone(), known);
@@ -54,7 +54,7 @@ pub(crate) fn type_signatures(set: &ModuleSet) -> IndexMap<String, ModSig> {
             };
             for name in names {
                 let Some(data) = scope.exported_by(file, name) else { continue };
-                let sig = sigs.entry(file.to_string()).or_insert_with(|| ModSig { file: file.to_string(), links: vec![], types: IndexMap::new(), origins: IndexMap::new(), exports: IndexMap::new(), cut: false });
+                let sig = sigs.entry(file.to_string()).or_insert_with(|| ModSig { file: file.to_string(), states: IndexMap::new(), links: vec![], types: IndexMap::new(), origins: IndexMap::new(), exports: IndexMap::new(), cut: false });
                 sig.types.entry(name.clone()).or_default().data = Some(data);
             }
         }

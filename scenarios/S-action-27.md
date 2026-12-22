@@ -152,7 +152,7 @@ export default component App() {
 
 ```rx
 -- reject: LOST_UPDATE
--- the same in an action of another module: its row says `counts(["last"])`
+-- the same in an action of another module: its row says it `counts` what it computes from `last`
 import { notify, notices } from "./notices.rx"
 export default component App() {
   source busy := false

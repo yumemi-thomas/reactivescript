@@ -84,13 +84,14 @@ export type RunEvent = { w?: RunWrite; from?: Uses; c?: RunCall; inline?: Extrac
  *  themselves; one in an `if` of the loop is none, since it may run on one turn only.
  *  `waited`: those of them a later `await` of the same path holds (`pairOf`); `guessed`: the guesses the run makes (AC-3),
  *  which show at once. */
-export type RunFacts = { afterCalls: { name: string; path: Path; latest: boolean; s: Stmt; prior: number[] }[]; reads: { name: string; path: Path; latest: boolean }[]; awaits: boolean; epochs: number; inline: boolean; calls: RunCall[]; writes: RunWrite[]; held: RunWrite[]; rmw: RunWrite[]; kept: { s: Stmt; from: Uses }[]; passes: RunPass[]; behind: RunBehind[]; events: RunEvent[]; together: [number, number][]; repeated: Set<number>; waited: Set<number>; guessed: RunWrite[] };
+/** called: the read is of what a call calls, `rows.includes` of `rows.includes(x)`. */
+export type RunFacts = { afterCalls: { name: string; path: Path; latest: boolean; s: Stmt; prior: number[]; before?: Map<string, Path[]>; called: boolean }[]; reads: { name: string; path: Path; latest: boolean; called: boolean }[]; awaits: boolean; epochs: number; inline: boolean; calls: RunCall[]; writes: RunWrite[]; held: RunWrite[]; rmw: RunWrite[]; kept: { s: Stmt; from: Uses }[]; passes: RunPass[]; behind: RunBehind[]; events: RunEvent[]; together: [number, number][]; repeated: Set<number>; waited: Set<number>; guessed: RunWrite[] };
 const addW = (ws: RunWrite[], w: RunWrite) => { if (!ws.some(x => x.s === w.s)) ws.push(w); };
 /** A list written with at most one item, or a copy made of one: what goes through it has one turn. */
 const oneItem = (e: Expr): boolean => e.k === "arr" ? e.items.length < 2 && e.items.every(i => i.k !== "spread" || oneItem(i.e))
   : e.k === "call" && e.f.k === "member" && ["map", "filter", "slice", "toSorted", "toReversed"].includes(e.f.p) && oneItem(e.f.o);
 export const runFacts = (): RunFacts => ({ afterCalls: [], reads: [], awaits: false, epochs: 0, inline: false, calls: [], writes: [], held: [], rmw: [], kept: [], passes: [], behind: [], events: [], together: [], repeated: new Set(), waited: new Set(), guessed: [] });
-export type RunOpts = { source?: (name: string) => boolean; ptypes?: (string | undefined)[]; answered?: (name: string) => boolean; stateful?: (name: string) => boolean; facts?: RunFacts; most?: [walks: number, facts: number] };   // most: `WALKS` and `FACTS`; a test sets less
+export type RunOpts = { source?: (name: string) => boolean; ptypes?: (string | undefined)[]; answered?: (name: string) => boolean; sure?: (name: string) => boolean; stateful?: (name: string) => boolean; facts?: RunFacts; most?: [walks: number, facts: number] };   // most: `WALKS` and `FACTS`; a test sets less
 /** AC-1: whether a body's own statements suspend (not closures in it, which are their own runs). */
 export const ownAwait = (ss: Stmt[]): boolean => firstAwait(ss) !== undefined;
 /** The first statement-level `await` among a body's own statements, in source order. */
@@ -387,7 +388,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
     if (++walks > most || again > mostFacts) { report("ANALYSIS_TOO_DEEP", ""); return st; }
     const sh = new Set(shadow); const local = new Map(cl); const outer = cur;
     const mark = hidden.length, fnMark = fns.length; version++;
-    const read = (e: Expr): void => {
+    const read = (e: Expr, called = false): void => {
       const path: Path = []; let x = e;
       while (x.k === "member" || x.k === "index") { if (x.k === "member") path.unshift(x.p); else { path.unshift(x.i.k === "lit" && typeof x.i.v === "string" ? x.i.v : "*"); read(x.i); } x = x.o; }
       // A latest probe avoids held-read taint but still misses this run's own writes.
@@ -403,8 +404,9 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
       if ((x.k === "id" && !sh.has(x.name)) || x.k === "use") {
         const k = key(x.name, x.k === "use"); const ws = st.written.get(k);
         if (ws?.some(w => overlaps(w, path))) report("STALE_OWN_READ", k, latest ? "latest" : undefined);
-        if (cur && st.prior.length && opts.source?.(k)) { tell(1, e, 1 + st.prior.length); facts?.afterCalls.push({ name: k, path, latest, s: cur, prior: [...st.prior] }); }
-        if (action) { const id = JSON.stringify([k, path, latest]); if (!reads.has(id)) { reads.add(id); facts?.reads.push({ name: k, path, latest }); } }
+        // what the module asks of a name read after a call or a write of this change: an equation keeps its value until the change ends too
+        if (cur && (st.prior.length || st.written.size)) { tell(1, e, 1 + st.prior.length); facts?.afterCalls.push({ name: k, path, latest, called, s: cur, prior: [...st.prior], ...(st.written.size && { before: new Map(st.written) }) }); }
+        { const id = JSON.stringify([k, path, latest, called]); if (!reads.has(id)) { reads.add(id); facts?.reads.push({ name: k, path, latest, called }); } }
         return;
       }
       if (latest) return;
@@ -413,7 +415,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
         case "fn": case "serverfn": case "draft": case "pending": case "latest": case "lit": case "pre": case "peek": case "stylemap": return;
         case "call": {
           const c = calledClosure(x, local);
-          x.args.forEach(read);
+          x.args.forEach(a => read(a));
           if (c) {
             if (!depth.has(c)) {
               const mark = hidden.length, fnMark = fns.length, start = { ...clone(st), dead: false }, inner = new Set(sh), args = x.args;
@@ -431,7 +433,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           if (facts && cur) { const n = facts.calls.length - 1, first = firstCall.get(x) ?? n; firstCall.set(x, first); if (!st.prior.includes(first)) st.prior.push(first); }
           if (facts && cur) meet(x, { c: facts.calls[facts.calls.length - 1] }, st);
           way(fails, st);
-          read(x.f); eachItem(x); return;
+          read(x.f, true); eachItem(x); return;
         }
         case "await": { const outer = awaiting; awaiting = true; read(x.e); awaiting = outer; if (x.init) read(x.init); return; }
         default:
@@ -599,7 +601,7 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
           if (facts && s.k === "optimistic") addW(facts.guessed, w);
           if (s.k === "write" && !s.target.ctx) { if (!st.pend.some(x => x.s === s)) st.pend.push(w); if (facts) addW(facts.writes, w); meet(s, { w, from: uniqueDeps(from) }, st); }
           // AC-1h: a plain write of what a parameter carries — the caller's argument is this write's value
-          if (facts && action && s.k === "write" && s.e.k !== "fn" && !s.target.ctx) {
+          if (facts && s.k === "write" && s.e.k !== "fn" && !s.target.ctx) {
             for (const ix of parameters(s.e)) if (!facts.passes.some(p => p.ix === ix && p.name === k && p.line === s.line && JSON.stringify(p.path) === JSON.stringify(wpath))) facts.passes.push({ ix, name: k, path: wpath, line: s.line });
           }
           break;
@@ -627,8 +629,9 @@ export function runFindings(stmts: Stmt[], action: boolean, bound: string[] = []
         case "try": {
           const before = clone(st);
           // AC-1d (2026-12-21): a `try` that ends by writing constants and its own values is past failing there: its `catch`
-          // never follows those writes
-          const settled = (x: Stmt) => x.k === "write" && !x.target.path.length && !x.target.ctx
+          // never follows those writes. Nor (2026-12-23) a last call of an action that cannot fail, given what is there to read
+          const calm = (e: Expr): boolean => e.k !== "call" && e.k !== "throw" && (e.k === "fn" || subExprs(e).every(calm));
+          const settled = (x: Stmt) => x.k === "expr" && x.e.k === "call" && x.e.f.k === "id" && !sh.has(x.e.f.name) && !!opts.sure?.(x.e.f.name) && x.e.args.every(calm) || x.k === "write" && !x.target.path.length && !x.target.ctx
             && (x.e.k === "lit" || x.e.k === "id" && (sh.has(x.e.name) || bound.includes(x.e.name) || s.body.some(l => l.k === "let" && l.name === (x.e as { name: string }).name)));
           let end0 = s.body.length;
           while (end0 > 0 && settled(s.body[end0 - 1])) end0--;

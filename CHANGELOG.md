@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+**One change across files, 2026-12-23**
+
+- Reading after a write in the same change gives the old value, and was refused only inside one component. It is
+  `STALE_OWN_READ` wherever the names come from: `add("a"); save()` of a store module, `c.set(c.k + 1); c.set(c.k + 1)` of a
+  hook, a record, a context, and props: `<Twice n={n} set={set} />` where `Twice` calls `props.set` and then reads
+  `props.n`. The message is at the application and names the component.
+- What is computed from the source counts: `items := […]; sent := total` where `total = items.length`, and a `fn`.
+- `LOST_UPDATE` follows the same paths: `props.set(props.n + 1)` where an action holds `n`, `set(total + 1)`, and
+  `add({ id: nextId }); bump()` where two clicks would give one id.
+- An action that counts after its `await` is followed through records, hooks, contexts, props and closures. `<Save
+  add={add} />`, where `Save` guesses and then awaits `props.add`, loses a click if `add` ends with `n := n + 1`. The
+  error is at that write.
+- An action that cannot fail needs no `try`, however it is reached: `await cart.add(id)` of a hook, a record or a context,
+  and `await props.save(id)`. It was `UNCAUGHT_ACTION_FAILURE` for all but the action's own name. An application that
+  gives such a prop a function that can fail is refused there.
+- `DRAFT_IDENTITY` (advice) reaches an editor in another file or package, and one inside the component applied: `<Page
+  id={selected} />` where `Page` hands `props.id` to it. It also covers a draft that starts empty, and a form made once
+  from a prop. The signature word is `drafts`.
+- A signature says it: `state`, `changes` and `gives`. Version 16 covers them. The word `counts` of an action is in `state`.
+- `ref/shapes.ts` writes one program in sixteen shapes and asks the same verdict of each. `npm run overlaps -- --shapes`
+  does so for actions that overlap, in nine.
+
 **Component props, 2026-12-22**
 
 - A prop typed `Component` takes a component, and `<props.icon />`, or `<Icon />` for `{ icon: Icon = Star }`, applies it.
@@ -17,7 +39,7 @@
   another one awaits, or that starts in a larger change (`guess busy := true; save()`, `save(); other()`), could count one
   for two quick clicks, and said nothing. It is `LOST_UPDATE`, across modules too. `v => v + 1` counts both.
 - `await save(); n := n + 1` is accepted when `save` writes and guesses nothing. It was refused.
-- A signature says it: `counts` and `joins` for actions that await, and `strays`. Version 16 covers it.
+- A signature says it: `joins` for actions that await, `strays`, and what each `counts`. Version 16 covers it.
 
 **What writing an app from the guide showed, 2026-12-22** (`examples/desk`)
 

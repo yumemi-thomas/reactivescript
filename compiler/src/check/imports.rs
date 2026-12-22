@@ -132,7 +132,7 @@ impl<'a> Checker<'a> {
                     s.rejects = Some(set(rejects));
                     s
                 }
-                ExportSig::Action { params, value, keeps, relays, invokes, writes, stores, awaits, counts, joins, strays, nowait, rejects, accepts, answers, data, lists, mutates } => {
+                ExportSig::Action { params, value, keeps, relays, invokes, writes, stores, awaits, joins, strays, nowait, rejects, accepts, answers, data, lists, mutates } => {
                     let mut s = Sym::new(SymKind::Action, alias, region, line);
                     s.sig_mutates = mutates.clone();
                     s.lists = lists.clone();
@@ -147,7 +147,6 @@ impl<'a> Checker<'a> {
                     s.sig_stores = stores.clone(); // IO-2
                     s.awaits = *awaits; // AC-1h
                     if !value.empty() { s.value = Some(value.clone()); }
-                    s.counts = counts.clone();
                     s.joins = joins.clone();
                     s.strays = *strays;
                     s.nowait = nowait.clone();
@@ -198,6 +197,7 @@ impl<'a> Checker<'a> {
             if matches!(sym.kind, SymKind::Source | SymKind::Eq | SymKind::Fn) {
                 sym.export_key = Some(key); // E-5a
             }
+            sym.state = sig.states.get(name).cloned();
             if *pure && sym.io {
                 self.err("IMPORT_ROW_MISMATCH", "MO-4", format!("{} is io in {}'s signature; `pure` cannot lower an .rx row", name, from));
             }
@@ -274,7 +274,7 @@ impl<'a> Checker<'a> {
                 }
                 let own = xfails.iter().map(|c| Own { cls: error_key(c), what: format!("{}'s root", alias), at: Some(file.clone()) }).collect();
                 let r = c.region(None, "imported", true, Some(alias.to_string()));
-                c.regions.edit(r).sig = Some(CompSig { borrows: vec![], provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], nowait: vec![], pends: vec![], drops: vec![], calls: xprops.iter().filter(|p| p.pure).map(|p| vec![String::new(), p.name.clone()]).collect(), made: false, outlet: false, own, requires, readers: IndexMap::new(), props, shape: content.clone(), stored: IndexMap::new(), lends: IndexMap::new() });
+                c.regions.edit(r).sig = Some(CompSig { drafts: vec![], changes: vec![], gives: vec![], borrows: vec![], provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], nowait: vec![], pends: vec![], drops: vec![], calls: xprops.iter().filter(|p| p.pure).map(|p| vec![String::new(), p.name.clone()]).collect(), made: false, outlet: false, own, requires, readers: IndexMap::new(), props, shape: content.clone(), stored: IndexMap::new(), lends: IndexMap::new() });
                 let named = |of: &dyn Fn(&crate::declare::JsProp) -> bool| xprops.iter().filter(|p| of(p)).map(|p| p.name.clone()).collect();
                 *c.contracts.edit(r) = Contract {
                     renders: xprops.iter().filter(|p| p.render).map(|p| (p.name.clone(), RenderProp { optional: p.optional, plain: false })).collect(),

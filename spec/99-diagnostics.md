@@ -115,7 +115,7 @@ named.
 | `GUESS_OUTSIDE_HOLD`         | S   | AC-3 (an `effect`'s apply block: never an action, AC-1b) | S-check-1, S-infer-1 |
 | `HELD_WRITE`                      | S   | AC-1c | S-infer-2 |
 | `HELD_TRANSIENT_READ` (new)       | S   | AC-1p (2026-12-22): a view plainly reads a value an action sets and puts back before it ends | S-held-transient |
-| `STALE_OWN_READ`                  | S   | AC-1d | S-infer-5, S-infer-called-action |
+| `STALE_OWN_READ`                  | S   | AC-1d; at an application, a component that writes one prop and then reads another (2026-12-23) | S-infer-5, S-infer-16, S-infer-called-action, S-module-79 |
 | `WRITE_IN_SETTER`                 | S   | W-6 | S-infer-called-action |
 | `COUPLED_WRITES`                  | advice | E-3 | S-core-eager |
 | `ACTION_IN_SETTER`                | S   | W-6 | S-infer-called-action |
@@ -125,13 +125,13 @@ named.
 | `GUESS_WITHOUT_REFRESH` (new)     | advice | AC-3, AC-4 (2026-12-22): a guess of a server's answer that nothing asks for again | compiler/test/unasked.mjs |
 | `PENDING_ACTION`                 | advice | 04 R-9, probing a declared action instead of a source it affects | S-infer-8 |
 | `KEPT_IDENTITY` (new)             | advice | 02 SC-2d (2026-12-16): a record a run keeps, compared with `==`, `!=`, `includes`, `indexOf` or `lastIndexOf` | S-snapshot-3 |
-| `DRAFT_IDENTITY` (new)            | advice | 03 RG-2e (2026-12-17): a draft seeded once from props, sent beside another field of props that an unkeyed application can replace; a one-item row of an id (`for id in [cur.id]`) is a key | compiler/test/safety.mjs |
+| `DRAFT_IDENTITY` (new)            | advice | 03 RG-2e (2026-12-17): a draft seeded once from props, sent beside another field of props that an unkeyed application can replace; a one-item row of an id (`for id in [cur.id]`) is a key; also a draft that starts empty, a form made from a prop, and an editor of another module or inside the component applied (2026-12-23) | compiler/test/safety.mjs, S-module-82 |
 | `KEY_NOT_SCALAR` (new)            | S, or when the key is read | 03 RG-2e (2026-12-16): a component's `key` that is a record or a list | S-region-19 |
 | `KEY_IS_IDENTITY` (new)           | S   | 03 RG-2e (2026-12-16): `key={…}` on a component that has a prop of that name | S-region-18 |
 | `STALE_WRITE_BACK`                | S   | AC-1e | S-infer-6, compiler/test/stale-values.mjs |
 | `STALE_CAPTURE`                   | S   | AC-1g | S-infer-7 |
 | `LATER_NOT_LIFTED` (new)          | S   | 07 §3 (2026-12-13): a callback with a pending result supplied to a `syncResult` prop, or a call that answers later where no lowering can lift it — inside a closure of an equation, a view read, an effect's input, a provision or a `fn` body, or a function that answers later handed as a value (`xs.map(cb)`, an alias, an import) — not a callback in a record or array argument of a call that is not an RX `fn`, or one handed to a JS function called by name or to a method that answers later itself (an RX `fn`, local, aliased or imported, declares nothing); or used inside a `fn` body rather than passed on as its answer, including an `await` of the body's own that is not its last step; or an `await` written inside an expression closure of reactive scope (a non-handler prop of an RX component included), however the closure is handed | S-infer-13, S-infer-14 |
-| `LOST_UPDATE` (new)               | S   | AC-1h (2026-12-13): a write computed from its own source (directly, or through an action's parameter) while an action may hold a write to it; a plain read of the source beside its functional write, whose value is given to an action that awaits (2026-12-16); an action that awaits given where a `nowait` input is called | S-infer-8, S-infer-9, S-infer-13, S-infer-14, S-infer-15 |
+| `LOST_UPDATE` (new)               | S   | AC-1h (2026-12-13): a write computed from its own source (directly, or through an action's parameter) while an action may hold a write to it; a plain read of the source beside its functional write, whose value is given to an action that awaits (2026-12-16); an action that awaits given where a `nowait` input is called | S-infer-8, S-infer-9, S-infer-13, S-infer-14, S-infer-15, S-module-79, S-module-81 |
 | `PROMISE_CALLBACK` (new)          | S   | AC-1i (2026-12-13): a callback given to a known promise | S-infer-8 |
 | `AWAIT_IN_EFFECT` (new)           | S   | 02 EF-3a (2026-12-13): an apply block suspends or returns a known promise | S-infer-8 |
 | `SNAPSHOT_IN_EFFECT` (new)        | S   | 02 EF-1b (2026-12-13; advice before): an apply block reads a changing value it does not take as an input, outside `peek` (a function called or handed on is not a read) | S-check-2 |
@@ -146,7 +146,7 @@ named.
 | `EFFECT_WRITES_OWN_SOURCE`        | S   | C-3 (directly or through equations; not closures the apply creates; since 2026-12-17 also a returned cleanup, and an `onSettled`/`onFlush` callback registered in the apply, that writes one) | S-check-2, compiler/test/safety.mjs |
 | `UNHANDLED_FAILURE`               | S   | R-f-5 / CN-6a (over the static application tree; props where read, children where rendered) | S-fail-1, S-fail-2 |
 | `CATCH_NOT_ON_AWAIT` (new)        | S   | R-f-4: a `catch` after anything but an `await` (a failed value is shown by an `errored` region where it is read; 2026-11-19) | S-fail-1, S-catch-snapshot |
-| `UNCAUGHT_ACTION_FAILURE`         | S   | R-f-6 / CN-6a (incl. a prop the action reads, checked at each application) | S-action-1, S-fail-2 |
+| `UNCAUGHT_ACTION_FAILURE`         | S   | R-f-6 / CN-6a (incl. a prop the action reads, checked at each application); a function that can reject, given to a prop or a context whose readers await it outside a `try` (2026-12-23) | S-action-1, S-fail-2, S-module-80 |
 | `REJECTION_DROPPED`               | S   | R-f-6 (a `rejects(…)` action's promise that no caller awaits; since 2026-12-14 also a JS fn's whose declaration says `rejects(…)`, called as a statement, kept in a local never used, or handed on through an alias or a callback); R-f-6a (2026-12-16): a function that can reject given to a call that is not known to handle what it answers | S-action-5, S-action-6, S-module-73 |
 | `REJECTING_FUNCTION_VALUE` (new)  | S   | R-f-6a (2026-12-16): a function that can reject kept as a value where its calls cannot be seen: an item of a list, another name for it, a source, a field JavaScript calls by itself | guide/diagnostics.md, S-action-5, S-action-6 |
 | `CONTROLLED_WITHOUT_CHANGE`, `DEFAULT_PROP_CHANGES` (new) | S | 09 MO-11t (2026-12-14): a declared controlled prop given a changing value without its change callback; its `default…` prop given a value that changes | S-module-74 |
