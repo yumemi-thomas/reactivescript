@@ -18,6 +18,7 @@ import { rootWrite, pathWrite, guessInto, duplicateKeys } from "./store.ts";
 import { answerStore, keyedQuestion, projected } from "./question.ts";
 import { componentKey } from "./key.ts";
 import { shown } from "./shown.ts";
+import { askers } from "./asks.ts";
 import { watched } from "./panic.ts";
 import { renderPrefix } from "./render-id.ts";
 import { primsSolid } from "./prims-solid.ts";
@@ -30,7 +31,7 @@ import {
   Show, For, Loading, Errored, createComponent, dynamicComponent,
   flush, untrack, latest, isPending, action, refresh, affects, until, onSettled, onFlush, NotReadyError, getOwner, runWithOwner, omit,
 } from "solid-js";
-import { getContext, setContext, setSnapshotCapture, snapshot, deep } from "@solidjs/signals";
+import { $REFRESH, getContext, setContext, setSnapshotCapture, snapshot, deep } from "@solidjs/signals";
 import { hydrate, render } from "@solidjs/web";
 
 // Snapshot capture belongs to Solid, so nested synchronous host calls
@@ -204,8 +205,9 @@ export function createApp(opts: {
   // During hydration Solid runs a compute under `subFetch` to learn its inputs, with `fetch` and `Promise` mocked, and keeps
   // the server's answer (SV-3b). A flight asked there is that trace, not a question: it is not registered.
   const tracing = () => { let ran = false; new Promise(() => { ran = true; }); return !ran; };
-  const flight = (key: string) => { if (tracing()) return new Flight(key); let f = flights.get(key); if (!f) { f = new Flight(key); flights.set(key, f); } if (currentEq) lastKey.set(currentEq, key); return f; };
-  const named = <T extends (...a: any[]) => unknown>(name: string | null, fn: T): T => (name ? ((...a: unknown[]) => { const was = currentEq; currentEq = name; try { return fn(...a); } finally { currentEq = was; } }) as T : fn);
+  const flight = (key: string) => { if (tracing()) return new Flight(key); let f = flights.get(key); if (!f) { f = new Flight(key); flights.set(key, f); } asked.key(key); if (currentEq) lastKey.set(currentEq, key); return f; };
+  const asked = askers({ getOwner: getOwner as () => object | null, onCleanup, refresh: refresh as (t: unknown) => unknown, REFRESH: $REFRESH });   // AC-4: `refresh f`
+  const named = <T extends (...a: any[]) => unknown>(name: string | null, fn: T): T => ((...a: unknown[]) => { const was = currentEq; currentEq = name ?? was; try { return asked.run(() => fn(...a)); } finally { currentEq = was; } }) as T;
 
   /** E-4/E-5: a source whose seed peeks (`seed`, which the emitters call for a seed with a `peek` in it). The seed is
    *  read by a memo of its own, made where the source is declared. Solid creates a component before the data it is
@@ -425,7 +427,7 @@ export function createApp(opts: {
       return (...args: unknown[]) => {
         const key = `${name}:${args.map(fmt).join(",")}`;
         const question = setup.reading();
-        if (question && flights.has(key)) return flights.get(key)!;
+        if (question && flights.has(key)) { asked.key(key); return flights.get(key)!; }
         const fl = question ? flight(key) : new Flight(`${key}#${serverSeq++}`);
         (globalThis as { __rx_app?: unknown }).__rx_app = app;   // the app a body run in place belongs to (it reads it once, at its start)
         let p: Promise<unknown>; try { p = Promise.resolve(fn(...args)); } catch (e) { p = Promise.reject(e); }
@@ -457,6 +459,9 @@ export function createApp(opts: {
     // answers reaches Solid's own report.
     onSettled: (f: () => unknown) => guardedSettled(onSettled, f),   // C-3: guarded as an effect's run is
     onFlush: guardedFlush(onFlush),                                 // EF-8
+    asks: asked.asks,
+    /** AC-4: `refresh f` of a function that asks. */
+    reask: (f: unknown) => asked.again(f, key => flights.delete(key)),
     refresh(name: string, get0: Acc) { const get = (catchTruth.get(get0) ?? get0) as Acc; const key = lastKey.get(name); if (key) flights.delete(key); for (const h of hoistedOf.get(get) ?? []) refresh(h as any); const t = truthOf.get(get) ?? get; refresh((answers.get(get)?.truth ?? (storeAccs.has(t) ? t() : t)) as any); },
     affects: (get0: Acc) => { const get = (catchTruth.get(get0) ?? get0) as Acc; affects((answers.get(get)?.store ?? (storeAccs.has(get) ? get() : projected.get(get) ?? get)) as any); },   // an equation under a catch: its memo, as `refresh`   // a structured source's accessor wraps its store: Solid takes the store (#50), as `refresh` above
     preOr: (v: unknown, init: () => unknown) => v === undefined ? init() : v,

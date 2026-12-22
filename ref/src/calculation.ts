@@ -8,8 +8,11 @@ class Local {
 
 export const localValue = (x: unknown) => x instanceof Local ? x.read() : x;
 
+/** The declaration a function value was read from: one function, however often its name is read. */
+const declared = new WeakMap<object, object>();
+export const functionId = (f: unknown): unknown => typeof f === "function" ? declared.get(f) ?? f : f;
 export function calculation(f: Extract<Decl, { k: "fn" }>, evaluate: (e: Expr, env: Map<string, unknown>) => unknown) {
-  return (...args: unknown[]) => {
+  const run = (...args: unknown[]) => {
     const env = new Map<string, unknown>();
     f.params.forEach((p, i) => env.set(p.name, p.rest ? args.slice(i) : args[i]));
     for (const d of f.decls) if (d.k === "eq") env.set(d.name, new Local(() => evaluate(d.e, env)));
@@ -23,4 +26,6 @@ export function calculation(f: Extract<Decl, { k: "fn" }>, evaluate: (e: Expr, e
     }
     return evaluate(f.tail, env);
   };
+  declared.set(run, f);
+  return run;
 }

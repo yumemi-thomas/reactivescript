@@ -43,7 +43,7 @@ Bins:
 | `SNAPSHOT_ARGUMENT` (new)         | S   | E-10: reactive argument to a value parameter at an instantiation       |
 | `SNAPSHOT_INITIALIZER` (new)      | S   | E-4 / DV-6: a source initializer reads a reactive value outside `peek(…)` |
 | `SNAPSHOT_KEPT` (new)             | S   | E-5a: a `peek` kept where it is read (an equation, a provision, a view, an argument) of a value that changes |
-| `INVALID_REFRESH_TARGET`          | S   | `refresh` requires a source with a question (V-9)                  |
+| `INVALID_REFRESH_TARGET`          | S   | `refresh` requires a source with a question (V-9), or a function that answers later (AC-4a) |
 | `INVALID_AFFECTS_TARGET`          | S   | same                                                               |
 | `LOADING_ON_OUTSIDE_HOLD`         | S/R | H: a reader of the `on` data outside the boundary; S within a component (08 CN-3e), R through a prop |
 | `ASYNC_OUTSIDE_LOADING_BOUNDARY`  | S/R | H: a pending reader with no armed boundary on its path; S only in a client-only build, for a first load (08 CN-3d) |
@@ -123,6 +123,7 @@ named.
 | `STARTED_TOGETHER` (new)          | advice | AC-1n (2026-12-21): two actions that await, or one on each turn of a loop, started by one run | S-action-13, S-action-18 to S-action-24 |
 | `CATCH_WITHOUT_AWAIT` (new)       | advice | AC-7 (2026-12-22): a `try` that waits for nothing and drops the promise of a JS call | compiler/test/unasked.mjs |
 | `GUESS_WITHOUT_REFRESH` (new)     | advice | AC-3, AC-4 (2026-12-22): a guess of a server's answer that nothing asks for again | compiler/test/unasked.mjs |
+| `REFRESH_TOO_EARLY` (new)         | advice | AC-4 (2026-12-23): a `refresh` before the work it follows is done, or before it starts | compiler/test/unasked.mjs |
 | `PENDING_ACTION`                 | advice | 04 R-9, probing a declared action instead of a source it affects | S-infer-8 |
 | `KEPT_IDENTITY` (new)             | advice | 02 SC-2d (2026-12-16): a record a run keeps, compared with `==`, `!=`, `includes`, `indexOf` or `lastIndexOf` | S-snapshot-3 |
 | `DRAFT_IDENTITY` (new)            | advice | 03 RG-2e (2026-12-17): a draft seeded once from props, sent beside another field of props that an unkeyed application can replace; a one-item row of an id (`for id in [cur.id]`) is a key; also a draft that starts empty, a form made from a prop, and an editor of another module or inside the component applied (2026-12-23) | compiler/test/safety.mjs, S-module-82 |
@@ -138,7 +139,7 @@ named.
 | `GUESS_NO_QUESTION`          | —   | retired 2026-11-20: any source takes a guess (AC-3, ST-5c; 07 decision 21) | S-guess-writable-1, -2 |
 | `GUESS_ON_DEFERRED`          | S   | AC-3 / ST-5c (a deferred equation lags its truth, V-16) | S-guess-equation |
 | `GUESS_WHILE_LOADING`        | S   | AC-3a (Solid's `OPTIMISTIC_WRITE_WHILE_LOADING`, at compile time); also a guess built from a value that has no first answer yet (2026-12-22) | S-guess-equation, S-guess-overlap, check.rs unit tests |
-| `INVALID_REFRESH_TARGET`, `INVALID_AFFECTS_TARGET` | S | AC-4, AC-5 | S-check-1 |
+| `INVALID_REFRESH_TARGET`, `INVALID_AFFECTS_TARGET` | S | AC-4, AC-4a, AC-5 | S-check-1, S-action-29 |
 | `REGION_ESCAPE`                   | S   | O-3, O-3a, O-3b, O-4a (a closure given to what keeps its argument, 2026-12-12), O-4b (through a relay, 2026-12-13) | S-check-1 (seven shapes), S-module-1, S-region-10, S-region-11, S-region-12, S-region-13 |
 | `UNSTABLE_LIST_IDENTITY`          | S   | ST-4b (freshly mapped records or stateful rows over replaceable records) | S-store-3, S-store-keyed-reorder |
 | `CONTEXT_NOT_FOUND`               | S   | RG-7b (over the static application tree; a context with a default is always found); MO-12b for a JS hook; MO-12e for one that reads it only without a given argument or options field | S-check-1, S-region-7, S-ai-feed, S-context-1, S-module-7, S-module-67 |
@@ -257,6 +258,15 @@ The following cases have regression tests in S-await-1 and S-infer-3.
   question reads, a handler that does more than start the action, and,
   where the action writes at all, a `refresh x` anywhere in the module
   (an effect may run it) each prevent it.
+- `REFRESH_TOO_EARLY` (AC-4, 2026-12-23): in one run, `refresh x` with no
+  later `refresh x`, and either a call before it that nobody waits for,
+  with no `await` in between, in the same block or one around it; or
+  nothing before it and, in the same block or one inside it, an `await` of
+  such a call first after it. A call counts where it takes time and may
+  change something: an io import declared to answer a promise, a server fn
+  that is not `pure`, a value the summaries say awaits (`awaits`: an action
+  here, imported, of a hook or a record). A prop is not known to. The first
+  form leaves a call declared `rejects(…)` to `REJECTION_DROPPED`.
 - `DRAFT_UNDECIDED` (09 MO-8l, 2026-12-14, revised after review) stands
   for a refusal that rests only on a generated draft's undecided default
   (an io fn, a callback not `handler`, a value parameter, a component it is

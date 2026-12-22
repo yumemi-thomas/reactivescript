@@ -249,6 +249,8 @@ function draftsOf(d: Extract<Decl, { k: "component" }>, given: PropReads): Draft
     return uses.size ? [[x.name, [...seed.keys()][0] ?? "", [...uses].map(([p, fs]) => [p, ...fs])]] : [];
   });
 }
+/** AC-4: what `refresh` takes by the function that asks. */
+const LOADERS = new Set(["import", "fn", "server"]);
 /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
 type RenderProp = { render: true; optional: boolean; plain: boolean };
@@ -1237,6 +1239,7 @@ class Checker {
   private runs: { facts: RunFacts; env: Env; action: boolean; inferred: boolean; self?: Sym; fn?: Expr; stmts: Stmt[]; bound: string[]; kept: Kept }[] = [];
   /** RG-1c, SC-2e: each `{if x { … }}` that narrows a name: the branch's scope, the name and what it names outside. */
   private narrowings: { env: Env; name: string; s: Sym }[] = [];
+  private questions: Sym[] = [];   // the equations and the sources with a question
   private eqSyms: Sym[] = [];   // G6: every equation declared here, for pendingSources
   private arrowInvokes = new Map<Expr, V.At[]>();                                         // C-3 (2026-12-17): a statement-bodied arrow's parameter positions it calls before its call ends
   private awaitingArrows = new Set<Expr>();                                                   // AC-1h: statement-bodied arrows whose call holds the caller's writes
@@ -1484,6 +1487,7 @@ class Checker {
     this.freezing(false);
     this.guessWhileLoading();
     this.idleRefreshes();
+    this.refreshedLoaders();
     this.keptPeekCheck();
     this.controlledCheck();
   }
@@ -1731,6 +1735,41 @@ class Checker {
       }
     }
     this.line = line; return said;
+  }
+  /** AC-4 (2026-12-23): `refresh f`, a function that asks: each function so named, and where. */
+  private loaders: [Sym, number, Env][] = [];
+  /** Why no question waits for what `f` answers. A JavaScript function with no declaration may answer later. */
+  private asksNothing(f: Sym, env: Env, seen = new Set<Sym>()): string | undefined {
+    const now = "answers at once, so no question waits for it";
+    if (f.kind === "server" || seen.has(f)) return;
+    seen.add(f);
+    if (f.kind === "import") return f.io ? "is a command: call it. `refresh` asks a question again" : f.declaredFn ? f.returnsPromise ? undefined : now : f.answerTy || f.value ? "is not a function that answers later" : undefined;
+    if (f.instantiating) return "makes an instance, and is no question";
+    const v = this.value({ k: "id", name: f.name }, env), got = V.invoke(v, [], "return");
+    if (got.effects.pending || got.answer.promise || v.rejects?.length || f.rejects?.size || !f.fnTail && v.any) return;
+    const waits = (e: Expr | undefined, at: Env): boolean => {
+      if (e?.k === "if") return waits(e.t, at) || waits(e.f, at);
+      if (e?.k === "bin") return (e.op === "&&" || e.op === "||" || e.op === "??") && (waits(e.l, at) || waits(e.r, at));
+      if (e?.k !== "call" || e.f.k !== "id") return false;
+      const g = at.lookup(e.f.name); if (!g) return e.f.name === "fetch";
+      return (g.kind === "import" || g.kind === "server" || g.kind === "fn") && !this.asksNothing(g, at, seen);
+    };
+    return f.fnEnv && waits(f.fnTail, f.fnEnv) ? undefined : now;
+  }
+  private asksOf(e: Expr, env: Env, f: Sym, seen: Set<Sym>): boolean {
+    if (e.k === "call" && e.f.k === "id") {
+      const g = env.lookup(e.f.name);
+      if (g === f) return true;
+      if (g?.kind === "fn" && g.fnTail && g.fnEnv && !seen.has(g)) { seen.add(g); if (this.asksOf(g.fnTail, g.fnEnv, f, seen)) return true; }
+    }
+    return e.k !== "fn" && e.k !== "serverfn" && subExprs(e).some(x => this.asksOf(x, env, f, seen));
+  }
+  private refreshedLoaders() {
+    for (const [f, line, env] of this.loaders) {
+      const why = this.asksNothing(f, env);
+      if (why) { this.line = line; this.err("INVALID_REFRESH_TARGET", "AC-4", `${f.name} ${why}`); continue; }
+      for (const s of this.questions) if (s.expr && s.env && this.asksOf(s.expr, s.env, f, new Set())) this.changed.add(s);   // E-5a: its answer changes
+    }
   }
   /** AC-4: `refresh x` of an equation that asks nothing itself: running it again answers the same. */
   private idleRefreshes() {
@@ -2059,6 +2098,7 @@ class Checker {
       if (d.k === "fn") { const types = d.params.map(p => p.type), keys = marked(types, "key"), keyed = marked(types, "keyed"); if (keyed && !keys) this.err("KEYED_WITHOUT_KEY", "MO-10l", `\`keyed\` on fn ${d.name}: work cached under a key needs a parameter or field marked \`key\``); if (keys) sym.keys = keys; if (keyed) sym.keyed = keyed; }   // G3: `key`/`keyed` on a native parameter restrict its callers only (MO-10l), so they hold from the start
       if (d.k === "fn") { sym.params = d.params; sym.instantiating = instantiates(d, this.opts.calculations); sym.fnDecl = d; sym.declEnv = env; if (sym.instantiating && factoryFields(d.tail)) sym.value = { owned: true }; }
       if (d.k === "component") { sym.comp = d; sym.compRegion = this.region(env.region, "component", { component: true, name: d.name }); if (d.propsType) sym.compRegion.slots = Object.fromEntries(typeViews(d.propsType, decls, this.opts).slots.map(([name, slot]) => [name, { render: true as const, ...slot }])); this.compSyms.set(sym.compRegion, sym); sym.compRegion.key = `${this.opts.file ?? "main.rx"}#${d.name}${env.region.parent ? `@${sym.compRegion.id}` : ""}`; }   // E-5a
+      if (d.k === "eq" || d.k === "source" && d.question) this.questions.push(sym);
       if (d.k === "eq") { sym.eqDecl = d; this.eqSyms.push(sym); }
       if (d.k === "eq") { sym.mapsRecords = !d.key && mapsIntoRecords(d.e); if (d.e.k === "id") { const t = env.lookup(d.e.name); if (t?.io) sym.io = true; } this.foreignPart(sym, d.e, env); if (d.e.k === "call" && d.e.f.k === "id" && env.lookup(d.e.f.name)?.carrier) { const by = env.lookup(d.e.f.name)!; sym.carried = { args: d.e.args, env, ...(by.under ? { under: by.under } : {}) }; } sym.carriedExpr = { e: d.e, env }; sym.val = { e: d.e, env }; }   // MO-11o; MO-10k
       if (d.k === "eq") { const sf = unwrapServer(d.e); if (sf) { sym.kind = "server"; sym.params = sf.params.map(name => ({ name, ref: false })); this.serverExprs.set(sf, sym); } }   // SF-1d: a wrapped server fn is one, its rows the function's
@@ -7213,6 +7253,7 @@ class Checker {
     this.listIdentity();
     this.recordKeys();
     this.keptIdentity();
+    this.refreshTooEarly();
     this.propsAfterAwait();
     this.draftIdentity();
     for (const w of rmws) {
@@ -7929,6 +7970,44 @@ class Checker {
       msg: `\`${first.f}(…)\` answers a promise, and nothing in this \`try\` waits for it: what follows runs before the work is done, and a refusal never reaches the \`catch\`. Write \`await ${first.f}(…)\`, or move the call out of the \`try\` if nothing depends on it.`,
       ...(this.opts.file ? { file: this.opts.file } : {}) });
   }
+  /** AC-4 (2026-12-23), advice: a run asks a question again before the work it follows is done: `save(x); refresh list`,
+   *  where nobody waits for `save`, and `refresh list; await save(x)`. What comes back is the old answer. Silent where the
+   *  run asks again later. The crate's `refresh_too_early`. */
+  private refreshTooEarly() {
+    type Step = { k: "drop" | "wait" | "ask"; name: string; line?: number; at: Stmt[][] };
+    /** What a call is named, if what it does takes time and changes something. */
+    const work = (e: Expr, env: Env, drop: boolean): string | undefined => {
+      if (e.k !== "call") return;
+      const t = e.f.k === "id" ? env.lookup(e.f.name) : undefined;
+      if (t?.kind === "import" ? t.io && t.returnsPromise && !(drop && t.rejectsDeclared) : t?.kind === "server" ? t.io : (e.f.k === "id" || fieldPath(e.f)) && this.value(e.f, env).awaits) return show(e.f);
+    };
+    for (const r of this.runs) {
+      const steps: Step[] = [];
+      const go = (ss: Stmt[], up: Stmt[][]): void => {
+        const at = [...up, ss];
+        for (const s of ss) {
+          const e = s.k === "expr" || s.k === "let" || s.k === "write" || s.k === "optimistic" || s.k === "return" ? s.e : undefined;
+          if (s.k === "refresh") steps.push({ k: "ask", name: s.name, line: s.line, at });
+          else if (stmtAwait(s)) { const x = e?.k === "catch" ? e.e : e; steps.push({ k: "wait", name: x?.k === "await" ? work(x.e, r.env, false) ?? "" : "", at }); }
+          else if (e && (s.k === "expr" || s.k === "let")) { const name = work(e, r.env, true); if (name) steps.push({ k: "drop", name, at }); }
+          if (s.k === "sif") { go(s.t, at); go(s.f, at); }
+          else if (s.k === "for") go(s.body, at);
+          else if (s.k === "try") { go(s.body, at); if (s.handler) go(s.handler, at); if (s.fin) go(s.fin, at); }
+        }
+      };
+      go(r.stmts, []);
+      steps.forEach((q, i) => {
+        if (q.k !== "ask" || steps.some((x, j) => j > i && x.k === "ask" && (x.name === q.name || ["import", "fn", "server"].includes(r.env.lookup(x.name)?.kind ?? "")))) return;   // AC-4a: a function asks for all that calls it
+        const before = steps.slice(0, i), last = before.map(x => x.k).lastIndexOf("wait");
+        const started = before.slice(last + 1).find(x => x.k === "drop" && q.at.includes(x.at.at(-1)!));
+        const next = before.some(x => x.k !== "ask") ? undefined : steps.slice(i + 1).find(x => x.k !== "ask");
+        const msg = started ? `\`refresh ${q.name}\` asks again before \`${started.name}(…)\` is done: nothing here waits for it, so the answer that comes back is the old one. Write \`await ${started.name}(…)\` before the \`refresh\``
+          : next?.k === "wait" && next.name && next.at.includes(q.at.at(-1)!) ? `\`refresh ${q.name}\` asks again before \`${next.name}(…)\` has changed anything, and nothing asks after it: the page keeps the old answer. Write the \`refresh\` after the \`await\``
+          : undefined;
+        if (msg) this.advice.push({ code: "REFRESH_TOO_EARLY", rule: "AC-4", line: q.line ?? this.line, msg, ...(this.opts.file ? { file: this.opts.file } : {}) });
+      });
+    }
+  }
   private refreshed = new Map<Sym, number[]>();
   /** AC-3, AC-4 (2026-12-22), advice: an action guesses a server's answer, waits, and nothing asks for the answer again: the
    *  guess leaves with the action, and the page goes back to the old answer though the server took the change. Only where all
@@ -8162,6 +8241,7 @@ class Checker {
         case "refresh": case "affects": case "action": if (ctx.server) { this.err("SERVER_CAPTURE", "SF-3", `\`${s.k}${s.k === "action" ? " { … }" : ` ${(s as { name: string }).name}`}\` in a server function's body: it is the client's (do it in the action that awaited the call)`); break; }
           if (s.k === "action") { this.comp("action", env, { name: "(inline)" }, () => this.stmts(s.body, env, { scope: "imperative", inAction: true })); this.actions.push({ name: "(inline)", body: s.body, env, line: this.line }); this.runChecks(s.body, true, [], false, {}, env); break; }
           if (s.k === "affects") { const t = this.resolve(s.name, env, ctx); this.model.write(t, "affects"); if (t) this.changed.add(t); if (t && !reactiveKinds.has(t.kind)) this.err("INVALID_AFFECTS_TARGET", "AC-5", `${s.name} is not reactive`); break; }
+          const loader = env.lookup(s.name); if (loader && LOADERS.has(loader.kind)) { this.resolve(s.name, env, ctx); this.loaders.push([loader, this.line, env]); break; }
           { const t = this.resolve(s.name, env, ctx); this.model.write(t, "refresh"); if (t) { this.changed.add(t); const at = this.refreshed.get(t) ?? []; at.push(this.line); this.refreshed.set(t, at); } if (t && !(t.kind === "eq" || (t.kind === "source" && t.question))) this.err("INVALID_REFRESH_TARGET", "AC-4", `${s.name} has no question to re-ask`); break; }
         case "sif": this.wholeOk.add(s.c); this.componentTest(s.c); this.expr(s.c, env, ctx); this.stmts(s.t, env, ctx); this.stmts(s.f, env, ctx); break;   // MO-10f: a condition reads no field
         case "try": {
@@ -11907,7 +11987,7 @@ function tyClean(t: string): string {
 }
 // Only unwrap a complete promise type. Promise<T>[] is an array, and
 // Promise<T> & Controls can carry methods on the outer object itself.
-function promisePayload(type: string): string | undefined {
+export function promisePayload(type: string): string | undefined {
   const t = tyClean(type);
   const open = /^Promise(?:Like)?\s*</.exec(t);
   if (!open || closesAt(t, open[0].length - 1) !== t.length - 1) return;

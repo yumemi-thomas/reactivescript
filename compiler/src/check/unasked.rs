@@ -19,7 +19,69 @@ fn calls(e: &Expr) -> bool {
     }
 }
 
+/// What a run does in the order it is written: starts work nobody waits for, waits (for work of that name, or `""`), or asks a
+/// question again. at: the blocks it stands in, outermost first.
+enum What { Drop, Wait, Ask }
+struct Step { what: What, name: String, line: i64, at: Vec<*const Stmt> }
+
 impl<'a> Checker<'a> {
+    /// What a call is named, if what it does takes time and changes something.
+    fn work(&self, e: &Expr, env: EId, drop: bool) -> Option<String> {
+        let ExprKind::Call { f, .. } = &e.k else { return None };
+        let t = if let ExprKind::Id(n) = &f.k { self.lookup(env, n).map(|t| &self.syms[t]) } else { None };
+        let does = match t.map(|t| (t.kind, t)) {
+            Some((SymKind::Import, t)) => t.io && t.returns_promise && !(drop && t.rejects_declared),
+            Some((SymKind::Server, t)) => t.io,
+            _ => (matches!(f.k, ExprKind::Id(_)) || field_path(f).is_some()) && self.value_of(f, env).awaits,
+        };
+        does.then(|| show(f))
+    }
+    fn steps(&self, ss: &[Stmt], env: EId, up: &[*const Stmt], out: &mut Vec<Step>) {
+        let at: Vec<*const Stmt> = up.iter().copied().chain([ss.as_ptr()]).collect();
+        for s in ss {
+            let mut step = |what, name| out.push(Step { what, name, line: s.line as i64, at: at.clone() });
+            let e = match &s.k {
+                StmtKind::Expr(e) | StmtKind::Let { e, .. } | StmtKind::Write { e, .. } | StmtKind::Optimistic { e, .. } | StmtKind::Return(Some(e)) => Some(e),
+                _ => None,
+            };
+            if let StmtKind::Refresh(name) = &s.k { step(What::Ask, name.clone()); }
+            else if crate::infer::stmt_await(s) {
+                let e = match e { Some(Expr { k: ExprKind::Catch { e, .. }, .. }) => Some(&**e), e => e };
+                let name = if let Some(Expr { k: ExprKind::Await { e, .. }, .. }) = e { self.work(e, env, false) } else { None };
+                step(What::Wait, name.unwrap_or_default());
+            } else if let Some(name) = e.filter(|_| matches!(s.k, StmtKind::Expr(_) | StmtKind::Let { .. })).and_then(|e| self.work(e, env, true)) { step(What::Drop, name); }
+            match &s.k {
+                StmtKind::Sif { t, f, .. } => for b in [t, f] { self.steps(b, env, &at, out); },
+                StmtKind::For { body, .. } => self.steps(body, env, &at, out),
+                StmtKind::Try { body, handler, fin, .. } => for b in [Some(body), handler.as_ref(), fin.as_ref()].into_iter().flatten() { self.steps(b, env, &at, out); },
+                _ => {}
+            }
+        }
+    }
+    /// AC-4 (2026-12-23), advice: a run asks a question again before the work it follows is done: `save(x); refresh list`, where
+    /// nobody waits for `save`, and `refresh list; await save(x)`. What comes back is the old answer. Silent where the run asks
+    /// again later.
+    pub(super) fn refresh_too_early(&mut self) {
+        let mut said = vec![];
+        for r in self.runs.bodies() {
+            let mut steps = vec![];
+            self.steps(r.stmts, r.env, &[], &mut steps);
+            for (i, q) in steps.iter().enumerate() {
+                if !matches!(q.what, What::Ask) || steps[i + 1..].iter().any(|x| matches!(x.what, What::Ask) && (x.name == q.name || self.lookup(r.env, &x.name).is_some_and(|s| matches!(self.syms[s].kind, SymKind::Import | SymKind::Fn | SymKind::Server)))) { continue; }   // AC-4a: a function asks for all that calls it
+                let from = steps[..i].iter().rposition(|x| matches!(x.what, What::Wait)).map_or(0, |i| i + 1);
+                let started = steps[from..i].iter().find(|x| matches!(x.what, What::Drop) && q.at.contains(x.at.last().unwrap()));
+                let first = steps[..i].iter().all(|x| matches!(x.what, What::Ask));
+                let next = steps[i + 1..].iter().find(|x| !matches!(x.what, What::Ask)).filter(|x| first && matches!(x.what, What::Wait) && !x.name.is_empty() && x.at.contains(q.at.last().unwrap()));
+                let asks = format!("`refresh {}` asks again before", q.name);
+                if let Some(Step { name, .. }) = started {
+                    said.push((q.line, format!("{asks} `{name}(…)` is done: nothing here waits for it, so the answer that comes back is the old one. Write `await {name}(…)` before the `refresh`")));
+                } else if let Some(Step { name, .. }) = next {
+                    said.push((q.line, format!("{asks} `{name}(…)` has changed anything, and nothing asks after it: the page keeps the old answer. Write the `refresh` after the `await`")));
+                }
+            }
+        }
+        for (line, msg) in said { self.report.advise(Span::NONE, line, "REFRESH_TOO_EARLY", "AC-4", msg); }
+    }
     /// A `try` that waits for nothing and drops the promise of a JS call: what follows runs before the work is done, and its
     /// `catch` never sees a refusal. Silent where another statement calls something: the `catch` may be for that. A call
     /// declared `rejects(…)` is `REJECTION_DROPPED`.

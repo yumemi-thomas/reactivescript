@@ -85,9 +85,13 @@ struct Bind {
     cleanup: bool,
     target: Option<(String, std::rc::Rc<std::cell::Cell<bool>>)>,
     draft_args: Vec<usize>,
+    /// AC-4: a call of it says what it asks: wherever it is read, or where its answer is awaited
+    asks: Option<Asks>,
 }
+#[derive(Clone, Copy, PartialEq)]
+enum Asks { Always, Asked }
 fn bind(kind: Kind, js: impl Into<String>) -> Bind {
-    Bind { kind, props: false, view: false, js: js.into(), w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, cleanup: false, target: None, draft_args: vec![] }
+    Bind { kind, props: false, view: false, js: js.into(), w: None, f: None, prev: None, client: false, shape: None, inst: None, draft: false, drafts: vec![], part_drafts: vec![], js_fn: false, cleanup: false, target: None, draft_args: vec![], asks: None }
 }
 fn val(js: impl Into<String>) -> Bind {
     bind(Kind::Val, js)
@@ -328,6 +332,8 @@ struct Gen<'p> {
     /// CSS-2: the scope class of the view being emitted
     style_hash: Option<String>,
     hoisted: HashMap<*const Expr, String>,
+    /// AC-4, `refresh f`: the calls whose answer is awaited, or is what a `fn` answers
+    asked: HashSet<*const Expr>,
     hoisted_catch: HashMap<*const Expr, String>,
     hoist_seq: usize,
     frames: Vec<Frame>,
@@ -374,6 +380,7 @@ impl<'p> Gen<'p> {
             sf_seq: 0,
             style_hash: None,
             hoisted: HashMap::new(),
+            asked: HashSet::new(),
             hoisted_catch: HashMap::new(),
             hoist_seq: 0,
             frames: vec![],
@@ -785,7 +792,7 @@ impl<'p> Gen<'p> {
         for d in decls {
             match d {
                 Decl::Import { resolved: Some(_), .. } | Decl::Import { type_only: true, .. } => {}
-                Decl::Import { names, side, declared_side, declared, .. } => {
+                Decl::Import { names, side, declared_side, declared, pure, .. } => {
                     for n in names {
                         // MO-10a: a declared primitive
                         let x = declared.as_ref().and_then(|dp| self.set.declarations.get(dp)).and_then(|ds| ds.iter().find(|y| y.name() == n.name));
@@ -816,6 +823,13 @@ impl<'p> Gen<'p> {
                             b.draft_args = draft_args.clone();
                         }
                         b.js_fn = true;
+                        // AC-4: a JS function that only reads and answers later, by its declaration; without one, where its
+                        // answer is awaited
+                        b.asks = match x {
+                            Some(JsDecl::Fn { pure: true, ret, .. }) => ret.as_deref().and_then(crate::contract::promise_payload).map(|_| Asks::Always),
+                            None if *pure => Some(Asks::Asked),
+                            _ => None,
+                        };
                         self.set(env, &n.alias, b);
                     }
                 }
@@ -826,7 +840,8 @@ impl<'p> Gen<'p> {
                 }
                 Decl::Component { name, .. } => self.set(env, name, bind(Kind::Comp, cm(name))),
                 Decl::Action { name, .. } => self.set(env, name, bind(Kind::Act, mg(name))),
-                Decl::Server { name, .. } | Decl::Error { name, .. } | Decl::Context { name, .. } => self.set(env, name, val(mg(name))),
+                Decl::Server { name, .. } => self.set(env, name, Bind { asks: Some(Asks::Always), ..val(mg(name)) }),
+                Decl::Error { name, .. } | Decl::Context { name, .. } => self.set(env, name, val(mg(name))),
                 Decl::Source { name, .. } => {
                     let mut b = bind(Kind::Src, mg(name));
                     b.w = Some(format!("w${name}"));
@@ -834,7 +849,7 @@ impl<'p> Gen<'p> {
                     self.set(env, name, b);
                 }
                 // SF-1d: a server fn, not an accessor
-                Decl::Eq { name, e, .. } if unwrap_server(e).is_some() => self.set(env, name, val(mg(name))),
+                Decl::Eq { name, e, .. } if unwrap_server(e).is_some() => self.set(env, name, Bind { asks: Some(Asks::Always), ..val(mg(name)) }),
                 // RG-4b: the rest of a plain value is a plain value — Solid's `omit` view, spread as is
                 Decl::Eq { name, e, .. } if self.stable_view(d, e, env) => self.set(env, name, val(mg(name))),
                 Decl::Eq { name, e, deferred, .. } => {
@@ -1156,6 +1171,7 @@ impl<'p> Gen<'p> {
                     }
                     ExportSig::Action { .. } => bind(Kind::Act, js),
                     ExportSig::Source { .. } | ExportSig::Eq { .. } => bind(Kind::Acc, js),
+                    ExportSig::Server { .. } => Bind { asks: Some(Asks::Always), ..val(js) },
                     _ => val(js),
                 };
             }
@@ -1176,6 +1192,7 @@ impl<'p> Gen<'p> {
                 b
             }
             Decl::Source { .. } | Decl::Eq { .. } => bind(Kind::Acc, js),
+            Decl::Server { .. } => Bind { asks: Some(Asks::Always), ..val(js) },
             _ => val(js),
         }
     }
@@ -1233,6 +1250,15 @@ impl<'p> Gen<'p> {
     }
     /// 07 §3 / R-1: each `await` that is not the equation's result is its own async memo, asked only while the conditions that
     /// reach it hold (E-11, awaits.rs); the equation reads it where the `await` was.
+    /// AC-4, `refresh f`: whether a call says what it asks as it is made.
+    fn asks(&self, e: &Expr, f: &Expr, env: Env) -> bool {
+        let asked = self.asked.contains(&std::ptr::from_ref(e));
+        match &f.k {
+            ExprKind::Member { o, .. } => asked && matches!(&o.k, ExprKind::Id(n) if self.lookup(env, n).is_some_and(|b| b.props)),
+            ExprKind::Id(n) => self.lookup(env, n).is_some_and(|b| b.asks == Some(Asks::Always) || asked && (b.asks.is_some() || b.kind == Kind::Fn)),
+            _ => false,
+        }
+    }
     fn hoist(&mut self, name: Option<&str>, e: &Expr, env: Env, tail: bool) -> R<Vec<S>> {
         let mut out = vec![];
         let later = self.later;
@@ -1249,6 +1275,7 @@ impl<'p> Gen<'p> {
                 ExprKind::Await { e: inner, init, stream } => (inner, init, *stream),
                 _ => (h.node, &None, true),
             };
+            if matches!(h.node.k, ExprKind::Await { .. }) { self.asked.insert(inner); }
             let body0 = self.expr(inner, env, &Ctx { tail: true, ..Ctx::default() })?;
             let body = if stream { body0 } else { rtc("awaited", vec![body0]) };
             self.hoisted.insert(h.node as *const Expr, v.clone());
@@ -1574,6 +1601,7 @@ impl<'p> Gen<'p> {
     }
     fn fn_decl(&mut self, d: &Decl, env: Env) -> R<S> {
         let Decl::Fn { name, params, decls, tail, row, .. } = d else { unreachable!() };
+        self.asked.insert(tail);
         let inner = self.new_env(Some(env));
         for p in params {
             self.set(inner, &p.name, bind(if p.r#ref { Kind::Acc } else { Kind::Val }, mg(&p.name)));
@@ -2076,6 +2104,7 @@ impl<'p> Gen<'p> {
                 if !ctx.tail {
                     return fail("`await` outside an equation's result position is not lowered yet");
                 }
+                self.asked.insert(&**x);
                 // the memo returns the flight (R-1): a stream for `await*`, else its one answer
                 let y = self.expr(x, env, &sub)?;
                 if *stream {
@@ -2213,6 +2242,7 @@ impl<'p> Gen<'p> {
                 for a in args {
                     xs.push(self.expr(a, env, &sub)?);
                 }
+                let callee = if !ctx.imp && self.asks(e, f, env) { rtc("asks", vec![callee]) } else { callee };
                 let called = E::Call(Box::new(callee), xs, *opt);
                 // EF-5a: the only direct imperative Ifn call admitted by E-9
                 // is a manual launch. Read its accessor once to get the cleanup.
@@ -2553,6 +2583,10 @@ impl<'p> Gen<'p> {
                 }
                 StmtKind::Refresh(n) | StmtKind::Affects(n) => {
                     let get = match self.lookup(env, n) {
+                        Some(b) if matches!(b.kind, Kind::Val | Kind::Fn) && matches!(s.k, StmtKind::Refresh(_)) => {
+                            out.push(sexpr(rtc("reask", vec![id(b.js)])));
+                            continue;
+                        }
                         Some(b) => id(b.js),
                         None => dot(rtc("lookup", vec![str(n.clone())]), "get"),
                     };

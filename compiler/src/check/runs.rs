@@ -23,6 +23,7 @@ impl<'a> Runs<'a> {
     pub(super) fn drafts_of(&self, comp: RId) -> &[crate::signature::Draft] { self.drafts.get(&comp).map_or(&[], Vec::as_slice) }
     /// SC-2e: the runs' bodies, once, for the check after the module is bound.
     pub(super) fn take_bodies(&mut self) -> Vec<RunBody<'a>> { std::mem::take(&mut self.bodies) }
+    pub(super) fn bodies(&self) -> &[RunBody<'a>] { &self.bodies }
     pub(super) fn narrows(&mut self, env: EId, name: &str, s: SId) { self.narrowed.push((env, name.to_string(), s)); }
     pub(super) fn narrowed(&self) -> &[(EId, String, SId)] { &self.narrowed }
     pub(super) fn editor(&mut self, e: Editor<'a>) { self.editors.push(e); }
@@ -1575,6 +1576,7 @@ impl<'a> Checker<'a> {
         self.list_identity();
         self.record_keys();
         self.kept_identity();
+        self.refresh_too_early();
         self.props_after_await();
         self.draft_identity();
         for ((t, n, path, line, span, site, via, beside), at) in rmws.iter().zip(&local) {

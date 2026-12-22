@@ -811,6 +811,24 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   `fetched` awaits): running it again gives the same value, so refresh what it
   reads. [2026-12-22; upstream #132]
   An awaited `refresh x` resolves when the re-ask lands (not in `ref/`).
+  Issued by an action, the answers it asks for land together, with what the
+  action wrote: the page never shows the new count beside the old name, and
+  a failure is an answer (S-action-30).
+- **AC-4a (refresh of a function, 2026-12-23).** `refresh f`, where `f`
+  answers later (a JavaScript function a module declares or imports `pure`,
+  an RX `fn`, a `server fn`), re-asks every live answer whose last run
+  called `f`, in any component, module or package: an equation, a question
+  source, a view's own `await`. The function is the name they share, so the
+  module that saves does not import the answers, and an answer added later
+  is covered (S-action-29). It counts when `f` is called by `.rx` code: in
+  the answer's own expression, through another `fn`, a prop or a closure. A
+  call made inside a JavaScript module is not seen. A command (`fn` without
+  `pure`, an `action`), a function that answers at once and one that makes
+  an instance are `INVALID_REFRESH_TARGET`. An answer that calls it counts
+  as one that changes (E-5a).
+  A run that asks before the work it follows is done, `save(x); refresh
+  list` or `refresh list; await save(x)`, gets the old answer:
+  `REFRESH_TOO_EARLY`, advice (2026-12-23).
 - **AC-5 (affects).** `affects x`, in imperative scope anywhere, declares
   that work now in flight will change `x`: `pending? x` is `true` until
   the change it was declared in commits (S-solid-26 instants 6–8). In an
@@ -864,7 +882,7 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
 | `IMMUTABLE_UPDATE_IN_STORE`     | U   | ST-3: a structured equation is a delta over `pre`|
 | `UNSTABLE_LIST_IDENTITY`        | S   | ST-4b                                            |
 | `ACTION_CALLED_IN_OWNED_SCOPE`  | U   | AC-1: an action is `io` (IO-2)                   |
-| `INVALID_REFRESH_TARGET`        | S   | AC-4: not a source with a question / await eq, or an equation that awaits nothing itself |
+| `INVALID_REFRESH_TARGET`        | S   | AC-4: not a source with a question / await eq, or an equation that awaits nothing itself; AC-4a: a function that is a command or answers at once |
 | `INVALID_AFFECTS_TARGET`        | S   | AC-5                                             |
 | `GUESS_OUTSIDE_HOLD` (new) | S   | AC-3: an apply block (never an action, AC-1b)    |
 | `HELD_WRITE` (new)              | S   | AC-1c: an early write in an inferred action      |

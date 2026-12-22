@@ -1730,6 +1730,53 @@ export default component App() {
 }
 ```
 
+### REFRESH_TOO_EARLY
+
+Advice: the program compiles. A run asks a question again before the work that changes its answer is done (AC-4). In
+`add("tea"); refresh titles` nothing waits for `add`, so the server may answer `titles` before it has the new one. In
+`refresh titles; await add("tea")` it always does. The page then keeps the old answer, and nobody asks again.
+
+Wait for the work, then refresh. After the `try` it runs accepted or refused. The work may be an imported function, a
+server function, or an action of this module, another file or a hook. A later `refresh` of the same name in the run
+silences the advice.
+
+```rx advice
+-- module: ./api.d.rx
+export fn add(title: string): Promise<void>
+export pure fn fetchTitles(): Promise<string[]>
+-- main
+import { add } from "./api.js"
+import pure { fetchTitles } from "./api.js"
+export default component App() {
+  source failure := ""
+  titles = await fetchTitles()
+  action save() {
+    try { await add("tea"); add("milk"); refresh titles } catch (e) { failure := e.message }
+  }
+  {errored fallback(e) { <p>{e.message}</p> } { <ul>{for t in titles { <li>{t}</li> }}</ul> }}
+  <button onClick={save}>add {failure}</button>
+}
+```
+
+```rx after
+-- module: ./api.d.rx
+export fn add(title: string): Promise<void>
+export pure fn fetchTitles(): Promise<string[]>
+-- main
+import { add } from "./api.js"
+import pure { fetchTitles } from "./api.js"
+export default component App() {
+  source failure := ""
+  titles = await fetchTitles()
+  action save() {
+    try { await add("tea"); await add("milk") } catch (e) { failure := e.message }
+    refresh titles
+  }
+  {errored fallback(e) { <p>{e.message}</p> } { <ul>{for t in titles { <li>{t}</li> }}</ul> }}
+  <button onClick={save}>add {failure}</button>
+}
+```
+
 ### AWAIT_IN_EXPRESSION
 
 In imperative code a run suspends only at a statement (AC-1). Bind the answer first, `let v = await e`, then use `v`. An
@@ -1918,6 +1965,9 @@ export default component App() {
 `refresh x` re-asks `x`'s question (AC-4), so `x` is an equation that awaits or a source declared with `=`. A source
 seeded with `:=` has nothing to re-ask: write it instead. An equation that only reads another (`detail = fetched`) gives
 the same value again: refresh the one whose own expression awaits.
+
+`refresh f` takes a function too, when it answers later: every answer on the page that called it is asked again. A command
+(`save`, an action) is called, not refreshed, and a function that answers at once has nothing to ask.
 
 ```rx before
 export default component App() {

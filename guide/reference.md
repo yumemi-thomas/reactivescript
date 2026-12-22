@@ -103,7 +103,9 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
 - `guess x := e`: a guess on a source or an equation, shown now, kept until the action's change commits or `x`'s own
   answer differs (AC-3, H-11); on a `:=` source the truth is its plain writes, which land with that change. Guesses on one source hold together.
 - `refresh x`: asks `x` again, quietly (no `pending?`; the old value stays up until the new one lands). Inside an
-  action, the answer lands with the action's commit (AC-4).
+  action, the answer lands with what the action wrote (AC-4).
+- `refresh fetchIssue`, a function that answers later: asks again every answer on the page that called it, in any file
+  (AC-4a). Use it when the answers are not in the module that saves.
 - `affects x` makes `pending? x` true until this change commits (AC-5). Probe the source the action updates.
 - A plain write before the `await` of a declared action, or beside an inline `action` or a prop that awaits, shows only
   when the work ends: advice, `WRITE_BEFORE_AWAIT` (AC-1c). `onFlush` shows it now and keeps it, `guess` shows it now and takes it back.
@@ -120,7 +122,8 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
   (AC-1, DV-35). Start each in an `onFlush` to give it an instant of its own. Two that one run starts get advice,
   `STARTED_TOGETHER` (AC-1n).
 - A `try` whose JS call nobody awaits catches nothing (`CATCH_WITHOUT_AWAIT`, AC-7), and a guess needs a `refresh` of
-  what it guessed (`GUESS_WITHOUT_REFRESH`, AC-3). Both are advice.
+  what it guessed (`GUESS_WITHOUT_REFRESH`, AC-3). The `refresh` goes after the `await` (`REFRESH_TOO_EARLY`, AC-4). All
+  three are advice.
 - An action's error: `err := ""` at the start and `err := e.message` in the catch. Add `guess err := ""` to hide the old
   one at once. Clearing after the `await` can wipe a later run's error (guide/async.md §3).
 - `onFlush(() => { … })`: runs right after this run's instant, even while the action holds it. Use it for a write

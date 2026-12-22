@@ -20,6 +20,13 @@
 - `DRAFT_IDENTITY` (advice) reaches an editor in another file or package, and one inside the component applied: `<Page
   id={selected} />` where `Page` hands `props.id` to it. It also covers a draft that starts empty, and a form made once
   from a prop. The signature word is `drafts`.
+- New advice `REFRESH_TOO_EARLY`: `add(x); refresh list`, where nobody waits for `add`, and `refresh list; await add(x)`
+  get the old answer. `add` may be an import, a server function, or an action of a hook or another file.
+- `refresh fetchPerson` takes the function: every answer on the page that called it is asked again, in any component,
+  file or package. The module that saves no longer has to know who shows what it changed. It works for a function
+  imported `pure`, an RX `fn` and a `server fn`; a command, or a function that answers at once, is
+  `INVALID_REFRESH_TARGET`.
+- In the reference interpreter, what an action writes beside a `refresh` now waits for the answer, as in Solid.
 - A signature says it: `state`, `changes` and `gives`. Version 16 covers them. The word `counts` of an action is in `state`.
 - `ref/shapes.ts` writes one program in sixteen shapes and asks the same verdict of each. `npm run overlaps -- --shapes`
   does so for actions that overlap, in nine.

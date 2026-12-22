@@ -143,6 +143,7 @@ record argued each way; this is the decision.
   | `effect(n, inputs, apply)` | `effect (…) { … }` (EF, E-12) | `createEffect(compute, { effect, error })` |
   | `action(gen)` | `action f(…) { … }` (AC-1, AC-7); an inferred action, `(ps) => action(function* () { … })()` (AC-1b) | `action` over a generator |
   | `refresh(name, get)`, `affects(get)`, `until(p)` | AC-4, AC-5, AC-6 | `refresh`, `affects`, `until` (`until`: client build only) |
+  | `asks(f)(…)`, `reask(f)` | a question's call of a function that answers later; `refresh f` (AC-4a) | `getOwner`, `onCleanup`, `refresh` |
   | `snapshot(get)` | an imperative read (H-10, R-f-7) | `untrack` |
   | `untrack`, `latest`, `isPending` | `peek` (E-5), `latest` (R-12), `pending?` (R-9) | the same |
   | `eq(a, b)`, `fmt(v)` | `==` through a store (ST-2), a template part | — |

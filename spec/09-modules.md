@@ -71,7 +71,8 @@ see the list at the end.
   `WRITE_TO_NON_SOURCE` (rule MO-2). The exporting module exports actions as
   its write interface (`export action select(id) { selected := id }`).
 - **MO-2b.** `refresh x` and `affects x` of an imported question are
-  allowed: they ask, they do not write.
+  allowed: they ask, they do not write. `refresh f` of a function asks
+  again every answer that calls it, whichever module they are in (AC-4a).
 - **MO-2c.** Reading an import is an ordinary read: rows, holds and lanes are
   the same as for a local name (`latest discount` in `main.rx` over
   `catalog.rx`'s question, S-app-shop instant 5).

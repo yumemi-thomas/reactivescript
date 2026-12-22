@@ -90,3 +90,54 @@ add("guess, a parent asks", [], `component Row(props: { id: number; onDone: () =
 export default component App() { source n := 0
   {errored fallback(e) { <p>{e.message}</p> } { <div><Row id={1} onDone={() => { n := v => v + 1 }} />{n}</div> }} }
 `);
+
+// ---- a question asked again before the work it follows is done
+const EARLY = ["REFRESH_TOO_EARLY"];
+const STORE = `import { saveTask } from "./api"
+export action put(id: number) { await saveTask(id, "x") catch (e) => null }
+export fn useStore() {
+  source n := 0
+  action put(id: number) { await saveTask(id, "x") catch (e) => null; n := v => v + 1 }
+  action look() { n := v => v + 1 }
+  { n, put, look, deep: { put } }
+}
+`;
+const early = (id, advice, body, on = "onClick={save}", want) => add("early, " + id, advice, `import { put, useStore } from "./store.rx"
+export default component App() {
+  source failure := ""
+  all = await fetchTasks()
+  one = await fetchTask(1)
+  st = useStore()
+  action mine() { await saveTask(2, "x") catch (e) => null }
+  action save() { ${body} }
+  {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <button ${on}>{all.length}{one.title}</button> }} }}
+  <p>{failure}{st.n}</p>
+}
+`, want, { "store.rx": STORE });
+const TRY = `try { await saveTask(1, "x") } catch (e) { failure := e.message }`;
+early("nobody waits", EARLY, `saveTask(1, "x"); refresh all`);
+early("nobody waits, two asked", ["REFRESH_TOO_EARLY", "REFRESH_TOO_EARLY"], `saveTask(1, "x"); refresh all; refresh one`);
+early("in a handler", EARLY, "", `onClick={() => { saveTask(1, "x"); refresh all }}`);
+early("after another", EARLY, `${TRY}; saveTask(2, "x"); refresh all`);
+early("named, waited for later", EARLY, `try { let p = saveTask(1, "x"); refresh all; await p } catch (e) { failure := e.message }`);
+early("an action here", EARLY, `mine(); refresh all`);
+early("an action of a module", EARLY, `put(1); refresh all`);
+early("an action of a hook", EARLY, `st.put(1); refresh all`);
+early("in a record of a hook", EARLY, `st.deep.put(1); refresh all`);
+early("in a branch", EARLY, `if (failure == "") { saveTask(1, "x"); refresh all }`);
+early("asked first", EARLY, `refresh all; ${TRY}`);
+early("asked first, in the try", EARLY, `try { refresh all; await saveTask(1, "x") } catch (e) { failure := e.message }`);
+early("the function that asks", EARLY, `saveTask(1, "x"); refresh fetchTasks`);
+early("asked first by the function", EARLY, `refresh fetchTask; ${TRY}`);
+early("the function, once it is done", [], `${TRY}; refresh fetchTasks; refresh fetchTask`);
+early("asked again by the function", [], `refresh all; ${TRY}; refresh fetchTasks`);
+early("waits", [], `${TRY}; refresh all`);
+early("waits for an action", [], `await st.put(1); refresh all`);
+early("asked again after", [], `refresh all; ${TRY}; refresh all`);
+early("asked again in finally", [], `try { refresh all; await saveTask(1, "x") } catch (e) { failure := e.message } finally { refresh all }`);
+early("between two", [], `try { await saveTask(1, "x"); refresh all; await saveTask(2, "x") } catch (e) { failure := e.message }`);
+early("no promise", [], `track("x"); refresh all`);
+early("an action that waits for nothing", [], `st.look(); refresh all`);
+early("another branch", [], `if (failure == "") { saveTask(1, "x") } else { refresh all }`);
+early("another is asked for", [], `refresh one; let t = await fetchTask(2) catch (e) => null; failure := t ? t.title : ""`);
+early("a closure asks", [], `saveTask(1, "x").then(() => { refresh all })`, undefined, ["PROMISE_CALLBACK"]);

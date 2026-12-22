@@ -2633,7 +2633,7 @@ function run(group) {
     if (c.draft !== undefined) for (const checker of [r, ref])
       assert.equal(checker.advice.some(d => d.code === "DRAFT_IDENTITY"), c.draft, c.id);
     if (c.advised) {
-      const said = checker => checker.advice.filter(d => ["CATCH_WITHOUT_AWAIT", "GUESS_WITHOUT_REFRESH"].includes(d.code)).map(d => [d.line, d.code, d.msg]);
+      const said = checker => checker.advice.filter(d => ["CATCH_WITHOUT_AWAIT", "GUESS_WITHOUT_REFRESH", "REFRESH_TOO_EARLY"].includes(d.code)).map(d => [d.line, d.code, d.msg]);
       assert.deepEqual(said(ref).map(d => d[1]), c.advised, c.id);
       assert.deepEqual(said(r), said(ref), c.id);
     }

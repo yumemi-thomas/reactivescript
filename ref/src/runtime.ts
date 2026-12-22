@@ -16,7 +16,7 @@ type FnDecl = Extract<Decl, { k: "fn" }>; type CompDecl = Extract<Decl, { k: "co
 
 import { RuleError, CheckError } from "./errors.ts";
 import { scalars } from "../compile/scalars.ts";
-import { calculation, localValue } from "./calculation.ts";
+import { calculation, functionId, localValue } from "./calculation.ts";
 import { checkModules, unwrapServer } from "./check.ts";
 export { RuleError, CheckError };
 import { makeErrorClass, isA, PANIC, wireCopy, wireFailure } from "./failure.ts";
@@ -98,6 +98,7 @@ export class Node {
   guess: unknown = undefined; hasGuess = false; guessBy: number | null = null; corrected = false; guessPaths: Path[] = [];
   shownGuess: unknown = undefined; guessShown = false; answerCorrected = false;   // D-22/D-34 (Solid decision 3, #4695): the guess as the screen last showed it; `latest x` keeps it after an answer corrects the graph, until the hold commits
   guessEntries: { path: Path; by: number; value: unknown; spent?: boolean }[] = [];   // H-11: each guess with the hold it was made over ("" = the root); `guess` is the truth with the live ones applied in order; `spent`: a new answer corrected it (D-34) — it shows the truth now but still belongs to its action, so the action's re-ask still holds it (D-34) and its end still ends it   // guessPaths: the keys guessed ("" = the root; AC-3 path targets)   // AC-3 / H-11: a guess over the hold `guessBy`; corrected: the truth differed, display keeps what it showed
+  asked = new Set<unknown>(); askedKeys = new Set<string>();                    // AC-4: the functions its last run called, and the flights they answered: `refresh f`
   quiet = false; refreshBy: number | null = null; refreshInAction = false;      // AC-4: a quiet re-ask; its landing belongs to the change that asked (D-31)
   affectedBy: number | null = null;                    // AC-5: declared pending until that change lands
   heldKeys = new Map<string, Held>();                  // ST-2c: held path writes, per key ("" = the root)
@@ -499,7 +500,7 @@ export class Runtime {
       node.corrected = false; this.rebuildGuess(node); this.notify(node, "");
     }
     this.pendingGuesses = [];
-    for (const n of this.pendingRefresh) { n.quiet = true; n.refreshBy = this.instant; if (n.flight) this.flights.delete(n.flight.key); this.markDirty(n); }   // AC-4: re-ask quietly
+    for (const n of this.pendingRefresh) { n.quiet = true; n.refreshBy = this.instant; if (n.flight) this.flights.delete(n.flight.key); for (const k of n.askedKeys) this.flights.delete(k); this.markDirty(n); }   // AC-4: re-ask quietly
     this.pendingRefresh = [];
     for (const n of this.pendingAffects) n.affectedBy = this.instant;                                        // AC-5
     this.pendingAffects = [];
@@ -526,7 +527,7 @@ export class Runtime {
       for (const n of holding) if (n.heldOn !== null) heldRoots.add(this.find(n.heldOn));
       for (const r of this.allNodes()) if (r.kind === "reader" && r.demanded) for (const b of r.served) if (b.value instanceof PendingVal) { if (b.heldBy !== null) heldRoots.add(this.find(b.heldBy)); for (const t of b.taint) heldRoots.add(this.find(t)); }   // a flight a display still waits on keeps every change in its question open (F-2)
       for (const a of this.openActions) if (a.change !== null) heldRoots.add(this.find(a.change));          // AC-1: an action holds its change until its body returns
-      for (const n of this.allNodes()) if (n.quiet && n.refreshInAction && n.refreshBy !== null && n.flight?.state === "pending" && this.allNodes().some(m => this.guessedBy(m, this.find(n.refreshBy!)))) heldRoots.add(this.find(n.refreshBy));   // D-34, AC-4: a re-ask issued by an action that guessed is authoritative work in flight — the change waits for its answer, so every guess of the action (on that source or another) stays until the truth that confirms or corrects it lands
+      for (const n of this.allNodes()) if (n.quiet && n.refreshInAction && n.refreshBy !== null && n.flight?.state === "pending") heldRoots.add(this.find(n.refreshBy));   // D-34, AC-4: a re-ask issued by an action that guessed is authoritative work in flight — the change waits for its answer, so every guess of the action (on that source or another) stays until the truth that confirms or corrects it lands
       for (const l of this.heldLanes) { if (l.heldBy !== null) heldRoots.add(this.find(l.heldBy)); for (const h of l.heldKeys.values()) heldRoots.add(this.find(h.by)); for (const t of l.taint) heldRoots.add(this.find(t)); }   // H-7: a held lane keeps its change staged (S-solid-33: the landing stays uncommitted)
       let any = false;
       if (process.env.RS_TRACE) console.log(`[instant ${this.instant} pass ${pass}] holding=${holding.map(h => h.name + "@" + h.heldOn).join(",")} heldRoots=${[...heldRoots]} roots=${[...roots()]} parent=${[...this.parent.entries()].map(e => e.join(">"))} actions=${[...this.openActions].map(a => a.change)} lanes=${[...this.heldLanes].map(l => l.name + ":" + l.heldBy + "/" + [...l.taint])}`);
@@ -595,7 +596,7 @@ export class Runtime {
     for (const n of this.allNodes()) {
       if (n.heldBy !== null && this.find(n.heldBy) === g) {
         n.heldBy = null;
-        if (n.kind === "source") this.notify(n, "");                   // readers served the old committed value re-run
+        if (n.kind === "source" || n.question) this.notify(n, "");     // readers served the old committed value re-run
       }
       const stillHeld = n.heldBy !== null && this.openChanges.has(this.find(n.heldBy)) && this.find(n.heldBy) !== g;
       const openTaint = [...n.taint].some(t => this.openChanges.has(this.find(t)) && this.find(t) !== g);
@@ -894,7 +895,7 @@ export class Runtime {
       let v: unknown;
       n.screenFor = null;
       for (;;) {
-        n.lane = false; n.lanes = new Set(); n.inLanes = new Set(); n.flight = null; n.taint = new Set(); n.plainTaint = new Set(); n.taintFrom = new Set(); n.slots = new Map(); n.served = new Set(); n.probed = new Set(); n.plainAhead = new Set();
+        n.lane = false; n.lanes = new Set(); n.inLanes = new Set(); n.flight = null; n.taint = new Set(); n.plainTaint = new Set(); n.taintFrom = new Set(); n.slots = new Map(); n.served = new Set(); n.probed = new Set(); n.plainAhead = new Set(); n.asked = new Set(); n.askedKeys = new Set();
         if (n.views) { for (const view of n.views) view.dispose(); n.views = undefined; }
         try { v = n.compute!(this); } catch (e) { if (e instanceof RuleError) throw e; v = new ErrVal(e); }
         // R-11 (Solid D-25, decision 1 of #4695): posture is per read. A plain read of a node this same pass also read ahead is
@@ -1270,6 +1271,7 @@ export class Runtime {
         if (bad && this.demandMode) return bad;                        // absence propagates in reactive scope; in imperative scope an error is a value (E-12)
         if (typeof f !== "function") throw new RuleError("TYPE", "call of non-function");
         if ((f as { io?: boolean }).io && this.demandMode) throw new RuleError("IO-2", "io function called in reactive scope");
+        if (this.demandMode) this.tracking?.asked.add(functionId(f));
         if (f === BUILTINS.fetch) return this.flight(String(args[0]));
         if (f === BUILTINS[PROMISE_ALL]) {
           const xs = [...args[0] as unknown[]], absent = this.demandMode ? xs.find(x => x instanceof ErrVal) ?? xs.find(isAbsent) : undefined;   // an ask whose argument is absent is not made yet
@@ -1302,7 +1304,7 @@ export class Runtime {
     if (!names) return undefined;
     return names.map(n => { if (n === "Error") return Error; if (n === "Panic") return PANIC; const b = region.lookup(n); if (!b || !("constant" in b)) throw new RuleError("R-f-1", `${n} is not an error class`); return b.constant; });
   }
-  flight(key: string) { let f = this.flights.get(key); if (!f) this.flights.set(key, (f = new Flight(key))); return f; }
+  flight(key: string) { if (this.demandMode) this.tracking?.askedKeys.add(key); let f = this.flights.get(key); if (!f) this.flights.set(key, (f = new Flight(key))); return f; }
   /** 12 SF-7b: a server function as the client sees it — every call a flight. The body runs in place, behind a wire that copies
    *  the arguments and the result (SF-6a) and lets only declared failures through (SF-6b). A `server fn` is a loader: one
    *  flight per arguments, as a JS import's (re-asked by `refresh`) when it is asked in reactive scope — a question; in
@@ -1313,7 +1315,7 @@ export class Runtime {
     return (...args: unknown[]) => {
       const key = `${d.name}:${args.map(fmt).join(",")}`;
       const question = this.demandMode;
-      if (question && this.flights.has(key)) return this.flights.get(key)!;
+      if (question && this.flights.has(key)) return this.flight(key);
       const f = question ? this.flight(key) : new Flight(`${key}#${this.serverSeq++}`);
       const fail = (msg: string): never => { throw new RuleError("WIRE_VALUE", `${d.name}: ${msg}`); };
       const env = new Map<string, unknown>(d.params.map((p, i) => [p, wireCopy(args[i], `argument ${p}`, fail)]));
@@ -1530,6 +1532,10 @@ export class Runtime {
   private resumeStmtOnly(s: Stmt, region: Region, env: Map<string, unknown>) {
     const run = this.currentRun ?? { action: false };
     if (s.k === "action") this.startRun(s.body, region, new Map(env), true);
+    else if (s.k === "refresh" && !this.nodeNamed(s.name, region)) {     // AC-4: a function that asks: every live answer whose last run called it
+      const f = functionId(this.ev({ k: "id", name: s.name }, region, env));
+      for (const n of this.allNodes()) if (n.asked.has(f)) { n.refreshInAction = !!run.action; this.pendingRefresh.push(n); }
+    }
     else if (s.k === "refresh") { const n = this.nodeNamed(s.name, region); if (!n || (n.kind !== "eq") || !(n.question || n.flight || n.compute)) throw new RuleError("INVALID_REFRESH_TARGET", `${s.name} has no question to re-ask`); n.refreshInAction = !!run.action; this.pendingRefresh.push(n); }
     else if (s.k === "affects") { const n = this.nodeNamed(s.name, region); if (!n) throw new RuleError("INVALID_AFFECTS_TARGET", `${s.name} is not reactive`); this.pendingAffects.push(n); }
     else if (s.k === "optimistic") {

@@ -355,6 +355,8 @@ guesses on them, as the server will make them:
    ask again. The guesses stay
    until the new answers land (D-34), so the change never blinks out and never shows twice. A refusal can mean that the
    list on screen was out of date, and its message shows with the fresh one.
+   When the answers are in other files, or you cannot name them all, refresh the function that asks: `refresh
+   fetchIssues` asks again every list on the page that called it (AC-4a).
 3. **A row that wasn't on screen to guess** (the handler's index was -1: a filtered-out row, a list still loading)
    gets the server's answer as a guess after the `await`, until the re-ask lands:
    `if (i < 0) { guess issues := rs => rs.map(x => x.id == r.id ? { ...x, title: r.title } : x) }`.

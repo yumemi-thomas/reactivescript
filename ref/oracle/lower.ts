@@ -14,7 +14,7 @@ import { first, letNames } from "../src/locals.ts";
 import { appliedBy, instantiates, factoryFields, viewValue, peeks, componentKeyOf, narrows, nothing, type Decl, type Expr, type Markup, type Program, type Stmt } from "../src/ast.ts";
 import { createRenderer } from "@solidjs/universal";
 import { Show, For, Loading, Errored, dynamicComponent } from "solid-js";
-import { getObserver } from "@solidjs/signals";
+import { $REFRESH, getObserver, onCleanup } from "@solidjs/signals";
 import {
   createSignal, createMemo, mapArray, createEffect, createOptimistic, createOptimisticStore, createStore, createProjection, createDeferred,
   createRoot, createRenderEffect, createOwner, flush, untrack, latest, isPending, action, refresh, affects, until, onSettled, onFlush, NotReadyError, resetErrorHalt, createContext, getContext, setContext, getOwner, runWithOwner, snapshot, createErrorBoundary, omit, merge, reconcile, deep
@@ -29,7 +29,7 @@ type Holds = ReturnType<typeof holds>;
 import { noteSettled, provenSettled } from "../src/pends.ts";
 import { setupFirst } from "../compile/setup-first.ts";
 import { scalars } from "../compile/scalars.ts";
-import { calculation, localValue } from "../src/calculation.ts";
+import { calculation, functionId, localValue } from "../src/calculation.ts";
 import { checkModules, unwrapServer } from "../src/check.ts";
 import { primsSolid, isPrims } from "../src/prims.ts";
 import type { Shape } from "../src/parse.ts";
@@ -235,6 +235,7 @@ export class Oracle {
     let f = this.flights.get(key);
     if (!f) { f = new Flight(key); this.flights.set(key, f); }
     if (this.currentEq) this.lastKey.set(this.currentEq, key);
+    const o = this.imperative ? null : getOwner(); if (o) { let ks = this.keysOf.get(o); if (!ks) this.keysOf.set(o, ks = new Set()); ks.add(key); }
     return f;
   }
   /** 07 §3 / R-1: each `await` that is not the equation's result becomes its own async memo, asked only while the conditions
@@ -272,6 +273,18 @@ export class Oracle {
   }
   /** `refresh x` must re-ask: the key's old promise is forgotten so the next fetch makes a new one. */
   forget(key: string) { this.flights.delete(key); }
+  /** AC-4 `refresh f`: the memos whose last run called `f`, with the flights they asked. */
+  private askers = new Map<unknown, Set<object>>(); private keysOf = new WeakMap<object, Set<string>>();
+  private asks(f: unknown) {
+    const o = getOwner(); if (!o || this.imperative) return;
+    const id = functionId(f); let all = this.askers.get(id); if (!all) this.askers.set(id, all = new Set());
+    const here = all, ask = { o }; here.add(ask); onCleanup(() => { here.delete(ask); });
+  }
+  private reask(f: unknown) {
+    const nodes = new Set([...this.askers.get(functionId(f)) ?? []].map(a => (a as { o: object }).o));
+    for (const o of nodes) for (const k of this.keysOf.get(o) ?? []) this.forget(k);
+    for (const o of nodes) refresh({ [$REFRESH]: o } as any);
+  }
 
   // ---- declarations ----
   declare(decls: Decl[], scope: Scope) {
@@ -682,6 +695,7 @@ export class Oracle {
         } else f = this.ev(e.f, scope, env);
         if (e.opt && f == null) return undefined;
         const args = this.ev({ k: "arr", items: e.args }, scope, env) as unknown[];
+        if (typeof f === "function") this.asks(f);
         if (f === BUILTINS.fetch) { const fl = this.flight(String(args[0])); return process.env.ORACLE_PROMISES ? fl.first : fl; }
         if (typeof f !== "function") throw new Error("call of non-function");
         return f.apply(self, args);
@@ -722,7 +736,7 @@ export class Oracle {
       }
       case "throw": throw untrack(() => this.ev(s.e, scope, env));
       case "action": this.lowerAction([], s.body, scope, env)(); return;
-      case "refresh": { const b = scope.lookup(s.name); if (!b || !("get" in b)) throw new Error("INVALID_REFRESH_TARGET"); const key = this.lastKey.get(s.name); if (key) this.forget(key); const d = Scope.all.find(x => x.vars.get(s.name) === b); for (const h of (d && this.hoistedByName.get(d)?.get(s.name)) ?? []) refresh(h as any); refresh(((b as any).held ? (b as any).held.truth : b.k === "store" ? (b.truth ?? b.get)() : ((b.k === "sig" || b.k === "memo") && (b as any).truth) || b.get) as any); return; }
+      case "refresh": { const b = scope.lookup(s.name); if (!b || b.k === "fn" || b.k === "const") { this.reask(this.ev({ k: "id", name: s.name }, scope, env)); return; } if (!b || !("get" in b)) throw new Error("INVALID_REFRESH_TARGET"); const key = this.lastKey.get(s.name); if (key) this.forget(key); const d = Scope.all.find(x => x.vars.get(s.name) === b); for (const h of (d && this.hoistedByName.get(d)?.get(s.name)) ?? []) refresh(h as any); refresh(((b as any).held ? (b as any).held.truth : b.k === "store" ? (b.truth ?? b.get)() : ((b.k === "sig" || b.k === "memo") && (b as any).truth) || b.get) as any); return; }
       case "affects": { const b = scope.lookup(s.name); if (!b || !("get" in b)) throw new Error("INVALID_AFFECTS_TARGET"); affects(((b as any).held ? (b as any).held.store : b.k === "store" ? b.get() : projected.get(b.get) ?? b.get) as any); return; }   // a store binding's get wraps the store: Solid takes the store (#50)
       case "optimistic": case "write": {
         const b = s.target.ctx ? this.provision(s.target.name, scope) : scope.lookup(s.target.name);
@@ -784,7 +798,7 @@ export class Oracle {
     return (...args: unknown[]) => {
       const key = `${d.name}:${args.map(fmt).join(",")}`; const out = (fl: Flight) => process.env.ORACLE_PROMISES ? fl.first : fl;
       const question = setup.reading();                                       // SF-2: asked in reactive scope — a question, one flight per arguments
-      if (question && this.flights.has(key)) return out(this.flights.get(key)!);
+      if (question && this.flights.has(key)) return out(this.flight(key));
       const fl = question ? this.flight(key) : new Flight(`${key}#${this.serverSeq++}`);
       const fail = (msg: string): never => { throw new Error(`WIRE_VALUE: ${d.name}: ${msg}`); };
       const env = new Map<string, unknown>(d.params.map((p, i) => [p, wireCopy(args[i], `argument ${p}`, fail)]));

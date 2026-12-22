@@ -408,6 +408,8 @@ export function createApp(opts: {
       });
     },
     hoisted(_name: string, _get: Acc) {},
+    asks: <F>(f: F): F => f,
+    reask: onServer("refresh"),
     refresh: onServer("refresh"),
     affects: onServer("affects"),
     onSettled: onServer("onSettled"),                                       // EF-7: imperative scope only, and no imperative run happens here (SV-2a)

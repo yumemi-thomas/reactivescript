@@ -1497,6 +1497,7 @@ impl<'a> Checker<'a> {
         self.sharing.boundary(false);
         self.guess_while_loading();
         self.idle_refreshes();
+        self.refreshed_loaders();
         self.kept_peek_check();
         self.controlled_check();
     }

@@ -338,6 +338,11 @@ impl<'a> Checker<'a> {
                         continue;
                     }
                     let t = self.resolve(name, env, ctx, s.span);
+                    // AC-4: `refresh f`, each live answer that called f
+                    if let Some(f) = t.filter(|&t| is_refresh && matches!(self.syms[t].kind, SymKind::Import | SymKind::Fn | SymKind::Server)) {
+                        self.clicked.refresh_loader(f, self.line, env);
+                        continue;
+                    }
                     if let Some(t) = t {
                         self.peeks.changes(t); // E-5a
                     }

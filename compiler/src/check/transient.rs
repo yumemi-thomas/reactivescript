@@ -215,6 +215,58 @@ impl<'a> Checker<'a> {
             self.err("INVALID_REFRESH_TARGET", "AC-4", format!("{n} has no question to re-ask: it awaits nothing itself, so running it again gives the same value. Refresh what it reads: the source or the equation whose own expression awaits"));
         }
     }
+    /// Why no question waits for what `f` answers (AC-4, 2026-12-23: `refresh f`). A JavaScript function with no declaration
+    /// may answer later.
+    fn asks_nothing(&self, f: SId, env: EId, seen: &mut HashSet<SId>) -> Option<&'static str> {
+        const NOW: Option<&str> = Some("answers at once, so no question waits for it");
+        let s = &self.syms[f];
+        if s.kind == SymKind::Server || !seen.insert(f) { return None; }
+        if s.kind == SymKind::Import {
+            if s.io { return Some("is a command: call it. `refresh` asks a question again"); }
+            return if s.declared_fn { if s.returns_promise { None } else { NOW } } else if s.answer_ty.is_some() || s.value.is_some() { Some("is not a function that answers later") } else { None };
+        }
+        if s.instantiating { return Some("makes an instance, and is no question"); }
+        let v = self.value_of(&Expr::new(ExprKind::Id(s.name.clone()), Span::NONE), env);
+        let got = v.as_ref().clone().invoke(vec![], Mode::Return);
+        if got.1.pending || !got.0.promise.is_empty() || !v.rejects.is_empty() || s.rejects.as_ref().is_some_and(|r| !r.is_empty()) || s.fn_tail.is_none() && v.any { return None; }
+        let Some((tail, at)) = s.fn_tail else { return NOW };
+        if self.waits_in(tail, at, seen) { None } else { NOW }
+    }
+    fn waits_in(&self, e: &Expr, at: EId, seen: &mut HashSet<SId>) -> bool {
+        match &e.k {
+            ExprKind::If { t, f, .. } => self.waits_in(t, at, seen) || self.waits_in(f, at, seen),
+            ExprKind::Bin { op, l, r } => matches!(op.as_str(), "??" | "||" | "&&") && (self.waits_in(l, at, seen) || self.waits_in(r, at, seen)),
+            ExprKind::Call { f, .. } => {
+                let ExprKind::Id(g) = &f.k else { return false };
+                let Some(g) = self.lookup(at, g) else { return g == "fetch" };
+                matches!(self.syms[g].kind, SymKind::Import | SymKind::Server | SymKind::Fn) && self.asks_nothing(g, at, seen).is_none()
+            }
+            _ => false,
+        }
+    }
+    fn asks_of(&self, e: &Expr, env: EId, f: SId, seen: &mut HashSet<SId>) -> bool {
+        if let ExprKind::Call { f: g, .. } = &e.k {
+            if let Some(g) = if let ExprKind::Id(n) = &g.k { self.lookup(env, n) } else { None } {
+                if g == f { return true; }
+                if let Some((tail, at)) = self.syms[g].fn_tail.filter(|_| self.syms[g].kind == SymKind::Fn) {
+                    if seen.insert(g) && self.asks_of(tail, at, f, seen) { return true; }
+                }
+            }
+        }
+        !matches!(e.k, ExprKind::Fn { .. } | ExprKind::ServerFn { .. }) && children(Node::E(e), false).into_iter().any(|n| matches!(n, Node::E(x) if self.asks_of(x, env, f, seen)))
+    }
+    pub(super) fn refreshed_loaders(&mut self) {
+        for (f, line, env) in self.clicked.loaders().to_vec() {
+            if let Some(why) = self.asks_nothing(f, env, &mut HashSet::new()) {
+                self.line = line;
+                self.err("INVALID_REFRESH_TARGET", "AC-4", format!("{} {why}", self.syms[f].name));
+                continue;
+            }
+            // E-5a: the answers that ask it change
+            let asked: Vec<SId> = self.syms.all().enumerate().filter(|(_, s)| (s.kind == SymKind::Eq && s.eq_decl.is_some() || s.kind == SymKind::Source && s.question) && s.expr.is_some_and(|(e, at)| self.asks_of(e, at, f, &mut HashSet::new()))).map(|(i, _)| i).collect();
+            for s in asked { self.peeks.changes(s); }
+        }
+    }
     fn asks(&self, e: &Expr, env: EId) -> bool {
         match &e.k {
             ExprKind::Fn { .. } | ExprKind::ServerFn { .. } | ExprKind::Peek(_) => false,

@@ -31,8 +31,12 @@ pub(super) struct Clicked {
     at: Vec<RId>,
     /// what a `refresh` anywhere in the module asks for again
     asked: IndexMap<SId, Vec<i64>>,
+    /// AC-4 (2026-12-23): `refresh f`, a function that asks: each one so named, where and in what scope
+    loaders: Vec<(SId, i64, EId)>,
 }
 impl Clicked {
+    pub(super) fn refresh_loader(&mut self, f: SId, line: i64, env: EId) { self.loaders.push((f, line, env)); }
+    pub(super) fn loaders(&self) -> &[(SId, i64, EId)] { &self.loaders }
     pub(super) fn refresh(&mut self, s: SId, line: i64) { self.asked.entry(s).or_default().push(line); }
     pub(super) fn refreshed(&self, s: SId) -> bool { self.asked.contains_key(&s) }
     pub(super) fn asked_at(&self) -> Vec<(SId, i64)> { self.asked.iter().flat_map(|(&s, at)| at.iter().map(move |&l| (s, l))).collect() }

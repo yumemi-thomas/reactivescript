@@ -239,7 +239,8 @@ export default component App() {
 }
 ```
 
-`refresh` asks the same question again, quietly. `affects` beside it makes that visible as pending. If success should clear an
+`refresh` asks the same question again, quietly. `refresh vacancies`, the function, does so for every answer that calls
+it, in any file. `affects` beside it makes that visible as pending. If success should clear an
 editable draft, [compare revisions](async.md#clearing-a-draft-after-a-successful-submit) so a later edit survives,
 even when the user retypes the same text.
 
