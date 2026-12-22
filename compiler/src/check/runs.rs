@@ -10,6 +10,8 @@ pub(super) struct RunBody<'a> {
     pub(super) me: Option<SId>,
     /// A closure that is one expression: that one.
     pub(super) expression: Option<&'a Expr>,
+    /// The closure it is the body of.
+    pub(super) arrow: Option<*const Expr>,
     pub(super) line: i64,
 }
 /// RG-2e: an unkeyed application of a component of rx.
@@ -573,7 +575,7 @@ impl<'a> Checker<'a> {
         let stateful = |n: &str| answers_in.and_then(|env| self.lookup(env, n)).map_or(false, |t| self.syms[t].kind == SymKind::Source || self.syms[t].kind == SymKind::Eq);
         let (found, facts) = run_findings(stmts, expression, action, bound, inferred, &RunOpts { ptypes, most: None, source: Some(&|n| self.lookup(env, n).is_some_and(|s| self.syms[s].kind == SymKind::Source)), sure: Some(&|n| self.lookup(env, n).is_some_and(|s| self.syms[s].kind == SymKind::Action && self.syms[s].rejects.as_ref().is_none_or(IndexSet::is_empty))), answered: if answers_in.is_some() { Some(&answered) } else { None }, stateful: if answers_in.is_some() { Some(&stateful) } else { None } });
         self.runs.all.push((facts, env, action, me, arrow));
-        self.runs.bodies.push(RunBody { stmts, bound, env, me, expression: expression.map(|x| x.0), line: self.line });
+        self.runs.bodies.push(RunBody { stmts, bound, env, me, expression: expression.map(|x| x.0), arrow, line: self.line });
         let k = crate::kept::kept(stmts, bound, &|n| self.lookup(env, n).is_some(), false);
         // SAFETY: statements of this run's body, alive here
         self.runs.kept_sites.extend(k.sites.iter().filter_map(|s| match &unsafe { &**s }.k { StmtKind::Let { e, .. } | StmtKind::For { e, .. } => Some(e as *const Expr), _ => None }));

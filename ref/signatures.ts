@@ -31,6 +31,10 @@ const READ: [row: string, said?: Said][] = [
   ['pure fn x(id): fixed page(["K"])'], ['x: fixed page(["x"])'], ['pure fn x(id): fixed page([""])', { no: "what of its page it reaches" }],
   // AC-4b: the declared questions a function asks, and those it puts out of date
   ['pure fn x(id) rejects(Error) asks(["./db.d.rx#one","*"])'], ['server pure fn x(id) rejects(Error) asks(["./db.d.rx#one"])'], ['server fn x(id) rejects(Error) updates(["./db.d.rx#all","./db.d.rx#one"])'],
+  // AC-4b: what a component's runs do with what it is given
+  ['component x(props: {}) runs([{"calls":["done"]},{"calls":["done","save"],"updates":[["./db.d.rx#all","move"]],"asks":["./db.d.rx#one"],"used":true},{"calls":["save"],"asks":["*"]}])'],
+  ...['[]', '{}', '[{}]', '[{"calls":[]}]', '[{"calls":[""]}]', '[{"calls":["a"],"updates":[]}]', '[{"calls":["a"],"updates":[["n","move"]]}]', '[{"calls":["a"],"updates":[["./m.rx#n"]]}]', '[{"calls":["a"],"asks":["n"]}]', '[{"calls":["a"],"asks":[]}]', '[{"calls":["a"],"used":false}]', '[{"calls":["a"],"more":1}]'].map((s): [string, Said] => [`component x(props: {}) runs(${s})`, { no: "what its runs call" }]),
+  ['action x runs([{"calls":["a"]}])', { no: "not an export" }],
   ["type x"], ['type x views({"render":true,"plain":false,"slots":[["a b",{"optional":true,"plain":false}]]})'],
   ["component x(props: {})"], ["component x(props: { a })"],
   ['component x(props: { ...props; a: view?|static syncResult; b: renders catches(*) provides(./c.rx#k, ./c.rx#j); c: takes(d pending fails(./e.rx#A | Error), e.f pending, g); d: unrendered action go catches(Error); e: catches(A | B) action (inline) catches(nothing); f: provides(*) }) made outlet fails(./e.rx#A | Error) uses(./c.rx#k, loading) retains(...props: module, a: ./c.rx#k, a: module) shape(roots p div; closes-p; a; form; children-at div; children-at p) calls([[["","a"]],[["./c.rx#k","b"]],[["","c"]]]) awaits([["./c.rx#k","b"]]) forwards([[["./c.rx#k","b"],["","a"]]]) nowait([["","a"]]) pends([["a","y"]]) drops(["a","on*!onClick"]) drafts([["d","",[["props.a.id","a"],["id"]]],["f","props.a",[["props.b.id","b"]],"Inner"]]) borrows([["a",".b","()"]]) lends({"a":[0]})'],

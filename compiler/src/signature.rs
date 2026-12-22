@@ -118,6 +118,33 @@ impl Draft {
         Some(Draft { name: text(&row[0])?, seed: row[1].as_str()?.into(), uses, inner: match row.get(3) { Some(i) => Some(text(i)?), None => None } })
     }
 }
+/// AC-4b (2026-12-23): what one run of a component does with what it is given: the props it calls, the declared questions it
+/// puts out of date (each with the command that does), those it asks again (`*`: something not read), and whether it uses what
+/// a command answered.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropRun {
+    pub calls: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "some")]
+    pub updates: Vec<(String, String)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "some")]
+    pub asks: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not", deserialize_with = "yes")]
+    pub used: bool,
+}
+impl PropRun {
+    fn sound(&self) -> bool {
+        !self.calls.is_empty() && self.calls.iter().all(|p| !p.is_empty()) && self.updates.iter().all(|(k, by)| k.contains('#') && !by.is_empty()) && self.asks.iter().all(|k| k == "*" || k.contains('#'))
+    }
+}
+/// A list that is written where it has something to say.
+fn some<'de, D: serde::Deserializer<'de>, T: serde::Deserialize<'de>>(d: D) -> Result<Vec<T>, D::Error> {
+    let xs = <Vec<T> as serde::Deserialize>::deserialize(d)?;
+    if xs.is_empty() { Err(serde::de::Error::custom("empty")) } else { Ok(xs) }
+}
+fn yes<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    if <bool as serde::Deserialize>::deserialize(d)? { Ok(true) } else { Err(serde::de::Error::custom("false")) }
+}
 /// MO-3: an exported component as an importer sees it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompSig {
@@ -126,6 +153,8 @@ pub struct CompSig {
     /// AC-1d, AC-1h (2026-12-23): what it does in one change with what it is given (`props` is its own), to be settled where it
     /// is given
     pub changes: Vec<crate::places::Crossing>,
+    /// AC-4b: what its runs do with what it is given
+    pub runs: Vec<PropRun>,
     /// what each context it provides is, in its module's state
     pub gives: Vec<(String, crate::places::State)>,
     pub borrows: Vec<Vec<String>>,
@@ -417,7 +446,7 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
                 .collect();
             let own: IndexSet<String> = s.own.iter().map(|o| o.cls.clone()).collect();
             format!(
-                "export component {}(props: {}){}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+                "export component {}(props: {}){}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
                 name,
                 if props.is_empty() { "{}".to_string() } else { format!("{{ {} }}", props.join("; ")) },
                 format!("{}{}", if s.made { " made" } else { "" }, if s.outlet { " outlet" } else { "" }),
@@ -441,6 +470,7 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
                     format!(" forwards({})", serde_json::json!(ps))
                 },
                 if s.changes.is_empty() { String::new() } else { format!(" changes({})", serde_json::to_string(&s.changes).unwrap()) },
+                if s.runs.is_empty() { String::new() } else { format!(" runs({})", serde_json::to_string(&s.runs).unwrap()) },
                 if s.gives.is_empty() { String::new() } else { format!(" gives({})", serde_json::to_string(&s.gives).unwrap()) },
                 if s.nowait.is_empty() { String::new() } else {
                     let ps: Vec<Vec<String>> = s.nowait.iter().map(|p| { let mut p = p.clone(); if !p[0].is_empty() { p[0] = relative(&p[0]); } p }).collect();
@@ -483,6 +513,7 @@ fn map_errors(x: &mut ExportSig, map: impl Fn(&str) -> String) {
         ExportSig::Server { rejects, .. } | ExportSig::Action { rejects, .. } => rejects.iter_mut().for_each(key),
         ExportSig::Comp { sig } => {
             for c in &mut sig.changes { c.map_keys(&|k| place_key(k, &key)); }
+            for r in &mut sig.runs { r.updates.iter_mut().map(|(k, _)| k).chain(r.asks.iter_mut().filter(|k| *k != "*")).for_each(&key); }
             for (k, s) in &mut sig.gives { key(k); s.map_keys(&|k| place_key(k, &key)); }
             for o in &mut sig.own { key(&mut o.cls); }
             for p in sig.props.values_mut() {
@@ -1012,7 +1043,7 @@ fn link_id(s: &str) -> bool {
 struct Rows(Vec<(&'static str, Option<String>)>);
 impl Rows {
     /// `actions`, an older printer's for `value`, is read still (MO-9b).
-    const WORDS: [&'static str; 30] = ["page", "asks", "updates", "records", "state", "changes", "gives", "strays", "joins", "lists", "writes", "stores", "answers", "accepts", "mutates", "nowait", "awaits", "relays", "invokes", "keeps", "lends", "borrows", "value", "actions", "drops", "pends", "drafts", "forwards", "calls", "data"];
+    const WORDS: [&'static str; 31] = ["runs", "page", "asks", "updates", "records", "state", "changes", "gives", "strays", "joins", "lists", "writes", "stores", "answers", "accepts", "mutates", "nowait", "awaits", "relays", "invokes", "keeps", "lends", "borrows", "value", "actions", "drops", "pends", "drafts", "forwards", "calls", "data"];
     /// Takes them out of `s`, read once from `i`, the end of the export's name: a row stands outside every bracket and quote,
     /// so a literal type that spells one, `" borrows(["`, stays part of its type. `Err`: what is wrong.
     fn take(s: &mut String, mut i: usize, kind: Kind) -> Read<Rows> {
@@ -1337,7 +1368,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
             ExportSig::Context { value, key: format!("{file}#{name}"), source, dflt: given.is_some(), rows, fails, ty: (!ty.is_empty()).then(|| ty.to_string()) }
         }
         Kind::Comp => {
-            let mut sig = CompSig { drafts: vec![], changes: vec![], gives: vec![], borrows, provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], calls: vec![], nowait: vec![], pends: vec![], drops: vec![], made: false, outlet: false, own: vec![], requires: vec![], readers: IndexMap::new(), props: IndexMap::new(), shape: None, stored: IndexMap::new(), lends };
+            let mut sig = CompSig { runs: vec![], drafts: vec![], changes: vec![], gives: vec![], borrows, provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], calls: vec![], nowait: vec![], pends: vec![], drops: vec![], made: false, outlet: false, own: vec![], requires: vec![], readers: IndexMap::new(), props: IndexMap::new(), shape: None, stored: IndexMap::new(), lends };
             let mut head = Reader(r.group('(', ')').ok_or_else(|| fail("a component's props"))?);
             let fields = if head.word("props") && head.eat(":") { head.group('{', '}') } else { None };
             let mut f = Reader(fields.filter(|_| head.done()).ok_or_else(|| fail("a component's props"))?);
@@ -1366,6 +1397,8 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
             sig.nowait = keyed("nowait", "nowait paths", true)?;
             sig.provided_awaits = keyed("awaits", "awaits paths", false)?;
             sig.changes = rows.exact("changes").map_err(|_| fail("changes across props"))?;   // AC-1d
+            sig.runs = rows.exact("runs").map_err(|_| fail("what its runs call"))?;   // AC-4b
+            if sig.runs.is_empty() && rows.0.iter().any(|(w, _)| *w == "runs") || !sig.runs.iter().all(PropRun::sound) { return Err(fail("what its runs call")); }
             sig.gives = rows.exact("gives").map_err(|_| fail("provided places"))?;
             if sig.changes.is_empty() && rows.0.iter().any(|(w, _)| *w == "changes") || !sig.changes.iter().all(crate::places::Crossing::sound) { return Err(fail("changes across props")); }
             if sig.gives.is_empty() && rows.0.iter().any(|(w, _)| *w == "gives") || !sig.gives.iter().all(|(k, s)| k.contains('#') && s.sound()) { return Err(fail("provided places")); }

@@ -145,7 +145,7 @@ early("a closure asks", [], `saveTask(1, "x").then(() => { refresh all })`, unde
 // ---- a command whose declaration says what it changes, and nothing asks for that again
 const STALE = ["STALE_AFTER_UPDATE"];
 const ROWS = API.replace("export fn sureTask", "export fn move(id: number): Promise<Task> updates(fetchTask, fetchTasks)\nexport fn drop(id: number): void updates(fetchTasks)\nexport fn sureTask");
-const stale = (id, advice, body, { on = "onClick={save}", top = "", more = "", files = {}, want } = {}) => add("stale, " + id, advice, `import { move, drop } from "./api"
+const stale = (id, advice, body, { on = "onClick={save}", top = "", more = "", app = "onDone={() => { n := v => v + 1 }}", files = {}, want } = {}) => add("stale, " + id, advice, `import { move, drop } from "./api"
 import { load, both } from "./load.rx"
 ${top}
 component Row(props: { id: number; onDone: () => void }) {
@@ -158,7 +158,7 @@ component Row(props: { id: number; onDone: () => void }) {
 }
 export default component App() {
   source n := 0
-  {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <div><Row id={1} onDone={() => { n := v => v + 1 }} />{n}</div> }} }}
+  {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <div><Row id={1} ${app} />{n}</div> }} }}
 }
 `, want, { "api.d.rx": ROWS, "load.rx": `import pure { fetchTask, fetchTasks } from "./api"
 export fn load(id: number) => fetchTask(id)
@@ -179,8 +179,12 @@ stale("the answer is written", [], `try { one := await move(1) } catch (e) { fai
 stale("what the question reads is written", [], `try { await move(1); at := 2 } catch (e) { failure := e.message }; refresh all`, { more: `${ALL}; ${ONE}` });
 stale("the answer is used, and nothing here asks", [], `try { let t = await move(1); failure := t.title } catch (e) { failure := e.message }`);
 stale("the answer is used, and an answer here is old", STALE, `try { let t = await move(1); failure := t.title } catch (e) { failure := e.message }`, { more: ALL });
-stale("a prop may ask", [], `try { await move(1); props.onDone() } catch (e) { failure := e.message }`);
+stale("a prop that does not ask", STALE, `try { await move(1); props.onDone() } catch (e) { failure := e.message }`);
+stale("a prop may ask", [], `try { await move(1); props.onDone() } catch (e) { failure := e.message }`, { app: "onDone={() => { refresh fetchTask; refresh fetchTasks }}" });
 stale("an action asks", [], `${MOVE}; again()`);
+stale("an action that asks nothing", STALE, `${MOVE}; bump()`, { more: "action bump() { at := v => v + 1 }" });
+stale("an action that calls a prop may ask", [], `${MOVE}; bump()`, { more: "action bump() { at := v => v + 1; props.onDone() }" });
+stale("actions that call each other", STALE, `${MOVE}; bump(1)`, { more: "action bump(n: number) { at := v => v + 1; if (n > 0) { bump2(n - 1) } }\n  action bump2(n: number) { if (n > 0) { bump(n - 1) } }" });
 stale("through functions here", [], `${MOVE}; refresh mine; refresh fetchTasks`, { top: "fn mine(id: number) => id > 0 ? fetchTask(id) : fetchTask(1)" });
 stale("a function of another file may ask", [], `${MOVE}; refresh load; refresh both`);
 stale("another function here asks another", STALE, `${MOVE}; refresh mine`, { top: "fn mine(id: number) => fetchTask(id)" });
@@ -225,6 +229,88 @@ stale("one of a ring calls the command", STALE, `try { await step(2) } catch (e)
 export fn step(id: number) => id > 1 ? again(id) : move(id)
 export fn again(id: number) => step(id - 1)
 ` } });
+
+// what a component's run calls of its props is known where the component is applied, from its signature (`runs`) too
+const UI = `import pure { fetchTasks } from "./api"
+import { move, drop } from "./api"
+export component Save(props: { save: (id: number) => Promise<any>; onDone?: () => void }) {
+  source failure := ""
+  action go() { try { await props.save(1) } catch (e) { failure := e.message } }
+  <button onClick={go}>{failure}</button>
+}
+export component Asks(props: { save: (id: number) => Promise<any> }) {
+  source failure := ""
+  action go() { try { await props.save(1); refresh fetchTasks } catch (e) { failure := e.message } }
+  <button onClick={go}>{failure}</button>
+}
+export component Then(props: { save: (id: number) => Promise<any>; onDone?: () => void }) {
+  source failure := ""
+  action go() { try { await props.save(1); props.onDone?.() } catch (e) { failure := e.message } }
+  <button onClick={go}>{failure}</button>
+}
+export component Used(props: { save: (id: number) => Promise<any> }) {
+  source title := ""
+  action go() { try { let t = await props.save(1); title := t.title } catch (e) { title := e.message } }
+  <button onClick={go}>{title}</button>
+}
+export component Drop(props: { onDone?: () => void }) {
+  <button onClick={() => { drop(1); props.onDone?.() }}>x</button>
+}
+export component Plain(props: { onPress: (e: any) => void }) { <button onClick={props.onPress}>x</button> }
+export component Around(props: { save: (id: number) => Promise<any>; onDone?: () => void }) { <div><Then save={props.save} onDone={props.onDone} /></div> }
+export component Half(props: { onDone?: () => void }) { <div><Then save={(id) => drop(id)} onDone={props.onDone} /></div> }
+export component Spread(props: { save: (id: number) => Promise<any>; onDone?: () => void }) { <div><Then {...props} /></div> }
+export component Again(props: { deep: number; save: (id: number) => Promise<any> }) {
+  <div>{if props.deep > 0 { <Again deep={props.deep - 1} save={props.save} /> } else { <Save save={props.save} /> }}</div>
+}
+`;
+const BOTH = "refresh fetchTask; refresh fetchTasks", PUT = "action put(id: number) { await move(id) catch (e) => null }";
+const given = (id, advice, view, { more = "", top = "", want } = {}) => {
+  for (const [where, files, head] of [["here", {}, UI.replaceAll("export ", "").replace(/^import.*\n/gm, "")], ["elsewhere", { "ui.rx": UI }, `import { Save, Asks, Then, Used, Drop, Plain, Around, Half, Spread, Again } from "./ui.rx"\n`],
+    ["through a barrel", { "ui.rx": UI, "all.rx": `export { Save, Asks, Then, Used, Drop, Plain, Around, Half, Spread, Again } from "./ui.rx"\n` }, `import { Save, Asks, Then, Used, Drop, Plain, Around, Half, Spread, Again } from "./all.rx"\n`]])
+    add(`given, ${where}: ${id}`, advice, `import { move, drop } from "./api"\n${head}${top}export default component App() {
+  source n := 0
+  ${more}
+  {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <div>${view}{n}</div> }} }}
+}
+`, want, { "api.d.rx": ROWS, ...files });
+};
+given("a command", STALE, "<Save save={move} />");
+given("a command that changes nothing said", [], `<Save save={(id) => saveTask(id, "x")} />`);
+given("a command, one of two asked", STALE, "<Asks save={move} />");
+given("a command, asked by the component", [], "<Asks save={(id) => drop(id)} />");
+given("a closure that calls it", STALE, "<Save save={(id) => move(id)} />");
+given("a closure that calls it, one of two asked", STALE, "<Asks save={(id) => move(id)} />");
+given("a closure that asks", [], `<Save save={async (id) => { await move(id); ${BOTH} }} />`, { want: ["PARSE"] });
+given("an action, said of its own run", STALE, "<Save save={put} />", { more: PUT });
+given("an action that asks", [], "<Save save={put} />", { more: PUT.replace(" }", `; ${BOTH} }`) });
+given("a command, and the callback asks", [], `<Then save={move} onDone={() => { ${BOTH} }} />`);
+given("a command, and the callback asks one of two", STALE, `<Then save={move} onDone={() => { refresh fetchTask }} />`);
+given("a command, and the callback does something else", STALE, `<Then save={move} onDone={() => { n := v => v + 1 }} />`);
+given("a command, and no callback", STALE, `<Then save={move} />`);
+given("a command, and an action that is not read here", [], `<Then save={move} onDone={() => { m.go() }} />`, { more: "m = useGo()", top: "fn useGo() {\n  source k := 0\n  action go() { k := 1 }\n  { k, go }\n}\n" });
+given("a command, and an action asks nothing, called", STALE, `<Then save={move} onDone={() => { bump() }} />`, { more: "action bump() { n := 1 }" });
+given("a command, and an action asks through another", [], `<Then save={move} onDone={() => { ask() }} />`, { more: `action ask() { n := 1; again() }\n  action again() { ${BOTH} }` });
+given("a command, and an action asks nothing", STALE, `<Then save={move} onDone={bump} />`, { more: "action bump() { n := 1 }" });
+given("a command, and an action asks", [], `<Then save={move} onDone={ask} />`, { more: `action ask() { ${BOTH} }` });
+given("a command, and the callback moves the question", [], `<Then save={(id) => drop(id)} onDone={() => { n := v => v + 1 }} />`, { more: "all = n > 0 ? await fetchTasks() : await fetchTasks()" });
+given("a command whose answer is used", [], `<Used save={move} />`);
+given("a command whose answer is used, and an answer here is old", STALE, `<Used save={move} />`, { more: "all = await fetchTasks()" });
+given("the component's own command", STALE, "<Drop />");
+given("the component's own command, and the callback asks", [], "<Drop onDone={() => { refresh fetchTasks }} />");
+given("the component's own command, and the callback does not", STALE, "<Drop onDone={() => { n := v => v + 1 }} />");
+given("two applications, one asks", STALE, "<Drop onDone={() => { refresh fetchTasks }} /><Drop />");
+given("handed to an element", STALE, "<Plain onPress={() => drop(1)} />");
+given("through another component", STALE, `<Around save={move} onDone={() => { refresh fetchTask }} />`);
+given("through another component, asked", [], `<Around save={move} onDone={() => { ${BOTH} }} />`);
+given("a closure of a component in between", STALE, "<Half />");
+given("a closure of a component in between, asked", [], "<Half onDone={() => { refresh fetchTasks }} />");
+given("through a spread of the props", STALE, "<Spread save={move} />");
+given("through a spread of the props, asked", [], `<Spread save={move} onDone={() => { ${BOTH} }} />`);
+given("what a spread of a record gives is not read", [], "<Save {...on} />", { more: "on = { save: move }" });
+given("a component that applies itself", STALE, "<Again deep={2} save={move} />");
+given("what another value gives is not read", [], "<Save save={n > 0 ? move : move} />");
+stale("a handler that is the command", STALE, "", { on: "onClick={drop}", files: { "api.d.rx": ROWS.replace("drop(id: number)", "drop(e: any)") } });
 
 // ---- a JS import only server functions use, that does not say so (SF-5e): its module is in the page's files
 const SIDE = { "db.d.rx": `export pure fn read(id: number): Promise<string>

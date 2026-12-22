@@ -11,7 +11,7 @@ import type { Request } from "./typewords.ts";
 const PLAIN = "zzz";
 export const LITERALS = ["a: pending b", "a: fails(Error) b", "status: pending review", "pending x", "io x", "lane x", "fails(E) x", "draft x", "handler x", "tracked x", "key x", "keyed (x) => y", "handler (x) => y", "a => b", "a; b", "a, b", "a | b", "a } b", "a { b", "a ( b", "a ) b", "a < b", "a > b",
   "http://x", "a /* b", "a ? b : c", "a: b", "value({x})", "calls(x)", "accepts([", "Promise<x>", "AsyncIterable<x>", "await x", "source x", "x[]", "pure x", "refresh x", "it's", "`x",
-  " borrows([", " value({", " mutates([", " nowait([", " relays([[", " keeps([", " lends({", " drops([", " pends([[", " page([", " asks([", " updates([", " forwards([[[", " awaits([[", " calls([", " answers([", " rejects(", " shape(", ' value({"args":[]})', " awaits"];
+  " borrows([", " value({", " mutates([", " nowait([", " relays([[", " keeps([", " lends({", " drops([", " pends([[", " page([", " asks([", " updates([", " runs([", " forwards([[[", " awaits([[", " calls([", " answers([", " rejects(", " shape(", ' value({"args":[]})', " awaits"];
 const app = (body: string, imports = "") => `${imports}source s := 1\nexport default component App() {\n  ${body}\n}\n`;
 const TEMPLATES: Record<string, (l: string) => Record<string, string>> = {
   "a prop's type": l => ({ "main.rx": `export default component B(props: { label: ${l}; n: number }) {\n  <p>{props.label}{props.n}</p>\n}\n` }),
@@ -34,7 +34,7 @@ const TEMPLATES: Record<string, (l: string) => Record<string, string>> = {
   "a context's type": l => ({ "main.rx": `context ctx: ${l} | "q" = "q"\nexport default component App() {\n  v = use ctx\n  <p>{v}</p>\n}\n` }),
 };
 /** An export may have the name of a signature's word: `export fn calls(…) … calls([…])`. */
-const NAMES = ["plain", ..."answers accepts mutates nowait awaits relays keeps lends borrows value drops pends forwards calls page asks updates uses made shape rejects instantiates takes provides outlet pure server fn action component context source error type key keyed tracked handler io ref pending fails".split(" ")];
+const NAMES = ["plain", ..."answers accepts mutates nowait awaits relays keeps lends borrows value drops pends forwards calls page asks updates runs uses made shape rejects instantiates takes provides outlet pure server fn action component context source error type key keyed tracked handler io ref pending fails".split(" ")];
 const EXPORTS: Record<string, (n: string) => [module: string, use: string]> = {
   "a fn that calls its parameter": n => [`export fn ${n}(ref f: () => number) {\n  y = f() + 1\n  y\n}\n`, "v = it(() => s)\n  <p>{v}</p>"],
   "a fn with two reads": n => [`export fn ${n}(x: { k: number }, g: (n: number) => number) => g(x.k)\n`, "<p>{it({ k: s }, (n) => n + 1)}</p>"],

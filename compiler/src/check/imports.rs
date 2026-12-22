@@ -285,7 +285,7 @@ impl<'a> Checker<'a> {
                 }
                 let own = xfails.iter().map(|c| Own { cls: error_key(c), what: format!("{}'s root", alias), at: Some(file.clone()) }).collect();
                 let r = c.region(None, "imported", true, Some(alias.to_string()));
-                c.regions.edit(r).sig = Some(CompSig { drafts: vec![], changes: vec![], gives: vec![], borrows: vec![], provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], nowait: vec![], pends: vec![], drops: vec![], calls: xprops.iter().filter(|p| p.pure).map(|p| vec![String::new(), p.name.clone()]).collect(), made: false, outlet: false, own, requires, readers: IndexMap::new(), props, shape: content.clone(), stored: IndexMap::new(), lends: IndexMap::new() });
+                c.regions.edit(r).sig = Some(CompSig { runs: vec![], drafts: vec![], changes: vec![], gives: vec![], borrows: vec![], provided_actions: vec![], provided_io: vec![], provided_awaits: vec![], forwards: vec![], nowait: vec![], pends: vec![], drops: vec![], calls: xprops.iter().filter(|p| p.pure).map(|p| vec![String::new(), p.name.clone()]).collect(), made: false, outlet: false, own, requires, readers: IndexMap::new(), props, shape: content.clone(), stored: IndexMap::new(), lends: IndexMap::new() });
                 let named = |of: &dyn Fn(&crate::declare::JsProp) -> bool| xprops.iter().filter(|p| of(p)).map(|p| p.name.clone()).collect();
                 *c.contracts.edit(r) = Contract {
                     renders: xprops.iter().filter(|p| p.render).map(|p| (p.name.clone(), RenderProp { optional: p.optional, plain: false })).collect(),

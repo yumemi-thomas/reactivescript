@@ -93,7 +93,7 @@ function line(file: string, name: string, x: ExportSig): string {
       });
       const own = [...new Set(s.own.map(o => o.cls))];
       const paths = (ps?: string[][]) => ps?.map(([k, ...p]) => [k ? relKey(file, k) : "", ...p]) ?? [];
-      return `export component ${name}(props: ${props.length ? `{ ${props.join("; ")} }` : "{}"})${s.made ? " made" : ""}${s.outlet ? " outlet" : ""}${own.length ? ` fails(${own.sort().join(" | ")})` : ""}${s.requires.length ? ` uses(${s.requires.map(k => relKey(file, k)).join(", ")})` : ""}${retainsText(file, s.stored)}${shapeText(s.shape)}${s.calls?.length || s.providedActions?.length || s.providedIo?.length ? ` calls(${JSON.stringify([paths(s.calls), paths(s.providedActions), ...(s.providedIo?.length ? [paths(s.providedIo)] : [])])})` : ""}${s.providedAwaits?.length ? ` awaits(${JSON.stringify(paths(s.providedAwaits))})` : ""}${s.forwards?.length ? ` forwards(${JSON.stringify(s.forwards.map(([f, t]) => [paths([f])[0], paths([t])[0]]))})` : ""}${s.changes?.length ? ` changes(${JSON.stringify(s.changes)})` : ""}${s.gives?.length ? ` gives(${JSON.stringify(s.gives)})` : ""}${s.nowait?.length ? ` nowait(${JSON.stringify(paths(s.nowait))})` : ""}${s.pends?.length ? ` pends(${JSON.stringify(s.pends)})` : ""}${s.drops?.length ? ` drops(${JSON.stringify(s.drops)})` : ""}${s.drafts?.length ? ` drafts(${JSON.stringify(s.drafts)})` : ""}`;
+      return `export component ${name}(props: ${props.length ? `{ ${props.join("; ")} }` : "{}"})${s.made ? " made" : ""}${s.outlet ? " outlet" : ""}${own.length ? ` fails(${own.sort().join(" | ")})` : ""}${s.requires.length ? ` uses(${s.requires.map(k => relKey(file, k)).join(", ")})` : ""}${retainsText(file, s.stored)}${shapeText(s.shape)}${s.calls?.length || s.providedActions?.length || s.providedIo?.length ? ` calls(${JSON.stringify([paths(s.calls), paths(s.providedActions), ...(s.providedIo?.length ? [paths(s.providedIo)] : [])])})` : ""}${s.providedAwaits?.length ? ` awaits(${JSON.stringify(paths(s.providedAwaits))})` : ""}${s.forwards?.length ? ` forwards(${JSON.stringify(s.forwards.map(([f, t]) => [paths([f])[0], paths([t])[0]]))})` : ""}${s.changes?.length ? ` changes(${JSON.stringify(s.changes)})` : ""}${s.runs?.length ? ` runs(${JSON.stringify(s.runs)})` : ""}${s.gives?.length ? ` gives(${JSON.stringify(s.gives)})` : ""}${s.nowait?.length ? ` nowait(${JSON.stringify(paths(s.nowait))})` : ""}${s.pends?.length ? ` pends(${JSON.stringify(s.pends)})` : ""}${s.drops?.length ? ` drops(${JSON.stringify(s.drops)})` : ""}${s.drafts?.length ? ` drafts(${JSON.stringify(s.drafts)})` : ""}`;
     }
   }
 }
@@ -145,6 +145,7 @@ function mapErrors(x: ExportSig, map: (key: string) => string) {
   if (x.kind === "comp") {
     const at = (k: string) => k.startsWith(P.USE) ? P.USE + key(k.slice(P.USE.length)) : key(k);
     if (x.sig.changes) x.sig.changes = x.sig.changes.map(c => P.mapCrossing(c, at));
+    for (const r of x.sig.runs ?? []) { r.updates?.forEach(u => { u[0] = key(u[0]); }); if (r.asks) r.asks = r.asks.map(k => k === "*" ? k : key(k)); }
     if (x.sig.gives) x.sig.gives = x.sig.gives.map(([k, s]) => [key(k), P.mapKeys(s, at)]);
     for (const o of x.sig.own) o.cls = key(o.cls);
     for (const p of Object.values(x.sig.props)) {
@@ -415,11 +416,17 @@ function kindOf(r: Tokens): [Kind, string] | undefined {
   r.i = after; return ["eq", word];
 }
 
+/** AC-4b: a component's run, as `runs` says it. */
+const propRun = (x: unknown): boolean => {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return false;
+  const { calls, updates, asks, used, ...more } = x as Record<string, unknown>, some = (xs: unknown, ok: (x: unknown) => boolean) => Array.isArray(xs) && xs.length > 0 && xs.every(ok), text = (x: unknown) => typeof x === "string" && x !== "", row = (x: unknown) => typeof x === "string" && x.includes("#");
+  return !Object.keys(more).length && some(calls, text) && (updates === undefined || some(updates, u => Array.isArray(u) && u.length === 2 && row(u[0]) && text(u[1]))) && (asks === undefined || some(asks, k => k === "*" || row(k))) && (used === undefined || used === true);
+};
 /** The rows that may stand after a declaration and who may have them, ` word(<json>)` (and an action's bare ` awaits` and ` strays`, true).
  *  `actions`, an older printer's for `value`, is read still (MO-9b). */
 const ROWS: Record<string, Kind[]> = {
   records: ["source", "eq", "pure"], lists: ["pure", "action"], writes: ["action"], stores: ["action"], invokes: ["pure", "action"], data: ["pure", "action"], answers: ["pure", "action"], accepts: ["pure", "action"], relays: ["pure", "action"], keeps: ["pure", "action"], mutates: ["pure", "action"], nowait: ["action", "component"], joins: ["action"], strays: ["action"], awaits: ["action", "component"],
-  page: ["eq", "pure"], asks: ["pure", "server", "server pure"], updates: ["pure", "server", "server pure"], state: ["eq", "pure", "action", "context"], borrows: ["pure", "component"], value: ["source", "eq", "pure", "action", "context"], actions: ["eq", "context"], lends: ["component"], drops: ["component"], pends: ["component"], drafts: ["component"], forwards: ["component"], calls: ["component"], changes: ["component"], gives: ["component"],
+  page: ["eq", "pure"], asks: ["pure", "server", "server pure"], updates: ["pure", "server", "server pure"], state: ["eq", "pure", "action", "context"], borrows: ["pure", "component"], value: ["source", "eq", "pure", "action", "context"], actions: ["eq", "context"], lends: ["component"], drops: ["component"], pends: ["component"], drafts: ["component"], forwards: ["component"], calls: ["component"], changes: ["component"], runs: ["component"], gives: ["component"],
 };
 /** Takes them out of what follows the name: a row stands outside every bracket, so one that a type spells stays in it. */
 function rowsOf(r: Tokens, kind: Kind, fail: Fail): Map<string, unknown> {
@@ -669,7 +676,8 @@ export function parseSignature(src: string, file: string, links?: Map<string, st
       sig.forwards = list<[string[], string[]]>("forwards", "forwards", x => Array.isArray(x) && x.length === 2)?.map(([f, t]) => [keyed([f], "forwards", false)[0], keyed([t], "forwards", true)[0]]);
       sig.changes = list("changes", "changes across props", x => P.readCrossing(x) !== null);   // AC-1d
       sig.gives = list<[string, unknown]>("gives", "provided places", x => Array.isArray(x) && x.length === 2 && typeof x[0] === "string" && x[0].includes("#") && P.readState(x[1]) !== null)?.map(([k, s]) => [k, P.readState(s)!]);
-      for (const k of ["drops", "drafts", "pends", "forwards", "changes", "gives"] as const) if (sig[k] === undefined) delete sig[k];
+      sig.runs = list("runs", "what its runs call", propRun);   // AC-4b
+      for (const k of ["drops", "drafts", "pends", "forwards", "changes", "runs", "gives"] as const) if (sig[k] === undefined) delete sig[k];
       if (r.eat("made")) sig.made = true;       // MO-11j: a JS factory's component, applied as JSX's <X />
       if (r.eat("outlet")) sig.outlet = true;   // MO-11p: its view applies an outlet
       const held: Record<string, Tokens> = {};

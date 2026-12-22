@@ -255,6 +255,19 @@ type Rows = { asks: Set<string>; updates: Set<string> };
 const noRows = (): Rows => ({ asks: new Set(), updates: new Set() });
 const addRows = (to: Rows, from: Rows) => { if (to === from) return; for (const k of from.asks) to.asks.add(k); for (const k of from.updates) to.updates.add(k); };
 const LOADERS = new Set(["import", "fn", "server"]);
+/** AC-4b (2026-12-23): what one run of a component does with what it is given: the props it calls, the declared questions it
+ *  puts out of date (each with the command that does), those it asks again (`*`: something not read), and whether it uses what a
+ *  command answered. */
+export type PropRun = { calls: string[]; updates?: [string, string][]; asks?: string[]; used?: true };
+/** What put a question out of date. to: the prop it is given as; here: a closure of this module that is given does it. */
+type Old = { by: string; line: number; env?: Env; to?: { tag: string; prop: string }; here?: true };
+/** acts: the actions it calls or hands on. */
+type Does = { calls: Set<string>; asks: Set<string>; acts: Set<Sym>; updates: Map<string, Old>; used: boolean };
+/** Each question of the module, with the declared ones it asks. */
+type Answers = () => [Sym, Set<string>][];
+const noDoes = (): Does => ({ calls: new Set(), asks: new Set(), acts: new Set(), updates: new Map(), used: false });
+/** `save` of `props.save`. */
+const propOf = (e: Expr, env: Env): string | undefined => e.k === "member" && e.o.k === "id" && env.lookup(e.o.name)?.kind === "props" ? e.p : undefined;
 /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
 type RenderProp = { render: true; optional: boolean; plain: boolean };
@@ -263,7 +276,7 @@ type RenderProp = { render: true; optional: boolean; plain: boolean };
 type ComponentPart = { name: string; env: Env } | { comp: Region; field: string };   // one component a value may be: named, or given to a prop
 const componentSlot = (field: string) => `<${field}>`;
 export type TypeViews = { render: boolean; plain: boolean; slots: [string, Omit<RenderProp, "render">][]; data?: string[]; component?: true };   // data: C-3, O-4b (2026-12-18, follow-ups 3), a value of it holds no function (`TypeScope.data`); 2026-12-19: its fields (`id`, `due?`) or literals (`=a`); component: RG-4e, a value of it is a component; its fields that are one are slots named `<icon>`
-export type CompSig = { drafts?: Draft[]; changes?: P.Crossing[]; gives?: [string, P.State][]; borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; readers?: Record<string, string>; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string; clicked?: true }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
+export type CompSig = { runs?: PropRun[]; drafts?: Draft[]; changes?: P.Crossing[]; gives?: [string, P.State][]; borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; readers?: Record<string, string>; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string; clicked?: true }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 export const keyName = (k: string) => k.split("#").pop()!.replace(/@\d+$/, "");
@@ -8109,10 +8122,6 @@ class Checker {
     const { asks, updates } = this.askedRows(s);
     return { ...([...asks].some(k => k !== "*") && { asks: [...asks].sort() }), ...(updates.size && { updates: [...updates].sort() }) };
   }
-  private callsRow(e: Expr, env: Env, row: string): "yes" | "maybe" | "no" {
-    const { asks } = this.rowsIn(e, env);
-    return asks.has(row) ? "yes" : asks.has("*") ? "maybe" : "no";
-  }
   /** What to refresh here for the declared function `row`: itself, or a function of the module's scope that asks it. */
   private asker(row: string, env: Env): string | undefined {
     const found: string[] = [];
@@ -8122,58 +8131,142 @@ class Checker {
     }
     return found.sort()[0];
   }
-  /** AC-4b (2026-12-23), advice: a run calls a command whose row says `updates(f)`, and nothing in it asks again what called
-   *  `f`: by `refresh`, by a write of the answer or of what the question reads, or by a call that may. The crate's
-   *  `stale_after_update`. */
-  private staleAfterUpdate() {
-    const said = new Set<string>();
+  /** AC-4b: what a run calls of the props of its component, what it puts out of date and what it asks again. */
+  private doesOf(r: Pick<(typeof this.runs)[number], "fn" | "stmts" | "env" | "bound" | "line">, answers: Answers): Does {
+    const out = noDoes(), asked: Sym[] = [], wrote = new Set<string>(), old = new Map<string, string>();
     const walk = (n: unknown, f: (n: Expr | Stmt) => void): void => {
       if (Array.isArray(n)) { for (const x of n) walk(x, f); return; }
       if (!n || typeof n !== "object") return;
       if ("k" in n) f(n as Expr | Stmt);
       for (const v of Object.values(n)) walk(v, f);
     };
-    for (const r of this.runs) {
-      const calls = new Map<string, string>(), asked: Sym[] = [], wrote = new Set<string>();
-      let other = false, answered = false, line = Infinity;
-      const command = (e: Expr | undefined): Sym | undefined => {
-        while (e?.k === "catch" || e?.k === "await") e = e.e;
-        const t = e?.k === "call" && e.f.k === "id" ? r.env.lookup(e.f.name) : undefined; return t && LOADERS.has(t.kind) && this.askedRows(t).updates.size ? t : undefined;
-      };
-      let at = r.line;
-      walk(r.fn?.k === "fn" && !r.fn.stmts ? r.fn.body : r.stmts, n => {
-        if ("line" in n && typeof n.line === "number") at = n.line;
-        switch (n.k) {
-          case "refresh": { const t = r.env.lookup(n.name); if (t) asked.push(t); else other = true; break; }
-          case "write": case "optimistic": if (n.target.ctx) other = true; else if (n.k === "write") wrote.add(n.target.name); if (command(n.e)) answered = true; break;
-          case "let": case "return": if (command(n.e)) answered = true; break;
-          case "id": if (r.env.lookup(n.name)?.kind === "action") other = true; break;
-          case "call": {
-            const x = rootOf(n.f), s = x.k === "id" ? r.env.lookup(x.name) : undefined;
-            if (n.f.k === "id") { if (s ? !["import", "fn", "server"].includes(s.kind) : r.bound.includes(n.f.name)) other = true; }
-            else if (x.k === "use" || s?.kind === "props" || s?.kind === "import" || s && this.value(n.f, r.env).effect === "action") other = true;
-            const old = n.f.k === "id" && s && LOADERS.has(s.kind) ? this.askedRows(s).updates : undefined;
-            if (old?.size) { line = Math.min(line, at); for (const f of [...old].sort()) if (!calls.has(f)) calls.set(f, s!.name); }
-          }
+    let line = Infinity, at = r.line;
+    const answered = (e: Expr | undefined) => {
+      while (e?.k === "catch" || e?.k === "await") e = e.e;
+      if (e?.k !== "call") return;
+      const t = e.f.k === "id" ? r.env.lookup(e.f.name) : undefined;
+      if (t ? LOADERS.has(t.kind) && this.askedRows(t).updates.size : propOf(e.f, r.env) !== undefined) out.used = true;
+    };
+    walk(r.fn?.k === "fn" && !r.fn.stmts ? r.fn.body : r.stmts, n => {
+      if ("line" in n && typeof n.line === "number") at = n.line;
+      switch (n.k) {
+        case "refresh": { const t = r.env.lookup(n.name); if (t) asked.push(t); else out.asks.add("*"); break; }
+        case "write": case "optimistic": if (n.target.ctx) out.asks.add("*"); else if (n.k === "write") wrote.add(n.target.name); answered(n.e); break;
+        case "let": case "return": answered(n.e); break;
+        case "id": { const s = r.env.lookup(n.name); if (s?.kind === "action") out.acts.add(s); break; }
+        case "call": {
+          const x = rootOf(n.f), s = x.k === "id" ? r.env.lookup(x.name) : undefined, prop = propOf(n.f, r.env);
+          if (prop !== undefined) out.calls.add(prop);
+          else if (n.f.k === "id") { if (s ? !LOADERS.has(s.kind) && s.kind !== "action" : r.bound.includes(n.f.name)) out.asks.add("*"); }
+          else if (x.k === "use" || s?.kind === "props" || s?.kind === "import" || s && this.value(n.f, r.env).effect === "action") out.asks.add("*");
+          const rows = n.f.k === "id" && s && LOADERS.has(s.kind) ? this.askedRows(s).updates : undefined;
+          if (rows?.size) { line = Math.min(line, at); for (const f of [...rows].sort()) if (!old.has(f)) old.set(f, s!.name); }
         }
-      });
-      if (other) continue;
-      const old = new Map<string, string[]>();
-      for (const [f, by] of calls) {
-        const calling = (t: Sym) => LOADERS.has(t.kind) ? [f, "*"].some(k => this.askedRows(t).asks.has(k)) : !t.expr || !t.env || this.callsRow(t.expr, t.env, f) !== "no";
-        if (asked.some(calling)) continue;
-        const live = this.questions.filter(q => q.expr && q.env && this.callsRow(q.expr, q.env, f) === "yes");
-        const moved = (q: Sym) => { const reads = new Set<string>(); freeNames(q.expr!, new Set(), reads); return wrote.has(q.name) || [...reads].some(n => wrote.has(n) || wrote.size > 0 && q.env!.lookup(n)?.kind === "eq"); };
-        if (live.length ? !live.every(moved) : !answered) { const n = this.asker(f, r.env) ?? f.slice(f.lastIndexOf("#") + 1), ns = old.get(by) ?? []; if (!ns.includes(n)) old.set(by, [...ns, n]); }
       }
-      for (const [by, fs] of old) {
-        const msg = `\`${by}(…)\` may change what ${fs.map(f => `\`${f}\``).join(" and ")} answer${fs.length > 1 ? "" : "s"}, as \`updates\` says, and nothing here asks again: the answers on the page stay as they were. Write \`${fs.map(f => `refresh ${f}`).join("; ")}\` once \`${by}(…)\` is done`;
+    });
+    for (const [row, by] of old) out.updates.set(row, { by, line, env: r.env });
+    for (const t of asked) for (const k of LOADERS.has(t.kind) ? this.askedRows(t).asks : t.expr && t.env ? this.rowsIn(t.expr, t.env).asks : ["*"]) out.asks.add(k);
+    if (wrote.size && !out.asks.has("*")) {
+      const moved = (q: Sym) => { const reads = new Set<string>(); freeNames(q.expr!, new Set(), reads); return wrote.has(q.name) || [...reads].some(n => wrote.has(n) || q.env!.lookup(n)?.kind === "eq"); };
+      const still = new Set<string>(), now = new Set<string>();
+      for (const [q, asks] of answers()) for (const k of asks) (moved(q) ? now : still).add(k);
+      for (const k of now) if (k !== "*" && !still.has(k)) out.asks.add(k);
+    }
+    return out;
+  }
+  /** AC-4b (2026-12-23), advice: a run calls a command whose row says `updates(f)`, and nothing in it asks again what called
+   *  `f`: by `refresh`, by a write of the answer or of what the question reads, or by a call that may. What a component's run
+   *  calls of its props is known where the component is applied: a command given to it, and a callback that may ask. What is
+   *  still open is said in its signature (`runs`). The crate's `stale_after_update`. */
+  private staleAfterUpdate() {
+    type Run = (typeof this.runs)[number];
+    let rows: [Sym, Set<string>][] | undefined;
+    const answers: Answers = () => rows ??= this.questions.filter(q => q.expr && q.env).map(q => [q, this.rowsIn(q.expr!, q.env!).asks]);
+    const live = (row: string) => answers().some(([, asks]) => asks.has(row));
+    const known = new Map<Run, Does>(), own = (r: Run) => { let d = known.get(r); if (!d) known.set(r, d = this.doesOf(r, answers)); return d; };
+    // what the actions a run calls ask is asked by it too; what they put out of date is said of their own runs
+    const followed = (d: Does): Does => {
+      if (!d.acts.size) return d;
+      const out: Does = { ...d, asks: new Set(d.asks), acts: new Set() }, met = [...d.acts];
+      for (const a of met) {   // grows as it goes
+        const r = this.runOf.get(a), x = r && own(r); if (!x || x.calls.size || met.length > 64) { out.asks.add("*"); break; }
+        for (const k of x.asks) out.asks.add(k);
+        for (const b of x.acts) if (!met.includes(b)) met.push(b);
+      }
+      return out;
+    };
+    const does = (r: Run) => followed(own(r));
+    // the closures a component is given and calls: what asks after them may be its own
+    const given = new Set<Run>();
+    const give = (e: Expr, env: Env, line: number, to: { tag: string; prop: string } | undefined, out: Does): void => {
+      while (e.k === "peek") e = e.e;
+      const s = e.k === "id" ? env.lookup(e.name) : undefined, prop = propOf(e, env), action = s?.kind === "action" ? this.runOf.get(s) : undefined;
+      if (e.k === "lit" && e.v == null) return;
+      if (prop !== undefined) out.calls.add(prop);
+      else if (e.k === "fn") {
+        const r = this.runOf.get(e); if (r) given.add(r);
+        const d = r ? does(r) : followed(this.doesOf({ fn: e, stmts: e.stmts ?? [], env: this.ownEnv(e.stmts ? e : e.body, env), bound: e.params, line }, answers));
+        for (const k of d.asks) out.asks.add(k);
+        for (const k of d.calls) out.calls.add(k);
+        for (const [k, o] of d.updates) if (!out.updates.has(k)) out.updates.set(k, { ...o, here: true });
+        out.used ||= d.used;
+      }
+      else if (action) { const d = does(action); for (const k of d.calls.size ? ["*"] : d.asks) out.asks.add(k); }   // what it puts out of date is said of its own run
+      else if (s && LOADERS.has(s.kind)) for (const k of [...this.askedRows(s).updates].sort()) { if (!out.updates.has(k)) out.updates.set(k, { by: s.name, line, env, ...(to && { to }) }); }
+      else out.asks.add("*");
+    };
+    type Item = { d: Does; comp?: Region | null; own?: Run; up?: { tag: string; props: string[]; line: number } };
+    const work: Item[] = this.runs.map(r => ({ d: does(r), comp: r.env.region.component, own: r }));
+    const handled = (e: Expr, env: Env, line: number) => { if (e.k === "fn") return; const d = noDoes(); give(e, env, line, undefined, d); work.push({ d, comp: env.region.component }); };
+    for (const h of this.handlers) handled(h.h, h.env, h.line);
+    for (const a of this.apps) if (a.comp.js || a.comp.sig?.made) for (const x of a.passed) if (x.field !== "ref" && isHandler(x.field)) handled(x.e, x.env, a.line);
+    for (const comp of new Set(this.apps.map(a => a.comp))) for (const r of comp.sig?.runs ?? [])
+      work.push({ comp, d: { calls: new Set(r.calls), asks: new Set(r.asks), acts: new Set(), used: !!r.used, updates: new Map((r.updates ?? []).map(([k, by]) => [k, { by, line: 0 }])) } });
+    const done = new Set<string>(), numbers = new Map(this.runs.map((r, i) => [r, i])), open: Item[] = [], out: Item[] = [];
+    for (let i = 0; i < work.length; i++) {
+      const it = work[i], { d, comp, own, up } = it;
+      if (!d.calls.size) { out.push(it); continue; }
+      const key = JSON.stringify([comp?.id, own && numbers.get(own), up?.line, up?.tag, [...d.calls].sort(), [...d.asks].sort(), d.used, [...d.updates].map(([k, o]) => [k, o.by, o.line])]);
+      if (!comp || done.has(key)) continue;
+      done.add(key); open.push(it);
+      for (const a of this.apps) if (a.comp === comp) {
+        const x: Does = { calls: new Set(), asks: new Set(d.asks), acts: new Set(), used: d.used, updates: new Map(d.updates) };
+        const props = [...d.calls].sort();
+        for (const p of props) for (const y of [...a.passed].reverse()) {
+          // `<Save {...props} />` gives it the prop of that name
+          if (y.field === "*") { if (y.e.k === "id" && y.env.lookup(y.e.name)?.kind === "props") x.calls.add(p); else x.asks.add("*"); } else if (y.field === p) give(y.e, y.env, a.line, { tag: a.tag, prop: p }, x); else continue;
+          break;
+        }
+        work.push({ d: x, comp: a.site.component, own, up: { tag: a.tag, props, line: a.line } });
+      }
+    }
+    for (const { d, comp, own } of open) if (!comp!.sig && !(own && given.has(own))) {
+      const updates = [...d.updates].map(([k, o]): [string, string] => [k, o.by]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0), all = d.asks.has("*");
+      this.openRuns.set(comp!, [...this.openRuns.get(comp!) ?? [], { calls: [...d.calls].sort(), ...(!all && updates.length && { updates }), ...(d.asks.size && { asks: all ? ["*"] : [...d.asks].sort() }), ...(!all && d.used && !updates.some(([k]) => live(k)) && { used: true as const }) }]);
+    }
+    const said = new Set<string>();
+    for (const { d, own, up } of out) {
+      if (d.asks.has("*") || own && given.has(own)) continue;
+      const old = new Map<string, [Old, string[]]>();
+      for (const [row, o] of d.updates) if (!d.asks.has(row) && (live(row) || !d.used)) {
+        const n = this.asker(row, o.env ?? this.rootEnv!) ?? row.slice(row.lastIndexOf("#") + 1), key = JSON.stringify([o.by, o.line, o.to]);
+        if (!old.has(key)) old.set(key, [o, []]);
+        const ns = old.get(key)![1]; if (!ns.includes(n)) ns.push(n);
+      }
+      for (const [o, fs] of old.values()) {
+        const names = fs.map(f => `\`${f}\``).join(" and "), asks = fs.map(f => `refresh ${f}`).join("; "), changes = `may change what ${names} answer${fs.length > 1 ? "" : "s"}, as \`updates\` says`, stay = "the answers on the page stay as they were";
+        const inside = up && !o.to && !o.here;
+        const line = inside ? up.line : o.line;
+        const msg = o.to ? `\`<${o.to.tag}>\` calls \`${o.by}\`, given as \`${o.to.prop}\`: it ${changes}, and nothing asks again: ${stay}. Give \`${o.to.prop}\` a function that calls \`${o.by}(…)\`, waits for it, and then says \`${asks}\``
+          : inside ? `\`<${up.tag}>\` calls \`${o.by}(…)\`, which ${changes}, and neither it nor what it is given here asks again: ${stay}. Write \`${asks}\` in what ${up.props.map(p => `\`${p}\``).join(" or ")} is given`
+          : `\`${o.by}(…)\` ${changes}, and nothing here asks again: ${stay}. Write \`${asks}\` once \`${o.by}(…)\` is done`;
         if (said.has(`${line} ${msg}`)) continue;
         said.add(`${line} ${msg}`);
         this.advice.push({ code: "STALE_AFTER_UPDATE", rule: "AC-4b", line, msg, ...(this.opts.file ? { file: this.opts.file } : {}) });
       }
     }
   }
+  private openRuns = new Map<Region, PropRun[]>();
   private refreshed = new Map<Sym, number[]>();
   /** AC-3, AC-4 (2026-12-22), advice: an action guesses a server's answer, waits, and nothing asks for the answer again: the
    *  guess leaves with the action, and the page goes back to the old answer though the server took the change. Only where all
@@ -12131,9 +12224,10 @@ class Checker {
       const providedAwaits = [...new Map([...values.flatMap(p => V.awaitPaths(p.v).map(path => [p.key, ...path])), ...(this.provAwaits.get(G) ?? [])].map(p => [JSON.stringify(p), p])).values()];   // AC-1h
       const forwards = this.provForwards.get(G) ?? [];
       const borrows = this.borrows(G);
+      const runs = [...new Map((this.openRuns.get(G) ?? []).map(r => [JSON.stringify(r), r]))].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, r]) => r);
       const changes = P.publishedCrossings(this.crossings.get(G) ?? [], G.id);
       const gives = this.provisions.filter(p => !p.dflt && p.env.region === G).flatMap((p): [string, P.State][] => { const s = this.publishedState(P.mapKeys(this.stateOf(p.e, p.env), k => k === P.PROPS + G.id ? "props" : k)); return s ? [[p.key, s]] : []; });
-      return { own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], ...(e.reqs.length ? { readers: Object.fromEntries([...e.reqs].reverse().map(r => [r.name, `${r.what} at ${file}:${r.line}`])) } : {}), props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(this.propDrops.get(G)?.size ? { drops: widest([...this.propDrops.get(G)!.keys()]) } : {}), ...(st ? { stored } : {}), ...(this.lends.get(G)?.size ? { lends: Object.fromEntries([...this.lends.get(G)!].map(([f, ps]) => [f, [...ps].sort((a, b) => a - b)])) } : {}), ...(this.calls.has(G) ? { calls: this.calls.get(G) } : {}), ...(this.nowaits.has(G) ? { nowait: this.nowaits.get(G) } : {}), ...(this.pends.get(G)?.length ? { pends: this.pends.get(G) } : {}), ...(providedAwaits.length ? { providedAwaits } : {}), ...(forwards.length ? { forwards } : {}), ...(this.drafts.get(G)?.length ? { drafts: this.drafts.get(G) } : {}), ...(changes.length ? { changes } : {}), ...(gives.length ? { gives } : {}), ...(providedActions.length ? { providedActions } : {}), ...(providedIo.length ? { providedIo } : {}), ...(borrows.length ? { borrows } : {}), ...(this.outletRegions.has(G) ? { outlet: true } : {}) };
+      return { ...(runs.length && { runs }), own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], ...(e.reqs.length ? { readers: Object.fromEntries([...e.reqs].reverse().map(r => [r.name, `${r.what} at ${file}:${r.line}`])) } : {}), props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(this.propDrops.get(G)?.size ? { drops: widest([...this.propDrops.get(G)!.keys()]) } : {}), ...(st ? { stored } : {}), ...(this.lends.get(G)?.size ? { lends: Object.fromEntries([...this.lends.get(G)!].map(([f, ps]) => [f, [...ps].sort((a, b) => a - b)])) } : {}), ...(this.calls.has(G) ? { calls: this.calls.get(G) } : {}), ...(this.nowaits.has(G) ? { nowait: this.nowaits.get(G) } : {}), ...(this.pends.get(G)?.length ? { pends: this.pends.get(G) } : {}), ...(providedAwaits.length ? { providedAwaits } : {}), ...(forwards.length ? { forwards } : {}), ...(this.drafts.get(G)?.length ? { drafts: this.drafts.get(G) } : {}), ...(changes.length ? { changes } : {}), ...(gives.length ? { gives } : {}), ...(providedActions.length ? { providedActions } : {}), ...(providedIo.length ? { providedIo } : {}), ...(borrows.length ? { borrows } : {}), ...(this.outletRegions.has(G) ? { outlet: true } : {}) };
     };
   }
   compSig: ((G: Region) => CompSig) | null = null;

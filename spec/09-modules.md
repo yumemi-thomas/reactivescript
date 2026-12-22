@@ -1057,6 +1057,15 @@ defines the build layout.
     component it is in, when this one only hands its prop on. An unkeyed
     application that gives one of those props something that can be replaced
     is advised (`DRAFT_IDENTITY`).
+  - A component's `runs([{"calls":["onDone","save"]}])` lists its runs (an
+    action, a handler) that call its props, each with the props it calls,
+    through the components it hands them to. `"updates"` pairs a declared
+    question with the command of the run that may put it out of date,
+    `"asks"` lists those the run asks again (`*`: it may ask any), and
+    `"used":true` says the run uses what a command answered. Where the
+    component is applied they are read with what is given (06 AC-4b). A
+    component without it says nothing of its runs, so an older signature
+    gives no advice.
   - `page(["LIMIT"])` on a function names what of its module's page a call of it
     reaches where `state` says nothing, and on a `fixed` equation its own name
     where it is no constant: no server function may name it (12 SF-3a, SF-3b).

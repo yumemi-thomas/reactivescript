@@ -3,6 +3,7 @@
 
 use super::clicked::Starts;
 use super::*;
+use crate::signature::PropRun;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -25,8 +26,6 @@ fn calls(e: &Expr) -> bool {
 /// What a run does in the order it is written: starts work nobody waits for, waits (for work of that name, or `""`), or asks a
 /// question again. at: the blocks it stands in, outermost first.
 enum What { Drop, Wait, Ask }
-#[derive(Clone, Copy, PartialEq, PartialOrd, Eq, Ord)]
-enum Calls { No, Maybe, Yes }
 /// AC-4b: the declared questions something asks, and those it puts out of date.
 #[derive(Default)]
 struct Asked { asks: BTreeSet<String>, updates: BTreeSet<String> }
@@ -36,9 +35,79 @@ impl Asked {
         self.updates.extend(from.updates.iter().cloned());
     }
 }
-/// What each function asks and changes, found once.
+/// What each function asks and changes, found once. open: what the runs of each component do with what it is given.
 #[derive(Default)]
-pub(super) struct Questions { of: RefCell<HashMap<SId, Rc<Asked>>> }
+pub(super) struct Questions { of: RefCell<HashMap<SId, Rc<Asked>>>, open: HashMap<RId, Vec<PropRun>> }
+/// What put a question out of date. to: the application's tag and the prop it is given as; here: a closure of this module that is
+/// given does it.
+#[derive(Clone)]
+struct Old { by: String, line: i64, env: Option<EId>, to: Option<(String, String)>, here: bool }
+/// AC-4b: what a run does with declared questions and with the props of its component. acts: the actions it calls or hands on.
+#[derive(Clone, Default)]
+struct Does { calls: BTreeSet<String>, asks: BTreeSet<String>, acts: IndexSet<SId>, updates: IndexMap<String, Old>, used: bool }
+/// Each question of the module, with the declared ones it asks, read once.
+type Answer<'a> = (String, &'a Expr, EId, BTreeSet<String>);
+#[derive(Default)]
+struct Answers<'a>(std::cell::OnceCell<Vec<Answer<'a>>>);
+impl<'a> Answers<'a> {
+    fn get(&self, c: &Checker<'a>) -> &[Answer<'a>] {
+        self.0.get_or_init(|| c.syms.all().filter(|s| s.kind == SymKind::Eq && s.eq_decl.is_some() || s.kind == SymKind::Source && s.question).filter_map(|s| s.expr.map(|(e, env)| (s.name.clone(), e, env, c.asked_in(Sub::E(e), env).asks))).collect())
+    }
+}
+/// What is given to a component, read. given: the closures it calls: what asks after them may be its own.
+struct Giving<'c, 'a> { c: &'c Checker<'a>, answers: Answers<'a>, known: RefCell<HashMap<usize, Rc<Does>>>, given: RefCell<HashSet<usize>>, of: HashMap<SId, usize>, of_fn: HashMap<*const Expr, usize> }
+impl<'a> Giving<'_, 'a> {
+    fn own(&self, r: usize) -> Rc<Does> {
+        if let Some(d) = self.known.borrow().get(&r) { return d.clone(); }
+        let b = &self.c.runs.bodies()[r];
+        let d = Rc::new(self.c.does_of(b.expression.map_or(Sub::S(b.stmts), Sub::E), b.env, b.bound, b.line, &self.answers));
+        self.known.borrow_mut().insert(r, d.clone());
+        d
+    }
+    /// What the actions a run calls ask is asked by it too; what they put out of date is said of their own runs.
+    fn followed(&self, mut d: Does) -> Does {
+        let mut met = std::mem::take(&mut d.acts);
+        let mut i = 0;
+        while let Some(a) = met.get_index(i) {
+            let Some(x) = self.of.get(a).map(|&r| self.own(r)).filter(|x| x.calls.is_empty() && met.len() <= 64) else { d.asks.insert("*".into()); break };
+            d.asks.extend(x.asks.iter().cloned());
+            met.extend(x.acts.iter().copied());
+            i += 1;
+        }
+        d
+    }
+    fn does(&self, r: usize) -> Does { self.followed((*self.own(r)).clone()) }
+    /// What calling `e` does, as the prop `to` of an application, or as a handler.
+    fn give(&self, mut e: &'a Expr, env: EId, line: i64, to: Option<(&str, &str)>, out: &mut Does) {
+        while let ExprKind::Peek(x) = &e.k { e = x; }
+        let c = self.c;
+        let s = if let ExprKind::Id(n) = &e.k { c.lookup(env, n) } else { None };
+        if let Some(p) = c.prop_of(e, env) { out.calls.insert(p.to_string()); return; }
+        match (&e.k, s) {
+            (ExprKind::Lit(Lit::Null | Lit::Undefined), _) => {}
+            (ExprKind::Fn { stmts, body, params, .. }, _) => {
+                let r = self.of_fn.get(&std::ptr::from_ref(e)).copied();
+                self.given.borrow_mut().extend(r);
+                let d = r.map_or_else(|| {
+                    let (sub, at) = match stmts { Some(ss) => (Sub::S(ss), e), None => (Sub::E(body), &**body) };
+                    self.followed(c.does_of(sub, c.walk.own_env(at, env), params, line, &self.answers))
+                }, |r| self.does(r));
+                out.asks.extend(d.asks);
+                out.calls.extend(d.calls);
+                for (k, o) in d.updates { out.updates.entry(k).or_insert(Old { here: true, ..o }); }
+                out.used |= d.used;
+            }
+            (_, Some(s)) if c.syms[s].kind == SymKind::Action && self.of.contains_key(&s) => {   // what it puts out of date is said of its own run
+                let d = self.does(self.of[&s]);
+                if d.calls.is_empty() { out.asks.extend(d.asks); } else { out.asks.insert("*".into()); }
+            }
+            (_, Some(s)) if loader(c.syms[s].kind) => for k in &c.asked(s).updates {
+                out.updates.entry(k.clone()).or_insert_with(|| Old { by: c.syms[s].name.clone(), line, env: Some(env), to: to.map(|(t, p)| (t.to_string(), p.to_string())), here: false });
+            },
+            _ => { out.asks.insert("*".into()); }
+        }
+    }
+}
 /// SF-5e: what server functions name, and what the page does.
 #[derive(Default)]
 pub(super) struct Sides { server: HashSet<SId>, page: HashSet<SId> }
@@ -184,10 +253,6 @@ impl<'a> Checker<'a> {
         let own = self.asked(g);
         (if own.asks.iter().all(|k| k == "*") { vec![] } else { own.asks.iter().cloned().collect() }, own.updates.iter().cloned().collect())
     }
-    fn calls_row(&self, e: &'a Expr, env: EId, row: &str) -> Calls {
-        let out = self.asked_in(Sub::E(e), env);
-        if out.asks.contains(row) { Calls::Yes } else if out.asks.contains("*") { Calls::Maybe } else { Calls::No }
-    }
     /// What to refresh here for the declared function `row`: itself, or a function of the module's scope that asks it.
     fn asker(&self, row: &str, env: EId) -> Option<String> {
         let mut found = vec![];
@@ -203,80 +268,180 @@ impl<'a> Checker<'a> {
         }
         found.into_iter().min()
     }
-    /// AC-4b (2026-12-23), advice: a run calls a command whose row says `updates(f)`, and nothing in it asks again what called
-    /// `f`: by `refresh`, by a write of the answer or of what the question reads, or by a call that may.
-    pub(super) fn stale_after_update(&mut self) {
-        let mut said: IndexSet<(i64, String)> = IndexSet::new();
-        for r in self.runs.bodies() {
-            let kind = |e: &Expr| if let ExprKind::Id(n) = &e.k { self.lookup(r.env, n) } else { None };
-            let command = |mut e: &Expr| {
-                while let ExprKind::Catch { e: x, .. } | ExprKind::Await { e: x, .. } = &e.k { e = x; }
-                matches!(&e.k, ExprKind::Call { f, .. } if kind(f).is_some_and(|s| loader(self.syms[s].kind) && !self.asked(s).updates.is_empty()))
-            };
-            let mut calls: IndexMap<String, &str> = IndexMap::new();
-            let (mut asked, mut wrote): (Vec<SId>, HashSet<&str>) = Default::default();
-            let (mut other, mut answered, mut line, mut at) = (false, false, i64::MAX, r.line);
-            let mut each = |n: Node<'a>| {
-                match n {
-                    Node::S(s) => {
-                        at = s.line as i64;
-                        match &s.k {
-                            StmtKind::Refresh(n) => match self.lookup(r.env, n) { Some(t) => asked.push(t), None => other = true },
-                            StmtKind::Write { target, e, .. } | StmtKind::Optimistic { target, e, .. } => {
-                                if target.is_ctx() { other = true; } else if matches!(s.k, StmtKind::Write { .. }) { wrote.insert(&target.name); }
-                                answered |= command(e);
-                            }
-                            StmtKind::Let { e, .. } | StmtKind::Return(Some(e)) => answered |= command(e),
-                            _ => {}
+    /// `save` of `props.save`.
+    fn prop_of<'e>(&self, e: &'e Expr, env: EId) -> Option<&'e str> {
+        let ExprKind::Member { o, p, .. } = &e.k else { return None };
+        let ExprKind::Id(n) = &o.k else { return None };
+        self.lookup(env, n).filter(|&s| self.syms[s].kind == SymKind::Props).map(|_| p.as_str())
+    }
+    /// AC-4b: what a run calls of the props of its component, what it puts out of date and what it asks again.
+    fn does_of(&self, body: Sub<'a>, env: EId, bound: &[String], line: i64, answers: &Answers<'a>) -> Does {
+        let mut out = Does::default();
+        let kind = |e: &Expr| if let ExprKind::Id(n) = &e.k { self.lookup(env, n) } else { None };
+        let answered = |mut e: &Expr| {
+            while let ExprKind::Catch { e: x, .. } | ExprKind::Await { e: x, .. } = &e.k { e = x; }
+            let ExprKind::Call { f, .. } = &e.k else { return false };
+            match kind(f) { Some(s) => loader(self.syms[s].kind) && !self.asked(s).updates.is_empty(), None => self.prop_of(f, env).is_some() }
+        };
+        let mut old: IndexMap<String, String> = IndexMap::new();
+        let (mut asked, mut wrote): (Vec<SId>, HashSet<&str>) = Default::default();
+        let (mut first, mut at, mut other) = (i64::MAX, line, false);
+        body.visit(&mut |n: Node<'a>| {
+            match n {
+                Node::S(s) => {
+                    at = s.line as i64;
+                    match &s.k {
+                        StmtKind::Refresh(n) => match self.lookup(env, n) { Some(t) => asked.push(t), None => other = true },
+                        StmtKind::Write { target, e, .. } | StmtKind::Optimistic { target, e, .. } => {
+                            if target.is_ctx() { other = true; } else if matches!(s.k, StmtKind::Write { .. }) { wrote.insert(&target.name); }
+                            out.used |= answered(e);
                         }
+                        StmtKind::Let { e, .. } | StmtKind::Return(Some(e)) => out.used |= answered(e),
+                        _ => {}
                     }
-                    Node::E(e @ Expr { k: ExprKind::Id(_), .. }) => other |= kind(e).is_some_and(|s| self.syms[s].kind == SymKind::Action),
-                    Node::E(Expr { k: ExprKind::Call { f, .. }, .. }) => {
-                        let x = root(f);
-                        let id = kind(x);
-                        let s = id.map(|s| &self.syms[s]);
-                        if let ExprKind::Id(n) = &f.k {
-                            other |= match s { Some(s) => !matches!(s.kind, SymKind::Import | SymKind::Fn | SymKind::Server), None => r.bound.contains(n) };
-                            let old = id.filter(|&s| loader(self.syms[s].kind)).map(|s| self.asked(s));
-                            for f in old.iter().flat_map(|a| &a.updates) { line = line.min(at); calls.entry(f.clone()).or_insert(&s.unwrap().name); }
-                        } else {
-                            other |= matches!(x.k, ExprKind::Use(_)) || s.is_some_and(|s| matches!(s.kind, SymKind::Props | SymKind::Import)) || s.is_some() && self.value_of(f, r.env).effect == Some(Effect::Action);
-                        }
+                }
+                Node::E(e @ Expr { k: ExprKind::Id(_), .. }) => { out.acts.extend(kind(e).filter(|&s| self.syms[s].kind == SymKind::Action)); }
+                Node::E(Expr { k: ExprKind::Call { f, .. }, .. }) => {
+                    let x = root(f);
+                    let id = kind(x);
+                    let s = id.map(|s| &self.syms[s]);
+                    if let Some(p) = self.prop_of(f, env) { out.calls.insert(p.to_string()); }
+                    else if let ExprKind::Id(n) = &f.k {
+                        other |= match s { Some(s) => !loader(s.kind) && s.kind != SymKind::Action, None => bound.contains(n) };
+                        let rows = id.filter(|&s| loader(self.syms[s].kind)).map(|s| self.asked(s));
+                        for f in rows.iter().flat_map(|a| &a.updates) { first = first.min(at); old.entry(f.clone()).or_insert_with(|| s.unwrap().name.clone()); }
+                    } else {
+                        other |= matches!(x.k, ExprKind::Use(_)) || s.is_some_and(|s| matches!(s.kind, SymKind::Props | SymKind::Import)) || s.is_some() && self.value_of(f, env).effect == Some(Effect::Action);
                     }
-                    _ => {}
                 }
-                true
-            };
-            match r.expression { Some(e) => Sub::E(e).visit(&mut each), None => Sub::S(r.stmts).visit(&mut each) };
-            if other { continue; }
-            let mut old: IndexMap<&str, Vec<String>> = IndexMap::new();
-            for (f, by) in calls {
-                let asks = |e: &'a Expr, env: EId| self.calls_row(e, env, &f);
-                let calling = |t: &SId| {
-                    let s = &self.syms[*t];
-                    if loader(s.kind) { let a = self.asked(*t); return a.asks.contains(&f) || a.asks.contains("*"); }
-                    s.expr.is_none_or(|(e, env)| asks(e, env) != Calls::No)
-                };
-                if asked.iter().any(calling) { continue; }
-                let live: Vec<_> = self.syms.all().filter(|s| s.kind == SymKind::Eq && s.eq_decl.is_some() || s.kind == SymKind::Source && s.question).filter_map(|s| s.expr.map(|(e, env)| (&s.name, e, env))).filter(|(_, e, env)| asks(e, *env) == Calls::Yes).collect();
-                let moved = |(name, e, env): &(&String, &Expr, EId)| {
-                    let mut reads = IndexSet::new();
-                    free_names(e, &HashSet::new(), &mut reads);
-                    wrote.contains(name.as_str()) || reads.iter().any(|n| wrote.contains(n.as_str()) || !wrote.is_empty() && self.lookup(*env, n).is_some_and(|s| self.syms[s].kind == SymKind::Eq))
-                };
-                if if live.is_empty() { !answered } else { !live.iter().all(moved) } {
-                    let n = self.asker(&f, r.env).unwrap_or_else(|| f[f.rfind('#').unwrap() + 1..].to_string());
-                    let ns = old.entry(by).or_default();
-                    if !ns.contains(&n) { ns.push(n); }
-                }
+                _ => {}
             }
-            for (by, fs) in old {
-                let names = fs.iter().map(|f| format!("`{f}`")).collect::<Vec<_>>().join(" and ");
-                let refresh = fs.iter().map(|f| format!("refresh {f}")).collect::<Vec<_>>().join("; ");
-                said.insert((line, format!("`{by}(…)` may change what {names} answer{}, as `updates` says, and nothing here asks again: the answers on the page stay as they were. Write `{refresh}` once `{by}(…)` is done", if fs.len() > 1 { "" } else { "s" })));
+            true
+        });
+        if other { out.asks.insert("*".into()); }
+        out.updates = old.into_iter().map(|(row, by)| (row, Old { by, line: first, env: Some(env), to: None, here: false })).collect();
+        for t in asked {
+            let s = &self.syms[t];
+            if loader(s.kind) { out.asks.extend(self.asked(t).asks.iter().cloned()); }
+            else if let Some((e, env)) = s.expr { out.asks.extend(self.asked_in(Sub::E(e), env).asks); }
+            else { out.asks.insert("*".into()); }
+        }
+        if !wrote.is_empty() && !out.asks.contains("*") {
+            let (mut still, mut now): (HashSet<&str>, BTreeSet<&str>) = Default::default();
+            for (name, e, env, asks) in answers.get(self) {
+                let mut reads = IndexSet::new();
+                free_names(e, &HashSet::new(), &mut reads);
+                let moved = wrote.contains(name.as_str()) || reads.iter().any(|n| wrote.contains(n.as_str()) || self.lookup(*env, n).is_some_and(|s| self.syms[s].kind == SymKind::Eq));
+                for k in asks { if moved { now.insert(k); } else { still.insert(k); } }
+            }
+            out.asks.extend(now.into_iter().filter(|k| *k != "*" && !still.contains(k)).map(String::from));
+        }
+        out
+    }
+    /// AC-4b (2026-12-23), advice: a run calls a command whose row says `updates(f)`, and nothing in it asks again what called
+    /// `f`: by `refresh`, by a write of the answer or of what the question reads, or by a call that may. What a component's run
+    /// calls of its props is known where the component is applied: a command given to it, and a callback that may ask. What is
+    /// still open is said in its signature (`runs`).
+    pub(super) fn stale_after_update(&mut self) {
+        let (said, open) = self.stale_runs();
+        for (line, msg) in said { self.report.advise(Span::NONE, line, "STALE_AFTER_UPDATE", "AC-4b", msg); }
+        self.questions.open = open;
+    }
+    pub(super) fn open_runs(&self, g: RId) -> Vec<PropRun> {
+        let mut out: Vec<(String, PropRun)> = vec![];
+        for r in self.questions.open.get(&g).into_iter().flatten() {
+            let json = serde_json::to_string(r).unwrap();
+            if !out.iter().any(|(j, _)| *j == json) { out.push((json, r.clone())); }
+        }
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out.into_iter().map(|(_, r)| r).collect()
+    }
+    fn stale_runs(&self) -> (IndexSet<(i64, String)>, HashMap<RId, Vec<PropRun>>) {
+        let g = Giving { c: self, answers: Answers::default(), known: Default::default(), given: Default::default(), of: self.runs.bodies().iter().enumerate().filter_map(|(i, r)| Some((r.me?, i))).collect(), of_fn: self.runs.bodies().iter().enumerate().filter_map(|(i, r)| Some((r.arrow?, i))).collect() };
+        let live = |row: &str| g.answers.get(self).iter().any(|(.., asks)| asks.contains(row));
+        let component = |env: EId| self.regions[self.reg(env)].component;
+        struct Item { d: Does, comp: Option<RId>, own: Option<usize>, up: Option<(String, Vec<String>, i64)> }
+        let mut work: Vec<Item> = self.runs.bodies().iter().enumerate().map(|(i, r)| Item { d: g.does(i), comp: component(r.env), own: Some(i), up: None }).collect();
+        {
+            let mut handled = |e: &'a Expr, env: EId, line: i64| {
+                if matches!(e.k, ExprKind::Fn { .. }) { return; }
+                let mut d = Does::default();
+                g.give(e, env, line, None, &mut d);
+                work.push(Item { d, comp: component(env), own: None, up: None });
+            };
+            for h in self.walk.handlers() { handled(h.h, h.env, h.line); }
+            for a in self.walk.apps() {
+                if !self.regions[a.comp].js && !self.regions[a.comp].sig.as_ref().is_some_and(|s| s.made) { continue; }
+                for (field, e, env) in &a.passed { if field != "ref" && is_handler(field) { handled(e, *env, a.line); } }
             }
         }
-        for (line, msg) in said { self.report.advise(Span::NONE, line, "STALE_AFTER_UPDATE", "AC-4b", msg); }
+        let comps: IndexSet<RId> = self.walk.apps().iter().map(|a| a.comp).collect();
+        for comp in comps {
+            for r in self.regions[comp].sig.iter().flat_map(|s| &s.runs) {
+                let updates = r.updates.iter().map(|(k, by)| (k.clone(), Old { by: by.clone(), line: 0, env: None, to: None, here: false })).collect();
+                work.push(Item { d: Does { calls: r.calls.iter().cloned().collect(), asks: r.asks.iter().cloned().collect(), acts: IndexSet::new(), updates, used: r.used }, comp: Some(comp), own: None, up: None });
+            }
+        }
+        let (mut done, mut open, mut out) = (HashSet::new(), vec![], vec![]);
+        let mut i = 0;
+        while i < work.len() {
+            let Item { d, comp, own, up } = &work[i];
+            let (d, comp, own) = (d.clone(), *comp, *own);
+            i += 1;
+            if d.calls.is_empty() { out.push(i - 1); continue; }
+            let Some(comp) = comp else { continue };
+            let changes: Vec<_> = d.updates.iter().map(|(k, o)| (k.clone(), o.by.clone(), o.line)).collect();
+            if !done.insert((comp, own, up.as_ref().map(|u| (u.0.clone(), u.2)), d.calls.clone(), d.asks.clone(), d.used, changes)) { continue; }
+            open.push(i - 1);
+            for a in self.walk.apps().iter().filter(|a| a.comp == comp) {
+                let mut x = Does { calls: BTreeSet::new(), ..d.clone() };
+                for p in &d.calls {
+                    match a.passed.iter().rev().find(|(field, ..)| field == "*" || field == p) {
+                        // `<Save {...props} />` gives it the prop of that name
+                        Some((field, e, env)) if field == "*" => if matches!(&e.k, ExprKind::Id(n) if self.lookup(*env, n).is_some_and(|s| self.syms[s].kind == SymKind::Props)) { x.calls.insert(p.clone()); } else { x.asks.insert("*".into()); },
+                        Some((_, e, env)) => g.give(e, *env, a.line, Some((&a.tag, p)), &mut x),
+                        None => {}
+                    }
+                }
+                work.push(Item { d: x, comp: self.regions[a.site].component, own, up: Some((a.tag.clone(), d.calls.iter().cloned().collect(), a.line)) });
+            }
+        }
+        let given = g.given.borrow();
+        let over = |own: Option<usize>| own.is_some_and(|r| given.contains(&r));
+        let mut kept: HashMap<RId, Vec<PropRun>> = HashMap::new();
+        for Item { d, comp, own, .. } in open.into_iter().map(|i| &work[i]) {
+            let comp = comp.unwrap();
+            if self.regions[comp].sig.is_some() || over(*own) { continue; }
+            let all = d.asks.contains("*");
+            let mut updates: Vec<(String, String)> = if all { vec![] } else { d.updates.iter().map(|(k, o)| (k.clone(), o.by.clone())).collect() };
+            updates.sort();
+            let used = !all && d.used && !updates.iter().any(|(k, _)| live(k));
+            kept.entry(comp).or_default().push(PropRun { calls: d.calls.iter().cloned().collect(), updates, asks: if all { vec!["*".into()] } else { d.asks.iter().cloned().collect() }, used });
+        }
+        let mut said = IndexSet::new();
+        for Item { d, own, up, .. } in out.into_iter().map(|i| &work[i]) {
+            if d.asks.contains("*") || over(*own) { continue; }
+            let mut old: Vec<(&Old, Vec<String>)> = vec![];
+            for (row, o) in &d.updates {
+                if d.asks.contains(row) || !live(row) && d.used { continue; }
+                let n = self.asker(row, o.env.unwrap_or(self.syms.root())).unwrap_or_else(|| row[row.rfind('#').unwrap() + 1..].to_string());
+                let i = old.iter().position(|(x, _)| x.by == o.by && x.line == o.line && x.to == o.to).unwrap_or_else(|| { old.push((o, vec![])); old.len() - 1 });
+                if !old[i].1.contains(&n) { old[i].1.push(n); }
+            }
+            for (o, fs) in old {
+                let by = &o.by;
+                let names = fs.iter().map(|f| format!("`{f}`")).collect::<Vec<_>>().join(" and ");
+                let asks = fs.iter().map(|f| format!("refresh {f}")).collect::<Vec<_>>().join("; ");
+                let changes = format!("may change what {names} answer{}, as `updates` says", if fs.len() > 1 { "" } else { "s" });
+                let stay = "the answers on the page stay as they were";
+                said.insert(match (&o.to, up) {
+                    (Some((tag, prop)), _) => (o.line, format!("`<{tag}>` calls `{by}`, given as `{prop}`: it {changes}, and nothing asks again: {stay}. Give `{prop}` a function that calls `{by}(…)`, waits for it, and then says `{asks}`")),
+                    (None, Some((tag, props, line))) if !o.here => (*line, format!("`<{tag}>` calls `{by}(…)`, which {changes}, and neither it nor what it is given here asks again: {stay}. Write `{asks}` in what {} is given", props.iter().map(|p| format!("`{p}`")).collect::<Vec<_>>().join(" or "))),
+                    _ => (o.line, format!("`{by}(…)` {changes}, and nothing here asks again: {stay}. Write `{asks}` once `{by}(…)` is done")),
+                });
+            }
+        }
+        (said, kept)
     }
     /// A `try` that waits for nothing and drops the promise of a JS call: what follows runs before the work is done, and its
     /// `catch` never sees a refusal. Silent where another statement calls something: the `catch` may be for that. A call

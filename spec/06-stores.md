@@ -837,14 +837,25 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   whatever file or package the call is. What asks again: `refresh f`,
   `refresh x` of an answer that calls `f` or something not read here, a
   write of each answer here that calls `f` or of what its question reads,
-  and a call that may do any of it (an action, a prop, a context, a member
-  of an import). With no such answer in the module, a run that uses what the
+  an action of this module that does one of these, called or handed on, and
+  a call that may do any of it (another module's action, a context, a member
+  of an import, an action here that calls a prop). With no such answer in the module, a run that uses what the
   command answered is left alone.
   An RX `fn` and a `server fn` pass it on: one that calls the command
   changes what the command does, and one that calls `f` is a question that
   is out of date with `f`. So a page that calls `rename(…)`, whose server
   body calls the database's, is told to `refresh load`, whose server body
   reads it. The signature says both (09 MO-3).
+  A run that calls a prop, `props.save(x)`, is read where the component is
+  applied, with what is given there: a command, a closure, a prop of the
+  component around, or an action. `<Save save={rename} />` is told at the
+  application, unless `Save` asks after the call or another prop the run
+  calls does. So is a component whose own run calls `rename` and then
+  `props.onDone()`, where `onDone` does not ask. A closure given so is read
+  with the run that calls it: what the component asks counts. An action
+  given so is told of its own run. A value not followed (a prop out of a
+  record that is spread, a choice between two) is taken to ask. The
+  signature of a component says what its runs do (`runs`, 09 MO-3).
 - **AC-5 (affects).** `affects x`, in imperative scope anywhere, declares
   that work now in flight will change `x`: `pending? x` is `true` until
   the change it was declared in commits (S-solid-26 instants 6–8). In an

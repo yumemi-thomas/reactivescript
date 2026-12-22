@@ -272,7 +272,8 @@ The following cases have regression tests in S-await-1 and S-infer-3.
 - `STALE_AFTER_UPDATE` (AC-4b, 2026-12-23): only where a declaration says
   `updates(…)`; one advice for each command of a run. It is per run: an
   action that leaves the `refresh` to its caller is told too, since another
-  caller would miss it.
+  caller would miss it. A run that calls a prop is told at each application
+  that leaves the answer old, with the application's line and tag.
 - `rx-tsc` prints every advice as a warning (2026-12-23; it printed two
   codes). None fails the check.
 - `DRAFT_UNDECIDED` (09 MO-8l, 2026-12-14, revised after review) stands

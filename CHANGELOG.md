@@ -55,6 +55,10 @@
 - A `.d.rx` can say what a command changes: `export fn rename(id: string): Promise<void> updates(person, people)`. An action
   or handler that calls it, in any file or package, and never asks those again gets advice, `STALE_AFTER_UPDATE`.
   It passes through RX functions and `server fn`s: their signatures say what they ask (`asks`) and change (`updates`).
+- It passes through props too. `<Save save={rename} />` gets the advice where neither `Save` nor another prop it calls asks
+  again, and so does a component that calls `rename` and then `props.onDone()`, where `onDone` does not. A component's
+  signature says what its runs call, change and ask (`runs`). A closure given to a component that asks after it no longer
+  gets the advice, and a run that calls an action of its file which asks nothing now does.
 - In the reference interpreter, what an action writes beside a `refresh` now waits for the answer, as in Solid.
 - A signature says it: `state`, `changes` and `gives`. Version 16 covers them. The word `counts` of an action is in `state`.
 - `ref/shapes.ts` writes one program in sixteen shapes and asks the same verdict of each. `npm run overlaps -- --shapes`
