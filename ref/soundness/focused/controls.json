@@ -9,5 +9,5 @@
   ["OTHER","./lib.rx ({ __proto__: { go: save } }).go(\"a\")","REJECTING_FUNCTION_VALUE"],
   ["OTHER","./lib.rx [save].forEach(f => { f(\"a\") })","ASYNC_CALLBACK"],
   ["OTHER","./lib.rx let xs = [quiet]; [save].forEach(xs.push.bind(xs)); xs[1](\"a\")","FUNCTION_ADAPTER,REJECTING_FUNCTION_VALUE"],
-  ["OTHER","./lib.rx id(roles).reverse()","LIST_NOT_OWN"]
+  ["OTHER","./lib.rx id(roles).reverse()","IO_IN_REACTIVE,LIST_NOT_OWN"]
 ]

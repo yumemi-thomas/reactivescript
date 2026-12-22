@@ -10706,7 +10706,8 @@ class Checker {
     const ex = (x: Expr) => addF(out, this.failsOf(x, env, "acting", bound));
     for (const s of ss) {
       switch (s.k) {
-        case "let": ex(s.e); env.vars.set(s.name, { kind: "value", name: s.name, region: env.region, line: 0, val: { e: s.e, env } }); break;
+        // 07 §5a: what the local is given later fails where it is given, inside the `try` that stands there
+        case "let": ex(first(s.e)); env.vars.set(s.name, { kind: "value", name: s.name, region: env.region, line: 0, val: { e: s.e, env } }); break;
         case "expr": ex(s.e); break;
         case "return": if (s.e) ex(s.e); break;
         case "write": case "optimistic": s.target.path.forEach(p => typeof p !== "string" && ex(p)); ex(s.e); break;

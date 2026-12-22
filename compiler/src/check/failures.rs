@@ -406,7 +406,8 @@ impl<'a> Checker<'a> {
         for s in ss {
             match &s.k {
                 StmtKind::Let { name, e, .. } => {
-                    let f = self.fails_of(e, env, When::Acting, bound);
+                    // 07 §5a: what the local is given later fails where it is given, inside the `try` that stands there
+                    let f = self.fails_of(crate::locals::first(e), env, When::Acting, bound);
                     out.add(f);
                     self.syms.set_value(env, name, 0);
                     let id = self.syms.here(env, name.as_str()).unwrap();

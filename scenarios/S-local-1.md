@@ -101,3 +101,27 @@ export default component App() {
   <button onClick={() => { go() }}>{n}</button>
 }
 ```
+
+What a local is given may fail: it fails where it is given, so a `try` there catches it (R-f-6).
+
+```rx
+-- accept
+export default component App() {
+  source out := ""
+  task = await fetch("task")
+  action save() { let id = ""; try { id = task } catch (e) { id = e.message }; out := id }
+  {errored fallback(e) { <p>{e.message}</p> } { <button onClick={() => { save() }}>{task}</button> }}
+  <p>{out}</p>
+}
+```
+
+```rx
+-- reject: R-f-6
+export default component App() {
+  source out := ""
+  task = await fetch("task")
+  action save() { let id = ""; try { out := "" } catch (e) { out := e.message }; id = task; out := id }
+  {errored fallback(e) { <p>{e.message}</p> } { <button onClick={() => { save() }}>{task}</button> }}
+  <p>{out}</p>
+}
+```

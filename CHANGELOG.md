@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**A local assigned inside a `try`, 2026-12-22**
+
+- `let id = 0; try { id = task.id } catch (e) { … }` is accepted. It was `UNCAUGHT_ACTION_FAILURE`: what a local is given
+  later was checked at its `let`, outside the `try` that catches it. Given outside a `try`, it is still refused.
+
 **Functions in sources, values that waited, several asks, 2026-12-21**
 
 - A command kept in a source is refused where a view or an equation calls that source (`IO_IN_REACTIVE`,
