@@ -429,9 +429,11 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
     (`notify(…)` with `let id = last + 1; last := id`): its signature says
     `counts(["last"])` (09 MO-3) and the call is refused where this run holds
     the write. There write `last := v => …`, or read `latest last`, which
-    includes the held writes. Not seen: an awaited action that guesses, and an
-    imported action that writes before this run's wait, are not taken to
-    join the runs. S-action-27.
+    includes the held writes. An imported action that writes or guesses in
+    its caller's change joins the runs as one of this module does: its
+    signature says `joins(["asked"])`. A write in its `onFlush` lands at
+    once and joins nothing. Not seen: such an action reached through a prop
+    or a record. S-action-27.
   - *Beside a functional write.* [2026-12-16] A functional write reads
     nothing, but a plain read of the same source in the same run does:
     `let n = seq + 1; seq := v => v + 1; add(n)` mints an id from the

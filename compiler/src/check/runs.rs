@@ -1296,6 +1296,21 @@ impl<'a> Checker<'a> {
             counted(&self.syms, &runs, &action_run, &own, a, &mut HashSet::new(), &mut all);
             if !all.is_empty() { self.syms.edit(a).counts = all.into_iter().collect(); }
         }
+        /// The sources a call of `a` writes or guesses in its caller's change: what two overlapping callers share. A write of an
+        /// `onFlush` is none (it lands at once), nor is `affects`.
+        fn joins_of(syms: &Names, runs: &[LostRun], action_run: &IndexMap<SId, usize>, is_src: &dyn Fn(EId, &str) -> bool, a: SId, seen: &mut HashSet<SId>, out: &mut std::collections::BTreeSet<String>) {
+            if syms[a].awaits || !seen.insert(a) { return; }
+            let Some(&i) = action_run.get(&a) else { out.extend(syms[a].joins.iter().cloned()); return };
+            let (f, env, ..) = &runs[i];
+            out.extend(f.guessed.iter().map(|w| w.name.clone()));
+            out.extend(f.writes.iter().filter(|w| is_src(*env, &w.name)).map(|w| w.name.clone()));
+            for c in &f.calls { if let Some(b) = syms.callee_action(c.f, *env) { joins_of(syms, runs, action_run, is_src, b, seen, out); } }
+        }
+        for &a in action_run.keys() {
+            let mut all = Default::default();
+            joins_of(&self.syms, &runs, &action_run, &|e, n| src(self, e, n).is_some(), a, &mut HashSet::new(), &mut all);
+            if !all.is_empty() { self.syms.edit(a).joins = all.into_iter().collect(); }
+        }
         let mut lost: Vec<(i64, Span, SId, String)> = vec![];
         for (f, env, action, ..) in &runs {
             let pending_w = f.writes.iter().find_map(|w| src(self, *env, &w.name).and_then(|t| pend.get(&t)).and_then(|ps| ps.iter().find(|(p, _)| overlaps_path(p, &w.path))).map(|(_, eq)| (w.name.clone(), eq.clone(), w.line)));
@@ -1308,7 +1323,7 @@ impl<'a> Checker<'a> {
             // (2026-12-22) an action that guesses or writes before its last `await`: two runs that overlap share that source,
             // so they are one change, and what the first writes after its work waits for the second's
             let joins = *action && !launches && pending_w.is_none()
-                && (!f.held.is_empty() || f.guessed.iter().any(|w| w.epoch < f.epochs) || f.calls.iter().any(|c| c.epoch < f.epochs && !written(c).is_empty()));
+                && (!f.held.is_empty() || f.guessed.iter().any(|w| w.epoch < f.epochs) || f.calls.iter().any(|c| c.epoch < f.epochs && self.syms.callee_action(c.f, *env).is_some_and(|b| !self.syms[b].joins.is_empty())));
             if joins { joined.insert(std::ptr::from_ref(f)); }
             let ws: &[RunWrite] = if launches || pending_w.is_some() || joins { &f.writes } else if *action { &f.held } else { &[] };
             for w in ws {

@@ -146,7 +146,7 @@ pub enum ExportSig {
     /// `[r, p, a]`: it calls its parameter `r` with its parameter `a` at position `p`; `invokes` (C-3, 2026-12-17), the
     /// argument positions it calls before its call ends
     /// `value`: what a call of it answers that undoes something (EF-5a)
-    Action { params: Option<Vec<String>>, mutates: Vec<At>, lists: Vec<ListUse>, value: Box<Value>, writes: Vec<String>, stores: Vec<(At, Vec<String>)>, keeps: Vec<At>, relays: Vec<Relay>, invokes: Vec<At>, awaits: bool, counts: Vec<String>, nowait: Vec<usize>, rejects: Vec<String>, accepts: Vec<(usize, Vec<String>)>, answers: Vec<(usize, Vec<String>)>, data: Vec<usize> },
+    Action { params: Option<Vec<String>>, mutates: Vec<At>, lists: Vec<ListUse>, value: Box<Value>, writes: Vec<String>, stores: Vec<(At, Vec<String>)>, keeps: Vec<At>, relays: Vec<Relay>, invokes: Vec<At>, awaits: bool, counts: Vec<String>, joins: Vec<String>, nowait: Vec<usize>, rejects: Vec<String>, accepts: Vec<(usize, Vec<String>)>, answers: Vec<(usize, Vec<String>)>, data: Vec<usize> },
     Server { io: bool, params: Vec<String>, rejects: Vec<String> },
     ErrClass { params: Vec<String> },
     Comp { sig: CompSig },
@@ -495,7 +495,8 @@ pub fn print_package_signature(sig: &ModSig, deps: &[(String, Vec<String>)]) -> 
 /// (a value there may be wider than its type), on which version 14 is silent. A call may be one that may happen (`"may"`): what a
 /// JS function's answer may call, and a call an action makes with its own parameters, with what such a call `stores`.
 /// A path may hold `At::GIVEN`: any part of the value there, for an answer whose type does not say which.
-/// Version 16 says which sources an action computes from their old value (`counts`): a version 15 signature is silent, and a
+/// Version 16 says which sources an action computes from their old value (`counts`) and which it writes or guesses in its
+/// caller's change (`joins`): a version 15 signature is silent, and a
 /// call of it in a held change lost an update.
 pub(crate) const VERSION: &str = "16";
 
@@ -609,9 +610,10 @@ fn print_with(sig: &ModSig, relative: &dyn Fn(&str) -> String) -> String {
             if !stores.is_empty() { text.push_str(&format!(" stores({})", serde_json::json!(stores))); }
         }
         // AC-1h
-        if let ExportSig::Action { awaits, counts, nowait, .. } = x {
+        if let ExportSig::Action { awaits, counts, joins, nowait, .. } = x {
             if *awaits { text.push_str(" awaits"); }
             if !counts.is_empty() { text.push_str(&format!(" counts({})", serde_json::json!(counts))); }
+            if !joins.is_empty() { text.push_str(&format!(" joins({})", serde_json::json!(joins))); }
             if !nowait.is_empty() { text.push_str(&format!(" nowait({})", serde_json::json!(nowait))); }
         }
         // W-1a
@@ -939,7 +941,7 @@ fn link_id(s: &str) -> bool {
 struct Rows(Vec<(&'static str, Option<String>)>);
 impl Rows {
     /// `actions`, an older printer's for `value`, is read still (MO-9b).
-    const WORDS: [&'static str; 22] = ["records", "counts", "lists", "writes", "stores", "answers", "accepts", "mutates", "nowait", "awaits", "relays", "invokes", "keeps", "lends", "borrows", "value", "actions", "drops", "pends", "forwards", "calls", "data"];
+    const WORDS: [&'static str; 23] = ["records", "counts", "joins", "lists", "writes", "stores", "answers", "accepts", "mutates", "nowait", "awaits", "relays", "invokes", "keeps", "lends", "borrows", "value", "actions", "drops", "pends", "forwards", "calls", "data"];
     /// Takes them out of `s`, read once from `i`, the end of the export's name: a row stands outside every bracket and quote,
     /// so a literal type that spells one, `" borrows(["`, stays part of its type. `Err`: what is wrong.
     fn take(s: &mut String, mut i: usize, kind: Kind) -> Read<Rows> {
@@ -982,7 +984,7 @@ impl Rows {
         self.0.iter().any(|(w, json)| !match (*w, kind) {
             ("awaits", _) => kind == if json.is_some() { Kind::Comp } else { Kind::Action },
             ("answers" | "accepts" | "relays" | "keeps", _) => matches!(kind, Kind::Action | Kind::Fn),
-            ("writes" | "stores" | "counts", _) => kind == Kind::Action,
+            ("writes" | "stores" | "counts" | "joins", _) => kind == Kind::Action,
             ("invokes" | "data" | "lists", _) => matches!(kind, Kind::Action | Kind::Fn),
             ("nowait", _) => matches!(kind, Kind::Action | Kind::Comp),
             ("borrows", _) => matches!(kind, Kind::Comp | Kind::Fn),
@@ -1125,6 +1127,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
         let nowait: Vec<usize> = if action { rows.list("nowait").map_err(|_| fail("nowait positions"))? } else { vec![] };
         let awaits = action && rows.0.iter().any(|(w, _)| *w == "awaits");
         let counts: Vec<String> = rows.list("counts").map_err(|_| fail("counted sources"))?;
+        let joins: Vec<String> = rows.list("joins").map_err(|_| fail("shared sources"))?;
         let relays: Vec<Relay> = rows.list("relays").map_err(|_| fail("relayed arguments"))?;
         let keeps: Vec<At> = rows.read("keeps").map_err(|_| fail("kept arguments"))?;
         let invokes: Vec<At> = rows.list("invokes").map_err(|_| fail("called arguments"))?;
@@ -1164,7 +1167,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
             let writes: Vec<String> = rows.list("writes").map_err(|_| fail("written sources"))?;
             // `*`: any source (a function it was given from elsewhere, C-3)
             if writes.iter().any(|k| k != crate::value::ANY_WRITE && !k.contains('#')) { return Err(fail("written sources")); }
-            ExportSig::Action { params, value, keeps, relays, invokes, writes, stores, awaits, counts, nowait, rejects, accepts, answers, data, lists, mutates }
+            ExportSig::Action { params, value, keeps, relays, invokes, writes, stores, awaits, counts, joins, nowait, rejects, accepts, answers, data, lists, mutates }
         }
         Kind::Error => ExportSig::ErrClass { params: Reader::names(r.group('(', ')').unwrap_or("")).map_err(|_| fail("an error's parameters"))? },
         Kind::Source => {

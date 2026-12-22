@@ -281,6 +281,7 @@ type Sym = {
   keepOf?: { keeper: Keeper; at: V.At };   // O-4a: not a name but a parameter (2026-12-19: or a part of one), stored — what its callers pass is kept there
   sigKeeps?: V.At[];                   // O-4a: an imported fn or action: the argument positions its signature says it keeps beyond the call
   awaits?: boolean;                    // AC-1h: an action whose launch holds its caller's writes until its work ends (it awaits, or launches one that does)
+  joins?: string[];                    // AC-1h (2026-12-22): the sources an action that does not await writes or guesses, in its caller's change
   counts?: string[];                   // AC-1h (2026-12-22): an action's sources whose new value it computes from a plain read of the old one: a caller may not hold that write
   nowait?: number[];                   // AC-1h: an action's parameters it calls where its writes may be held: an argument there may not be an action that awaits
   sigAccepts?: [number, string[]][];   // R-f-6a: the paths into an imported fn's or action's parameters where a function that rejects may be given
@@ -940,7 +941,7 @@ export type ExportSig =
   | { kind: "source"; records?: string[][]; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
   | { kind: "eq"; records?: string[][]; value?: V.Value; rows: string[]; fails: string[]; io: boolean; fixed?: boolean }   // fixed: E-5a, its value never changes
   | { kind: "fn"; records?: string[][]; lists?: ("return" | number)[]; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; mutates?: V.At[]; accepts?: [number, string[]][]; answers?: [number, string[]][]; answersData?: boolean }   // answersData (2026-12-21): its declared answer is data (`dataExpr`); never printed, so a package's importer reads none
-  | { kind: "action"; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; counts?: string[]; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
+  | { kind: "action"; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; counts?: string[]; joins?: string[]; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
   | { kind: "comp"; sig: CompSig }
@@ -2074,7 +2075,7 @@ class Checker {
           // no such callback in a computation (else the module refused it, or the row was edited)
           { const types = x.params.map(p => p.type), keys = marked(types, "key"), keyed = marked(types, "keyed"), cbs = provenHandlers(marked(types, "handler"), x.value ?? {})[0]; if (keys) sym.keys = keys; if (keyed) sym.keyed = keyed; if (cbs) sym.cbs = cbs; }
           break;
-        case "action": sym = { kind: "action", sigMutates: x.mutates, lists: x.lists, ...(x.value && { value: x.value }), sigWrites: x.writes, ...(x.stores?.length && { sigStores: x.stores }), name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.counts?.length ? { counts: x.counts } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
+        case "action": sym = { kind: "action", sigMutates: x.mutates, lists: x.lists, ...(x.value && { value: x.value }), sigWrites: x.writes, ...(x.stores?.length && { sigStores: x.stores }), name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.counts?.length ? { counts: x.counts } : {}), ...(x.joins?.length ? { joins: x.joins } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
           arity: x.params && [x.params.filter(n => !n.endsWith("?")).length, x.params.length] }; break;
         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
         case "errclass": sym = { kind: "errclass", errorKey: sig.origins?.has(name) ? key : name, name: alias, region: env.region, line: d.line }; break;
@@ -2617,7 +2618,7 @@ class Checker {
             // (2026-12-21) declared to answer data, a fixed type of its own: its importers read calls on the answer as built-ins
             ...(d.k === "fn" && this.declaredData(s) ? { answersData: true } : {}) }); break;
         }
-        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...this.exportedLists(s), ...(this.exportedMutates(s).length && { mutates: this.exportedMutates(s) }), ...(!V.empty(value) && { value: V.shared(value) }), ...(s.sigWrites?.length && { writes: s.sigWrites }), ...(() => { const stores = this.closedStores(this.storesOf(s)); return stores.length ? { stores } : {}; })(), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.counts?.length ? { counts: s.counts } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
+        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...this.exportedLists(s), ...(this.exportedMutates(s).length && { mutates: this.exportedMutates(s) }), ...(!V.empty(value) && { value: V.shared(value) }), ...(s.sigWrites?.length && { writes: s.sigWrites }), ...(() => { const stores = this.closedStores(this.storesOf(s)); return stores.length ? { stores } : {}; })(), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.counts?.length ? { counts: s.counts } : {}), ...(s.joins?.length ? { joins: s.joins } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
         case "comp": {
@@ -6851,6 +6852,13 @@ class Checker {
     };
     const own = new Map([...actionRun].map(([a, r]) => [a, rmws.filter(w => !w.beside && (r.facts.writes.some(x => x.s === w.s) || r.facts.calls.some(c => c.s === w.s))).map(w => w.name)]));
     for (const a of actionRun.keys()) { const all = counted(a, own); if (all.length) a.counts = all; }
+    // the sources a call of `a` writes or guesses in its caller's change: what two overlapping callers share. A write of an
+    // `onFlush` is none (it lands at once), nor is `affects`
+    const joinsOf = (a: Sym, seen = new Set<Sym>()): string[] => {
+      const r = actionRun.get(a); if (a.awaits || seen.has(a)) return []; seen.add(a);
+      return r ? [...r.facts.guessed.map(w => w.name), ...r.facts.writes.flatMap(w => src(r.env, w.name) ? [w.name] : []), ...r.facts.calls.flatMap(c => { const b = callee(c.f, r.env); return b ? joinsOf(b, seen) : []; })] : a.joins ?? [];
+    };
+    for (const a of actionRun.keys()) { const all = joinsOf(a); if (all.length) a.joins = [...new Set(all)].sort(); }
     const lost: [number | undefined, Stmt, Sym, string][] = [];
     for (const r of this.runs) {
       let pendingW: [string, string, number] | undefined;
@@ -6859,7 +6867,7 @@ class Checker {
       // (2026-12-22) an action that guesses or writes before its last `await`: two runs that overlap share that source, so
       // they are one change, and what the first writes after its work waits for the second's
       const early = (epoch: number) => epoch < r.facts.epochs;
-      if (r.action && !launches && !pendingW && (r.facts.held.length || r.facts.guessed.some(w => early(w.epoch)) || r.facts.calls.some(c => { const b = early(c.epoch) && callee(c.f, r.env); return b && !b.awaits && allWrites(b).length; }))) joined.add(r.facts);
+      if (r.action && !launches && !pendingW && (r.facts.held.length || r.facts.guessed.some(w => early(w.epoch)) || r.facts.calls.some(c => { const b = early(c.epoch) && callee(c.f, r.env); return b && joinsOf(b).length; }))) joined.add(r.facts);
       const joins = joined.has(r.facts);
       for (const w of launches || pendingW || joins ? r.facts.writes : r.action ? r.facts.held : []) { const t = src(r.env, w.name); if (t) { if (!launches && pendingW) heldBy.set(w.s, pendingW); (joins && !early(w.epoch) ? tail : firm).add(w.s); held.set(t, [...(held.get(t) ?? []), w]); } }
       for (const c of r.facts.calls) if (launches || joins || (r.action && early(c.epoch))) {

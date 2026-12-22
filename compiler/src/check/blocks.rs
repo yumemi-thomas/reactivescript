@@ -628,7 +628,7 @@ impl<'a> Checker<'a> {
                         if optional_from.is_some_and(|first| i >= first) { format!("{n}?") } else { n.clone() }
                     }).collect()),
                     _ => None,
-                }, keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), awaits: self.syms[s].awaits, counts: self.syms[s].counts.clone(), nowait: { let mut n = self.syms[s].nowait.clone(); n.sort(); n }, rejects: self.syms[s].rejects.iter().flatten().cloned().collect(), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d) } },
+                }, keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), awaits: self.syms[s].awaits, counts: self.syms[s].counts.clone(), joins: self.syms[s].joins.clone(), nowait: { let mut n = self.syms[s].nowait.clone(); n.sort(); n }, rejects: self.syms[s].rejects.iter().flatten().cloned().collect(), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d) } },
                 SymKind::Server => {
                     let rejects = if self.syms[s].server_rejects.is_some() { self.sym_server_rejects(s) } else { IndexSet::new() };
                     ExportSig::Server { io: self.syms[s].io, params: self.syms[s].params.clone().unwrap_or_default().into_iter().map(|p| p.name).collect(), rejects: arr(rejects) }

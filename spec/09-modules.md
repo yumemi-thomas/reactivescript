@@ -899,8 +899,10 @@ defines the build layout.
     `Function`, or a part of a type parameter (04 R-io-3b).
   - Version 16 (2026-12-22) says which sources an exported action computes
     from their own value with a plain write, `counts(["last"])` (06 AC-1h):
-    a caller whose run holds that write loses a count, and is refused. An
-    importer reading version 15 accepted the call.
+    a caller whose run holds that write loses a count, and is refused. It
+    also says which sources an action that does not await writes or guesses in
+    its caller's change, `joins(["asked"])`: two overlapping callers share
+    them, so they land together. An importer reading version 15 accepted both.
   - *How an old version is told.* The signature of an installed package
     that another version printed is `STALE_PACKAGE`, at the import. A
     printed signature that lies beside its importer (`./lib.d.rx`, no

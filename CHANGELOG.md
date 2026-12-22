@@ -6,7 +6,8 @@
 
 - Two overlapping runs of an action that guesses or writes before its `await` land together, so `n := n + 1` after the
   `await` counted one for both, and said nothing. It is `LOST_UPDATE`, also for an imported action that counts
-  (`notify(…)` giving two notices one id). A library's signature says so, so its version is 16: rebuild packages.
+  (`notify(…)` giving two notices one id), and when the guess or the early write is made by an action it calls, imported or
+  not. A library's signature says so, so its version is 16: rebuild packages.
 - An app's own `./api` module is imported. The compiled app looked for an injected one and threw at start.
 - `rx-tsc` and the editor report a first load with no `loading` above it in a client-only app, as the build does; the
   message names the reader. `"reactivescript": { "client": false }` in `package.json` turns it off.

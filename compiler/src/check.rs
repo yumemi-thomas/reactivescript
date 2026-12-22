@@ -502,6 +502,8 @@ struct Sym<'a> {
     /// AC-1h (2026-12-22): an action's sources whose new value it computes from a plain read of the old one: a caller may
     /// not hold that write
     counts: Vec<String>,
+    /// AC-1h (2026-12-22): the sources an action that does not await writes or guesses, in its caller's change
+    joins: Vec<String>,
     /// AC-1h: an action's parameters it calls where its writes may be held: an argument there may not be an action that awaits
     nowait: Vec<usize>,
     /// MO-10k: what an `.rx` fn or an action of this module may give back: the names its result mentions, in its scope
@@ -636,6 +638,7 @@ impl<'a> Sym<'a> {
             answers_data: false,
             awaits: false,
             counts: vec![],
+            joins: vec![],
             nowait: vec![],
             ret_flows: None,
             can_fail: false,

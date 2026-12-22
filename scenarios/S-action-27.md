@@ -17,6 +17,10 @@ export action notify(text: string) {
 }
 export action count() { seen := v => v + 1 }
 export action both(text: string) { notify(text) }
+export source sending := false
+export action hint() { guess sending := true }
+export action clear() { onFlush(() => { seen := 0 }) }
+export action mark() { affects seen }
 ```
 
 ## Program
@@ -77,6 +81,21 @@ export default component App() {
   }
   <button onClick={() => { both("a") }}>{notices.length}</button>
   <button onClick={() => { later("k") }}>later</button>
+}
+```
+
+```rx
+-- accept: what an imported action writes in `onFlush`, or only `affects`, joins no runs
+import { clear, mark } from "./notices.rx"
+export default component App() {
+  source n := 0
+  action go(k: string) {
+    clear()
+    mark()
+    await fetch(k) catch (e) => ""
+    n := n + 1
+  }
+  <button onClick={() => { go("a") }}>{n}</button>
 }
 ```
 
@@ -156,5 +175,51 @@ export default component App() {
     await fetch(k) catch (e) => ""
   }
   <button onClick={() => { go("a") }}>{notices.length}</button>
+}
+```
+
+```rx
+-- reject: LOST_UPDATE
+-- a guess made by an action it calls joins the runs too
+export default component App() {
+  source n := 0
+  source busy := false
+  action start() { guess busy := true }
+  action go(k: string) {
+    start()
+    await fetch(k) catch (e) => ""
+    n := n + 1
+  }
+  <button onClick={() => { go("a") }}>{n}{busy ? "busy" : ""}</button>
+}
+```
+
+```rx
+-- reject: LOST_UPDATE
+-- and one made by an action of another module: its row says `joins(["sending"])`
+import { hint } from "./notices.rx"
+export default component App() {
+  source n := 0
+  action go(k: string) {
+    hint()
+    await fetch(k) catch (e) => ""
+    n := n + 1
+  }
+  <button onClick={() => { go("a") }}>{n}</button>
+}
+```
+
+```rx
+-- reject: LOST_UPDATE
+-- or a plain write there: `joins(["seen"])`
+import { count } from "./notices.rx"
+export default component App() {
+  source n := 0
+  action go(k: string) {
+    count()
+    await fetch(k) catch (e) => ""
+    n := n + 1
+  }
+  <button onClick={() => { go("a") }}>{n}</button>
 }
 ```

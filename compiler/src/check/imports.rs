@@ -132,7 +132,7 @@ impl<'a> Checker<'a> {
                     s.rejects = Some(set(rejects));
                     s
                 }
-                ExportSig::Action { params, value, keeps, relays, invokes, writes, stores, awaits, counts, nowait, rejects, accepts, answers, data, lists, mutates } => {
+                ExportSig::Action { params, value, keeps, relays, invokes, writes, stores, awaits, counts, joins, nowait, rejects, accepts, answers, data, lists, mutates } => {
                     let mut s = Sym::new(SymKind::Action, alias, region, line);
                     s.sig_mutates = mutates.clone();
                     s.lists = lists.clone();
@@ -148,6 +148,7 @@ impl<'a> Checker<'a> {
                     s.awaits = *awaits; // AC-1h
                     if !value.empty() { s.value = Some(value.clone()); }
                     s.counts = counts.clone();
+                    s.joins = joins.clone();
                     s.nowait = nowait.clone();
                     s.arity = params.as_ref().map(|ps| (ps.iter().filter(|p| !p.ends_with('?')).count(), ps.len()));
                     s.io = true;
