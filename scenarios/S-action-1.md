@@ -15,7 +15,7 @@ export default component App() {
     try {
       let receipt = await fetch("checkout")
       cart := []
-      orders := orders + 1
+      orders := n => n + 1
       status := `ok ${receipt}`
     } catch (e) {
       status := `failed: ${e.message}`

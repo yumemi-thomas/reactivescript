@@ -33,7 +33,7 @@ writeFileSync(path.join(dir, "main.rx"), [
 ].join("\n"));
 const rel = JSON.parse(app(path.join(dir, "main.rx"), "dom", null, true));
 const code = Object.values(rel.modules ?? {}).map(m => m.code).join("\n");
-const relOk = !rel.error && !rel.diagnostics && /from "\.\/util\.js"/.test(code) && !/from "\.\/api"/.test(code);
+const relOk = !rel.error && !rel.diagnostics && /from "\.\/util\.js"/.test(code) && /from "\.\/api"/.test(code);
 if (!relOk) fail++;
 console.log(`${relOk ? "✓" : "✗"} a relative JS import stays an ES import${relOk ? "" : `: ${JSON.stringify(rel).slice(0, 300)}`}`);
 // MO-8: a JS import named like a built-in (`fetch`, `map`, `log`) binds the module's export, not the prelude's (#74);

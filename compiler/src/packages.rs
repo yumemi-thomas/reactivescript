@@ -489,7 +489,7 @@ mod tests {
         let r = ContractRows::new("/p/dist/index.d.rx", &sig, &read);
         r.used(&names.iter().map(|s| s.to_string()).collect())
     }
-    const SIG: &str = "// x rx-signature=15\nexport type Opts\nexport pure fn f(o: Opts)\nexport component Card(props: { title })\n";
+    const SIG: &str = "// x rx-signature=16\nexport type Opts\nexport pure fn f(o: Opts)\nexport component Card(props: { title })\n";
     #[test]
     fn declarations_are_part_of_a_used_row() {
         let base = "/** doc */\nexport type Opts = {\n    a: number;\n};\nexport declare function f(o: Opts): number;\nexport declare function Card(props: { title: string }): Element;\nexport type Unused = { z: number };\ndeclare const __rx_module: (rt: unknown) => { readonly \"f\": number };\nexport default __rx_module;\n";
@@ -505,7 +505,7 @@ mod tests {
     }
     #[test]
     fn relative_declaration_files_are_followed() {
-        let sig = "// x rx-signature=15\nexport pure fn f(o: Opts)\n";
+        let sig = "// x rx-signature=16\nexport pure fn f(o: Opts)\n";
         let index = "export { f } from \"./f.js\";\nexport * from \"./more.js\";\n";
         let f = |body: &str| format!("import type {{ Opts }} from \"./types.js\";\nexport declare function f(o: Opts): number;\n// {body}\n");
         let files = |t: &str, more: &str| vec![("/p/dist/index.d.rx".to_string(), sig.to_string()), ("/p/dist/index.d.ts".into(), index.into()), ("/p/dist/f.d.ts".into(), f("x")),

@@ -21,6 +21,25 @@ function wasmPath() {
   return undefined;
 }
 
+/** CN-3d: whether `file` is in a client-only app, which the Vite front end checks as one (nothing server-rendered is on
+ *  screen while a first load waits). The nearest package.json says so itself (`"reactivescript": { "client": true }`, or
+ *  false), or it is a Vite app with a page of its own (`index.html`) whose config never mentions SSR. */
+function clientOnly(file) {
+  for (let dir = path.dirname(path.resolve(file)); path.basename(dir) !== "node_modules"; dir = path.dirname(dir)) {
+    const manifest = path.join(dir, "package.json");
+    if (existsSync(manifest)) {
+      let said;
+      try { said = JSON.parse(readFileSync(manifest, "utf8")).reactivescript?.client; } catch { return false; }
+      if (typeof said === "boolean") return said;
+      if (!existsSync(path.join(dir, "index.html"))) return false;
+      const config = ["ts", "mts", "cts", "js", "mjs", "cjs"].map(x => path.join(dir, "vite.config." + x)).find(f => existsSync(f));
+      return !!config && !/ssr|hydratable|universal/i.test(readFileSync(config, "utf8"));
+    }
+    if (path.dirname(dir) === dir) return false;
+  }
+  return false;
+}
+
 /** The crate in process, over `src/wasm.rs`'s ABI. */
 function loadWasm(file) {
   let x;
@@ -84,12 +103,12 @@ function askAll(method, requests) {
 
 /** A file's projection (`code`, `mappings`, `ranges`, UTF-16 offsets) and its diagnostics, as the editor has it. */
 function analyze(file, text, prelude, overlays = {}, incremental = true) {
-  return ask("analyze", { file, overlays: { ...overlays, [file]: text }, prelude, incremental, editor: true });
+  return ask("analyze", { file, overlays: { ...overlays, [file]: text }, prelude, incremental, editor: true, spa: clientOnly(file) });
 }
 
 /** E-5a: the crate's diagnostics for every module `entry` loads, checked as a build checks them: `whole`, the loaded
  *  modules as the whole program, with `hosts` the modules a JS host imports with ?rx-lib; `spa`, a client-only build. */
-function checkProgram(entry, { whole = false, hosts = [], spa = false } = {}) {
+function checkProgram(entry, { whole = false, hosts = [], spa = clientOnly(entry) } = {}) {
   return ask("analyze", { file: entry, overlays: {}, prelude: undefined, whole, hosts, spa, all: true });
 }
 
@@ -151,4 +170,4 @@ function draftLookups(sites) {
 function rows(file) {
   return ask("rows", { file });
 }
-module.exports = { analyze, checkProgram, preludeFor, boundary, declaration, lookup, draftLookups, draftChecks, rows, rxcPath, wasmPath };
+module.exports = { analyze, clientOnly, checkProgram, preludeFor, boundary, declaration, lookup, draftLookups, draftChecks, rows, rxcPath, wasmPath };

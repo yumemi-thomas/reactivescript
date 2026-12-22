@@ -1,0 +1,39 @@
+import { createRouter, useNavigate } from "@solidjs/router"
+import { onKey } from "./browser"
+import { ListPage } from "./list"
+import { TicketRoute } from "./ticket"
+import { NewPage } from "./new"
+import { SettingsPage } from "./settings"
+import { Notices } from "./notices"
+import { PrefsSync } from "./prefs"
+
+component Missing() { <p>There is nothing here. <a href="/">Go to the list</a></p> }
+
+component Layout(props: { children?: View }) {
+  navigate = useNavigate()
+  // "n" anywhere outside a field opens the form
+  effect () { return onKey(key => { if (key === "n") { navigate("/new") } }) }
+  <nav><a href="/">Tickets</a> <a href="/new">New</a> <a href="/settings">Settings</a></nav>
+  <main>{props.children}</main>
+  <Notices />
+}
+
+Router = createRouter({
+  routes: [
+    {
+      component: Layout,
+      children: [
+        { path: "/", component: ListPage },
+        { path: "/new", component: NewPage },
+        { path: "/settings", component: SettingsPage },
+        { path: "/tickets/:id", component: TicketRoute },
+        { path: "*404", component: Missing }
+      ]
+    }
+  ]
+})
+
+export default component App() {
+  <PrefsSync />
+  <Router />
+}

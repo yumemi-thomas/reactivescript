@@ -333,8 +333,10 @@ defines the build layout.
   instead of at every import (S-module-2).
 - **MO-8c.** A JS import, relative (`./util.js`) or a package's, stays an
   ES import in the compiled module, for the bundler to resolve; no
-  `package.json` `#imports` alias is needed. The one exception is `./api`,
-  which is the app's injected API (`createApp({ api })`, CP-4).
+  `package.json` `#imports` alias is needed. `./api` is one like any other
+  in an application (2026-12-22; it was taken for the injected API, so an
+  app's own `api.ts` was never loaded). Only a conformance build injects it
+  (`createApp({ api })`, CP-4c).
 - **MO-8d (Type parameters) — proposed 2026-11-18.** A declared fn may
   have TypeScript type parameters, `export pure fn defineRoute<const S
   extends string>(route: { path: S; … })`, and a declared type may too
@@ -895,6 +897,10 @@ defines the build layout.
     call to be certain. A path may hold the step `"\u0000given"`: any part
     of the value there, for an answer typed `any`, `unknown`, `object` or
     `Function`, or a part of a type parameter (04 R-io-3b).
+  - Version 16 (2026-12-22) says which sources an exported action computes
+    from their own value with a plain write, `counts(["last"])` (06 AC-1h):
+    a caller whose run holds that write loses a count, and is refused. An
+    importer reading version 15 accepted the call.
   - *How an old version is told.* The signature of an installed package
     that another version printed is `STALE_PACKAGE`, at the import. A
     printed signature that lies beside its importer (`./lib.d.rx`, no

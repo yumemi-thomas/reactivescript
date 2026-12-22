@@ -87,6 +87,7 @@ export declare const Number: ((value?: Scalar) => number) &
 export declare function Boolean(value?: unknown): boolean;
 export declare const Infinity: number, NaN: number;
 export declare const Math: Readonly<Pick<globalThis.Math, "E" | "PI" | "abs" | "ceil" | "floor" | "round" | "sign" | "trunc" | "min" | "max">>;
+export declare const Array: { readonly isArray: ArrayConstructor["isArray"] };
 export declare function map<X, U>(xs: X, f: (x: ElemOf<X>, i: number) => U): U[];
 export declare function filter<X>(xs: X, f: (x: ElemOf<X>) => unknown): ElemOf<X>[];
 export declare function indexOf<X>(xs: X, f: (x: ElemOf<X>) => unknown): number;
@@ -120,6 +121,7 @@ export function projectModules(set: ModuleSet): Projected[] {
   }
   for (const [rx, sig] of set.signatures ?? []) out.push({ path: `${rx}.d.ts`, code: signatureStub(sig), lines: [], rx: rx.replace(/\.rx$/, ".d.rx") });   // TY-4c
   for (const [dts, decls] of set.declarations ?? []) {
+    if (!dts.endsWith(".d.rx")) continue;                  // a TypeScript file whose types were read is TypeScript's own
     if (decls.some(d => d.kind === "fn" ? d.overlay : d.kind === "type" && d.text?.trim().replace(/\s+/g, " ") === "type " + d.name)) continue;
     out.push({ path: typesPathOf(dts) ?? dts.replace(/\.d\.rx$/, ".d.ts"), code: declarationFile(decls), lines: [], rx: dts });
   }
@@ -248,7 +250,7 @@ class Proj {
         this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = __.eq((${this.expr(d.perRow.xs, false)}).map((${f.params[0].name}) => {`, d.line);
         this.decls(f.decls, ind + "  ");
         const tail = this.expr(f.tail, false);
-        this.w.emit(`${ind}  return ${factoryFields(f.tail) ? `__.instance(${tail})` : tail};\n${ind}}), ok => ok === true);`, d.line);
+        this.w.emit(`${ind}  return ${factoryFields(f.tail) ? `__.instance(${tail})` : tail};\n${ind}}), ok => ok === true); type __rx$slot$${d.name} = typeof ${d.name};`, d.line);
         continue;
       }
       if (d.k === "eq") {
@@ -262,7 +264,7 @@ class Proj {
         const value = keys.length ? `__.parts(${expr}, ${keys.map(k => J(k)).join(", ")})` : expr + (shape === "ref" ? "()" : "");
         const test = !d.type && (d.e.k === "bin" || d.e.k === "un");
         const checked = test ? `${value}; __.eq(${d.name}, ok => ok === true)` : `__.eq(${value}, ok => ok === true)`;
-        this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = ${checked};`, d.line);
+        this.w.emit(`${ind}${ex(d)}const ${d.name}${ann(d.type)} = ${checked}; type __rx$slot$${d.name} = typeof ${d.name};`, d.line);
       }
       if (d.k === "provide") this.w.emit(`${ind}__.provide(${d.name}, ${this.expr(d.e, false)});`, d.line);
     }
@@ -319,7 +321,8 @@ class Proj {
         case "return": this.w.emit(`${ind}return${s.e ? " " + e(s.e) : ""};`, 0); break;
         case "throw": this.w.emit(`${ind}throw ${e(s.e)};`, 0); break;
         case "write": case "optimistic": {
-          const root = s.k === "write" && !s.target.ctx && !s.target.path.length;
+          // a guess, like a write, takes what the declaration holds, not what a guard above it narrowed
+          const root = !s.target.ctx && !s.target.path.length;
           const type = root ? `<__rx$slot$${s.target.name}>` : "";
           this.w.emit(`${ind}__.set${type}(${this.target(s.target)})(${e(s.e)});`, 0); break;
         }

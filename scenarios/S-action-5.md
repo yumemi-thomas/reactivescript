@@ -87,7 +87,7 @@ they still name the package's `Declined` where it is installed.
 
 ```rx
 -- module: ./node_modules/@demo/moved/dist/cart.d.rx
-// cart.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=15
+// cart.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=16
 export error Declined(code)
 origin ["Declined","./cart.rx#Declined",1]
 export action place(n) rejects(./cart.rx#Declined) awaits
@@ -95,20 +95,20 @@ export action place(n) rejects(./cart.rx#Declined) awaits
 
 ```rx
 -- module: ./node_modules/@demo/moved/dist/later.d.rx
-// later.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=15
+// later.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=16
 export later: io value({"effect":"action","awaits":true,"rejects":["./cart.rx#Declined"]})
 ```
 
 ```rx
 -- module: ./node_modules/@demo/moved/dist/picks.d.rx
-// picks.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=15
+// picks.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=16
 export action quiet()
 export pure fn pick(ok: boolean) rejects(Error) value({"effect":"action","awaits":true,"rejects":["./cart.rx#Declined"]})
 ```
 
 ```rx
 -- module: ./node_modules/@demo/moved/dist/barrel.d.rx
-// barrel.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=15
+// barrel.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=16
 export pure fn pick(ok: boolean) rejects(Error) value({"effect":"action","awaits":true,"rejects":["./cart.rx#Declined"]})
 origin ["pick","./picks.rx#pick",3]
 export later: io value({"effect":"action","awaits":true,"rejects":["./cart.rx#Declined"]})
@@ -117,7 +117,7 @@ origin ["later","./later.rx#later",2]
 
 ```rx
 -- module: ./node_modules/@demo/moved/dist/ui.d.rx
-// ui.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=15
+// ui.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=16
 export component Button(props: { label }) shape(roots button) drops(["click"])
 export component Relay(props: { go: unrendered }) shape(roots button) drops(["go"])
 export component Later(props: {}) shape(roots button) drops(["go"])
@@ -128,86 +128,86 @@ The following empty target modules and contracts are fixtures for the signature 
 ```js
 -- module: ./node_modules/@demo/moved/dist/browser/cart.js
 export {};
-// rx-entry browser 774377e8c00a4ccfcc60738e094bfa9e4c780508a525237d0ca39990db68ff6c
+// rx-entry browser 6cbb201293e06aa17a8f5fdccf14cc28e5b5429dc8a0b42f13ab947ada82c324
 ```
 
 ```js
 -- module: ./node_modules/@demo/moved/dist/server/cart.js
 export {};
-// rx-entry server 774377e8c00a4ccfcc60738e094bfa9e4c780508a525237d0ca39990db68ff6c
+// rx-entry server 6cbb201293e06aa17a8f5fdccf14cc28e5b5429dc8a0b42f13ab947ada82c324
 ```
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/cart.rx.json
-{"abi":6,"rows":3,"signature":"774377e8c00a4ccfcc60738e094bfa9e4c780508a525237d0ca39990db68ff6c","trust":[],"browser":{"files":["cart.js"],"dependencies":{}},"server":{"files":["cart.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"6cbb201293e06aa17a8f5fdccf14cc28e5b5429dc8a0b42f13ab947ada82c324","trust":[],"browser":{"files":["cart.js"],"dependencies":{}},"server":{"files":["cart.js"],"dependencies":{}}}
 ```
 
 ```js
 -- module: ./node_modules/@demo/moved/dist/browser/later.js
 export {};
-// rx-entry browser c2af9cdd26455de31895987e76b64a68cfe49b920e04277126312a56b407a8d6
+// rx-entry browser 9745fdee46d3f5630e0c302c9d406ca4658eee9ed9c8fc930c269dad4c1bc65c
 ```
 
 ```js
 -- module: ./node_modules/@demo/moved/dist/server/later.js
 export {};
-// rx-entry server c2af9cdd26455de31895987e76b64a68cfe49b920e04277126312a56b407a8d6
+// rx-entry server 9745fdee46d3f5630e0c302c9d406ca4658eee9ed9c8fc930c269dad4c1bc65c
 ```
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/later.rx.json
-{"abi":6,"rows":3,"signature":"c2af9cdd26455de31895987e76b64a68cfe49b920e04277126312a56b407a8d6","trust":[],"browser":{"files":["later.js"],"dependencies":{}},"server":{"files":["later.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"9745fdee46d3f5630e0c302c9d406ca4658eee9ed9c8fc930c269dad4c1bc65c","trust":[],"browser":{"files":["later.js"],"dependencies":{}},"server":{"files":["later.js"],"dependencies":{}}}
 ```
 
 ```js
 -- module: ./node_modules/@demo/moved/dist/browser/picks.js
 export {};
-// rx-entry browser 9603a69eed93cb744da9273aed13bd3fa8c5677e45c8ecb795a5a7b9c545b274
+// rx-entry browser a9b10f2ed61e2db6c2a4df7f8d21e4cd81e6ad9083f5d4d81a9e378b1db7d083
 ```
 
 ```js
 -- module: ./node_modules/@demo/moved/dist/server/picks.js
 export {};
-// rx-entry server 9603a69eed93cb744da9273aed13bd3fa8c5677e45c8ecb795a5a7b9c545b274
+// rx-entry server a9b10f2ed61e2db6c2a4df7f8d21e4cd81e6ad9083f5d4d81a9e378b1db7d083
 ```
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/picks.rx.json
-{"abi":6,"rows":3,"signature":"9603a69eed93cb744da9273aed13bd3fa8c5677e45c8ecb795a5a7b9c545b274","trust":[],"browser":{"files":["picks.js"],"dependencies":{}},"server":{"files":["picks.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"a9b10f2ed61e2db6c2a4df7f8d21e4cd81e6ad9083f5d4d81a9e378b1db7d083","trust":[],"browser":{"files":["picks.js"],"dependencies":{}},"server":{"files":["picks.js"],"dependencies":{}}}
 ```
 
 ```js
 -- module: ./node_modules/@demo/moved/dist/browser/barrel.js
 export {};
-// rx-entry browser 7e1aab874536db508975f37d24fb2acf1bae01740890fff8c010964d514e66fd
+// rx-entry browser fcafe04f7a43a99f936f20406257d84b61febdba6e7532b195929e06bc9ff877
 ```
 
 ```js
 -- module: ./node_modules/@demo/moved/dist/server/barrel.js
 export {};
-// rx-entry server 7e1aab874536db508975f37d24fb2acf1bae01740890fff8c010964d514e66fd
+// rx-entry server fcafe04f7a43a99f936f20406257d84b61febdba6e7532b195929e06bc9ff877
 ```
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/barrel.rx.json
-{"abi":6,"rows":3,"signature":"7e1aab874536db508975f37d24fb2acf1bae01740890fff8c010964d514e66fd","trust":[],"browser":{"files":["barrel.js"],"dependencies":{}},"server":{"files":["barrel.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"fcafe04f7a43a99f936f20406257d84b61febdba6e7532b195929e06bc9ff877","trust":[],"browser":{"files":["barrel.js"],"dependencies":{}},"server":{"files":["barrel.js"],"dependencies":{}}}
 ```
 
 ```js
 -- module: ./node_modules/@demo/moved/dist/browser/ui.js
 export {};
-// rx-entry browser 41d1876cc52a910f1be61625f2394fe8520225e362177a10e79f932ef75776e5
+// rx-entry browser f668770ddd3b73796d416ca5a734ec90495df078448f7bfa3e19de15c0af2894
 ```
 
 ```js
 -- module: ./node_modules/@demo/moved/dist/server/ui.js
 export {};
-// rx-entry server 41d1876cc52a910f1be61625f2394fe8520225e362177a10e79f932ef75776e5
+// rx-entry server f668770ddd3b73796d416ca5a734ec90495df078448f7bfa3e19de15c0af2894
 ```
 
 ```json
 -- module: ./node_modules/@demo/moved/dist/ui.rx.json
-{"abi":6,"rows":3,"signature":"41d1876cc52a910f1be61625f2394fe8520225e362177a10e79f932ef75776e5","trust":[],"browser":{"files":["ui.js"],"dependencies":{}},"server":{"files":["ui.js"],"dependencies":{}}}
+{"abi":6,"rows":3,"signature":"f668770ddd3b73796d416ca5a734ec90495df078448f7bfa3e19de15c0af2894","trust":[],"browser":{"files":["ui.js"],"dependencies":{}},"server":{"files":["ui.js"],"dependencies":{}}}
 ```
 
 ## Program

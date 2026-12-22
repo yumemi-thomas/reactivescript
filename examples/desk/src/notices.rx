@@ -1,0 +1,25 @@
+import { after } from "./browser"
+
+type Notice = { id: number; text: string; bad: boolean }
+
+source notices: Notice[] key id := []
+source last := 0
+
+export action notify(text: string, bad: boolean) {
+  let id = latest last + 1
+  last := id
+  notices := ns => [...ns, { id, text, bad }]
+}
+action dismiss(id: number) { notices := ns => ns.filter(n => n.id !== id) }
+
+component NoticeRow(props: { notice: Notice }) {
+  effect () { return after(4000, () => { dismiss(props.notice.id) }) }
+  <li class={props.notice.bad ? "bad" : "good"} role={props.notice.bad ? "alert" : "status"}>
+    {props.notice.text}
+    <button aria-label="Dismiss" onClick={() => { dismiss(props.notice.id) }}>×</button>
+  </li>
+}
+
+export component Notices() {
+  <ul class="notices">{for n in notices { <NoticeRow notice={n} /> }}</ul>
+}

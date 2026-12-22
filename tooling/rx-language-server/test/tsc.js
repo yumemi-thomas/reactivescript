@@ -170,6 +170,44 @@ const bare = run({ file: "feed.rx", text: () => `component Feed() {
 check("a bare subscription points to the call and shows the cleanup form", /feed\.rx:3:3 - error PARSE: .*effect \(\) \{ return watch\(…\) \}/.test(bare.out), bare);
 const mixed = run({ file: "bug.rx", text: () => "export fn broken( {\n" }, { file: "independent.ts", text: () => 'const n: number = "x"\n' });
 check("start with the RX failure and keep unrelated TS diagnostics", /error PARSE[\s\S]+error TS2322/.test(mixed.out), mixed);
+const unbound = run({ file: "notes.rx", text: () => `type Note = { id: number }
+source notes key id: Note[] := []
+n: string = 2
+export component Notes() {
+  <button onClick={() => { notes := [] }}>{notes.length}{n}</button>
+}
+` });
+check("a declaration that does not parse is said once, not again at each use of its name", unbound.status !== 0 &&
+  /notes\.rx:2:\d+ - error PARSE/.test(unbound.out) && !/TS2304|TS2552|__rx\$/.test(unbound.out) && unbound.out.includes("TS2322"), unbound);
+
+// CN-3d (2026-12-22): the build of a client-only app refuses a first load nothing holds. `rx-tsc` passed it, and the
+// message named neither the reader nor its line when the reader was in an imported component.
+const api = { file: "wait.d.rx", text: () => "export pure fn load(): Promise<string>\n" };
+const waitJs = { file: "wait.js", text: () => "export const load = async () => \"x\";\n" };
+const reader = { file: "late.rx", text: () => `import { load } from "./wait"
+export component Late() {
+  answer = await load() catch (e) => "none"
+  <p>{answer}</p>
+}
+` };
+const page = { file: "page.rx", text: () => `import { Late } from "./late.rx"
+export default component Page() {
+  <main><Late /></main>
+}
+` };
+const vite = text => ({ file: "vite.config.js", text: () => text }), html = { file: "index.html", text: () => "<div id=app></div>\n" };
+const manifest = text => ({ file: "package.json", text: () => text });
+const late = [api, waitJs, reader, page], client = "export default { plugins: [solid()] };\n";
+const spa = run(...late, manifest("{}"), html, vite(client));
+check("a client-only app is checked as its build checks it, and the message names the reader and its line", spa.status !== 0 &&
+  /page\.rx:3:\d+ - error ASYNC_OUTSIDE_LOADING_BOUNDARY: a reader of answer at late\.rx:4 \(in <Late>\)/.test(spa.out), spa);
+for (const [what, ...files] of [
+  ["one whose config turns SSR on", manifest("{}"), html, vite("export default { plugins: [solid({ ssr: true })] };\n")],
+  ["one with no page of its own", manifest("{}"), vite(client)],
+  ["one that says it is not", manifest('{"reactivescript":{"client":false}}'), html, vite(client)],
+]) { const r = run(...late, ...files); check(`${what} is not a client-only app`, r.status === 0 && r.out.trim() === "", r); }
+const said = run(...late, manifest('{"reactivescript":{"client":true}}'));
+check("a project may say it is client-only", said.out.includes("ASYNC_OUTSIDE_LOADING_BOUNDARY"), said);
 
 // (2026-12-16) a prop's literal type is TypeScript's, whatever it spells: `pending` in one was taken out, so the right
 // label was an error and the wrong one passed

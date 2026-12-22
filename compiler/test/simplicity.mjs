@@ -1085,7 +1085,7 @@ export default component App() {
   }} }}
 }
 ` } },
-  { id: "Promise.all: bad-action-assign", want: ["AWAIT_IN_EXPRESSION"], files: { "api.d.rx": D0, "main.rx": `import pure { fetchShifts, fetchNote } from "./api"
+  { id: "Promise.all: action-assign", want: [], files: { "api.d.rx": D0, "main.rx": `import pure { fetchShifts, fetchNote } from "./api"
 import { joinShift, saveNote } from "./api"
 import type { Shift } from "./api"
 export default component App() {

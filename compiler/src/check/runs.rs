@@ -559,7 +559,7 @@ impl<'a> Checker<'a> {
                 // AC-1e through a closure that runs at the write: it is functional already, or a list method's callback
                 Code::StaleWriteBack if f.via.is_some() => {
                     let old = f.via.as_deref().filter(|v| !v.is_empty()).map_or(format!("a value of {n}"), |v| format!("`{v}`"));
-                    self.err("STALE_WRITE_BACK", "AC-1e", format!("{n} := … after an `await` puts back {old}, read from {n} before that `await`: whatever changed there in between (another action, a reload) is overwritten — start from the value as it stands at the write and name only what you change (`{n} := xs => xs.map(x => x.id === id ? {{ ...x, done: true }} : x)`, W-6); an id read before finds the row"))
+                    self.err("STALE_WRITE_BACK", "AC-1e", format!("{n} := … after an `await` puts back {old}, read from {n} before that `await`: whatever changed there in between (another action, a reload) is overwritten — start from the value as it stands at the write and name only what you change (`{n} := xs => xs.map(x => x.id === id ? {{ ...x, done: true }} : x)`, W-6); an id read before finds the row. To put an old value back only where nothing changed, name the value it replaces: `{n} := v => v === \"\" ? old : v`"))
                 }
                 Code::StaleWriteBack => self.err("STALE_WRITE_BACK", "AC-1e", format!("{n} := … after an `await` is computed from {n} as it was read before that `await`: whatever changed {n} in between (another action, a reload) is overwritten — write functionally (`{n} := v => …`, W-6), which applies to {n} as it stands at the write, or guess it (`guess`, AC-3) and let the answer replace the guess")),
             }
@@ -1275,24 +1275,68 @@ impl<'a> Checker<'a> {
         // G6: a run that writes a source a pending equation reads holds all its writes until the equation settles
         let pend = self.pending_sources();
         let mut held_by: HashMap<*const Stmt, (String, String, u32)> = HashMap::new();
+        // `tail`: held only when two runs overlap
+        let (mut joined, mut tail) = (HashSet::new(), HashSet::<*const Stmt>::new());
+        let mut firm: HashSet<*const Stmt> = held.values().flatten().map(|w| w.stmt).collect();
+        /// The sources of other modules a call of `a` computes from their old value, in its caller's change (`counts`).
+        /// `own`: and those of this module, for its row.
+        fn counted(syms: &Names, runs: &[LostRun], action_run: &IndexMap<SId, usize>, own: &HashMap<SId, Vec<String>>, a: SId, seen: &mut HashSet<SId>, out: &mut IndexSet<String>) {
+            if syms[a].awaits || !seen.insert(a) { return; }
+            let Some(&i) = action_run.get(&a) else { out.extend(syms[a].counts.iter().cloned()); return };
+            out.extend(own.get(&a).into_iter().flatten().cloned());
+            let (f, env, ..) = &runs[i];
+            for c in &f.calls { if let Some(b) = syms.callee_action(c.f, *env) { counted(syms, runs, action_run, own, b, seen, out); } }
+        }
+        let own: HashMap<SId, Vec<String>> = action_run.iter().map(|(&a, &i)| {
+            let f = &runs[i].0;
+            (a, rmws.iter().filter(|w| !w.7 && (f.writes.iter().any(|x| w.5 == x.stmt.cast()) || f.calls.iter().any(|c| c.site == w.5))).map(|w| w.1.clone()).collect())
+        }).collect();
+        for &a in action_run.keys() {
+            let mut all = IndexSet::new();
+            counted(&self.syms, &runs, &action_run, &own, a, &mut HashSet::new(), &mut all);
+            if !all.is_empty() { self.syms.edit(a).counts = all.into_iter().collect(); }
+        }
+        let mut lost: Vec<(i64, Span, SId, String)> = vec![];
         for (f, env, action, ..) in &runs {
             let pending_w = f.writes.iter().find_map(|w| src(self, *env, &w.name).and_then(|t| pend.get(&t)).and_then(|ps| ps.iter().find(|(p, _)| overlaps_path(p, &w.path))).map(|(_, eq)| (w.name.clone(), eq.clone(), w.line)));
             let launches = f.inline || f.calls.iter().any(|c| self.awaits_at(c.f, *env) || self.invoked_awaits(c, *env));
-            let ws: &[RunWrite] = if launches || pending_w.is_some() { &f.writes } else if *action { &f.held } else { &[] };
+            let written = |c: &crate::infer::RunCall| {
+                let mut out = vec![];
+                if let Some(b) = self.syms.callee_action(c.f, *env).filter(|b| !self.syms[*b].awaits) { all_writes(&self.syms, &runs, &action_run, b, &mut HashSet::new(), &mut out); }
+                out
+            };
+            // (2026-12-22) an action that guesses or writes before its last `await`: two runs that overlap share that source,
+            // so they are one change, and what the first writes after its work waits for the second's
+            let joins = *action && !launches && pending_w.is_none()
+                && (!f.held.is_empty() || f.guessed.iter().any(|w| w.epoch < f.epochs) || f.calls.iter().any(|c| c.epoch < f.epochs && !written(c).is_empty()));
+            if joins { joined.insert(std::ptr::from_ref(f)); }
+            let ws: &[RunWrite] = if launches || pending_w.is_some() || joins { &f.writes } else if *action { &f.held } else { &[] };
             for w in ws {
                 if let Some(t) = src(self, *env, &w.name) {
                     if !launches { if let Some(p) = &pending_w { held_by.insert(w.stmt, p.clone()); } }
+                    if joins && w.epoch >= f.epochs { tail.insert(w.stmt); } else { firm.insert(w.stmt); }
                     held.entry(t).or_default().push(w);
                 }
             }
             for c in &f.calls {
-                if !(launches || (*action && c.epoch < f.epochs)) { continue; }
+                if !(launches || joins || (*action && c.epoch < f.epochs)) { continue; }
+                if joins && c.epoch >= f.epochs { tail.insert(c.site.cast()); }
+                for (t, w) in written(c) {
+                    if joins && c.epoch >= f.epochs { tail.insert(w.stmt); } else { firm.insert(w.stmt); }
+                    held.entry(t).or_default().push(w);
+                }
+                // across modules (2026-12-22): the row of an action that reads what it replaces says so (`counts`)
                 let Some(b) = self.syms.callee_action(c.f, *env) else { continue };
-                if self.syms[b].awaits { continue; }
-                let mut out = vec![];
-                all_writes(&self.syms, &runs, &action_run, b, &mut HashSet::new(), &mut out);
-                for (t, w) in out { held.entry(t).or_default().push(w); }
+                let mut out = IndexSet::new();
+                counted(&self.syms, &runs, &action_run, &HashMap::new(), b, &mut HashSet::new(), &mut out);
+                if let Some(n) = out.first() { lost.push((c.line as i64, c.span, b, n.clone())); }
             }
+        }
+        tail.retain(|s| !firm.contains(s));
+        for (line, span, b, n) in lost {
+            self.line = line;
+            let b = self.syms[b].name.clone();
+            self.err_site(span, "LOST_UPDATE", "AC-1h", format!("{b}(…) computes {n} from its old value, and this run holds that write until its work ends, or until another run it overlaps does (AC-1): the next run reads the same old value, and one change is lost. Where {n} is declared, write `{n} := v => …` and compute the next value from v (W-6), or read it as `latest {n}` (R-12)"));
         }
         let line0 = self.line;
         // AC-1d. Resolve each call in its lexical scope once. Only writes
@@ -1369,7 +1413,7 @@ impl<'a> Checker<'a> {
                         // said below, at the functional write
                         if rmws.iter().any(|x| x.7 && x.0 == t && (x.5 == w.stmt.cast() || nc.is_some_and(|c| c.site == x.5)) && held.get(&t).is_some_and(|hs| hs.iter().any(|h| overlaps_path(&h.path, &x.2)))) { continue; }
                         // held together: on one path, with a later `await` of it, a launch or a pending equation holding them both
-                        if !(launches || f.waited.contains(&(a, z)) || held_by.contains_key(&mw.stmt)) { continue; }
+                        if !(launches || f.waited.contains(&(a, z)) || held_by.contains_key(&mw.stmt) || mw.epoch > 0 && joined.contains(&std::ptr::from_ref(f))) { continue; }
                         if !read.get_or_insert_with(|| self.syms.plain_reads(&m.from, *env)).iter().any(|(u, p, ep)| *u == t && *ep == mw.epoch && overlaps_path(p, &w.path)) { continue; }
                         // STALE_OWN_READ (AC-1d) says it
                         let value = unsafe { &*mw.value };
@@ -1482,8 +1526,9 @@ impl<'a> Checker<'a> {
         self.kept_identity();
         self.props_after_await();
         self.draft_identity();
-        for (t, n, path, line, span, _, via, beside) in &rmws {
-            let Some(by) = held.get(t).and_then(|hs| hs.iter().find(|h| overlaps_path(&h.path, path))) else { continue };
+        for (t, n, path, line, span, site, via, beside) in &rmws {
+            // beside a functional write, what waits only for an overlapping run counts in that run: another one hands on what was shown
+            let Some(by) = held.get(t).and_then(|hs| hs.iter().find(|h| overlaps_path(&h.path, path) && (!beside || !tail.contains(&h.stmt) || tail.contains(&site.cast())))) else { continue };
             let msg = if *beside {
                 let why = match held_by.get(&by.stmt) { Some((_, eq, _)) => format!("the run's writes are held until {eq} settles"), None => format!("an action holds a write to {n} until its work ends (line {})", by.line) };
                 let write = match via { Some(a) => format!("{a}(…) writes {n} := … as a function of {n}"), None => format!("{n} := … is a function of {n}") };
@@ -1492,6 +1537,8 @@ impl<'a> Checker<'a> {
                 format!("{via}(…) is given a value computed from {n} as this run reads it, and writes it to {n}; but an action holds a write to {n} until its work ends (line {}): while it is held, the read sees the committed value, so this write drops the held one — a lost update when the two overlap (a second click, another action). Hand {via} the change, not the new value: a function it applies with `{n} := f` (W-6)", by.line)
             } else if let Some((s, eq, sl)) = held_by.get(&by.stmt) {
                 format!("A second click can overwrite the first change to {n}. Writing {s} on line {sl} starts {} {eq}, so {n} can still show its old value. Use `{n} := v => …` and compute the next value from v (W-6).", if eq.contains("{await …}") { "the view read" } else { "the pending equation" })
+            } else if tail.contains(&by.stmt) {
+                format!("Two runs of an action that overlap land together when it guesses or writes before its `await` (AC-1), so the write to {n} on line {} can wait for another run, and the next one reads the old value and overwrites it. Use `{n} := v => …` and compute the next value from v (W-6).", by.line)
             } else {
                 format!("An action holds a write to {n} on line {}. Another update can read the old value and overwrite that change. Use `{n} := v => …` and compute the next value from v (W-6).", by.line)
             };

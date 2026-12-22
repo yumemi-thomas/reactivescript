@@ -1254,7 +1254,18 @@ fn parse_stmt0(c: &mut Cursor) -> R<Stmt> {
             if c.eat(":=") {
                 c.ws(true);
                 let e = parse_expr(c)?;
-                return Ok(st(start, StmtKind::Write { target: Target { name: n, path, ctx: Some(ctx) }, e }, c));
+                let target = Target { name: n, path, ctx: Some(ctx) };
+                // 07 §5: `x := await e` (with its `catch` too) is the `let` that waits, then the write of what it holds. A
+                // computed key would be read after the wait though it is written before it, so that one stays two steps
+                let waits = matches!(&e.k, ExprKind::Await { .. }) || matches!(&e.k, ExprKind::Catch { e, .. } if matches!(e.k, ExprKind::Await { .. }));
+                if waits && target.path.iter().all(|p| !matches!(p, PathSeg::Expr(k) if !matches!(k.k, ExprKind::Lit(_)))) {
+                    c.temps += 1;
+                    let t = format!("$${}", c.temps);
+                    let write = st(start, StmtKind::Write { target, e: Expr::new(ExprKind::Id(t.clone()), Span::NONE) }, c);
+                    c.pending.push(write);
+                    return Ok(st(start, StmtKind::Let { name: t, e, ty: None }, c));
+                }
+                return Ok(st(start, StmtKind::Write { target, e }, c));
             }
             // 07 §5a: a local assigned again, or a step of a value; `settle` says which
             if path.is_empty() && !ctx && c.peek() == '=' && !matches!(c.peek_at(1), '=' | '>') {
@@ -1478,7 +1489,7 @@ fn parse_expr_no_catch0(c: &mut Cursor) -> R<Expr> {
     if c.starts_with("as") && AS_TYPE.is_match(c.rest()) {
         // An editor keeps the expression and the surrounding declaration
         // so a cast inside a helper does not unbind it at all its callers.
-        let e = ParseError(format!("line {}: Give the binding or function result a checked type in place of an `as` cast. For example, write `items: string[] = []` or `fn make(): Row => …`", c.line()), Some(c.i), None, "PARSE");
+        let e = ParseError(format!("line {}: Give the binding or function result a checked type in place of an `as` cast. For example, write `items: string[] = []` or `fn make(): Row => …`. For text from an input or a URL, look it up in the list of what it can be: `KINDS.find(k => k === text) ?? KINDS[0]`", c.line()), Some(c.i), None, "PARSE");
         if !c.recover { return Err(e); }
         c.errors.push(e);
         c.i += 2;

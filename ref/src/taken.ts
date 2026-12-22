@@ -240,6 +240,11 @@ export class Taker {
       case "throw": this.one(x.e, [], false, env); return false;
       case "if": {
         this.one(x.c, [], false, env);
+        const swap = this.swaps(x, env);
+        if (swap) {
+          for (const t of this.one(swap.put, to, at, env).takes) if (!this.stale(t.read) || this.key !== undefined && this.key !== t.read.k) out.push(t);
+          return this.value(swap.kept, to, at, env, out);
+        }
         const a = this.value(x.t, to, at, env, out), b = this.value(x.f, to, at, env, out);
         return a && b || a && x.f.k === "lit" || b && x.t.k === "lit";
       }
@@ -265,6 +270,18 @@ export class Taker {
       case "call": return this.applied(x.f, x.args, to, at, env, out);
       default: return this.combine(inner(x).map(y => this.one(y, to, false, env)), out);
     }
+  }
+  /** `v === k ? old : v` (2026-12-22): the present value, changed only where it is one the program names, so what is written
+   *  over is known. The answer: what is put there, and the present value kept elsewhere. `k` is a literal or a name that is
+   *  none of the present value: `v === v.trim() ? old : v` names nothing. */
+  private swaps(x: Extract<Expr, { k: "if" }>, env: Env): { put: Expr; kept: Expr } | undefined {
+    const c = x.c; if (c.k !== "bin") return;
+    const same = c.op === "===" || c.op === "=="; if (!same && c.op !== "!==" && c.op !== "!=") return;
+    const [put, kept] = same ? [x.t, x.f] : [x.f, x.t]; if (kept.k !== "id") return;
+    const is = (e: Expr) => e.k === "id" && e.name === kept.name, named = is(c.l) ? c.r : is(c.r) ? c.l : undefined; if (!named) return;
+    let at = named; while (at.k === "member") at = at.o;
+    if (named.k !== "lit" && (at.k !== "id" || this.one(named, [], false, env).now)) return;
+    return this.one(kept, [], false, env).now ? { put, kept } : undefined;
   }
   private source(k: string, path: Path, to: Path, at: boolean, out: Take[]): boolean {
     const read = { k, path, epoch: this.epoch, at };

@@ -165,7 +165,7 @@ impl<'a> Tree<'a> {
             if let Some(sig) = &cx.regions[ci].sig {
                 return Esc {
                     fails: sig.own.iter().map(|o| Item { cls: o.cls.clone(), line: -1, what: match &o.at { Some(at) => format!("{} at {}", o.what, at), None => o.what.clone() } }).collect(),
-                    reqs: sig.requires.iter().map(|n| Req { name: n.clone(), line: -1, what: if n == FIRST { "a reader waiting for its first value".into() } else if n == HOLD { "a reader of a client question".into() } else { format!("use {}", key_name(n)) } }).collect(),
+                    reqs: sig.requires.iter().map(|n| Req { name: n.clone(), line: -1, what: sig.readers.get(n).cloned().unwrap_or_else(|| if n == FIRST { "a reader waiting for its first value".into() } else if n == HOLD { "a reader of a client question".into() } else { format!("use {}", key_name(n)) }) }).collect(),
                 };
             }
         }

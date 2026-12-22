@@ -29,7 +29,7 @@ export function signaturesInPlace(set: ModuleSet): string | null {
   // Rows are unordered. Paths, parameters and callback arguments are ordered.
   // `answersData` is in memory only (never printed): a printed signature reads none, which is the conservative side.
   const norm = (x: ExportSig) => JSON.stringify(x, (k, v) => {
-    if (k === "answersData") return undefined;
+    if (k === "answersData" || k === "readers") return undefined;   // `readers`: where a requirement is read, for a message
     if (v instanceof Set || Array.isArray(v) && ["rows", "fails", "rejects"].includes(k)) return [...v].sort();
     if (k === "own") return [...new Set((v as { cls: string }[]).map(o => o.cls))].sort();
     if (v && typeof v === "object" && !Array.isArray(v)) return Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]]));

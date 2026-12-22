@@ -335,7 +335,9 @@ on the server and another in the browser. What is left is assertions an
 author writes, and Solid's runtime parity (CP-1b), which `ref/ssr/` tests.
 
 - **SV-7a (Inside `.rx`).** RX has no ambient access to the host's
-  globals. `Date`, `window` and `Math.random` are unbound. Both builds
+  globals. `Date`, `window` and `Math.random` are unbound.
+  `Array.isArray` is built in (2026-12-22), as a test that narrows; `Array`
+  has no other member. Both builds
   provide the same scalar operations (S-core-2). `Math` accepts a named
   selection of `abs`, `ceil`, `floor`, `round`, `sign`, `trunc`, `min`,
   `max`, `PI` or `E`. The functions take only numbers. `Infinity` and

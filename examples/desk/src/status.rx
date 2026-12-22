@@ -1,0 +1,7 @@
+import type { Status } from "./api"
+
+export STATUSES: Status[] = ["open", "waiting", "closed"]
+/** What a `<select>` of statuses gives. */
+export fn toStatus(text: string): Status => STATUSES.find(s => s === text) ?? "open"
+/** A search parameter given once. */
+export fn one(value: string | string[] | undefined): string => typeof value === "string" ? value : value?.[0] ?? ""

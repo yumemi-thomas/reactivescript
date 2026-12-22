@@ -515,9 +515,13 @@ pub(crate) fn lit_key(i: &Expr) -> Option<String> {
 }
 
 pub(crate) fn builtin(n: &str) -> bool {
-    SCALAR_BUILTINS.contains(&n) || matches!(n, "map" | "filter" | "fail" | "fetch" | "Infinity" | "NaN" | "Math")
+    SCALAR_BUILTINS.contains(&n) || matches!(n, "map" | "filter" | "fail" | "fetch" | "Infinity" | "NaN" | "Math" | "Array")
 }
 pub(crate) const MATH: &[&str] = &["E", "PI", "abs", "ceil", "floor", "round", "sign", "trunc", "min", "max"];
+/// The members RX exposes of a namespace, never the ambient object.
+pub(crate) fn namespace(n: &str) -> &'static [&'static str] {
+    match n { "Math" => MATH, "Array" => &["isArray"], _ => &[] }
+}
 
 /// EF-1b: the built-in methods of a list that call the closure they are given before they return.
 pub(crate) const ITER_METHODS: &[&str] = &["every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "reduce", "reduceRight", "some", "toSorted"];

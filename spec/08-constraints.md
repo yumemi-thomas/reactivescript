@@ -90,7 +90,12 @@ runtime check.
   advice (99, the advisory rows). With SSR the held mount stays correct
   (CN-3c, SV-1d), so the check is off: `rxc --spa`, and the Vite front end
   turns it on from Solid's options (`generate: "dom"`, `hydratable:
-  false`). (Ryan, 2026-10-30: "The problem with topmost in csr on initial
+  false`). `rx-tsc` and the editor turn it on (2026-12-22) where the
+  `package.json` nearest the file says `"reactivescript": { "client": true }`,
+  or, with nothing said, where an `index.html` lies beside it and a
+  `vite.config.*` there names no `ssr`, `hydratable` or `universal`;
+  `"client": false` turns it off. The message names the reader, its line and
+  its component. (Ryan, 2026-10-30: "The problem with topmost in csr on initial
   load is you see nothing"; "Answer after first paint is fine.. its just a
   transition as normal".) Checked by `rxc` and by `ref/` (`checkModules(set,
   true)`): a scenario's rejected variant with a `-- spa` line is checked as a

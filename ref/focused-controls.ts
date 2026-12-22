@@ -94,10 +94,10 @@ export async function controls(bin: string) {
   const own = new Set(helpers.map(site)), verdict = (ds: any[]) => ds.filter(d => !own.has(site(d)));
   const sig = run([initial])[0].sigs["/app/lib.rx"];
   assert.equal(sig, printSignature(ref(initial.files).sigs.get("/app/lib.rx")!));
-  assert.match(sig, /rx-signature=15$/m);
+  assert.match(sig, /rx-signature=16$/m);
   assert.doesNotMatch(sig, /rx-basis/);
   // A standalone declaration cannot assert the generated proof that a fn is fixed.
-  const old = sig.replace(/ rx-signature=15$/m, "").replace(/: fixed\b/g, ":").replace(/:$/gm, "").replace(/ mutates\(\[[^\]]*\]\)$/gm, "");
+  const old = sig.replace(/ rx-signature=16$/m, "").replace(/: fixed\b/g, ":").replace(/:$/gm, "").replace(/ mutates\(\[[^\]]*\]\)$/gm, "");
   const installed = (text: string) => installedFixture("kit", { index: text });
   // The historical compiler also printed a different Value shape. Keep a
   // byte-for-byte fixture so compatibility cannot drift with today's printer.
@@ -129,9 +129,9 @@ export async function controls(bin: string) {
   assert.equal(unlisted.length, 0);
   assert.equal(seen.size, known.size);
   // A package built by another version of the compiler, the one before this included, is told of as such.
-  const stale = (v: number, more = "") => sig.replace("rx-signature=15", `rx-signature=${v}${more}`);
-  const by = (v: number) => new RegExp(`/kit/dist/index\\.rx: its signature was printed by another version of the compiler \\(rx-signature=${v}, this one reads 15\\): rebuild the package`);
-  for (const [text, said] of [[old, /[Rr]ebuild the package/], [legacy, /[Rr]ebuild the package/], [stale(14), by(14)], [stale(13), by(13)], [stale(12), by(12)], [stale(11), by(11)], [stale(10), by(10)], [stale(9), by(9)], [stale(8), by(8)], [stale(7), by(7)], [stale(6), by(6)], [stale(5), by(5)], [stale(4), by(4)], [stale(3), by(3)], [stale(2, ' rx-basis=[["rev",["proven"]]]'), by(2)], [stale(99), by(99)], [old.split("\n")[0] + "\nexport pure fn rev(xs)", /rebuild the package/]] as const) {
+  const stale = (v: number, more = "") => sig.replace("rx-signature=16", `rx-signature=${v}${more}`);
+  const by = (v: number) => new RegExp(`/kit/dist/index\\.rx: its signature was printed by another version of the compiler \\(rx-signature=${v}, this one reads 16\\): rebuild the package`);
+  for (const [text, said] of [[old, /[Rr]ebuild the package/], [legacy, /[Rr]ebuild the package/], [stale(15), by(15)], [stale(14), by(14)], [stale(13), by(13)], [stale(12), by(12)], [stale(11), by(11)], [stale(10), by(10)], [stale(9), by(9)], [stale(8), by(8)], [stale(7), by(7)], [stale(6), by(6)], [stale(5), by(5)], [stale(4), by(4)], [stale(3), by(3)], [stale(2, ' rx-basis=[["rev",["proven"]]]'), by(2)], [stale(99), by(99)], [old.split("\n")[0] + "\nexport pure fn rev(xs)", /rebuild the package/]] as const) {
     for (const from of ["kit", "./barrel.rx"]) {
       const c = input("rev(roles)", true, from, { ...installed(text), "/app/barrel.rx": `export { ${names} } from "kit"` });
       assert.match(run([c])[0].error, said);

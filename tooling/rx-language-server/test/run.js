@@ -30,7 +30,7 @@ fs.writeFileSync(path.join(ws, "tsconfig.json"), JSON.stringify({
 }, null, 2));
 
 const kit = path.join(ws, "feature/node_modules/kit");
-require("./install.js")(kit, { index: "// kit.rx — signature (09-modules MO-3). rx-signature=15\nexport action save\nexport action clear\n" });
+require("./install.js")(kit, { index: "// kit.rx — signature (09-modules MO-3). rx-signature=16\nexport action save\nexport action clear\n" });
 fs.writeFileSync(path.join(kit, "dist/index.d.ts"), "export declare function save(): void; export declare function clear(): void;");
 fs.writeFileSync(path.join(ws, "feature/barrel.rx"), 'export {\n  save as commit, clear\n} from "kit"');
 fs.writeFileSync(path.join(ws, "feature/pair.rx"), [
@@ -485,7 +485,7 @@ const hoverText = h => !h ? "" : typeof h.contents === "string" ? h.contents : A
       docs.push([kind, doc, clause]);
     }
     const errors = async doc => (await server.sendDocumentDiagnosticRequest(doc.uri)).items;
-    for (const [file, corrupt] of [[sig, s => s.replace("rx-signature=15", "rx-signature=14")], [target, s => s.replace("// rx-entry browser", "// rx-entry server")]]) {
+    for (const [file, corrupt] of [[sig, s => s.replace("rx-signature=16", "rx-signature=15")], [target, s => s.replace("// rx-entry browser", "// rx-entry server")]]) {
       const built = fs.readFileSync(file, "utf8");
       fs.writeFileSync(file, corrupt(built));
       await server.fileChanged(file);

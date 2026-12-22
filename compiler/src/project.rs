@@ -646,7 +646,7 @@ impl Proj<'_> {
                     };
                     // A guard narrows reads in the branch. A whole write
                     // still takes the complete slot type at the declaration.
-                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(&format!("; type __rx$slot${name} = typeof {name};")).from(sp), *line);
+                    self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = ").c(v).t(";").from(sp).t(&format!(" type __rx$slot${name} = typeof {name};")), *line);
                 }
                 Decl::Eq { name, line, ty, per_row: Some(pr), .. } => {
                     // RG-2d: each row is the map's callback, its element typed by the list
@@ -658,7 +658,7 @@ impl Proj<'_> {
                     self.w.emit(Code::of(ind).t(ex(d)).t("const ").c(nm).c(a).t(" = __.eq((").c(xs).t(").map((").c(y).t(") => {").from(sp), *line);
                     self.decls(decls, &format!("{ind}  "), false);
                     let t = self.returned(tail, tail.factory_fields().is_some());
-                    self.w.emit(Code::of(&format!("{ind}  ")).c(t).t(&format!(";\n{ind}}}), ok => ok === true);")), *line);
+                    self.w.emit(Code::of(&format!("{ind}  ")).c(t).t(&format!(";\n{ind}}}), ok => ok === true); type __rx$slot${name} = typeof {name};")), *line);
                 }
                 Decl::Eq { name, e, line, ty, .. } => {
                     let nm = self.name(name, sp, &mut at);
@@ -695,7 +695,7 @@ impl Proj<'_> {
                     } else {
                         lhs.t("__.eq(").c(value).t(", ok => ok === true);")
                     };
-                    self.w.emit(checked.from(sp), *line);
+                    self.w.emit(checked.from(sp).t(&format!(" type __rx$slot${name} = typeof {name};")), *line);
                 }
                 Decl::Provide { name, e, line, .. } => {
                     let nm = self.name(name, sp, &mut at);
@@ -886,7 +886,8 @@ impl Proj<'_> {
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
                     let t = self.target(target, sp, &mut at);
                     let v = self.expr(e, true, None);
-                    let ty = if matches!(s.k, StmtKind::Write { .. }) && !target.is_ctx() && target.path.is_empty() {
+                    // a guess, like a write, takes what the declaration holds, not what a guard above it narrowed
+                    let ty = if !target.is_ctx() && target.path.is_empty() {
                         format!("<__rx$slot${}>", target.name)
                     } else { String::new() };
                     self.w.emit(Code::of(&format!("{ind}__.set{ty}(")).c(t).t(")(").c(v).t(");").from(sp), 0);

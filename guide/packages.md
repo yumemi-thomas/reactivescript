@@ -330,9 +330,10 @@ on dependencies first, then on packages that re-export them and finally
 on their consumers that are libraries. Ship the complete generated `dist`
 directory. A v11 library can omit effects of callbacks stored in recursive
 sources, a v12 library can omit that it calls a list method of what it
-is given, and a v14 library can omit that a component does so with a prop. Editing the version line cannot recover those effects. The runtime
-ABI is 5.
-Each entry has a version 15 signature (`rx-signature=15`) and a sibling
+is given, and a v14 library can omit that a component does so with a prop, and a v15 library
+can omit that an action computes a source from its own value. Editing the version line cannot recover those effects. The runtime
+ABI is 6.
+Each entry has a version 16 signature (`rx-signature=16`) and a sibling
 `.rx.json` contract. Older versions give `STALE_PACKAGE` until rebuilt. A printed
 signature you copied beside your own files (`./lib.d.rx`) is no package: an older one gives the same message as `PARSE`. The builder stamps the selected target and SHA-256
 of the generated `.d.rx` into its JS entry. The loader checks this stamp,

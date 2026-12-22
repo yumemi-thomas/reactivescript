@@ -342,11 +342,10 @@ fn is_prims(from: &str) -> bool {
 
 impl<'p> Gen<'p> {
     /// A JS import that becomes a real ES import (MO-8): a package's always; a relative one too when the modules go to a
-    /// bundler (`by_source`, the product), where `./util.js` is the app's own file. `./api` stays the app's injected API
-    /// (`createApp({ api })`, CP-4), `./prelude` binds the runtime's helpers,
-    /// and in the scenario runners every relative import is the harness's.
+    /// bundler (`by_source`, the product), where `./util.js` and `./api` are the app's own files. `./prelude` binds the
+    /// runtime's helpers, and in the scenario runners every relative import is the harness's (`./api` its test flights).
     fn js_import(&self, from: &str) -> bool {
-        !from.starts_with('.') || (self.by_source && from != "./prelude" && !from.ends_with("/api"))
+        !from.starts_with('.') || (self.by_source && from != "./prelude")
     }
     /// SV-5a: the module a declared JS error class is identified by: a package's specifier, or the app's own `.d.rx`
     /// as `modules::package_relative` names it — after its named package, else below the nearest package.json above it,

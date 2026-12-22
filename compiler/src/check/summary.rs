@@ -209,6 +209,8 @@ impl<'a> Checker<'a> {
             None => Shape::default(),
         };
         let requires: IndexSet<String> = e.reqs.iter().map(|r| r.name.clone()).collect();
+        let mut readers: IndexMap<String, String> = IndexMap::new();
+        for r in &e.reqs { readers.entry(r.name.clone()).or_insert_with(|| format!("{} at {file}:{}", r.what, r.line)); }
         let mut stored: IndexMap<String, Vec<String>> = IndexMap::new();
         if let Some(st) = self.kept.retained(g) {
             for (f, ts) in st {
@@ -238,6 +240,6 @@ impl<'a> Checker<'a> {
         }
         let (nowait, awaited, forwards, pends) = self.runs.component(g);
         for p in awaited { if !provided_awaits.contains(&p) { provided_awaits.push(p); } }
-        CompSig { borrows: self.borrows(Consumer::Component(g)), provided_actions, provided_io, provided_awaits, forwards, calls: self.calls.inputs(g), nowait, pends, drops: widest(self.drops.props(g)), made: false, outlet: self.views.has_outlet(g), own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), props, shape: Some(shape), stored, lends: self.kept.lent(g) }
+        CompSig { borrows: self.borrows(Consumer::Component(g)), provided_actions, provided_io, provided_awaits, forwards, calls: self.calls.inputs(g), nowait, pends, drops: widest(self.drops.props(g)), made: false, outlet: self.views.has_outlet(g), own: e.fails.iter().map(|i| Own { cls: i.cls.clone(), what: i.what.clone(), at: Some(format!("{}:{}", file, i.line)) }).collect(), requires: requires.into_iter().collect(), readers, props, shape: Some(shape), stored, lends: self.kept.lent(g) }
     }
 }

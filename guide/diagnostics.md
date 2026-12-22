@@ -585,6 +585,9 @@ is not enough if it puts the old row back: `rows := xs => xs.map(x => x.id === r
 `r` as it was, and `{ ...x, done: true }` keeps what arrived. An equation or a `fn` over the source counts as the source:
 a row of `open = rows.filter(…)` is a row of `rows`. A value read again after the last `await` is fresh.
 
+To put a text back only if the user has not typed since, name the value it replaces:
+`text := t => t === "" ? sent : t`. That is accepted, because anything newer stays.
+
 ```rx before
 export default component App() {
   source log := ""
@@ -617,7 +620,11 @@ write of a run that launches an action that awaits (the handler and the action a
 a read sees the committed value, so a second click, or another run, computes from the old value and overwrites the held
 one. Three quick clicks on the button below show 1, not 3. Write functionally (W-6): `x := v => …` applies to the
 value as it stands at the write, held writes included. In the example, `onFlush` also shows the new count at once. A
-write after an action's last `await` lands when the action returns and holds nothing.
+write after an action's last `await` lands when the action returns, unless the action guesses or writes something
+before the `await`: then two runs that overlap land together, and `n := n + 1` at the end counts one for both.
+
+An action you import can count too. `notify(text)` that does `let id = last + 1; last := id` gives two overlapping runs
+one id. Write `let id = latest last + 1` in it: `latest` includes the writes still on their way.
 
 An ordinary synchronous increment is fine when each write lands before the next run.
 If changing `attempt` starts an asynchronous equation, the equation can hold the
@@ -1542,7 +1549,7 @@ export default component App() {
     error := ""
     try {
       let n = await fetch("save")
-      saved := saved + n
+      saved := v => v + n
     } catch (e) {
       error := e.message
     }
@@ -1559,7 +1566,7 @@ export default component App() {
     onFlush(() => { error := "" })
     try {
       let n = await fetch("save")
-      saved := saved + n
+      saved := v => v + n
     } catch (e) {
       onFlush(() => { error := e.message })
     }
@@ -1687,7 +1694,8 @@ export default component App() {
 
 ### AWAIT_IN_EXPRESSION
 
-In imperative code a run suspends only at a statement (AC-1). Bind the answer first, `let v = await e`, then use `v`.
+In imperative code a run suspends only at a statement (AC-1). Bind the answer first, `let v = await e`, then use `v`. An
+answer that goes into a source as it is needs no name: `x := await e`.
 
 ```rx before
 export default component App() {
@@ -2767,9 +2775,13 @@ export default component App() {
 
 ### ASYNC_OUTSIDE_LOADING_BOUNDARY
 
-In a client-only build (`--spa`), a value with no answer yet and no `loading` region above it shows nothing until it
+In a client-only build, a value with no answer yet and no `loading` region above it shows nothing until it
 answers (CN-3d). Put it under `loading fallback { … } { … }`, or give the await a first paint, `await f() -> v`. Later
 answers are transitions and need no region.
+
+The Vite plugin knows a client-only build from its options. `rx-tsc` and the editor take a folder with an `index.html`
+and a `vite.config` that names no `ssr` for one. If they are wrong, say so in `package.json`:
+`"reactivescript": { "client": false }`. With `rxc check`, pass `--spa`.
 
 ```rx before spa
 -- module: ./api.d.rx

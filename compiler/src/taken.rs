@@ -304,6 +304,11 @@ impl<'s> Taker<'_, 's> {
             ExprKind::Throw(e) => { self.one(e, &[], false, env); false }
             ExprKind::If { c, t, f } => {
                 self.one(c, &[], false, env);
+                if let Some((put, kept)) = self.swaps(c, t, f, env) {
+                    let (takes, _) = self.one(put, to, at, env);
+                    out.extend(takes.into_iter().filter(|t| !self.stale(&t.read) || self.key.is_none_or(|k| k != t.read.k)));
+                    return self.value(kept, to, at, env, out);
+                }
                 let (a, b) = (self.value(t, to, at, env, out), self.value(f, to, at, env, out));
                 let lit = |e: &Expr| matches!(e.k, ExprKind::Lit(_));
                 a && b || a && lit(f) || b && lit(t)
@@ -344,6 +349,20 @@ impl<'s> Taker<'_, 's> {
                 self.combine(parts, out)
             }
         }
+    }
+    /// `v === k ? old : v` (2026-12-22): the present value, changed only where it is one the program names, so what is
+    /// written over is known. The answer: what is put there, and the present value kept elsewhere. `k` is a literal or a
+    /// name that is none of the present value: `v === v.trim() ? old : v` names nothing.
+    fn swaps<'a>(&mut self, c: &Expr, t: &'a Expr, f: &'a Expr, env: &mut Env<'s>) -> Option<(&'a Expr, &'a Expr)> {
+        let ExprKind::Bin { op, l, r } = &c.k else { return None };
+        let (put, kept) = match op.as_str() { "===" | "==" => (t, f), "!==" | "!=" => (f, t), _ => return None };
+        let ExprKind::Id(n) = &kept.k else { return None };
+        let is = |e: &Expr| matches!(&e.k, ExprKind::Id(m) if m == n);
+        let named = if is(l) { r } else if is(r) { l } else { return None };
+        let mut x: &Expr = named;
+        while let ExprKind::Member { o, .. } = &x.k { x = o; }
+        if !matches!(named.k, ExprKind::Lit(_)) && (!matches!(x.k, ExprKind::Id(_)) || self.one(named, &[], false, env).1) { return None; }
+        self.one(kept, &[], false, env).1.then_some((put, kept))
     }
     fn source(&self, k: String, path: Path, to: &[String], at: bool, out: &mut Vec<Take>) -> bool {
         let read = Read { k, path, epoch: self.epoch, at };

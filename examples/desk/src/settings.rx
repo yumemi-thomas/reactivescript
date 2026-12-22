@@ -1,0 +1,16 @@
+import { prefs, change } from "./prefs"
+
+const SIZES = [5, 10, 20]
+
+export component SettingsPage() {
+  <section>
+    <h1>Settings</h1>
+    <label>Your name<input id="name" value={prefs.name} onInput={e => { change({ name: e.currentTarget.value }) }} /></label>
+    <label>Tickets per page
+      <select id="size" value={prefs.size} onChange={e => { change({ size: Number(e.currentTarget.value) }) }}>
+        {for n in SIZES { <option value={n}>{n}</option> }}
+      </select>
+    </label>
+    <label><input id="dark" type="checkbox" checked={prefs.dark} onChange={e => { change({ dark: e.currentTarget.checked }) }} /> Dark</label>
+  </section>
+}

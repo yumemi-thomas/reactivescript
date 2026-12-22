@@ -946,10 +946,10 @@ export default component App() {
   // A package another version of the compiler built is told of as such, with what to run.
   {
     const entry = path.join(fresh, "node_modules/@acme/forms/dist/index.d.rx"), now = read(entry);
-    assert.match(now, /^[^\n]* rx-signature=15\n/);
-    for (const version of ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "99"]) {
-      writeFileSync(entry, now.replace("rx-signature=15", `rx-signature=${version}`));
-      const said = new RegExp(`index\\.rx: its signature was printed by another version of the compiler \\(rx-signature=${version}, this one reads 15\\): rebuild the package with rxc build --lib, or install the compiler it was built with`);
+    assert.match(now, /^[^\n]* rx-signature=16\n/);
+    for (const version of ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "99"]) {
+      writeFileSync(entry, now.replace("rx-signature=16", `rx-signature=${version}`));
+      const said = new RegExp(`index\\.rx: its signature was printed by another version of the compiler \\(rx-signature=${version}, this one reads 16\\): rebuild the package with rxc build --lib, or install the compiler it was built with`);
       const got = JSON.parse(app(file)).diagnostics[0];
       assert.equal(got.code, "STALE_PACKAGE");
       assert.match(got.msg, said);
@@ -962,12 +962,12 @@ export default component App() {
     writeFileSync(entry, now);
     // the same signature copied beside its importer is no package: the same message, with the code PARSE
     const near = path.join(fresh, "near.d.rx"), importer = 'import { tick } from "./near.rx"\nexport component One() { <p>{tick()}</p> }\n';
-    for (const [version, stale] of [["15", false], ["14", true], ["12", true]]) {
+    for (const [version, stale] of [["16", false], ["15", true], ["12", true]]) {
       writeFileSync(near, `// near.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=${version}\nexport pure fn tick()\n`);
       writeFileSync(file, importer);
       const [first] = JSON.parse(app(file)).diagnostics ?? [];
       assert.equal(first?.code, stale ? "PARSE" : undefined, version);
-      if (stale) assert.match(first.msg, new RegExp(`\\(rx-signature=${version}, this one reads 15\\): rebuild the package`));
+      if (stale) assert.match(first.msg, new RegExp(`\\(rx-signature=${version}, this one reads 16\\): rebuild the package`));
     }
     rmSync(near);
   }

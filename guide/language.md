@@ -212,6 +212,7 @@ For a quantity, check `Number.isInteger(n) && n > 0` after converting it.
 `Number.isFinite`, `Number.isNaN`, `Number.isInteger` and `Number.isSafeInteger` test the value
 as given. For example, `Number.isInteger("4")` is false. `Boolean(x)` tests truthiness.
 `String` and `Number` take primitives, so pick a field first on an object.
+`Array.isArray(x)` tells a list from a single value, and TypeScript narrows by it.
 
 Use `Math.max(...xs)` or `Math.min(...xs)` with numbers. The empty results are `-Infinity` and
 `Infinity` respectively. Use `Math.max(0, ...xs)` for a floor of zero. The other operations

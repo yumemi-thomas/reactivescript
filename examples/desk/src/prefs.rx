@@ -1,0 +1,15 @@
+import pure { readPrefs } from "./browser"
+import { writePrefs, setTheme } from "./browser"
+import type { Prefs } from "./browser"
+
+export source prefs: Prefs := readPrefs()
+
+export action change(next: Partial<Prefs>) {
+  prefs := p => ({ ...p, ...next })
+}
+
+// Keeps the browser in step with what the page shows.
+export component PrefsSync() {
+  effect (prefs) { writePrefs($0) }
+  effect (prefs.dark) { setTheme($0) }
+}

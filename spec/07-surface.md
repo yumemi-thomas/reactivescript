@@ -739,7 +739,7 @@ FnHeader ::= "fn" Name TypeParams? "(" Params ")" Type ";"?           -- same na
     force a provider component for every shared store and buys no SSR
     safety, since a module is already instantiated per request.
 16. **In imperative scope, `await` is a statement** (taken by default
-    2026-10-26, veto here): `await e` or `let v = await e`, either with a
+    2026-10-26, veto here): `await e`, `let v = await e` or `x := await e`, each with a
     `catch (x: C) => alt` (06 AC-1, which already said a run suspends only
     there); elsewhere `AWAIT_IN_EXPRESSION`. In reactive scope `await` goes
     anywhere (§3). The alternative is JavaScript's rule — an `await` inside

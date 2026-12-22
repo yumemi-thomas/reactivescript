@@ -43,6 +43,7 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
 - `Number.isInteger`, `Number.isSafeInteger`, `Number.isFinite` and `Number.isNaN` test without converting.
 - `Math.abs`, `ceil`, `floor`, `round`, `sign`, `trunc`, `min` and `max` take numbers. `Math.min(...xs)`
   and `Math.max(...xs)` accept spreads. Constants include `Math.PI`, `Math.E`, `Infinity` and `NaN`.
+- `Array.isArray(x)` tests for a list. `Array` has no other member.
 - Regular expressions are JavaScript's. One with the flag `g` or `y` is written where it is used (`REGEX_STATE`).
 - `x == null` covers `null` and `undefined`, not `0` or `""` (E-6a). `===` tells the two apart.
 - A local binding of the same name wins. Import other host operations from JavaScript.

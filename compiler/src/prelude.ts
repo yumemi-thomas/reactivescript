@@ -60,6 +60,7 @@ export declare const Number: ((value?: Scalar) => number) &
 export declare function Boolean(value?: unknown): boolean;
 export declare const Infinity: number, NaN: number;
 export declare const Math: Readonly<Pick<globalThis.Math, "E" | "PI" | "abs" | "ceil" | "floor" | "round" | "sign" | "trunc" | "min" | "max">>;
+export declare const Array: { readonly isArray: ArrayConstructor["isArray"] };
 export declare function map<X, U>(xs: X, f: (x: ElemOf<X>, i: number) => U): U[];
 export declare function filter<X>(xs: X, f: (x: ElemOf<X>) => unknown): ElemOf<X>[];
 export declare function indexOf<X>(xs: X, f: (x: ElemOf<X>) => unknown): number;

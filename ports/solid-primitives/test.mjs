@@ -16,7 +16,7 @@ const run = (...args) => execFileSync(process.execPath, args, { stdio: "inherit"
 run("../../compiler/build-lib.mjs");
 // Sorting and splicing copies must leave the imported arguments immutable.
 const immutable = readFileSync("dist/utils/immutable.d.rx", "utf8");
-assert.match(immutable, /rx-signature=15\b/);
+assert.match(immutable, /rx-signature=16\b/);
 assert.doesNotMatch(immutable, / mutates\(/);
 run("--conditions=browser", "test/transitions.mjs");
 run("--conditions=browser", "test/scoped-resources.mjs");

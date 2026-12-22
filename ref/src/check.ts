@@ -2,7 +2,7 @@
 // Every diagnostic is an error (CN-1a). Codes keep Solid's names where one exists (CN-1b); `rule`
 // is the spec rule enforced. Names resolve lexically (a component body sees its declaration
 // site, never its caller — RG-7a); provisions resolve through the static application tree (RG-7b).
-import { BUILTINS, SCALAR_BUILTINS, MATH } from "./prelude.ts";
+import { BUILTINS, SCALAR_BUILTINS, NAMESPACES } from "./prelude.ts";
 import * as V from "./value.ts";
 import { CHANGES, fresh, listMethod, madeList, method, turns, usesOf, type Frame, type Lent, type Turns, type Use, type Uses } from "./uses.ts";
 import { instantiates, readsContext, factoryFields, componentKeyOf, KEY_ROW, narrows } from "./ast.ts";
@@ -181,7 +181,7 @@ const escP = (chain: Step[], name: string) => !chain.some(s => s.p && (s.p === "
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
 type RenderProp = { render: true; optional: boolean; plain: boolean };
 export type TypeViews = { render: boolean; plain: boolean; slots: [string, Omit<RenderProp, "render">][]; data?: string[] };   // data: C-3, O-4b (2026-12-18, follow-ups 3), a value of it holds no function (`TypeScope.data`); 2026-12-19: its fields (`id`, `due?`) or literals (`=a`)
-export type CompSig = { borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string; clicked?: true }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
+export type CompSig = { borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; readers?: Record<string, string>; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string; clicked?: true }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 export const keyName = (k: string) => k.split("#").pop()!.replace(/@\d+$/, "");
@@ -281,6 +281,7 @@ type Sym = {
   keepOf?: { keeper: Keeper; at: V.At };   // O-4a: not a name but a parameter (2026-12-19: or a part of one), stored — what its callers pass is kept there
   sigKeeps?: V.At[];                   // O-4a: an imported fn or action: the argument positions its signature says it keeps beyond the call
   awaits?: boolean;                    // AC-1h: an action whose launch holds its caller's writes until its work ends (it awaits, or launches one that does)
+  counts?: string[];                   // AC-1h (2026-12-22): an action's sources whose new value it computes from a plain read of the old one: a caller may not hold that write
   nowait?: number[];                   // AC-1h: an action's parameters it calls where its writes may be held: an argument there may not be an action that awaits
   sigAccepts?: [number, string[]][];   // R-f-6a: the paths into an imported fn's or action's parameters where a function that rejects may be given
   sigAnswers?: [number, string[]][];   // … and those of them whose answer is its own
@@ -939,7 +940,7 @@ export type ExportSig =
   | { kind: "source"; records?: string[][]; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
   | { kind: "eq"; records?: string[][]; value?: V.Value; rows: string[]; fails: string[]; io: boolean; fixed?: boolean }   // fixed: E-5a, its value never changes
   | { kind: "fn"; records?: string[][]; lists?: ("return" | number)[]; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; mutates?: V.At[]; accepts?: [number, string[]][]; answers?: [number, string[]][]; answersData?: boolean }   // answersData (2026-12-21): its declared answer is data (`dataExpr`); never printed, so a package's importer reads none
-  | { kind: "action"; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
+  | { kind: "action"; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; counts?: string[]; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
   | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
   | { kind: "comp"; sig: CompSig }
@@ -2073,7 +2074,7 @@ class Checker {
           // no such callback in a computation (else the module refused it, or the row was edited)
           { const types = x.params.map(p => p.type), keys = marked(types, "key"), keyed = marked(types, "keyed"), cbs = provenHandlers(marked(types, "handler"), x.value ?? {})[0]; if (keys) sym.keys = keys; if (keyed) sym.keyed = keyed; if (cbs) sym.cbs = cbs; }
           break;
-        case "action": sym = { kind: "action", sigMutates: x.mutates, lists: x.lists, ...(x.value && { value: x.value }), sigWrites: x.writes, ...(x.stores?.length && { sigStores: x.stores }), name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
+        case "action": sym = { kind: "action", sigMutates: x.mutates, lists: x.lists, ...(x.value && { value: x.value }), sigWrites: x.writes, ...(x.stores?.length && { sigStores: x.stores }), name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.counts?.length ? { counts: x.counts } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
           arity: x.params && [x.params.filter(n => !n.endsWith("?")).length, x.params.length] }; break;
         case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
         case "errclass": sym = { kind: "errclass", errorKey: sig.origins?.has(name) ? key : name, name: alias, region: env.region, line: d.line }; break;
@@ -2616,7 +2617,7 @@ class Checker {
             // (2026-12-21) declared to answer data, a fixed type of its own: its importers read calls on the answer as built-ins
             ...(d.k === "fn" && this.declaredData(s) ? { answersData: true } : {}) }); break;
         }
-        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...this.exportedLists(s), ...(this.exportedMutates(s).length && { mutates: this.exportedMutates(s) }), ...(!V.empty(value) && { value: V.shared(value) }), ...(s.sigWrites?.length && { writes: s.sigWrites }), ...(() => { const stores = this.closedStores(this.storesOf(s)); return stores.length ? { stores } : {}; })(), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
+        case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...this.exportedLists(s), ...(this.exportedMutates(s).length && { mutates: this.exportedMutates(s) }), ...(!V.empty(value) && { value: V.shared(value) }), ...(s.sigWrites?.length && { writes: s.sigWrites }), ...(() => { const stores = this.closedStores(this.storesOf(s)); return stores.length ? { stores } : {}; })(), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.counts?.length ? { counts: s.counts } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
         case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
         case "comp": {
@@ -3852,7 +3853,6 @@ class Checker {
     }
     switch (name) {
       case "Promise": this.err("UNBOUND", "SCOPE", "Promise is used in one form, awaited where it is written: `await Promise.all(xs.map(x => ask(x)))`, one ask for each item, or `await Promise.all([ask(a), ask(b)])`. For anything else write a JS helper that answers a promise, and declare it."); break;
-      case "Array": this.err("UNBOUND", "SCOPE", "Array is not an RX built-in. Use `[]` for an empty list. For `Array.isArray`, import a pure JS predicate or use a shared tag field on both alternatives."); break;
       case "JSON": this.err("UNBOUND", "SCOPE", "JSON is not an RX built-in. Use `str(value)` to display data. For parsing, import a helper that validates the input and handles invalid JSON."); break;
       case "Object": this.err("UNBOUND", "SCOPE", "Object is not an RX built-in. Copy a record with `{ ...record }`. For other operations, use `import pure` only for a helper that can safely repeat without changing its inputs."); break;
       case "Date": this.err("UNBOUND", "SCOPE", "Date is not an RX built-in. Read the clock in a JS helper imported without `pure`. Call it from an action or handler and store the result in a source."); break;
@@ -5866,7 +5866,7 @@ class Checker {
         return !s || this.answersUntyped(s, depth) || this.generic(s) && e.args.some(go);
       }
       case "id": {
-        const s = env.lookup(e.name); if (!s) return !["undefined", "NaN", "Infinity", "Math"].includes(e.name) && !SCALAR_BUILTINS.has(e.name);
+        const s = env.lookup(e.name); if (!s) return !["undefined", "NaN", "Infinity", "Math", "Array"].includes(e.name) && !SCALAR_BUILTINS.has(e.name);
         if (s.paramOf) { const i = this.paramIndex(s.paramOf, s), t = i === undefined ? undefined : this.paramTypes(s.paramOf)[i]; return t === undefined || !this.typeScope?.typed(t); }
         return !["comp", "action", "fn", "import", "source", "eq", "value"].includes(s.kind) || this.nameUntyped(s, depth);
       }
@@ -6177,6 +6177,7 @@ class Checker {
       case "id": {
         if (this.preludeName(e.name, ctx) && !env.lookup(e.name)) {
           if (e.name === "Math") this.err("UNBOUND", "SCOPE", "Use a named Math operation (abs, ceil, floor, round, sign, trunc, min, max) or constant (E, PI). For randomness, import a JS function and call it from a handler or action.");
+          if (e.name === "Array") this.err("UNBOUND", "SCOPE", "Array is not an RX built-in value. `Array.isArray(x)` tests for a list, and `[]` is an empty one. To make a list of n items, import a JS function that returns it.");
           return;
         }
         { const c = env.lookup(e.name); if (c?.kind === "comp" && c.compRegion?.key) this.escapes.add(c.compRegion.key); }   /* E-5a: a component as a value is applied by JS */ if (this.valueIds.has(e)) return; const s = this.resolve(e.name, env, ctx); if (s) this.draftHere(s, e.name); if (s?.updater && !this.updaterOk.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} is a draft callback (it is given to a function that hands its parameter a library's draft, and writes it): it is used only there, \`setStore(${e.name})\` — called by hand, passed elsewhere or stored, it would be given something that is no draft, or keep one`);   /* MO-10i: a named draft callback is given to what hands it a draft, and used for nothing else */ if (s?.drafts?.length && !this.calleeIds.has(e)) this.err("DRAFT_ESCAPES", "MO-10i", `${e.name} hands its callback a library's draft: it is called by this name, with the callback written in the call (\`${e.name}((d) => { … })\`), and not passed, stored or given another name — a function that travels would be given a callback the checker cannot see; share the change as an action`);   /* MO-10i: such a function is called by its own name, where the callback is written */ if (s) this.wholeUse(e, env); if (s) this.model.read(s, ctx.scope === "imperative", false, field); if (s?.kind === "comp" && !(field !== undefined && s.factory && !s.factory.here)) this.err("COMPONENT_AS_VALUE", "RG-4a", `component ${e.name} used as a value: apply it in a view, or pass it where JS takes a \`Component\`: a JS component's prop, or a JS factory's arguments (MO-11c, MO-11f)`);   /* MO-11m: a made component's properties (`Router.paths`) are values */ if (s?.kind === "context") this.err("CONTEXT_AS_VALUE", "RG-7", `context ${e.name} used as a value: read the nearest provision with \`use ${e.name}\``); return; }
@@ -6229,7 +6230,7 @@ class Checker {
         this.wholeOk.add(e.c); go(e.c); go(e.t); go(e.f); return;
       case "tpl": for (const p of e.parts) if (typeof p !== "string") go(p); return;
       case "member": case "index": {
-        if (e.o.k === "id" && e.o.name === "Math" && MATH.has(methodCallee(e)?.p ?? "") && !env.lookup("Math")) return;
+        if (e.o.k === "id" && NAMESPACES.get(e.o.name)?.has(methodCallee(e)?.p ?? "") && !env.lookup(e.o.name)) return;
         this.wholeOk.add(e.o); this.heldMember(e, env); this.wholeUse(e, env); this.partUse(e, env);
         if (e.k === "member" && e.o.k === "id") this.expr(e.o, env, ctx, e.p); else go(e.o);
         if (e.k === "index") go(e.i);
@@ -6841,17 +6842,37 @@ class Checker {
     }
     // G6: a run that writes a source a pending equation reads holds all its writes until the equation settles
     const pend = this.pendingSources();
-    const heldBy = new Map<Stmt, [string, string, number]>();
+    const heldBy = new Map<Stmt, [string, string, number]>(), joined = new Set<RunFacts>(), tail = new Set<Stmt>(), firm = new Set<Stmt>([...held.values()].flat().map(w => w.s));   // `tail`: held only when two runs overlap
+    /** The sources of other modules a call of `a` computes from their old value, in its caller's change (`counts`). */
+    // `own`: and those of this module, for its row
+    const counted = (a: Sym, own?: Map<Sym, string[]>, seen = new Set<Sym>()): string[] => {
+      const r = actionRun.get(a); if (a.awaits || seen.has(a)) return []; seen.add(a);
+      return r ? [...new Set([...own?.get(a) ?? [], ...r.facts.calls.flatMap(c => { const b = callee(c.f, r.env); return b ? counted(b, own, seen) : []; })])] : a.counts ?? [];
+    };
+    const own = new Map([...actionRun].map(([a, r]) => [a, rmws.filter(w => !w.beside && (r.facts.writes.some(x => x.s === w.s) || r.facts.calls.some(c => c.s === w.s))).map(w => w.name)]));
+    for (const a of actionRun.keys()) { const all = counted(a, own); if (all.length) a.counts = all; }
+    const lost: [number | undefined, Stmt, Sym, string][] = [];
     for (const r of this.runs) {
       let pendingW: [string, string, number] | undefined;
       for (const w of r.facts.writes) { const t = src(r.env, w.name); const hit = t && pend.get(t)?.find(([p]) => overlapsPath(p, w.path)); if (hit) { pendingW = [w.name, hit[1], w.line ?? this.line]; break; } }
       const launches = r.facts.inline || r.facts.calls.some(c => awaitsAt(c.f, r.env) || this.invokedAwaits(c, r.env));
-      for (const w of launches || pendingW ? r.facts.writes : r.action ? r.facts.held : []) { const t = src(r.env, w.name); if (t) { if (!launches && pendingW) heldBy.set(w.s, pendingW); held.set(t, [...(held.get(t) ?? []), w]); } }
-      for (const c of r.facts.calls) if (launches || (r.action && c.epoch < r.facts.epochs)) {
+      // (2026-12-22) an action that guesses or writes before its last `await`: two runs that overlap share that source, so
+      // they are one change, and what the first writes after its work waits for the second's
+      const early = (epoch: number) => epoch < r.facts.epochs;
+      if (r.action && !launches && !pendingW && (r.facts.held.length || r.facts.guessed.some(w => early(w.epoch)) || r.facts.calls.some(c => { const b = early(c.epoch) && callee(c.f, r.env); return b && !b.awaits && allWrites(b).length; }))) joined.add(r.facts);
+      const joins = joined.has(r.facts);
+      for (const w of launches || pendingW || joins ? r.facts.writes : r.action ? r.facts.held : []) { const t = src(r.env, w.name); if (t) { if (!launches && pendingW) heldBy.set(w.s, pendingW); (joins && !early(w.epoch) ? tail : firm).add(w.s); held.set(t, [...(held.get(t) ?? []), w]); } }
+      for (const c of r.facts.calls) if (launches || joins || (r.action && early(c.epoch))) {
         const b = callee(c.f, r.env);
-        if (b && !b.awaits) for (const [t, w] of allWrites(b)) held.set(t, [...(held.get(t) ?? []), w]);
+        if (joins && !early(c.epoch)) tail.add(c.s);
+        if (b && !b.awaits) for (const [t, w] of allWrites(b)) { (joins && !early(c.epoch) ? tail : firm).add(w.s); held.set(t, [...(held.get(t) ?? []), w]); }
+        // across modules (2026-12-22): the row of an action that reads what it replaces says so (`counts`)
+        const [n] = b ? counted(b) : [];
+        if (n !== undefined) lost.push([c.line, c.s, b!, n]);
       }
     }
+    for (const s of firm) tail.delete(s);
+    for (const [line, s, b, n] of lost) { this.line = line ?? this.line; this.errAt(s, "LOST_UPDATE", "AC-1h", `${b.name}(…) computes ${n} from its old value, and this run holds that write until its work ends, or until another run it overlaps does (AC-1): the next run reads the same old value, and one change is lost. Where ${n} is declared, write \`${n} := v => …\` and compute the next value from v (W-6), or read it as \`latest ${n}\` (R-12)`); }
     const line0 = this.line;
     // AC-1d. Only a callee's synchronous prefix can write before
     // the caller continues. Resolve aliases at the original call site.
@@ -6910,7 +6931,7 @@ class Checker {
           if (!t || rmws.some(x => x.s === m.w!.s && x.t === t)) continue;
           if (rmws.some(x => x.beside && x.t === t && (x.s === w.s || x.s === n.c?.s) && held.get(t)?.some(h => overlapsPath(h.path, x.path)))) continue;   // said below, at the functional write
           // held together: on one path, with a later \`await\` of it, a launch or a pending equation holding them both
-          if (!(launches || r.facts.waited.has(pairOf(...pair)) || heldBy.has(m.w.s))) continue;
+          if (!(launches || r.facts.waited.has(pairOf(...pair)) || heldBy.has(m.w.s) || joined.has(r.facts) && m.w.epoch > 0)) continue;
           if (!plainReads(m.from!, r.env).some(d => d.t === t && d.epoch === m.w!.epoch && overlapsPath(d.path, w.path))) continue;
           if (j < i && n.w && m.w.value.k !== "fn" && plainUses(m.w.value).some(u => u.k === n.w!.name && overlapsPath(u.path, w.path))) continue;   // STALE_OWN_READ (AC-1d) says it
           this.line = m.w.line ?? this.line;
@@ -6964,7 +6985,8 @@ class Checker {
     this.propsAfterAwait();
     this.draftIdentity();
     for (const w of rmws) {
-      const by = held.get(w.t)?.find(h => overlapsPath(h.path, w.path));
+      // beside a functional write, what waits only for an overlapping run counts in that run: another one hands on what was shown
+      const by = held.get(w.t)?.find(h => overlapsPath(h.path, w.path) && (!w.beside || !tail.has(h.s) || tail.has(w.s)));
       if (!by) continue;
       this.line = w.line ?? this.line;
       this.errAt(w.s, "LOST_UPDATE", "AC-1h", w.beside
@@ -6972,6 +6994,7 @@ class Checker {
         : w.via
         ? `${w.via}(…) is given a value computed from ${w.name} as this run reads it, and writes it to ${w.name}; but an action holds a write to ${w.name} until its work ends (line ${by.line}): while it is held, the read sees the committed value, so this write drops the held one — a lost update when the two overlap (a second click, another action). Hand ${w.via} the change, not the new value: a function it applies with \`${w.name} := f\` (W-6)`
         : heldBy.has(by.s) ? (([ws, eq, sl]) => `A second click can overwrite the first change to ${w.name}. Writing ${ws} on line ${sl} starts ${eq.includes("{await …}") ? "the view read" : "the pending equation"} ${eq}, so ${w.name} can still show its old value. Use \`${w.name} := v => …\` and compute the next value from v (W-6).`)(heldBy.get(by.s)!)
+        : tail.has(by.s) ? `Two runs of an action that overlap land together when it guesses or writes before its \`await\` (AC-1), so the write to ${w.name} on line ${by.line} can wait for another run, and the next one reads the old value and overwrites it. Use \`${w.name} := v => …\` and compute the next value from v (W-6).`
         : `An action holds a write to ${w.name} on line ${by.line}. Another update can read the old value and overwrite that change. Use \`${w.name} := v => …\` and compute the next value from v (W-6).`);
     }
     // obligations: a run some read-modify-write overlaps calls what it was given; what is given there may not await
@@ -7625,7 +7648,7 @@ class Checker {
       if (f.code === "STALE_CAPTURE") { this.err("STALE_CAPTURE", "AC-1g", `${f.name} := … after an \`await\` writes ${f.via}, which is not the server's: ${f.name} is the server's answer, and after the \`await\` it takes only what the server answered, plain arguments (an id, a title, an index) and its own value at the write (\`${f.name} := rs => …\`, finding rows there by id). A row passed in, or read from a source before the \`await\` or after it, is what the screen showed, and may be stale by now (a rename accepted, a reload, an earlier write declined, a write another action holds) — when the answer alone doesn't say where a row is now, re-ask the answers it left and joined (\`refresh\`)`); continue; }
       if (f.code === "HELD_WRITE") this.err("HELD_WRITE", "AC-1c", `${f.name} := … comes before an \`await\` in a body that is an action because it writes and awaits (AC-1b), so it is held until the body ends (AC-1): for state that shows while the work runs, \`guess ${f.name} := …\` (a source with a question, ST-5c); for a reset that lands now, \`onFlush(() => { ${f.name} := … })\` (EF-8); to hold it on purpose, declare the action (\`action name() { … }\`); or write it after the \`await\``);
       // AC-1e through a closure that runs at the write: it is functional already, or a list method's callback
-      else if (f.code === "STALE_WRITE_BACK" && f.via !== undefined) this.err("STALE_WRITE_BACK", "AC-1e", `${f.name} := … after an \`await\` puts back ${f.via ? `\`${f.via}\`` : `a value of ${f.name}`}, read from ${f.name} before that \`await\`: whatever changed there in between (another action, a reload) is overwritten — start from the value as it stands at the write and name only what you change (\`${f.name} := xs => xs.map(x => x.id === id ? { ...x, done: true } : x)\`, W-6); an id read before finds the row`);
+      else if (f.code === "STALE_WRITE_BACK" && f.via !== undefined) this.err("STALE_WRITE_BACK", "AC-1e", `${f.name} := … after an \`await\` puts back ${f.via ? `\`${f.via}\`` : `a value of ${f.name}`}, read from ${f.name} before that \`await\`: whatever changed there in between (another action, a reload) is overwritten — start from the value as it stands at the write and name only what you change (\`${f.name} := xs => xs.map(x => x.id === id ? { ...x, done: true } : x)\`, W-6); an id read before finds the row. To put an old value back only where nothing changed, name the value it replaces: \`${f.name} := v => v === "" ? old : v\``);
       else if (f.code === "STALE_WRITE_BACK") this.err("STALE_WRITE_BACK", "AC-1e", `${f.name} := … after an \`await\` is computed from ${f.name} as it was read before that \`await\`: whatever changed ${f.name} in between (another action, a reload) is overwritten — write functionally (\`${f.name} := v => …\`, W-6), which applies to ${f.name} as it stands at the write, or guess it (\`guess\`, AC-3) and let the answer replace the guess`);
       else if (f.code !== "STALE_OWN_READ") continue;
       else if (f.via === "latest") this.err("STALE_OWN_READ", "AC-1d", `latest ${f.name} misses this change's earlier write to ${f.name}. It includes writes held by other changes (R-12). Keep the new value in a local and read it directly (\`let v = …; ${f.name} := v\`).`);
@@ -11092,7 +11115,7 @@ class Checker {
     const escMemo = new Map<Region | null, { fails: Item[]; reqs: Req[] }>(); const escBusy = new Set<Region | null>();
     const compOf = (r: Region) => r.component;
     const esc = (C: Region | null): { fails: Item[]; reqs: Req[] } => {
-      if (C?.sig) return { fails: C.sig.own.map(o => ({ cls: o.cls, line: -1, what: o.at ? `${o.what} at ${o.at}` : o.what })), reqs: C.sig.requires.map(n => ({ name: n, line: -1, what: n === FIRST ? "a reader waiting for its first value" : n === HOLD ? "a reader of a client question" : `use ${keyName(n)}` })) };
+      if (C?.sig) return { fails: C.sig.own.map(o => ({ cls: o.cls, line: -1, what: o.at ? `${o.what} at ${o.at}` : o.what })), reqs: C.sig.requires.map(n => ({ name: n, line: -1, what: C.sig!.readers?.[n] ?? (n === FIRST ? "a reader waiting for its first value" : n === HOLD ? "a reader of a client question" : `use ${keyName(n)}`) })) };
       if (escMemo.has(C)) return escMemo.get(C)!; if (escBusy.has(C)) return { fails: [], reqs: [] }; escBusy.add(C);
       const fails: Item[] = []; const reqs: Req[] = []; const seen = new Set<string>();
       const pushF = (it: Item) => { const k = `F${it.cls}@${it.line}:${it.what}`; if (!seen.has(k)) { seen.add(k); fails.push(it); } };
@@ -11158,7 +11181,7 @@ class Checker {
       const providedAwaits = [...new Map([...values.flatMap(p => V.awaitPaths(p.v).map(path => [p.key, ...path])), ...(this.provAwaits.get(G) ?? [])].map(p => [JSON.stringify(p), p])).values()];   // AC-1h
       const forwards = this.provForwards.get(G) ?? [];
       const borrows = this.borrows(G);
-      return { own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(this.propDrops.get(G)?.size ? { drops: widest([...this.propDrops.get(G)!.keys()]) } : {}), ...(st ? { stored } : {}), ...(this.lends.get(G)?.size ? { lends: Object.fromEntries([...this.lends.get(G)!].map(([f, ps]) => [f, [...ps].sort((a, b) => a - b)])) } : {}), ...(this.calls.has(G) ? { calls: this.calls.get(G) } : {}), ...(this.nowaits.has(G) ? { nowait: this.nowaits.get(G) } : {}), ...(this.pends.get(G)?.length ? { pends: this.pends.get(G) } : {}), ...(providedAwaits.length ? { providedAwaits } : {}), ...(forwards.length ? { forwards } : {}), ...(providedActions.length ? { providedActions } : {}), ...(providedIo.length ? { providedIo } : {}), ...(borrows.length ? { borrows } : {}), ...(this.outletRegions.has(G) ? { outlet: true } : {}) };
+      return { own: e.fails.map(i => ({ cls: i.cls, what: i.what, at: `${file}:${i.line}` })), requires: [...new Set(e.reqs.map(r => r.name))], ...(e.reqs.length ? { readers: Object.fromEntries([...e.reqs].reverse().map(r => [r.name, `${r.what} at ${file}:${r.line}`])) } : {}), props, shape: cs ? this.shape(cs) : EMPTY_SHAPE, ...(this.propDrops.get(G)?.size ? { drops: widest([...this.propDrops.get(G)!.keys()]) } : {}), ...(st ? { stored } : {}), ...(this.lends.get(G)?.size ? { lends: Object.fromEntries([...this.lends.get(G)!].map(([f, ps]) => [f, [...ps].sort((a, b) => a - b)])) } : {}), ...(this.calls.has(G) ? { calls: this.calls.get(G) } : {}), ...(this.nowaits.has(G) ? { nowait: this.nowaits.get(G) } : {}), ...(this.pends.get(G)?.length ? { pends: this.pends.get(G) } : {}), ...(providedAwaits.length ? { providedAwaits } : {}), ...(forwards.length ? { forwards } : {}), ...(providedActions.length ? { providedActions } : {}), ...(providedIo.length ? { providedIo } : {}), ...(borrows.length ? { borrows } : {}), ...(this.outletRegions.has(G) ? { outlet: true } : {}) };
     };
   }
   compSig: ((G: Region) => CompSig) | null = null;

@@ -38,4 +38,5 @@ export const scalars = {
     round: unary(Math.round), sign: unary(Math.sign), trunc: unary(Math.trunc),
     min: many(Math.min), max: many(Math.max),
   }),
+  Array: Object.freeze({ isArray: Array.isArray }),
 };

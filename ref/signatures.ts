@@ -9,7 +9,7 @@ import { runCompiler } from "../tooling/rx-language-server/src/rxc-process.js";
 import { fileURLToPath } from "node:url";
 import type { Request } from "./typewords.ts";
 
-const HEAD = "// m.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=15\n";
+const HEAD = "// m.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=16\n";
 /** A row, and what is said of it: nothing, it is printed as it is written; `{ as }`, as that; `{ no }`, what the error says. */
 type Said = { as: string } | { no: string };
 const READ: [row: string, said?: Said][] = [

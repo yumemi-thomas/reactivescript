@@ -1,0 +1,50 @@
+import pure { fetchPeople } from "./api"
+import { createTicket } from "./api"
+import { useNavigate } from "@solidjs/router"
+import { notify } from "./notices"
+
+export component NewPage() {
+  navigate = useNavigate()
+  people = await fetchPeople() -> [] catch => []
+  source title := ""
+  source body := ""
+  source assignee := ""
+  source touched := false
+  source serverError := ""
+  source sending := false
+  problem = title.trim() === "" ? "A title is required" : title.length > 80 ? "Keep the title under 80 characters" : serverError
+
+  action submit() {
+    onFlush(() => { touched := true })
+    if (problem !== "" || sending) { return }
+    guess sending := true
+    try {
+      let saved = await createTicket({ title, body, assignee })
+      if (saved.ok) {
+        notify(`Created #${saved.ticket.id}`, false)
+        navigate(`/tickets/${saved.ticket.id}`)
+      } else {
+        serverError := saved.errors.title ?? "Not saved"
+      }
+    } catch (e) {
+      notify(`Not saved: ${e.message}`, true)
+    }
+  }
+
+  <form class="new" onSubmit={e => { e.preventDefault(); submit() }}>
+    <h1>New ticket</h1>
+    <label>Title
+      <input id="title" value={title} aria-invalid={touched && problem !== "" ? "true" : "false"} onBlur={() => { touched := true }}
+        onInput={e => { title := e.currentTarget.value; serverError := "" }} />
+    </label>
+    {if touched && problem !== "" { <p id="problem" role="alert">{problem}</p> }}
+    <label>What happened<textarea id="body" value={body} onInput={e => { body := e.currentTarget.value }} /></label>
+    <label>Assign to
+      <select id="assignee" value={assignee} onChange={e => { assignee := e.currentTarget.value }}>
+        <option value="">nobody</option>
+        {for p in people { <option value={p}>{p}</option> }}
+      </select>
+    </label>
+    <button id="create" disabled={sending}>{sending ? "Creating…" : "Create"}</button>
+  </form>
+}

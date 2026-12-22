@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+**What writing an app from the guide showed, 2026-12-22** (`examples/desk`)
+
+- Two overlapping runs of an action that guesses or writes before its `await` land together, so `n := n + 1` after the
+  `await` counted one for both, and said nothing. It is `LOST_UPDATE`, also for an imported action that counts
+  (`notify(…)` giving two notices one id). A library's signature says so, so its version is 16: rebuild packages.
+- An app's own `./api` module is imported. The compiled app looked for an injected one and threw at start.
+- `rx-tsc` and the editor report a first load with no `loading` above it in a client-only app, as the build does; the
+  message names the reader. `"reactivescript": { "client": false }` in `package.json` turns it off.
+- `x := await f()` may be written without a `let`.
+- `text := t => t === "" ? sent : t` is accepted: it puts a value back only where nothing changed.
+- `Array.isArray` is built in and narrows.
+- A guess after a guard (`if (row == null) return`) keeps its source's type; it was TS2345.
+- A declaration that does not parse is reported once, not again at every use of its name. The message for `as` shows how
+  to turn text into one of a list of values.
+
 **Five fixes from upstream, 2026-12-22**
 
 - Two questions asked together and awaited in turn (`let a = ask("A"); let b = ask("B"); await a …; await b catch …`) no

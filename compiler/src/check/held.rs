@@ -767,7 +767,7 @@ impl<'a> Checker<'a> {
                 _ => true,
             },
             ExprKind::Id(n) => {
-                let Some(s) = self.lookup(env, n) else { return !matches!(n.as_str(), "undefined" | "NaN" | "Infinity" | "Math") && !crate::reads::SCALAR_BUILTINS.contains(&n.as_str()) };
+                let Some(s) = self.lookup(env, n) else { return !matches!(n.as_str(), "undefined" | "NaN" | "Infinity" | "Math" | "Array") && !crate::reads::SCALAR_BUILTINS.contains(&n.as_str()) };
                 let sy = &self.syms[s];
                 if let Some(o) = sy.param_of { return self.param_index(o, s).and_then(|i| self.param_types(o).get(i).copied().flatten()).is_none_or(|t| !self.typed(t)); }
                 match sy.kind {

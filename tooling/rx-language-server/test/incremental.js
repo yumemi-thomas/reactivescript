@@ -158,12 +158,12 @@ assert.ok(redirected.symbols.find(s => s.name === "get").trace.at(-1).file.endsW
 console.log("✓ package exports redirect the checker and definition together");
 
 const signature = [
-  "// index.rx — signature (09-modules MO-3). rx-signature=15",
+  "// index.rx — signature (09-modules MO-3). rx-signature=16",
   "export action get",
   'origin ["get","./internal.rx#read",4]',
 ].join("\n");
 const internal = blank => [
-  "// internal.rx — signature (09-modules MO-3). rx-signature=15",
+  "// internal.rx — signature (09-modules MO-3). rx-signature=16",
   "export action save",
   'origin ["save","./other.rx#save",1]',
   ...blank,
@@ -183,7 +183,7 @@ console.log("✓ navigation follows installed signature origins and tracks line 
   const read = () => analysis(main, src).diagnostics;
   assert.deepEqual(read(), []);
   const entry = "node_modules/kit/dist/index.d.rx";
-  write(entry, signature.replace("rx-signature=15", "rx-signature=14"));
+  write(entry, signature.replace("rx-signature=16", "rx-signature=15"));
   const [error] = read();
   assert.equal(error.file, main);
   assert.equal(error.code, "STALE_PACKAGE");

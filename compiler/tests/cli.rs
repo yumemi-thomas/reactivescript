@@ -623,7 +623,7 @@ fn parse_says_what_each_file_reads_as_and_where_one_stops() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("m.rx"), "export default component App() {\n  <p>hi</p>\n}\n").unwrap();
     std::fs::write(dir.join("api.d.rx"), "export pure fn load(id: number): Promise<string>\n").unwrap();
-    std::fs::write(dir.join("lib.d.rx"), "// lib.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=15\nexport action setCoupon(code, message?)\n").unwrap();
+    std::fs::write(dir.join("lib.d.rx"), "// lib.rx — signature (09-modules MO-3). Sources are read-only to importers (MO-2). rx-signature=16\nexport action setCoupon(code, message?)\n").unwrap();
     std::fs::write(dir.join("bad.rx"), "// é\ncomponent A() {\n  <p>{</p>\n}\n").unwrap();
     let paths = ["m.rx", "api.d.rx", "lib.d.rx", "bad.rx"];
     let out = Command::new(rxc).current_dir(&dir).arg("parse").args(paths).output().unwrap();

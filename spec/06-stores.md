@@ -186,9 +186,11 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   only its optimistic state reverts — a write is intent, a guess is the one
   provisional state (ruled 2026-10-22 against the oracle, DV-2; S-solid-8
   and S-solid-32 variants). Compensation is the catch's job. An action body suspends only at a
-  statement-level `await` (`await e` or `let v = await e`, either with a
-  `catch (x: C) => alt` after it: a matching rejection is the statement's
-  value, R-f-4); an `await` anywhere else in imperative scope is
+  statement-level `await` (`await e`, `let v = await e` or `x := await e`,
+  each with a `catch (x: C) => alt` after it if wanted: a matching rejection
+  is the statement's value, R-f-4). `x := await e` (2026-12-22) is
+  `let v = await e; x := v`, so its target names no computed key, which
+  would be read on the other side of the wait. An `await` anywhere else in imperative scope is
   `AWAIT_IN_EXPRESSION` (bind it first; S-await-1). The instant
   begins when the run suspends or returns (H-10). An action called from a
   handler is launched, not awaited: the handler continues, and the
@@ -335,7 +337,10 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   `forEach`. A list method, a local closure called here and the function
   of a functional write are read for what they answer, so
   `x := xs => xs.map(r => r.id === old.id ? { ...old, done: true } : r)`
-  is stale, and one that adds to the present value (`v => v + old`,
+  is stale. A compare-and-set is not (2026-12-22): `x := v => v === "" ? old
+  : v` puts `old` back only where the present value is still the one the run
+  left, a literal or a local that is not of the present value, and keeps
+  anything newer (S-action-26). And one that adds to the present value (`v => v + old`,
   `xs => [...xs, old]`), finds a row by its id or names the field it sets
   is not (`compiler/test/stale-values.mjs`). There `a ?? b` and `a || b`
   are either of the two, and what stands before `&&` is a test. A read of
@@ -410,9 +415,23 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   change, wherever the hold comes from. The fix is the functional write
   (`x := v => …`, W-6), which Solid applies to the slot as it stands, held
   writes included. A write after an action's last `await` lands when the
-  body returns and holds nothing; a guess is not a plain write (it shows
-  now, H-11). Only the block that declares `x` writes it (W-5), so every
+  body returns, unless runs of the action share a change (next item); a
+  guess is not a plain write (it shows now, H-11). Only the block that declares `x` writes it (W-5), so every
   writer is in the module. [extended 2026-12-13]
+  - *After the last `await`.* [2026-12-22] Two runs that overlap are one
+    change when they guess or write one source, and a change lands when the
+    last of its runs ends (AC-1). So where an action guesses, or writes
+    plainly, before an `await` (itself, or in an action of the module it calls),
+    `n := n + 1` after its last `await` can wait for another run, which
+    reads the old `n`: two clicks count one, in plain Solid too. It is
+    `LOST_UPDATE`. `affects` alone does not join runs. The same holds for an
+    action of another module that computes a source from its own value
+    (`notify(…)` with `let id = last + 1; last := id`): its signature says
+    `counts(["last"])` (09 MO-3) and the call is refused where this run holds
+    the write. There write `last := v => …`, or read `latest last`, which
+    includes the held writes. Not seen: an awaited action that guesses, and an
+    imported action that writes before this run's wait, are not taken to
+    join the runs. S-action-27.
   - *Beside a functional write.* [2026-12-16] A functional write reads
     nothing, but a plain read of the same source in the same run does:
     `let n = seq + 1; seq := v => v + 1; add(n)` mints an id from the

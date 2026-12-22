@@ -21,7 +21,6 @@ impl<'a> Checker<'a> {
         }
         let message = match name {
             "Promise" => "Promise is used in one form, awaited where it is written: `await Promise.all(xs.map(x => ask(x)))`, one ask for each item, or `await Promise.all([ask(a), ask(b)])`. For anything else write a JS helper that answers a promise, and declare it.".into(),
-            "Array" => "Array is not an RX built-in. Use `[]` for an empty list. For `Array.isArray`, import a pure JS predicate or use a shared tag field on both alternatives.".into(),
             "JSON" => "JSON is not an RX built-in. Use `str(value)` to display data. For parsing, import a helper that validates the input and handles invalid JSON.".into(),
             "Object" => "Object is not an RX built-in. Copy a record with `{ ...record }`. For other operations, use `import pure` only for a helper that can safely repeat without changing its inputs.".into(),
             "Date" => "Date is not an RX built-in. Read the clock in a JS helper imported without `pure`. Call it from an action or handler and store the result in a source.".into(),
@@ -112,6 +111,9 @@ impl<'a> Checker<'a> {
             ExprKind::Id(name) if prelude_name(name, ctx) && self.lookup(env, name).is_none() => {
                 if name == "Math" {
                     self.err_at(e.span, "UNBOUND", "SCOPE", "Use a named Math operation (abs, ceil, floor, round, sign, trunc, min, max) or constant (E, PI). For randomness, import a JS function and call it from a handler or action.".into());
+                }
+                if name == "Array" {
+                    self.err_at(e.span, "UNBOUND", "SCOPE", "Array is not an RX built-in value. `Array.isArray(x)` tests for a list, and `[]` is an empty one. To make a list of n items, import a JS function that returns it.".into());
                 }
             }
             ExprKind::Id(name) => {
@@ -295,8 +297,8 @@ impl<'a> Checker<'a> {
             }
             // SV-7a: the prelude exposes selected Math properties, never the ambient object.
             ExprKind::Member { o, .. } | ExprKind::Index { o, .. }
-                if matches!(&o.k, ExprKind::Id(n) if n == "Math") && self.lookup(env, "Math").is_none()
-                    && method_callee(e).is_some_and(|(_, key)| MATH.contains(&key.as_str())) => {}
+                if matches!(&o.k, ExprKind::Id(n) if self.lookup(env, n).is_none()
+                    && method_callee(e).is_some_and(|(_, key)| namespace(n).contains(&key.as_str()))) => {}
             ExprKind::Member { o, p, .. } => {
                 self.confined.whole_here(o);
                 self.held_member(e, env);

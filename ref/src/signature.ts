@@ -169,7 +169,8 @@ function mapErrors(x: ExportSig, map: (key: string) => string) {
 // Version 15 says both, and `calls`, where a source or a prop is declared as a record or a list too; and a call that may
 // happen (`"may"`): by a JS function's answer, or by an action with its own parameters, with what such a call `stores`.
 // A path may hold `GIVEN`: any part of the value there, for an answer whose type does not say which.
-export const VERSION = "15";
+// Version 16 says which sources an action computes from their old value (`counts`): version 15 is silent on them.
+export const VERSION = "16";
 
 // Version 12. Intern complete repeated nodes in postorder. Decode to a
 // tree before localizing module keys, with a budget for every use of a
@@ -242,7 +243,7 @@ export function printSignature(sig: ModSig): string {
     const writes = printed.kind === "action" && printed.writes?.length ? " writes(" + JSON.stringify(printed.writes) + ")" : "";
     // IO-2 (2026-12-21)
     const stored = printed.kind === "action" && printed.stores?.length ? ` stores(${JSON.stringify(printed.stores)})` : "";
-    const waits = x.kind === "action" ? (x.awaits ? " awaits" : "") + (x.nowait?.length ? ` nowait(${JSON.stringify(x.nowait)})` : "") : "";
+    const waits = x.kind === "action" ? (x.awaits ? " awaits" : "") + (x.counts?.length ? ` counts(${JSON.stringify(x.counts)})` : "") + (x.nowait?.length ? ` nowait(${JSON.stringify(x.nowait)})` : "") : "";
     // W-1a
     const changed = (x.kind === "fn" || x.kind === "action") && x.mutates?.length ? ` mutates(${JSON.stringify(x.mutates)})` : "";
     const lists = (x.kind === "fn" || x.kind === "action") && x.lists?.length ? ` lists(${JSON.stringify(x.lists)})` : "";
@@ -403,7 +404,7 @@ function kindOf(r: Tokens): [Kind, string] | undefined {
 /** The rows that may stand after a declaration and who may have them, ` word(<json>)` (and an action's bare ` awaits`, true).
  *  `actions`, an older printer's for `value`, is read still (MO-9b). */
 const ROWS: Record<string, Kind[]> = {
-  records: ["source", "eq", "pure"], lists: ["pure", "action"], writes: ["action"], stores: ["action"], invokes: ["pure", "action"], data: ["pure", "action"], answers: ["pure", "action"], accepts: ["pure", "action"], relays: ["pure", "action"], keeps: ["pure", "action"], mutates: ["pure", "action"], nowait: ["action", "component"], awaits: ["action", "component"],
+  records: ["source", "eq", "pure"], lists: ["pure", "action"], writes: ["action"], stores: ["action"], invokes: ["pure", "action"], data: ["pure", "action"], answers: ["pure", "action"], accepts: ["pure", "action"], relays: ["pure", "action"], keeps: ["pure", "action"], mutates: ["pure", "action"], nowait: ["action", "component"], counts: ["action"], awaits: ["action", "component"],
   borrows: ["pure", "component"], value: ["source", "eq", "pure", "action", "context"], actions: ["eq", "context"], lends: ["component"], drops: ["component"], pends: ["component"], forwards: ["component"], calls: ["component"],
 };
 /** Takes them out of what follows the name: a row stands outside every bracket, so one that a type spells stays in it. */
@@ -535,7 +536,7 @@ export function parseSignature(src: string, file: string, links?: Map<string, st
     const paths = (word: string) => list<string>(word, "accepted arguments", p => typeof p === "string" && /^\d+(\.[^.]+)*$/.test(p))?.map((p): [number, string[]] => { const [i, ...path] = p.split("."); return [Number(i), path]; });
     const answers = paths("answers"), accepts = paths("accepts");
     const lists = list<"return" | number>("lists", "list ownership", p => !action && p === "return" || position(p));
-    const nowait = action ? list<number>("nowait", "nowait positions", position) : undefined, awaits = action && rows.has("awaits");
+    const nowait = action ? list<number>("nowait", "nowait positions", position) : undefined, awaits = action && rows.has("awaits"), counts = action ? list<string>("counts", "counted sources", p => typeof p === "string") : undefined;
     const fieldPath = (p: unknown) => Array.isArray(p) && p.every(k => typeof k === "string");
     // a whole parameter is its position, a part of it `[0, ["k"]]` (2026-12-18); a relay's receiver path stands last
     const records = list<string[]>("records", "record paths", fieldPath);
@@ -573,7 +574,7 @@ export function parseSignature(src: string, file: string, links?: Map<string, st
       const rejects = classesOf(text(r.row("rejects")?.ts ?? []));   // G7
       const writes = list<string>("writes", "written sources", x => typeof x === "string" && (x === V.ANY_WRITE || x.includes("#")));   // `*`: any source (a function it was given from elsewhere, C-3)
       const stores = list<[V.At, string[]]>("stores", "stored arguments", x => Array.isArray(x) && x.length === 2 && at(x[0]) && fieldPath(x[1]) && x[1].length > 0)?.map(([t, p]): [V.At, string[]] => [mkAt(t), p]);
-      x = { kind: "action", ...(mutates?.length && { mutates }), ...(lists && { lists }), ...(writes?.length && { writes }), ...(stores?.length && { stores }), params, ...(!V.empty(value) && { value }), ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(data?.length ? { data } : {}), ...(awaits ? { awaits: true } : {}), ...(nowait ? { nowait } : {}), ...(rejects.length ? { rejects } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
+      x = { kind: "action", ...(mutates?.length && { mutates }), ...(lists && { lists }), ...(writes?.length && { writes }), ...(stores?.length && { stores }), params, ...(!V.empty(value) && { value }), ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(data?.length ? { data } : {}), ...(awaits ? { awaits: true } : {}), ...(counts?.length ? { counts } : {}), ...(nowait ? { nowait } : {}), ...(rejects.length ? { rejects } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
     } else if (kind === "error") x = { kind: "errclass", params: r.group("(")?.names(() => fail("an error's parameters")) ?? [] };
     else if (kind === "source") {
       const { rows, fails } = r.eat(":") ? r.rows() : { rows: [], fails: [] };

@@ -3,7 +3,33 @@
 This page is enough for most apps. The rest is for looking things up: [the language](language.md),
 [async](async.md), [the rules on one page](reference.md) and [a fix for each diagnostic](diagnostics.md).
 
-Put this in `main.rx`. Declarations come first, then the markup.
+## Set up
+
+A project is a Vite project. `vite.config.mjs`:
+
+```js
+import solid from "@solidjs/vite-plugin";
+
+export default { plugins: [solid()] };
+```
+
+The plugin finds `@reactivescript/compiler` beside it for the `.rx` files. `index.html` holds `<div id="app"></div>` and
+`<script type="module" src="/main.js"></script>`, and `main.js` mounts the page:
+
+```js
+import { createApp } from "@reactivescript/runtime";
+import main from "./app.rx";
+
+const app = createApp({ root: document.getElementById("app") });
+app.mount(main(app));
+```
+
+`npx rx-tsc --noEmit` checks the `.rx` files and their types. [examples/desk](../examples/desk) is a whole app set up
+this way.
+
+## The first page
+
+Put this in `app.rx`. Declarations come first, then the markup.
 
 ```rx
 fn clean(text: string) => text.trim().toLowerCase()
@@ -25,7 +51,7 @@ export default component App() {
 
 | Write | For |
 | --- | --- |
-| `source x := v` | state. Give an empty list or a `null` its type: `source tags: string[] := []` |
+| `source x := v` | state. Give an empty list or a `null` its type: `source tags: string[] := []`. Rows with an id: `source rows: Row[] key id := []` |
 | `y = f(x)` | a value that follows what it reads. `const y = f(x)` is the same |
 | `x := v`, `rows[i].done := true`, `x := old => old + 1` | a write, in a handler or an action |
 | `fn f(a: string): number => …` | a calculation. A longer one takes `{ … }` with `const`, `if` and `return` |

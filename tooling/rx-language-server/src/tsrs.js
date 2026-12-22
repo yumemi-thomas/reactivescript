@@ -92,7 +92,11 @@ function check(args, report, track) {
       const p = project.program;
       const diagnostics = ts.sortAndDeduplicateDiagnostics([...parsed.errors, ...p.getConfigFileParsingDiagnostics(),
         ...p.getProgramDiagnostics(), ...p.getGlobalDiagnostics(), ...p.getSyntacticDiagnostics(), ...p.getSemanticDiagnostics()]);
-      const display = diagnostics.map(d => {
+      // A declaration that does not parse binds nothing, so each use of its name is "Cannot find name" too: said once, by the
+      // parse error in the same module. Other type errors there are kept.
+      const unparsed = file => analysis(file, input(file)).diagnostics?.some(x => x.code === "PARSE");
+      const shown = diagnostics.filter(d => !((d.code === 2304 || d.code === 2552) && d.fileName?.endsWith(".rx") && unparsed(d.fileName)));
+      const display = shown.map(d => {
         if (!d.fileName?.endsWith(".rx")) return d;
         if (d.code === 5097) return { ...d, text: d.text + " In a bundler project, omit the TypeScript extension on a local helper, for example `./estimate`." };
         if (d.code !== 2550) return d;
@@ -118,7 +122,7 @@ function check(args, report, track) {
         const legacy = Object.keys(require.cache).some(f => /[\\/]typescript[\\/]lib[\\/]typescript\.js$/.test(f));
         process.stderr.write("rx-tsc: tsrs 7.1.0 content mapper + host, TS6 loaded=" + legacy + "\n");
       }
-      return { output, count: diagnostics.length, report: checked };
+      return { output, count: shown.length, report: checked };
     } finally { projection.close(); }
   } catch (e) {
     if (!(e instanceof CommandError)) throw e;

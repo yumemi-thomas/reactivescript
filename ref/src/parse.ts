@@ -1297,7 +1297,15 @@ function parseStmt0(c: Cursor): Stmt {
       else break;
     }
     c.ws(false);
-    if (c.eat(":=")) { c.ws(); return { k: "write", target: { name, path, ctx }, e: parseExpr(c) }; }
+    if (c.eat(":=")) {
+      c.ws(); const e = parseExpr(c), target = { name, path, ctx };
+      // 07 §5: `x := await e` (with its `catch` too) is the `let` that waits, then the write of what it holds. A computed
+      // key would be read after the wait though it is written before it, so that one stays two steps
+      if ((e.k === "await" || e.k === "catch" && e.e.k === "await") && path.every(p => typeof p === "string" || p.k === "lit")) {
+        const t = `$$${++c.temps}`; c.pendingStmts.push({ k: "write", target, e: { k: "id", name: t } }); return { k: "let", name: t, e };
+      }
+      return { k: "write", target, e };
+    }
     // 07 §5a: a local assigned again, or a step of a value; `settle` says which
     if (!path.length && !ctx && c.peek() === "=" && c.peek(1) !== "=" && c.peek(1) !== ">") {
       const s: Extract<Stmt, { k: "expr" }> & { to?: string } = { k: "expr", e: { k: "lit", v: undefined }, to: name };
@@ -1409,7 +1417,7 @@ function parseExprNoCatch0(c: Cursor): Expr {
   }
   const cond = parseBin(c, 0);
   c.ws(false);
-  if (c.startsWith("as") && /^as\s+[^\s=:]/.test(c.src.slice(c.i))) c.refuse("PARSE", "Give the binding or function result a checked type in place of an `as` cast. For example, write `items: string[] = []` or `fn make(): Row => …`");
+  if (c.startsWith("as") && /^as\s+[^\s=:]/.test(c.src.slice(c.i))) c.refuse("PARSE", "Give the binding or function result a checked type in place of an `as` cast. For example, write `items: string[] = []` or `fn make(): Row => …`. For text from an input or a URL, look it up in the list of what it can be: `KINDS.find(k => k === text) ?? KINDS[0]`");
   if (c.startsWith(":=")) c.fail("W-2: write in reactive scope (no statement position)");   // U: the grammar has no position for a write here
   if (c.peek() === "?" && c.peek(1) !== ".") {                         // E-11: `c ? a : b`, TS verbatim (ruled 2026-10-22: the only spelling)
     c.i++; c.ws(); const { arm } = c; c.arm = true; let t: Expr; try { t = parseExprNoCatch(c); } finally { c.arm = arm; } c.ws(); c.expect(":"); c.ws(); const f = parseExprNoCatch(c);

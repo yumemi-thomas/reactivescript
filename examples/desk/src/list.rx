@@ -1,0 +1,102 @@
+import pure { fetchTickets, fetchSummary } from "./api"
+import { patchTicket } from "./api"
+import type { Status, Ticket } from "./api"
+import { useSearchParams } from "@solidjs/router"
+import { prefs } from "./prefs"
+import { notify } from "./notices"
+
+import { STATUSES, toStatus, one } from "./status"
+
+component Row(props: { ticket: Ticket; picked: boolean; onPick: () => void; onStatus: (s: Status) => void }) {
+  <tr class={props.picked ? "picked" : ""}>
+    <td><input type="checkbox" aria-label={`Pick ${props.ticket.id}`} checked={props.picked} onChange={() => { props.onPick() }} /></td>
+    <td>#{props.ticket.id}</td>
+    <td><a href={`/tickets/${props.ticket.id}`}>{props.ticket.title}</a></td>
+    <td>{props.ticket.assignee ?? "nobody"}</td>
+    <td>
+      <select aria-label={`Status of ${props.ticket.id}`} value={props.ticket.status} onChange={e => { props.onStatus(toStatus(e.currentTarget.value)) }}>
+        {for s in STATUSES { <option value={s}>{s}</option> }}
+      </select>
+    </td>
+    <td>{props.ticket.comments}</td>
+  </tr>
+}
+
+// Its own component on purpose: FINDINGS.md, "the page that stays pending".
+component Pager(props: { page: number; pages: number; onGo: (page: number) => void }) {
+  <button id="prev" disabled={props.page <= 1} onClick={() => { props.onGo(props.page - 1) }}>Previous</button>
+  <span id="page">{props.page} of {props.pages}</span>
+  <button id="next" disabled={props.page >= props.pages} onClick={() => { props.onGo(props.page + 1) }}>Next</button>
+}
+
+export component ListPage() {
+  [search, setSearch] = useSearchParams()
+  q = one(search.q)
+  status = one(search.status)
+  page = Number(one(search.page) || "1")
+  size = prefs.size
+
+  answer = await fetchTickets(q, status, page, size)
+  rows key id = answer.rows
+  pages = Math.max(1, Math.ceil(answer.total / size))
+  summary = await fetchSummary()
+
+  source picked: number[] := []
+  shownPicked = picked.filter(id => rows.some(r => r.id === id))
+
+  action setStatus(id: number, next: Status) {
+    guess rows := rs => rs.map(r => r.id === id ? { ...r, status: next } : r)
+    try {
+      await patchTicket(id, { status: next })
+    } catch (e) {
+      notify(`#${id} not changed: ${e.message}`, true)
+    }
+    refresh answer
+    refresh summary
+  }
+  action closePicked() {
+    let ids = shownPicked
+    guess rows := rs => rs.map(r => ids.includes(r.id) ? { ...r, status: "closed" } : r)
+    try {
+      await Promise.all(ids.map(id => patchTicket(id, { status: "closed" })))
+      picked := []
+      notify(`Closed ${ids.length}`, false)
+    } catch (e) {
+      notify(`Not all closed: ${e.message}`, true)
+    }
+    refresh answer
+    refresh summary
+  }
+
+  <section class="list">
+    <header>
+      <h1>Tickets</h1>
+      <input id="q" type="search" placeholder="Search" value={latest q}
+        onInput={e => { setSearch({ q: e.currentTarget.value, page: undefined }, { replace: true }) }} />
+      <select id="status" value={latest status} onChange={e => { setSearch({ status: e.currentTarget.value, page: undefined }) }}>
+        <option value="">any status</option>
+        {for s in STATUSES { <option value={s}>{s}</option> }}
+      </select>
+    </header>
+    {errored fallback(e) { <p role="alert">Could not load the tickets: {e.message} <button onClick={() => { refresh answer }}>Try again</button></p> } {
+      {loading fallback { <p class="wait">Loading…</p> } {
+        <p id="summary">{pending? answer ? "… " : ""}{for s in STATUSES { <span>{s}: {summary[s]} </span> }}</p>
+        {if rows.length === 0 { <p>No ticket matches.</p> } else {
+          <table>
+            <tbody>
+              {for t in rows {
+                <Row ticket={t} picked={picked.includes(t.id)}
+                  onPick={() => { picked := ps => ps.includes(t.id) ? ps.filter(p => p !== t.id) : [...ps, t.id] }}
+                  onStatus={s => { setStatus(t.id, s) }} />
+              }}
+            </tbody>
+          </table>
+        }}
+        <footer>
+          <button id="close" disabled={shownPicked.length === 0} onClick={() => { closePicked() }}>Close {shownPicked.length} picked</button>
+          <Pager page={page} pages={pages} onGo={p => { setSearch({ page: p }) }} />
+        </footer>
+      }}
+    }}
+  </section>
+}

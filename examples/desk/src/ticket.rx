@@ -1,0 +1,125 @@
+import pure { fetchTicket, fetchComments, fetchPeople } from "./api"
+import { patchTicket, deleteTicket, postComment } from "./api"
+import type { Comment, Status, Ticket } from "./api"
+import { useParams, useNavigate } from "@solidjs/router"
+import { prefs } from "./prefs"
+import { notify } from "./notices"
+
+import { STATUSES, toStatus } from "./status"
+
+component Title(props: { title: string; onSave: (title: string) => void }) {
+  source editing := false
+  source draft := ""
+  action save() {
+    let title = draft.trim()
+    if (title !== "" && title !== props.title) { props.onSave(title) }
+    onFlush(() => { editing := false })
+  }
+  {if editing {
+    <form onSubmit={e => { e.preventDefault(); save() }}>
+      <input id="title" value={draft} onInput={e => { draft := e.currentTarget.value }}
+        onKeyDown={e => { if (e.key === "Escape") { editing := false } }} />
+      <button disabled={draft.trim() === ""}>Save</button>
+      <button type="button" onClick={() => { editing := false }}>Cancel</button>
+    </form>
+  } else {
+    <h1>{props.title} <button id="edit" onClick={() => { draft := props.title; editing := true }}>Edit</button></h1>
+  }}
+}
+
+component Comments(props: { id: number }) {
+  comments key id = await fetchComments(props.id)
+  source text := ""
+  action send() {
+    let id = props.id
+    let author = prefs.name === "" ? "you" : prefs.name
+    let sent = text.trim()
+    if (sent === "") { return }
+    onFlush(() => { text := "" })
+    guess comments := cs => [...cs, { id: -1, ticketId: id, author, text: sent }]
+    try {
+      await postComment(id, author, sent)
+    } catch (e) {
+      notify(`Comment not sent: ${e.message}`, true)
+      text := t => t === "" ? sent : t
+    }
+    refresh comments
+  }
+  <section class="comments">
+    <h2>Comments</h2>
+    {errored fallback(e) { <p role="alert">No comments: {e.message} <button onClick={() => { refresh comments }}>Try again</button></p> } {
+      {loading fallback { <p class="wait">Loading comments…</p> } {
+        <ul>{for c in comments { <li class={c.id < 0 ? "sending" : ""}><b>{c.author}</b> {c.text}</li> }}</ul>
+        <form onSubmit={e => { e.preventDefault(); send() }}>
+          <textarea id="comment" value={text} onInput={e => { text := e.currentTarget.value }} />
+          <button id="send" disabled={text.trim() === ""}>Send</button>
+        </form>
+      }}
+    }}
+  </section>
+}
+
+component TicketPage(props: { id: number }) {
+  navigate = useNavigate()
+  source ticket = await fetchTicket(props.id)
+  people = await fetchPeople()
+  source confirming := false
+  source deleting := false
+
+  action patch(change: Partial<Ticket>) {
+    let id = props.id
+    guess ticket := t => ({ ...t, ...change })
+    try {
+      ticket := await patchTicket(id, change)
+      notify("Saved", false)
+    } catch (e) {
+      notify(`Not saved: ${e.message}`, true)
+    }
+  }
+  action remove() {
+    let id = props.id
+    guess deleting := true
+    try {
+      await deleteTicket(id)
+      notify(`Deleted #${id}`, false)
+      navigate("/")
+    } catch (e) {
+      confirming := false
+      notify(`Not deleted: ${e.message}`, true)
+    }
+  }
+
+  <article>
+    {errored fallback(e) { <p role="alert">{e.message} <a href="/">Back to the list</a></p> } {
+      {loading fallback { <p class="wait">Loading the ticket…</p> } {
+        <Title title={ticket.title} onSave={title => { patch({ title }) }} />
+        <p>{ticket.body}</p>
+        <label>Status
+          <select id="status" value={ticket.status} onChange={e => { patch({ status: toStatus(e.currentTarget.value) }) }}>
+            {for s in STATUSES { <option value={s}>{s}</option> }}
+          </select>
+        </label>
+        <label>Assigned to
+          <select id="assignee" value={ticket.assignee ?? ""} onChange={e => { patch({ assignee: e.currentTarget.value === "" ? null : e.currentTarget.value }) }}>
+            <option value="">nobody</option>
+            {for p in people { <option value={p}>{p}</option> }}
+          </select>
+        </label>
+        {if confirming {
+          <p>Delete this ticket?
+            <button id="yes" disabled={deleting} onClick={() => { remove() }}>{deleting ? "Deleting" : "Delete"}</button>
+            <button disabled={deleting} onClick={() => { confirming := false }}>Keep</button>
+          </p>
+        } else {
+          <button id="delete" onClick={() => { confirming := true }}>Delete…</button>
+        }}
+      }}
+    }}
+    <Comments id={props.id} />
+  </article>
+}
+
+export component TicketRoute() {
+  params = useParams()
+  <TicketPage key={params.id} id={Number(params.id)} />
+}

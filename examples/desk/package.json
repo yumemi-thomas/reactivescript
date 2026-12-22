@@ -1,0 +1,25 @@
+{
+  "name": "rx-desk-example",
+  "private": true,
+  "type": "module",
+  "description": "A ticket desk: a routed app over HTTP, written from the guide alone. FINDINGS.md records what got in the way.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "rx-tsc --noEmit"
+  },
+  "dependencies": {
+    "@reactivescript/compiler": "file:../../compiler",
+    "@reactivescript/language-server": "file:../../tooling/rx-language-server",
+    "@reactivescript/runtime": "file:../../runtime",
+    "@solidjs/router": "^2.0.1",
+    "@solidjs/signals": "2.0.6",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6",
+    "vite": "8.4.2"
+  },
+  "devDependencies": {
+    "tsrs": "^7.1.0"
+  }
+}
