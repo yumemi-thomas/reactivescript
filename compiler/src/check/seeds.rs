@@ -30,13 +30,30 @@ impl<'a> Checker<'a> {
     /// R-8 (2026-12-21): whether a reader that always runs shows `props.field` in region `r` or in one around it, in the same
     /// component: when the prop fails, that reader takes the region down, and what a handler in it reads never throws.
     pub(super) fn prop_shown(&self, r: RId, props: SId, field: &str) -> bool {
-        let root = Root::Prop(props, field.to_string());
-        self.walk.readers().iter().any(|rd| self.regions.inside(r, rd.region) && self.regions.inside(rd.region, self.syms[props].region) && self.surely(rd.e, rd.env, false, &mut HashSet::new(), &|x| *x == root))
+        self.shown(r, &Root::Prop(props, field.to_string()))
+    }
+    /// The same of a name or a prop: a reader that always runs shows it in region `r` or in one around it.
+    fn shown(&self, r: RId, root: &Root) -> bool {
+        let within = |at| match root { Root::Prop(props, _) => self.regions.inside(at, self.syms[*props].region), Root::Name(_) => true };
+        self.walk.readers().iter().any(|rd| self.regions.inside(r, rd.region) && within(rd.region) && self.surely(rd.e, rd.env, false, &mut HashSet::new(), &|x| x == root))
+    }
+    /// R-f-6 (2026-12-22): whether every element that starts the action `fails_of` is reading (`clicked`) stands where this
+    /// name, or this field of the props, is shown.
+    pub(super) fn click_shows(&self, e: &Expr, env: EId) -> bool {
+        self.root_of(e, env).is_some_and(|root| self.clicked.all(|at| self.shown(at, &root)))
+    }
+    /// R-f-6 (2026-12-22): whether what an argument can fail with is shown around its application, where a click reads it.
+    pub(super) fn arg_shown(&mut self, site: RId, e: &'a Expr, env: EId) -> bool {
+        let mut roots = vec![];
+        self.seed_roots(e, env, &mut roots) && !roots.is_empty() && roots.iter().all(|r| self.shown(site, r))
     }
     /// The names and fields a seed reads. `false`: it reads something that is not followed here.
     fn seed_roots(&mut self, e: &'a Expr, env: EId, out: &mut Vec<Root>) -> bool {
         match &e.k {
             ExprKind::Fn { .. } | ExprKind::ServerFn { .. } => true,
+            // what a context, a wait or a call into JS fails with is of no name
+            ExprKind::Use(_) | ExprKind::Await { .. } | ExprKind::Throw(_) => false,
+            ExprKind::Call { .. } if !self.call_rows(e, env).fails.is_empty() => false,
             ExprKind::Member { .. } | ExprKind::Id(_) => match self.root_of(e, env) {
                 Some(r) => { if !out.contains(&r) { out.push(r); } true }
                 None => match &e.k {

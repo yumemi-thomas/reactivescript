@@ -1034,7 +1034,10 @@ defines the build layout.
   - `export server fn f(a)` (12 SF-1; `server pure fn` when it is not io);
   - per prop: `catches(*)` where every class is discharged, `provides(…)`
     for children (RG-7b), `unrendered` for a prop only an action reads, and
-    the action's name (`action go catches(…)`) for its diagnostics;
+    the action's name (`action go catches(…)`) for its diagnostics, with
+    `clicked` after it when each action reads the prop only as a click runs
+    it (R-f-6, 2026-12-22; absent: not known, and refused as before, so
+    version 15 stands);
   - `uses(…)`: context keys relative to the module (`./ui.rx#who`), and
     `loading` for a reader of a client question that needs a `loading`
     above it (SV-7b);

@@ -2,12 +2,13 @@
 
 use super::*;
 
-/// Who reads: what the page shows; a handler or an action, now, which runs no closure it only hands on; or an equation one
-/// of those reads.
+/// Who reads: what the page shows; a handler or an action, now, which runs no closure it only hands on, and of an action, what
+/// a click on the page reads (R-f-6, `clicked.rs`); or an equation one of those reads.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum When {
     Shown,
     Acting,
+    Clicked,
     Kept,
 }
 impl<'a> Checker<'a> {
@@ -62,7 +63,7 @@ impl<'a> Checker<'a> {
             Some(ServerRejects::Body { cache: Some(c), .. }) => return c.clone(),
             Some(ServerRejects::Body { body, env, .. }) => (*body, *env),
         };
-        let mut out = self.stmts_fails(body, env, &HashMap::new()).cls;
+        let mut out = self.stmts_fails(body, env, &HashMap::new(), When::Acting).cls;
         out.insert("Error".into());
         if let Some(ServerRejects::Body { cache, .. }) = &mut self.syms.edit(s).server_rejects {
             *cache = Some(out.clone());
@@ -112,14 +113,15 @@ impl<'a> Checker<'a> {
                 let Some(s) = self.lookup(env, name) else { return out };
                 // R-f-6 (2026-12-21): a seed the region shows (seeds.rs)
                 if at != When::Shown && self.seeded(s) && self.seed_shown(s) { return out; }
+                if at == When::Clicked && self.click_shows(e, env) { return out; }
                 match self.syms[s].kind {
                     SymKind::Props => {
-                        out.props.push(PropRef { excluded: vec![], comp: self.syms[s].region, field: "*".into(), pre: vec![] });
+                        out.props.push(PropRef { excluded: vec![], comp: self.syms[s].region, field: "*".into(), pre: vec![], clicked: false });
                         out
                     }
                     SymKind::Eq | SymKind::Source if self.syms[s].fails_t.is_some() => {
                         let f = if at != When::Shown && self.syms[s].kind == SymKind::Eq { self.kept_fails(s) } else { self.sym_fails(s) };
-                        out.add(f);
+                        out.add(if at == When::Clicked { f.clicked() } else { f });
                         out
                     }
                     _ => out,
@@ -130,7 +132,9 @@ impl<'a> Checker<'a> {
                     if !bound.contains_key(on) {
                         if let Some(s) = self.lookup(env, on) {
                             if self.syms[s].kind == SymKind::Props {
-                                out.props.push(PropRef { excluded: vec![], comp: self.syms[s].region, field: p.clone(), pre: vec![] });
+                                let clicked = at == When::Clicked;
+                                if clicked && self.click_shows(e, env) { return out; }
+                                out.props.push(PropRef { excluded: vec![], comp: self.syms[s].region, field: p.clone(), pre: vec![], clicked });
                                 return out;
                             }
                         }
@@ -147,7 +151,7 @@ impl<'a> Checker<'a> {
                         if let Some(s) = self.lookup(env, on) {
                             if self.syms[s].kind == SymKind::Props {
                                 // `props["x"]` is `props.x`; `props[k]` may be any of them
-                                out.props.push(PropRef { excluded: vec![], comp: self.syms[s].region, field: lit_key(i).unwrap_or_else(|| "*".into()), pre: vec![] });
+                                out.props.push(PropRef { excluded: vec![], comp: self.syms[s].region, field: lit_key(i).unwrap_or_else(|| "*".into()), pre: vec![], clicked: false });
                                 let f = self.fails_of(i, env, at, bound);
                                 out.add(f);
                                 return out;
@@ -212,7 +216,7 @@ impl<'a> Checker<'a> {
                 for pr in &inn.props {
                     let mut pre = pr.pre.clone();
                     pre.push(c.clone());
-                    out.props.push(PropRef { excluded: pr.excluded.clone(), comp: pr.comp, field: pr.field.clone(), pre });
+                    out.props.push(PropRef { excluded: pr.excluded.clone(), comp: pr.comp, field: pr.field.clone(), pre, clicked: pr.clicked });
                 }
                 let mut b2 = bound.clone();
                 if let Some(n) = name {
@@ -223,7 +227,7 @@ impl<'a> Checker<'a> {
                 out
             }
             ExprKind::Fn { params, body, stmts, .. } => {
-                if at == When::Acting || stmts.is_some() {
+                if matches!(at, When::Acting | When::Clicked) || stmts.is_some() {
                     return out;
                 }
                 let mut b2 = bound.clone();
@@ -246,7 +250,7 @@ impl<'a> Checker<'a> {
                             let k = self.syms[s].kind;
                             if k == SymKind::Fn && self.syms[s].fails_t.is_some() {
                                 let x = self.sym_fails(s);
-                                out.add(x);
+                                out.add(if at == When::Clicked { x.clicked() } else { x });
                             } else if !matches!(k, SymKind::ErrClass | SymKind::Import | SymKind::Action | SymKind::Server) {
                                 let x = self.fails_of(f, env, at, bound);
                                 out.add(x);
@@ -399,65 +403,68 @@ impl<'a> Checker<'a> {
         }
     }
     /// R-f-6: the failures an action body lets out.
-    pub(super) fn stmts_fails(&mut self, ss: &'a [Stmt], env0: EId, bound: &HashMap<String, IndexSet<String>>) -> Fails {
+    pub(super) fn stmts_fails(&mut self, ss: &'a [Stmt], env0: EId, bound: &HashMap<String, IndexSet<String>>, mut at: When) -> Fails {
         let mut out = Fails::default();
         let region = self.reg(env0);
         let env = self.syms.env(Some(env0), region);
         for s in ss {
+            // R-f-6: the click runs up to the first `await`, with what that one is given
+            let waits = at == When::Clicked && first_await(std::slice::from_ref(s)).is_some();
+            if waits && !clicked::gives_first(s) { at = When::Acting; }
             match &s.k {
                 StmtKind::Let { name, e, .. } => {
                     // 07 §5a: what the local is given later fails where it is given, inside the `try` that stands there
-                    let f = self.fails_of(crate::locals::first(e), env, When::Acting, bound);
+                    let f = self.fails_of(crate::locals::first(e), env, at, bound);
                     out.add(f);
                     self.syms.set_value(env, name, 0);
                     let id = self.syms.here(env, name.as_str()).unwrap();
                     self.syms.edit(id).val = Some((e, env));
                 }
                 StmtKind::Expr(e) => {
-                    let f = self.fails_of(e, env, When::Acting, bound);
+                    let f = self.fails_of(e, env, at, bound);
                     out.add(f);
                 }
                 StmtKind::Return(e) => {
                     if let Some(e) = e {
-                        let f = self.fails_of(e, env, When::Acting, bound);
+                        let f = self.fails_of(e, env, at, bound);
                         out.add(f);
                     }
                 }
                 StmtKind::Write { target, e } | StmtKind::Optimistic { target, e } => {
                     for p in &target.path {
                         if let PathSeg::Expr(x) = p {
-                            let f = self.fails_of(x, env, When::Acting, bound);
+                            let f = self.fails_of(x, env, at, bound);
                             out.add(f);
                         }
                     }
-                    let f = self.fails_of(e, env, When::Acting, bound);
+                    let f = self.fails_of(e, env, at, bound);
                     out.add(f);
                 }
                 StmtKind::Throw(e) => {
-                    let f = self.fails_of(e, env, When::Acting, bound);
+                    let f = self.fails_of(e, env, at, bound);
                     out.add(f);
                     for c in self.syms.class_of(e, env, bound).split('|') {
                         out.cls.insert(c.to_string());
                     }
                 }
                 StmtKind::Sif { c, t, f } => {
-                    let x = self.fails_of(c, env, When::Acting, bound);
+                    let x = self.fails_of(c, env, at, bound);
                     out.add(x);
-                    let x = self.stmts_fails(t, env, bound);
+                    let x = self.stmts_fails(t, env, bound, at);
                     out.add(x);
-                    let x = self.stmts_fails(f, env, bound);
+                    let x = self.stmts_fails(f, env, bound, at);
                     out.add(x);
                 }
                 StmtKind::For { name, e, body } => {
-                    let x = self.fails_of(e, env, When::Acting, bound);
+                    let x = self.fails_of(e, env, at, bound);
                     out.add(x);
                     let lenv = self.syms.env(Some(env), region);
                     self.syms.set_value(lenv, name, 0);
-                    let x = self.stmts_fails(body, lenv, bound);
+                    let x = self.stmts_fails(body, lenv, bound, at);
                     out.add(x);
                 }
                 StmtKind::Try { body, catch_name, catch_classes, handler, fin } => {
-                    let b = self.stmts_fails(body, env, bound);
+                    let b = self.stmts_fails(body, env, bound, at);
                     if let Some(h) = handler {
                         let c = self.syms.catches(catch_classes, env);
                         for x in &b.cls {
@@ -468,7 +475,7 @@ impl<'a> Checker<'a> {
                         for pr in &b.props {
                             let mut pre = pr.pre.clone();
                             pre.push(c.clone());
-                            out.props.push(PropRef { excluded: pr.excluded.clone(), comp: pr.comp, field: pr.field.clone(), pre });
+                            out.props.push(PropRef { excluded: pr.excluded.clone(), comp: pr.comp, field: pr.field.clone(), pre, clicked: pr.clicked });
                         }
                         let mut b2 = bound.clone();
                         if let Some(n) = catch_name {
@@ -478,18 +485,19 @@ impl<'a> Checker<'a> {
                         if let Some(n) = catch_name {
                             self.syms.set_value(henv, n, 0);
                         }
-                        let x = self.stmts_fails(h, henv, &b2);
+                        let x = self.stmts_fails(h, henv, &b2, at);
                         out.add(x);
                     } else {
                         out.add(b);
                     }
                     if let Some(f) = fin {
-                        let x = self.stmts_fails(f, env, bound);
+                        let x = self.stmts_fails(f, env, bound, at);
                         out.add(x);
                     }
                 }
                 StmtKind::Action(_) | StmtKind::Refresh(_) | StmtKind::Affects(_) => {}
             }
+            if waits { at = When::Acting; }
         }
         out
     }

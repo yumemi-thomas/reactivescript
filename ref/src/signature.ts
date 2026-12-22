@@ -87,7 +87,7 @@ function line(file: string, name: string, x: ExportSig): string {
           if (!(v.f instanceof Set && v.f.size === 0)) parts.push(`catches(${cls(v.f)})`);
           if (!(v.p instanceof Set && v.p.size === 0)) parts.push(`provides(${v.p === "all" ? "*" : [...v.p].map(k => relKey(file, k)).join(", ")})`);
         }
-        if (v.action) parts.push(`action ${v.action.name} catches(${cls(v.action.f)})`);
+        if (v.action) parts.push(`action ${v.action.name} catches(${cls(v.action.f)})${v.action.clicked ? " clicked" : ""}`);
         return `${propText(f)}${parts.length ? `: ${parts.join(" ")}` : ""}`;
       });
       const own = [...new Set(s.own.map(o => o.cls))];
@@ -470,7 +470,7 @@ function propSig(r: Tokens, key: (k: string) => string, refuse: Fail): CompSig["
     else if (word === "action") {   // one with no name of its own is described: `action inferred here (AC-1b: it writes and awaits) catches(…)`
       const said = r.upto(t => t === "catches" || t === ";"), name = said.trim().replace(/\s+/g, " "), c = r.row("catches");
       if (!name || !c || /["'`]$/.test(said)) fail("a prop's words");
-      v.action = { f: catchOf(text(c!.ts)), name };
+      v.action = { f: catchOf(text(c!.ts)), name, ...(r.eat("clicked") && { clicked: true as const }) };   // R-f-6: read as the click runs, and not where it does not say so
     } else { r.i = at; fail("a prop's words"); }
   }
   if (!v.rendered) { v.f = "all"; v.p = "all"; }

@@ -37,14 +37,24 @@ impl<'a> Checker<'a> {
         }
         let actions: Vec<(String, &'a [Stmt], EId, i64, Option<Catch>)> = self.walk.actions().iter().map(|a| (a.name.clone(), a.body, a.env, a.line, a.rejects.clone())).collect();
         let mut act_f = vec![];
+        let starts = self.starts();
         for (name, body, env, line, rejects) in &actions {
-            let mut f = self.stmts_fails(body, *env, &HashMap::new());
+            let at = self.click_regions(&starts, name, body, *env, *line);
+            let at = self.clicked.from(at);
+            let mut f = self.stmts_fails(body, *env, &HashMap::new(), at);
             // G7: `return save()` hands save's promise to the action's own, past any `try` in the body
             for x in self.rejecting_returns(body, *env) { f.cls.extend(self.rejects(x, *env, &mut HashSet::new())); }
             // G7: what the action declares it rejects with is its caller's to handle (R-f-6)
             if let Some(r) = rejects { f.cls.retain(|c| !r.caught(c)); }
             act_f.push((name.clone(), *line, f));
         }
+        // R-f-6 (2026-12-22): the arguments shown around their application, asked only where some click reads a prop
+        let clicked = act_f.iter().any(|(_, _, f)| f.props.iter().any(|p| p.clicked)) || self.walk.apps().iter().any(|a| self.regions[a.comp].sig.as_ref().is_some_and(|s| s.props.values().any(|p| p.action.as_ref().is_some_and(|a| a.2))));
+        let arg_f: Vec<(usize, String, Fails, bool)> = arg_f.into_iter().map(|(i, field, f): (usize, String, Fails)| {
+            let arg = if clicked && !(f.cls.is_empty() && f.props.is_empty()) { apps[i].1.iter().find(|a| a.0 == field) } else { None };
+            let shown = arg.is_some_and(|&(_, e, env)| self.arg_shown(self.walk.apps()[i].site, e, env));
+            (i, field, f, shown)
+        }).collect();
         self.sharing.boundary(false);
         let pre = |cs: &[Catch]| -> Vec<Step> { cs.iter().map(|f| Step { f: Some(f.clone()), p: None }).collect() };
         let mut occ = vec![];
@@ -61,15 +71,15 @@ impl<'a> Checker<'a> {
             // MO-11o: what the prop carries is rendered there
             occ.push(Occ { excluded: vec![], comp: *comp, field: field.clone(), pre: vec![], via: Via::Reader(*region) });
         }
-        for (i, field, f) in &arg_f {
+        for (i, field, f, shown) in &arg_f {
             for pr in &f.props {
                 let a = &self.walk.apps()[*i];
-                occ.push(Occ { excluded: pr.excluded.clone(), comp: pr.comp, field: pr.field.clone(), pre: pre(&pr.pre), via: Via::Arg { comp: a.comp, field: field.clone(), site: a.site } });
+                occ.push(Occ { excluded: pr.excluded.clone(), comp: pr.comp, field: pr.field.clone(), pre: pre(&pr.pre), via: Via::Arg { comp: a.comp, field: field.clone(), site: a.site, shown: *shown } });
             }
         }
         for (name, line, f) in &act_f {
             for pr in &f.props {
-                occ.push(Occ { excluded: pr.excluded.clone(), comp: pr.comp, field: pr.field.clone(), pre: pre(&pr.pre), via: Via::Action { line: *line, name: name.clone() } });
+                occ.push(Occ { excluded: pr.excluded.clone(), comp: pr.comp, field: pr.field.clone(), pre: pre(&pr.pre), via: Via::Action(Term { line: *line, name: name.clone(), clicked: pr.clicked }) });
             }
         }
         self.tree = Tree::new(occ, reader_f, arg_r, arg_f);
@@ -169,10 +179,11 @@ impl<'a> Checker<'a> {
             let mut df = Catch::All;
             let mut dp = Catch::All;
             let mut da: Option<Catch> = None;
-            let mut an = String::new();
+            let (mut an, mut clicked) = (String::new(), true);
             let mut rendered = false;
             for e in &es {
-                if let Some((_, tname)) = &e.term {
+                if let Some(Term { name: tname, clicked: c, .. }) = &e.term {
+                    clicked &= c;
                     let a = along(&e.chain, true);
                     da = Some(match da {
                         None => a,
@@ -188,7 +199,7 @@ impl<'a> Checker<'a> {
             let renders = self.contracts[g].carries.contains(&f);
             let takes = self.contracts[g].held.iter().filter_map(|(p, h, c)| p.strip_prefix(&format!("{f}.")).map(|r| (r.to_string(), *h, c.clone()))).collect();
             let view = self.contracts[g].renders.get(&f).copied();
-            props.insert(f.clone(), PropSig { sync_result: self.runs.shows_result(g, &f), view, f: df, p: dp, rendered, action: da.map(|d| (d, an)), component: false, renders, takes });
+            props.insert(f.clone(), PropSig { sync_result: self.runs.shows_result(g, &f), view, f: df, p: dp, rendered, action: da.map(|d| (d, an, clicked)), component: false, renders, takes });
         }
         let e = self.escapes(Some(g));
         let file = self.opts.file.clone().unwrap_or_else(|| "main.rx".into()).split('/').last().unwrap_or("").to_string();

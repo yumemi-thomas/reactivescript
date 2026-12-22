@@ -2056,7 +2056,7 @@ export default component App() {
   <button onClick={() => { go() }}>{got}</button>
 }
 ` } },
-  { id: "guarded prop: a-child-action-reads-guarded-prop", want: ["UNCAUGHT_ACTION_FAILURE"], files: { "api.d.rx": D3, "main.rx": `import pure { fetchInvoice } from "./api"
+  { id: "guarded prop: a-child-action-reads-guarded-prop", want: [], files: { "api.d.rx": D3, "main.rx": `import pure { fetchInvoice } from "./api"
 import { saveInvoice } from "./api"
 import type { Invoice } from "./api"
 
@@ -2086,7 +2086,7 @@ export default component App() {
   }}
 }
 ` } },
-  { id: "guarded prop: a2-action-parent-region-reads", want: ["UNCAUGHT_ACTION_FAILURE"], files: { "api.d.rx": D3, "main.rx": `import pure { fetchInvoice } from "./api"
+  { id: "guarded prop: a2-action-parent-region-reads", want: [], files: { "api.d.rx": D3, "main.rx": `import pure { fetchInvoice } from "./api"
 import { saveInvoice } from "./api"
 import type { Invoice } from "./api"
 
@@ -2206,7 +2206,7 @@ export default component App() {
   }}
 }
 ` } },
-  { id: "guarded prop: d-inline-no-child", want: ["UNCAUGHT_ACTION_FAILURE"], files: { "api.d.rx": D3, "main.rx": `import pure { fetchInvoice } from "./api"
+  { id: "guarded prop: d-inline-no-child", want: [], files: { "api.d.rx": D3, "main.rx": `import pure { fetchInvoice } from "./api"
 import { saveInvoice } from "./api"
 
 export default component App() {
@@ -2255,7 +2255,7 @@ export default component App() {
   {if failure != null { <p role="alert">{failure}</p> }}
 }
 ` } },
-  { id: "guarded prop: e2-one-component-action", want: ["UNCAUGHT_ACTION_FAILURE"], files: { "api.d.rx": D3, "main.rx": `import pure { fetchInvoice } from "./api"
+  { id: "guarded prop: e2-one-component-action", want: [], files: { "api.d.rx": D3, "main.rx": `import pure { fetchInvoice } from "./api"
 import { saveInvoice } from "./api"
 
 export default component App() {

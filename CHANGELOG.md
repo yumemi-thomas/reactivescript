@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**An edit form that takes its id before its `try`, 2026-12-22**
+
+- `action save() { const id = props.task.id; try { await saveTask(id, draft) } catch (e) { … } }` is accepted when only
+  clicks, keys, typing or a submit start the action and something that always shows around the form reads the task, such as
+  `key={task.id}` where the form is applied. It was `UNCAUGHT_ACTION_FAILURE`, though a task that fails takes the form
+  away. The same holds of a value read beside the button that shows it. It is still refused after an `await`, when
+  nothing shows the value, and when a timer, an effect, a prop, another action or `onBlur`/`onChange` may start the action: Chromium fires
+  those as it removes a focused field.
+- A form in its own file is covered too: a signature says `clicked` of such a prop. One built before is refused as it was.
+
 **A local assigned inside a `try`, 2026-12-22**
 
 - `let id = 0; try { id = task.id } catch (e) { … }` is accepted. It was `UNCAUGHT_ACTION_FAILURE`: what a local is given

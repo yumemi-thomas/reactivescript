@@ -73,7 +73,8 @@ pub struct PropSig {
     pub f: Catch,
     pub p: Catch,
     pub rendered: bool,
-    pub action: Option<(Catch, String)>,
+    /// R-f-6: the last, whether each reads it only as a click runs it, before it waits (2026-12-22)
+    pub action: Option<(Catch, String, bool)>,
     /// MO-11c: a JS component's prop that takes a component value
     pub component: bool,
     /// MO-11o: the component renders what this prop's value carries (`f` and `p` are then what is above that)
@@ -362,8 +363,8 @@ fn line(relative: &dyn Fn(&str) -> String, name: &str, x: &ExportSig) -> String 
                             ));
                         }
                     }
-                    if let Some((af, an)) = &v.action {
-                        parts.push(format!("action {} catches({})", an, cls(af)));
+                    if let Some((af, an, clicked)) = &v.action {
+                        parts.push(format!("action {} catches({}){}", an, cls(af), if *clicked { " clicked" } else { "" }));
                     }
                     format!("{}{}", prop_text(f), if parts.is_empty() { String::new() } else { format!(": {}", parts.join(" ")) })
                 })
@@ -427,7 +428,7 @@ fn map_errors(x: &mut ExportSig, map: impl Fn(&str) -> String) {
             for o in &mut sig.own { key(&mut o.cls); }
             for p in sig.props.values_mut() {
                 catches(&mut p.f);
-                if let Some((c, _)) = &mut p.action { catches(c); }
+                if let Some((c, ..)) = &mut p.action { catches(c); }
                 for (_, _, fails) in &mut p.takes { fails.iter_mut().for_each(key); }
             }
         }
@@ -1037,7 +1038,8 @@ fn prop_sig(r: &mut Reader, key: &dyn Fn(&str) -> String) -> Read<PropSig> {
                     if r.take(n).is_empty() { r.group('(', ')').ok_or("a prop's words")?; }
                 };
                 if name.is_empty() { return Err("a prop's words"); }
-                v.action = Some((catch_of(caught), name));
+                let clicked = r.word("clicked"); // read as a click runs it; not known where it does not say so
+                v.action = Some((catch_of(caught), name, clicked));
             }
             _ => { *r = at; return Err("a prop's words"); }
         }

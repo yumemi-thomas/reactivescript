@@ -12,6 +12,7 @@ import { cases as dataPlaces } from "./data-places.mjs";
 import { cases as givenFunctions } from "./given-functions.mjs";
 import { cases as settledLocals } from "./settled-locals.mjs";
 import { cases as staleValues } from "./stale-values.mjs";
+import { cases as clickedReads } from "./clicked-reads.mjs";
 import * as V from "../../ref/src/value.ts";
 import { printSignature } from "../../ref/src/signature.ts";
 const bin = fileURLToPath(new URL("../target/release/rxc", import.meta.url));
@@ -2514,7 +2515,7 @@ for (const { id, lib, names, types = [], top = "", body, files = {}, want, local
 }
 const signatures = new Map();
 for (const c of simplicity) test(c.id, c.files["main.rx"], c.want, c.files);
-for (const c of [...dataSafety, ...dataPlaces, ...givenFunctions, ...settledLocals, ...staleValues]) { test(c.id, c.files["main.rx"], c.want, c.files); if (c.hint) cases.at(-1).hint = c.hint; }
+for (const c of [...dataSafety, ...dataPlaces, ...givenFunctions, ...settledLocals, ...staleValues, ...clickedReads]) { test(c.id, c.files["main.rx"], c.want, c.files); if (c.hint) cases.at(-1).hint = c.hint; }
 function run(group) {
   const rust = JSON.parse(runCompiler(bin, ["conform"], { input: JSON.stringify(group), maxBuffer: 1 << 26 }));
   const printed = [];

@@ -121,7 +121,7 @@ export default component App() {
   source out := ""
   task = await fetch("task")
   action save() { let id = ""; try { out := "" } catch (e) { out := e.message }; id = task; out := id }
-  {errored fallback(e) { <p>{e.message}</p> } { <button onClick={() => { save() }}>{task}</button> }}
+  {errored fallback(e) { <p>{e.message}</p> } { <button onClick={() => { save() }}>save</button> }}
   <p>{out}</p>
 }
 ```

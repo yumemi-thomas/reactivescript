@@ -429,7 +429,36 @@ tracked. Inspired by solid-yield's typed failure color; the checks are
   rethrown; `catch (e)` or a bare `catch` discharges every class; `finally`
   discharges nothing; a nested `action` is its own. Awaiting an action that declares no `rejects(…)` (below) fails
   with nothing: it cannot fail. An action reading `props.x` is checked at
-  each application against that argument, with no boundary to help.
+  each application against that argument, with no boundary to help, but for
+  what a click reads:
+  *What a click reads (2026-12-22).* `const id = props.task.id` before a
+  `try` is what a form's `save` starts with (SC-2e asks for it before the
+  `await`). When only clicks and the like start an action, a click runs it up to
+  its first `await`, and there it reads freely a name or a prop that a reader
+  around the element shows: when the value fails, that reader takes the
+  element down with it, and nothing is left to click. In full:
+  - *only clicks and the like start it*: the handlers are of events a person
+    causes on an element that is there (`click`, `submit`, `input`, keys,
+    pointer and mouse down and up, touch, paste, drop). Not `change`, `blur`
+    or `focusout`: Chromium also fires them as it removes a focused field, so
+    when the value has just failed. The action is the handler
+    (`onClick={save}`, or an inferred action, AC-1b), or what the handler
+    calls before its own first `await`, outside any closure. An action that
+    is exported, or named anywhere else (a prop, a source, a timer, an
+    effect, another action, a `ref`, another event), may start at any time and is checked as
+    above;
+  - *before its first `await`*: the statements before the first one that
+    waits, at any depth, with what that one is given (`await f(props.id)`).
+    Its `catch` and what follows are later: the value may have failed by then;
+  - *a reader shows it*: as for a seeded source (R-8), one that always runs,
+    in the region of each element that starts the action or in one around it.
+    A `key` is a reader, at the application. For a prop the reader is one in
+    the component, or, at each application, one around it that shows all that
+    the argument can fail with. All the props kept as one value (`let p =
+    props`) are read later, and are not covered.
+  A signature says of a prop that every action reads it so: `action save
+  catches(nothing) clicked` (MO-3). Without the word it is checked as above.
+  `S-action-25`, `compiler/test/clicked-reads.mjs`.
   DV-2 (a body ended by an exception commits its held writes, reverts its
   guesses) now applies to panics only (S-action-1). Plain handlers and
   apply blocks are not checked: a throw there is ordinary JS (H-12).

@@ -17,7 +17,8 @@ pub(super) struct Tree<'a> {
     esc_busy: HashSet<Option<RId>>,
     reader_f: Vec<(RId, &'a Expr, i64, Fails)>,
     arg_r: Vec<(usize, String, &'static str)>,
-    arg_f: Vec<(usize, String, Fails)>,
+    /// with whether it is shown around its application (R-f-6)
+    arg_f: Vec<(usize, String, Fails, bool)>,
     /// MO-8l: what escapes such a root: (a failure?, line, what, class or requirement, specifier)
     escapes: Vec<(bool, i64, String, String, String)>,
     /// R-f-6: the actions found on the way whose failure nothing catches: the line, the message
@@ -32,12 +33,12 @@ pub(super) struct Applied<'t, 'a> {
 }
 
 impl<'a> Tree<'a> {
-    pub(super) fn new(occ: Vec<Occ>, reader_f: Vec<(RId, &'a Expr, i64, Fails)>, arg_r: Vec<(usize, String, &'static str)>, arg_f: Vec<(usize, String, Fails)>) -> Self {
+    pub(super) fn new(occ: Vec<Occ>, reader_f: Vec<(RId, &'a Expr, i64, Fails)>, arg_r: Vec<(usize, String, &'static str)>, arg_f: Vec<(usize, String, Fails, bool)>) -> Self {
         // Prop occurrences were extracted above. Only concrete failures
         // can still escape through a reader or argument.
         let mut tree = Tree { reader_f, arg_r, arg_f, ..Tree::default() };
         tree.reader_f.retain(|(_, _, _, f)| !f.cls.is_empty());
-        tree.arg_f.retain(|(_, _, f)| !f.cls.is_empty());
+        tree.arg_f.retain(|(_, _, f, _)| !f.cls.is_empty());
         for o in occ { Rc::make_mut(tree.occ.entry(o.comp).or_default()).push(o); }
         tree
     }
@@ -98,11 +99,11 @@ impl<'a> Tree<'a> {
     fn via(&mut self, regions: &Regions, v: &Via) -> Vec<PFEntry> {
         match v {
             Via::Reader(region) => self.routes(regions, *region).into_iter().map(|q| PFEntry { chain: q, term: None }).collect(),
-            Via::Arg { comp, field, site } => {
+            Via::Arg { comp, field, site, shown } => {
                 let mut out = vec![];
                 for p in self.pf(regions, *comp, field) {
-                    if p.term.is_some() {
-                        out.push(p);
+                    if let Some(t) = &p.term {
+                        if !(t.clicked && *shown) { out.push(p); }
                     } else {
                         for q in self.routes(regions, *site) {
                             let mut c = p.chain.clone();
@@ -113,9 +114,9 @@ impl<'a> Tree<'a> {
                 }
                 out
             }
-            Via::Action { line, name } => vec![PFEntry { chain: vec![], term: Some((*line, name.clone())) }],
+            Via::Action(term) => vec![PFEntry { chain: vec![], term: Some(term.clone()) }],
             Via::Outlet { comp, site } => {
-                let out = self.via(regions, &Via::Arg { comp: *comp, field: "children".into(), site: *site });
+                let out = self.via(regions, &Via::Arg { comp: *comp, field: "children".into(), site: *site, shown: false });
                 if out.is_empty() { self.via(regions, &Via::Reader(*site)) } else { out }
             }
         }
@@ -128,8 +129,8 @@ impl<'a> Tree<'a> {
             let mut out = vec![];
             for s in ss {
                 out.push(PFEntry { chain: vec![Step { f: Some(s.f.clone()), p: Some(s.p.clone()) }], term: None });
-                if let Some((af, an)) = &s.action {
-                    out.push(PFEntry { chain: vec![Step { f: Some(af.clone()), p: None }], term: Some((-1, an.clone())) });
+                if let Some((af, an, clicked)) = &s.action {
+                    out.push(PFEntry { chain: vec![Step { f: Some(af.clone()), p: None }], term: Some(Term { line: -1, name: an.clone(), clicked: *clicked }) });
                 }
             }
             return out;
@@ -255,7 +256,7 @@ impl<'a> Tree<'a> {
                 }
             }
         }
-        for (ai, field, f) in self.arg_f.clone() {
+        for (ai, field, f, shown) in self.arg_f.clone() {
             let &AppRec { comp: acomp, site: asite, line: aline, tag: ref atag, .. } = &cx.apps[ai];
             if comp_of(asite) != c {
                 continue;
@@ -264,8 +265,8 @@ impl<'a> Tree<'a> {
                 // (2026-12-21) every action that lets it out, in one message
                 let mut actions: Vec<String> = vec![];
                 for p in self.pf(cx.regions, acomp, &field) {
-                    if let Some((_, tname)) = &p.term {
-                        if esc_f(&p.chain, cl) && !actions.contains(tname) { actions.push(tname.clone()); }
+                    if let Some(Term { name: tname, clicked, .. }) = &p.term {
+                        if esc_f(&p.chain, cl) && !(*clicked && shown) && !actions.contains(tname) { actions.push(tname.clone()); }
                         continue;
                     }
                     if self.routes(cx.regions, asite).iter().any(|q| {
@@ -289,8 +290,8 @@ impl<'a> Tree<'a> {
 #[derive(Clone)]
 pub(super) enum Via {
     Reader(RId),
-    Arg { comp: RId, field: String, site: RId },
-    Action { line: i64, name: String },
+    Arg { comp: RId, field: String, site: RId, shown: bool },
+    Action(Term),
     /// MO-11p: an applied outlet component places what nests here where it places its children; unknown → its site
     Outlet { comp: RId, site: RId },
 }
@@ -307,10 +308,17 @@ pub(crate) struct Step {
     pub(crate) f: Option<Catch>,
     pub(crate) p: Option<Catch>,
 }
+/// Out of an action. `clicked`: read as a click runs it, where the caller may show the value (R-f-6, 2026-12-22).
+#[derive(Clone)]
+pub(super) struct Term {
+    pub(super) line: i64,
+    pub(super) name: String,
+    pub(super) clicked: bool,
+}
 #[derive(Clone)]
 pub(super) struct PFEntry {
     pub(crate) chain: Vec<Step>,
-    pub(crate) term: Option<(i64, String)>,
+    pub(super) term: Option<Term>,
 }
 #[derive(Clone)]
 pub(crate) struct Item {
@@ -353,7 +361,7 @@ fn dedupe_entries(xs: Vec<PFEntry>) -> Vec<PFEntry> {
         .filter(|x| {
             let term = match &x.term {
                 None => "null".to_string(),
-                Some((l, n)) => format!("{{\"line\":{},\"name\":{}}}", l, js_string(n)),
+                Some(Term { line, name, clicked }) => format!("{{\"line\":{line},\"name\":{},\"clicked\":{clicked}}}", js_string(name)),
             };
             seen.insert(chain_key(&x.chain) + &term)
         })
@@ -429,6 +437,6 @@ fn uncaught_prop(actions: &[String], tag: &str, field: &str, cl: &str, line: i64
         [] => unreachable!(),
     };
     let (reads, does) = if actions.len() == 1 { ("reads", "does") } else { ("read", "do") };
-    format!("{names} in <{tag}> {reads} props.{field}, which can fail with {cl} here (line {line}), and {does} not catch it — a boundary above guards what <{tag}> shows, not what an action reads: an action can run after the value has failed, and a source seeded from props.{field} is made at its first read (R-f-6). Read props.{field}, and what is seeded or computed from it, inside each action's `try`")
+    format!("{names} in <{tag}> {reads} props.{field}, which can fail with {cl} here (line {line}), and {does} not catch it — a boundary above guards what <{tag}> shows, not what an action reads: an action can run after the value has failed, and a source seeded from props.{field} is made at its first read (R-f-6). Read props.{field}, and what is seeded or computed from it, inside each action's `try`. A click may read it too, before the action's first `await`, where only clicks, keys, typing or a submit start the action and what always shows around them reads the value, as a `key` taken from it does")
 }
 

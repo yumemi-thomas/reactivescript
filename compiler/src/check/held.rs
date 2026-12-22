@@ -37,6 +37,8 @@ pub(super) struct Held<'a> {
     given: Vec<(SId, &'a [Expr], EId)>,
     /// a closure bound to a name (`let set = h => …`, an equation): that name
     closures: HashMap<*const Expr, SId>,
+    /// R-f-6: what another module may call
+    exported: HashSet<SId>,
     collected: bool,
     /// (2026-12-18, follow-ups 2) a source of this module declared as data (`data_type`): it holds no function
     data: HashSet<SId>,
@@ -54,6 +56,7 @@ pub(super) struct Held<'a> {
     types: Option<super::shapes::TypeScope<'a>>,
 }
 impl<'a> Held<'a> {
+    pub(super) fn is_exported(&self, s: SId) -> bool { self.exported.contains(&s) }
     /// Each value a source of this module that may hold a function is given, in the order declared: the source, the value,
     /// its scope, the path written and whether it is the first.
     pub(super) fn written(&self) -> Vec<(SId, &'a Expr, EId, Vec<String>, bool)> {
@@ -186,10 +189,11 @@ impl<'a> Checker<'a> {
             let entry = calls.entry(s).or_insert_with(|| (vec![], false));
             entry.1 |= all > called;
         }
+        let mut exported = HashSet::new();
         for d in &p.decls {
             if !d.exported() { continue; }
             let Some(n) = d.name() else { continue };
-            if let Some(s) = self.syms.here(root, n) { calls.entry(s).or_insert_with(|| (vec![], false)).1 = true; }
+            if let Some(s) = self.syms.here(root, n) { calls.entry(s).or_insert_with(|| (vec![], false)).1 = true; exported.insert(s); }
         }
         // the types written at `let`s and equations, read by `untyped` below (2026-12-21: before the sources, not after)
         let mut annotated = HashMap::new();
@@ -207,7 +211,7 @@ impl<'a> Checker<'a> {
         // (2026-12-21) every source of this module so declared, a component's too: a component's `source draft: Draft`,
         // written by an action given `f: (d: Draft) => Draft` (an updater, W-6), was read as holding `f`, and
         // `draft.lines.filter(…)` was refused (REGION_ESCAPE) once that action was passed as a prop
-        self.held = Held { parts, inputs, calls, given, closures, annotated: std::mem::take(&mut self.held.annotated), types: self.held.types.take(), ..Held::default() };
+        self.held = Held { parts, inputs, calls, given, closures, exported, annotated: std::mem::take(&mut self.held.annotated), types: self.held.types.take(), ..Held::default() };
         let (mut data, mut outside) = (HashSet::new(), HashSet::new());
         for s in 0..self.syms.len() {
             if self.syms[s].kind != SymKind::Source || self.syms[s].from_module.is_some() || self.syms[s].imported.is_some() { continue; }

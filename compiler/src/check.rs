@@ -37,6 +37,7 @@ mod blocks;
 mod callbacks;
 mod called;
 mod calls;
+mod clicked;
 mod closures;
 mod confine;
 mod depth;
@@ -214,6 +215,8 @@ struct PropRef {
     comp: RId,
     field: String,
     pre: Vec<Catch>,
+    /// R-f-6 (2026-12-22): read by a click, before the action waits
+    clicked: bool,
 }
 #[derive(Clone, Default)]
 struct Fails {
@@ -226,6 +229,12 @@ impl Fails {
             self.cls.insert(x);
         }
         self.props.extend(b.props);
+    }
+    /// R-f-6 (2026-12-22): what a clicked read finds in a prop is the caller's to show, at each application. All the props
+    /// (`*`) are not: the object is kept, and its fields are read when they are asked for.
+    fn clicked(mut self) -> Fails {
+        for p in &mut self.props { p.clicked |= p.field != "*"; }
+        self
     }
 }
 
@@ -986,6 +995,7 @@ pub struct Checker<'a> {
     /// E-4/10: finish once every called function's body and reads are known.
     snapshots: Snapshots<'a>,
     resolving_context_failures: HashSet<String>,
+    clicked: clicked::Clicked,
     later: Vec<Later<'a>>,
     /// (2026-12-15) consecutive RG-6d read checks (`Later::FactoryRead`) share one inference: they only read, and nothing
     /// changes between them. Start fresh across scopes (a component reading an outer chain must pay for its full
@@ -1160,6 +1170,7 @@ impl<'a> Checker<'a> {
             snapshots: Default::default(),
             scalar_aliases: HashSet::new(),
             resolving_context_failures: HashSet::new(),
+            clicked: Default::default(),
             later: vec![],
             factory_inf: None,
             sharing: Default::default(),

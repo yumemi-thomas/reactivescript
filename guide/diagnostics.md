@@ -2214,7 +2214,11 @@ export default component App() {
 An action catches its own failures (R-f-6): a handler cannot, since it does not await the action. Put a
 `try { … } catch (e) { … }` in the body, or `catch (e) => alt` on the `await`. An `errored` boundary around a
 component guards what it shows, not what its actions read: an action that reads a prop which can fail reads it, and
-what is seeded or computed from it, inside its `try`. An action awaited by another action can
+what is seeded or computed from it, inside its `try`. A form may read it first, `const id = props.task.id` and then
+`try { await saveTask(id, draft) } …`, when a click cannot find it failed: only clicks, keys, typing or a submit start the action, the
+read comes before the first `await`, and something that always shows around the button reads the value. A `key` does:
+`<Editor key={task.id} task={task} />`. So does `{props.task.title}` in the form. When the value fails, the `errored`
+region takes the form away. An action awaited by another action can
 instead declare `rejects(C)` after its parameters: a failure of class `C` then rejects the promise its call answers,
 and the awaiting action handles it (see `REJECTION_DROPPED`).
 

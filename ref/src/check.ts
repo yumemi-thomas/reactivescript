@@ -35,11 +35,16 @@ const DRAFT_METHODS = new Set([
 const uncaughtProp = (actions: string[], tag: string, field: string, cls: string, line: number) => {
   const names = actions.length === 1 ? `action ${actions[0]}` : `actions ${actions.slice(0, -1).join(", ")} and ${actions[actions.length - 1]}`;
   const [reads, does] = actions.length === 1 ? ["reads", "does"] : ["read", "do"];
-  return `${names} in <${tag}> ${reads} props.${field}, which can fail with ${cls} here (line ${line}), and ${does} not catch it — a boundary above guards what <${tag}> shows, not what an action reads: an action can run after the value has failed, and a source seeded from props.${field} is made at its first read (R-f-6). Read props.${field}, and what is seeded or computed from it, inside each action's \`try\``;
+  return `${names} in <${tag}> ${reads} props.${field}, which can fail with ${cls} here (line ${line}), and ${does} not catch it — a boundary above guards what <${tag}> shows, not what an action reads: an action can run after the value has failed, and a source seeded from props.${field} is made at its first read (R-f-6). Read props.${field}, and what is seeded or computed from it, inside each action's \`try\`. A click may read it too, before the action's first \`await\`, where only clicks, keys, typing or a submit start the action and what always shows around them reads the value, as a \`key\` taken from it does`;
 };
 /** R-io-2 (2026-12-21): an equation of an instantiating fn that calls a command. The crate's \`setup_computes\`. */
 const setupComputes = (f: string) => `${f}(…) is io, and this fn declares state: its equations compute, again whenever what they read changes. Call it in an action the fn answers, \`action save(…) { await ${f}(…) }\``;
 const ITEM_FIRST = new Set(["forEach", "map", "filter", "find", "findIndex", "findLast", "findLastIndex", "some", "every", "flatMap"]);
+/** R-f-6 (2026-12-22): the events of what a person does to an element that is there. Not `change`, `blur` and `focusout`, which
+ *  a browser also fires as it takes a focused field away, when the value has already failed, nor any other: it may come at any
+ *  time. The crate's `CLICKS`. */
+const CLICKS = new Set(["click", "dblclick", "auxclick", "contextmenu", "submit", "reset", "input", "beforeinput", "keydown", "keyup", "keypress", "pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "paste", "copy", "cut", "drop"]);
+const clicks = (what: string) => CLICKS.has(what.slice(what.lastIndexOf(" ") + 3).replace(/^:/, "").toLowerCase());
 const isHandler = (attr: string) => /^on[A-Z:]/.test(attr) || attr === "ref";                // SC-4; `ref`: called once with the element (07 §4)
 /** G7: a dropped prop (`drops`) names `field`: itself, `*` any prop (a key the checker cannot read), `on*` any handler (props spread on an element) */
 const dropMatches = (d: string, field: string) => d === field || d === "*" || (d === "on*" && field !== "ref" && isHandler(field));
@@ -144,20 +149,20 @@ export type Region = {
 /** What a catch or a boundary discharges: named classes, or every failure. `Error` is the top: only "all" discharges it. */
 type Catch = Set<string> | "all";
 /** A read of a component's prop: its failures are the argument's, known only at each application (R-f-5). `pre`: catches already applied. */
-type PropRef = { excluded?: string[]; comp: Region; field: string; pre: Catch[] };
+type PropRef = { excluded?: string[]; comp: Region; field: string; pre: Catch[]; clicked?: true };
 type Fails = { cls: Set<string>; props: PropRef[] };
 /** \`of\`: the expression they are read from; \`kept\`: what a handler or an action can meet reading them (R-f-6). */
 type FailsT = (() => Fails) & { of?: { e: Expr; env: Env }; kept?: () => Fails };
 /** Who reads: what the page shows; a handler or an action, now, which runs no closure it only hands on; or an equation one of
  *  those reads. The crate's \`When\`. */
-type When = "shown" | "acting" | "kept";
+type When = "shown" | "acting" | "clicked" | "kept";   // clicked: R-f-6 (2026-12-22), an action, before its first `await`, that only element handlers start
 /** What a seed peeks (seeds.rs \`Root\`): a name that may fail, or a field of the props. */
 type Root = { s: Sym; field?: string };
 const sameRoot = (a: Root, b: Root) => a.s === b.s && a.field === b.field;
 /** One step on the way up from a read: what it discharges — failures (`f`: a boundary or a catch) and provisions (`p`). */
 type Step = { f?: Catch; p?: Catch };
 /** Where a prop goes once read: up to the component's root (`term` null) or out of an action (an error). */
-type PFEntry = { chain: Step[]; term: null | { line: number; name: string } };
+type PFEntry = { chain: Step[]; term: null | { line: number; name: string; clicked?: true } };
 const caught = (c: Catch, cls: string) => c === "all" || (cls !== "Error" && c.has(cls));
 const escF = (chain: Step[], cls: string) => !chain.some(s => s.f && caught(s.f, cls));
 const escP = (chain: Step[], name: string) => !chain.some(s => s.p && (s.p === "all" || s.p.has(name === FIRST ? HOLD : name)));
@@ -165,7 +170,7 @@ const escP = (chain: Step[], name: string) => !chain.some(s => s.p && (s.p === "
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
 type RenderProp = { render: true; optional: boolean; plain: boolean };
 export type TypeViews = { render: boolean; plain: boolean; slots: [string, Omit<RenderProp, "render">][]; data?: string[] };   // data: C-3, O-4b (2026-12-18, follow-ups 3), a value of it holds no function (`TypeScope.data`); 2026-12-19: its fields (`id`, `due?`) or literals (`=a`)
-export type CompSig = { borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
+export type CompSig = { borrows?: string[][]; calls?: string[][]; drops?: string[]; nowait?: string[][]; pends?: [string, string, ...string[]][]; providedAwaits?: string[][]; forwards?: [string[], string[]][]; providedActions?: string[][]; providedIo?: string[][]; made?: boolean; outlet?: boolean; own: { cls: string; what: string; at?: string }[]; requires: string[]; props: Record<string, { f: Catch; p: Catch; rendered: boolean; syncResult?: boolean; action?: { f: Catch; name: string; clicked?: true }; component?: boolean; render?: boolean; optional?: boolean; plain?: boolean; callback?: boolean; pure?: boolean; renders?: boolean; takes?: [string, boolean, string[]][] }>; shape?: Shape; stored?: Record<string, string[]>; lends?: Record<string, number[]> };   // shape: SV-7d; stored: O-3, a prop the component stores where it outlives it ("module", or a provision's key)
 const noFails = (): Fails => ({ cls: new Set(), props: [] });
 /** A context key (`file#name`, `@n` for one declared in a block) → its name. */
 export const keyName = (k: string) => k.split("#").pop()!.replace(/@\d+$/, "");
@@ -4994,6 +4999,7 @@ class Checker {
   private heldCalls = new Map<Sym, { sites: { args: Expr[]; env: Env }[]; elsewhere: boolean }>();
   /** a closure bound to a name (\`let set = h => …\`, an equation): that name */
   private closureNames = new Map<Expr, Sym>();
+  private exportedSyms = new Set<Sym>();   // R-f-6: another module may call these
   private heldCallable(s: Sym): boolean {
     return s.fromModule === undefined && s.imported === undefined && (s.kind === "action" || s.kind === "fn" || (s.kind === "eq" || s.kind === "value") && s.val?.e.k === "fn");
   }
@@ -5026,7 +5032,7 @@ class Checker {
     for (const d of p.decls) {
       if (!("exported" in d && d.exported) || !("name" in d) || typeof d.name !== "string") continue;
       const s = root.vars.get(d.name);
-      if (s) entry(s).elsewhere = true;
+      if (s) { entry(s).elsewhere = true; this.exportedSyms.add(s); }
     }
     for (const [f, s] of this.fnOwner) if (this.heldCallable(s) && s.val?.e === f) this.closureNames.set(f, s);
     // the types written at `let`s and equations, read by `untyped` below (2026-12-21: before the sources, not after)
@@ -9631,13 +9637,57 @@ class Checker {
   }
   /** R-8 (2026-12-21): whether a reader that always runs shows `props.field` in region `r` or in one around it, in the same
    *  component: when the prop fails, that reader takes the region down, and what a handler in it reads never throws. */
-  private propShown(r: Region, props: Sym, field: string): boolean {
+  private propShown(r: Region, props: Sym, field: string): boolean { return this.shown(r, { s: props, field }); }
+  /** The same of a name or a prop: a reader that always runs shows it in region `r` or in one around it. */
+  private shown(r: Region, root: Root): boolean {
     const inside = (r: Region | null, anc: Region) => { for (let c = r; c; c = c.parent) if (c === anc) return true; return false; };
-    return this.readers.some(rd => inside(r, rd.region) && inside(rd.region, props.region) && this.surely(rd.e, rd.env, false, new Set(), x => sameRoot(x, { s: props, field })));
+    return this.readers.some(rd => inside(r, rd.region) && (root.field === undefined || inside(rd.region, root.s.region)) && this.surely(rd.e, rd.env, false, new Set(), x => sameRoot(x, root)));
   }
+  /** R-f-6 (2026-12-22): the regions of the elements whose handlers start an action, where nothing else can: an element's
+   *  click runs the action up to its first `await`, and what a reader around the element shows cannot have failed there, or
+   *  the element is gone. None where the action is exported, or named anywhere but as a handler (`onClick={save}`) or as
+   *  what one calls before it waits: a timer, an effect, a prop, another action or a `blur` may start it at any time. */
+  private clickRegions(): (a: { name: string; body: Stmt[]; env: Env; line: number }) => Region[] {
+    const named = new Map<Sym, Expr[]>(), starts = new Map<Expr, Region[]>(), bodies = new Map<Stmt[], Region[]>();
+    const put = <K>(m: Map<K, Region[]>, k: K, r: Region) => { const xs = m.get(k); if (xs) xs.push(r); else m.set(k, [r]); };
+    for (const [e, { env }] of this.nodes) if (e.k === "id") { const s = env.lookup(e.name); if (s?.kind === "action") { const xs = named.get(s); if (xs) xs.push(e); else named.set(s, [e]); } }
+    for (const h of this.handlers) {
+      if (!clicks(h.what)) continue;
+      if (h.h.k === "id") put(starts, h.h, h.region);
+      if (h.h.k !== "fn") continue;
+      const calls = (x: Expr): void => { if (x.k === "fn" || x.k === "serverfn") return; if (x.k === "call" && x.f.k === "id") put(starts, x.f, h.region); exprsIn(x).forEach(calls); };
+      const run = (ss: Stmt[]): boolean => ss.every(s => {
+        const waits = !!firstAwait([s]);
+        if (waits && !(stmtAwait(s) && "e" in s && s.e?.k === "await")) return false;
+        switch (s.k) {
+          case "let": calls(first(s.e)); break;
+          case "expr": case "write": calls(s.e); break;
+          case "return": if (s.e) calls(s.e); break;
+          case "sif": calls(s.c); run(s.t); run(s.f); break;
+          case "for": calls(s.e); run(s.body); break;
+          case "try": run(s.body); run(s.handler ?? []); run(s.fin ?? []); break;
+        }
+        return !waits;
+      });
+      if (h.h.stmts) { put(bodies, h.h.stmts, h.region); run(h.h.stmts); } else calls(h.h.body);
+    }
+    return a => {
+      const own = bodies.get(a.body); if (own) return own;                                    // AC-1b: the handler is the action
+      const s = a.env.lookup(a.name), at = s?.kind === "action" && s.line === a.line ? named.get(s) : undefined;
+      return at && !this.exportedSyms.has(s!) && at.every(e => starts.has(e)) ? at.flatMap(e => starts.get(e)!) : [];
+    };
+  }
+  /** The regions `failsOf` reads for "clicked": those of the elements that start the action it is reading. */
+  private clicks: Region[] = [];
+  private clickShows(e: Expr, env: Env): boolean { const r = this.seedRoot(e, env); return !!r && this.clicks.every(at => this.shown(at, r)); }
+  /** R-f-6 (2026-12-22): what a clicked read finds in a prop is the caller's to show, at each application. All the props
+   *  (`*`) are not: the object is kept, and its fields are read when they are asked for. */
+  private clickedProps(f: Fails): Fails { return { cls: f.cls, props: f.props.map(p => p.field === "*" ? p : { ...p, clicked: true as const }) }; }
   /** The names and fields a seed reads. `false`: it reads something that is not followed here. */
   private seedRoots(e: Expr, env: Env, out: Root[]): boolean {
     if (e.k === "fn" || e.k === "serverfn") return true;
+    // what a context, a wait or a call into JS fails with is of no name
+    if (e.k === "use" || e.k === "await" || e.k === "throw" || e.k === "call" && this.invocation(e, env, "return").effects.fails?.length) return false;
     if (e.k === "member" || e.k === "id") {
       const r = this.seedRoot(e, env);
       if (r) { if (!out.some(x => sameRoot(x, r))) out.push(r); return true; }
@@ -9675,6 +9725,7 @@ class Checker {
    *  `bound`: catch bindings in scope and what they caught (for a rethrow). */
   private failsOf(e: Expr, env: Env, at: When, bound: Map<string, Set<string>>): Fails {
     const out = noFails(); const go = (x: Expr) => addF(out, this.failsOf(x, env, at, bound));
+    const read = (f: Fails) => addF(out, at === "clicked" ? this.clickedProps(f) : f);
     switch (e.k) {
       case "lit": case "pending": case "pre": case "serverfn": return out;                // making a server fn fails nothing                                 // `pending? e` is a verdict, never e's error (R-f-4); `pre` is a value seen
       case "omit": {
@@ -9693,12 +9744,13 @@ class Checker {
         if (bound.has(e.name)) return out;
         const s = env.lookup(e.name); if (!s) return out;
         if (at !== "shown" && this.seeded(s) && this.seedShown(s)) return out;              // R-f-6 (2026-12-21): a seed the region shows
+        if (at === "clicked" && this.clickShows(e, env)) return out;                         // R-f-6 (2026-12-22)
         if (s.kind === "props") { out.props.push({ comp: s.region, field: "*", pre: [] }); return out; }
-        if (s.failsT && (s.kind === "eq" || s.kind === "source")) return addF(out, (at !== "shown" && s.kind === "eq" && s.failsT.kept || s.failsT)());
+        if (s.failsT && (s.kind === "eq" || s.kind === "source")) return read((at !== "shown" && s.kind === "eq" && s.failsT.kept || s.failsT)());
         return out;
       }
       case "member": {
-        if (e.o.k === "id" && !bound.has(e.o.name)) { const s = env.lookup(e.o.name); if (s?.kind === "props") { out.props.push({ comp: s.region, field: e.p, pre: [] }); return out; } }
+        if (e.o.k === "id" && !bound.has(e.o.name)) { const s = env.lookup(e.o.name); if (s?.kind === "props") return at === "clicked" && this.clickShows(e, env) ? out : read({ cls: new Set(), props: [{ comp: s.region, field: e.p, pre: [] }] }); }
         this.heldFails(e, env, bound, out);
         go(e.o); return out;
       }
@@ -9728,7 +9780,7 @@ class Checker {
         return addF(out, this.failsOf(e.alt, env, at, b2));
       }
       case "fn": {
-        if (at === "acting" || e.stmts) return out;                                                    // an imperative closure runs later, not now
+        if (at === "acting" || at === "clicked" || e.stmts) return out;                                                    // an imperative closure runs later, not now
         const b2 = new Map(bound); for (const p of e.params) b2.set(p, new Set());         // a parameter shadows: not a catch binding, not a symbol
         const inner = new Env(env, env.region); for (const p of e.params) inner.vars.set(p, { kind: "value", name: p, region: env.region, line: 0 });
         return addF(out, this.failsOf(e.body, inner, at, b2));                             // a pure closure may be called during this evaluation (map, filter)
@@ -9736,7 +9788,7 @@ class Checker {
       case "call": {
         if (e.f.k === "id" && !bound.has(e.f.name)) {
           const s = env.lookup(e.f.name);
-          if (s?.kind === "fn" && s.failsT) addF(out, s.failsT());
+          if (s?.kind === "fn" && s.failsT) read(s.failsT());
           else if (s && s.kind !== "errclass" && s.kind !== "import" && s.kind !== "action" && s.kind !== "server") go(e.f);
         } else go(e.f);
         for (const cls of this.invocation(e, env, "return").effects.fails ?? []) out.cls.add(cls);
@@ -10701,10 +10753,13 @@ class Checker {
     return "Error";
   }
   /** R-f-6: the failures an action body lets out. */
-  private stmtsFails(ss: Stmt[], env0: Env, bound: Map<string, Set<string>>): Fails {
+  private stmtsFails(ss: Stmt[], env0: Env, bound: Map<string, Set<string>>, at: When = "acting"): Fails {
     const out = noFails(); const env = new Env(env0, env0.region);
-    const ex = (x: Expr) => addF(out, this.failsOf(x, env, "acting", bound));
+    const ex = (x: Expr) => addF(out, this.failsOf(x, env, at, bound));
     for (const s of ss) {
+      // R-f-6: the click runs up to the first `await`, with what that one is given (its `catch` runs later)
+      const waits = at === "clicked" && !!firstAwait([s]);
+      if (waits && !(stmtAwait(s) && "e" in s && s.e?.k === "await")) at = "acting";
       switch (s.k) {
         // 07 §5a: what the local is given later fails where it is given, inside the `try` that stands there
         case "let": ex(first(s.e)); env.vars.set(s.name, { kind: "value", name: s.name, region: env.region, line: 0, val: { e: s.e, env } }); break;
@@ -10712,23 +10767,24 @@ class Checker {
         case "return": if (s.e) ex(s.e); break;
         case "write": case "optimistic": s.target.path.forEach(p => typeof p !== "string" && ex(p)); ex(s.e); break;
         case "throw": ex(s.e); for (const c of this.classOf(s.e, env, bound).split("|")) out.cls.add(c); break;
-        case "sif": ex(s.c); addF(out, this.stmtsFails(s.t, env, bound)); addF(out, this.stmtsFails(s.f, env, bound)); break;
-        case "for": { ex(s.e); const lenv = new Env(env, env.region); lenv.vars.set(s.name, { kind: "value", name: s.name, region: env.region, line: 0 }); addF(out, this.stmtsFails(s.body, lenv, bound)); break; }
+        case "sif": ex(s.c); addF(out, this.stmtsFails(s.t, env, bound, at)); addF(out, this.stmtsFails(s.f, env, bound, at)); break;
+        case "for": { ex(s.e); const lenv = new Env(env, env.region); lenv.vars.set(s.name, { kind: "value", name: s.name, region: env.region, line: 0 }); addF(out, this.stmtsFails(s.body, lenv, bound, at)); break; }
         case "try": {
-          const b = this.stmtsFails(s.body, env, bound);
+          const b = this.stmtsFails(s.body, env, bound, at);
           if (s.handler) {
             const c = this.catches(s.catchClasses, env);
             for (const x of b.cls) if (!caught(c, x)) out.cls.add(x);
             for (const pr of b.props) out.props.push({ ...pr, pre: [...pr.pre, c] });
             const b2 = new Map(bound); if (s.catchName) b2.set(s.catchName, new Set([...b.cls].filter(x => caught(c, x))));
             const h = new Env(env, env.region); if (s.catchName) h.vars.set(s.catchName, { kind: "value", name: s.catchName, region: env.region, line: 0 });
-            addF(out, this.stmtsFails(s.handler, h, b2));
+            addF(out, this.stmtsFails(s.handler, h, b2, at));
           } else addF(out, b);
-          if (s.fin) addF(out, this.stmtsFails(s.fin, env, bound));
+          if (s.fin) addF(out, this.stmtsFails(s.fin, env, bound, at));
           break;
         }
         case "action": case "refresh": case "affects": break;                               // a nested action is its own (R-f-6)
       }
+      if (waits) at = "acting";
     }
     return out;
   }
@@ -10756,7 +10812,8 @@ class Checker {
     }));
     const argF = this.apps.flatMap(a => a.args.map(x => ({ app: a, field: x.field, f: this.failsOf(x.e, x.env, "shown", new Map()) })));
     // G7: what an action declares it rejects with is its caller's to handle (R-f-6)
-    const actF = this.actions.map(a => { const f = this.stmtsFails(a.body, a.env, new Map());
+    const clicked = this.clickRegions();
+    const actF = this.actions.map(a => { this.clicks = clicked(a); const f = this.stmtsFails(a.body, a.env, new Map(), this.clicks.length ? "clicked" : "acting"); this.clicks = [];
       // G7: `return save()` hands save's promise to the action's own, past any `try` in the body
       for (const x of this.rejectingReturns(a.body, a.env)) for (const c of this.rejects(x, a.env, new Set())) f.cls.add(c);
       if (a.rejects) for (const c of [...f.cls]) if (caught(a.rejects, c)) f.cls.delete(c); return { ...a, f }; });
@@ -10777,6 +10834,11 @@ class Checker {
       }
       out = dedupe(out); rBusy.delete(R); rMemo.set(R, out); return out;
     };
+    // R-f-6 (2026-12-22): whether what an argument can fail with is shown around its application, where a click reads it
+    const argShown = (a: (typeof argF)[number]): boolean => {
+      const roots: Root[] = [], x = a.app.args.find(x => x.field === a.field);
+      return !!x && this.seedRoots(x.e, x.env, roots) && roots.length > 0 && roots.every(r => this.shown(a.app.site, r));
+    };
     // PF: where a component's prop field goes once read — up to its root, or out of an action
     const occ: { excluded?: string[]; comp: Region; field: string; pre: Step[]; via: () => PFEntry[] }[] = [];
     for (const r of readerF) for (const pr of r.f.props) occ.push({ excluded: pr.excluded, comp: pr.comp, field: pr.field, pre: pre(pr.pre), via: () => routes(r.region).map(q => ({ chain: q, term: null })) });
@@ -10784,14 +10846,14 @@ class Checker {
     // (through its boundaries and provisions), or, where that is unknown (a JS component's), at its application
     for (const o of this.outlets) occ.push({ comp: o.comp, field: "children", pre: [], via: () => { const at = () => routes(o.region).map(q => ({ chain: q, term: null })); if (!o.applied) return at(); const v = PF(o.applied, "children").flatMap(p => p.term ? [p] : routes(o.region).map(q => ({ chain: [...p.chain, ...q], term: null }))); return v.length ? v : at(); } });
     for (const o of this.forwards) occ.push({ comp: o.comp, field: o.field, pre: [], via: () => routes(o.region).map(q => ({ chain: q, term: null })) });   // MO-11o: what the prop carries is rendered there
-    for (const a of argF) for (const pr of a.f.props) occ.push({ excluded: pr.excluded, comp: pr.comp, field: pr.field, pre: pre(pr.pre), via: () => PF(a.app.comp, a.field).flatMap(p => p.term ? [p] : routes(a.app.site).map(q => ({ chain: [...p.chain, ...q], term: null }))) });
-    for (const a of actF) for (const pr of a.f.props) occ.push({ excluded: pr.excluded, comp: pr.comp, field: pr.field, pre: pre(pr.pre), via: () => [{ chain: [], term: { line: a.line, name: a.name } }] });
+    for (const a of argF) for (const pr of a.f.props) occ.push({ excluded: pr.excluded, comp: pr.comp, field: pr.field, pre: pre(pr.pre), via: () => PF(a.app.comp, a.field).flatMap(p => p.term ? p.term.clicked && argShown(a) ? [] : [p] : routes(a.app.site).map(q => ({ chain: [...p.chain, ...q], term: null }))) });
+    for (const a of actF) for (const pr of a.f.props) occ.push({ excluded: pr.excluded, comp: pr.comp, field: pr.field, pre: pre(pr.pre), via: () => [{ chain: [], term: { line: a.line, name: a.name, ...(pr.clicked && { clicked: true as const }) } }] });
     const pfMemo = new Map<string, PFEntry[]>(); const pfBusy = new Set<string>();
     const PF = (G: Region, field: string): PFEntry[] => {
       if (G.sig) {                                                                           // MO-3: an imported component's summary
         const ss = field === "*" ? Object.values(G.sig.props) : [G.sig.props[field] ?? G.sig.props["*"]];   // a spread ("*") goes wherever any field goes
         const out: PFEntry[] = [];
-        for (const s of ss) { if (!s) continue; out.push({ chain: [{ f: s.f, p: s.p }], term: null }); if (s.action) out.push({ chain: [{ f: s.action.f }], term: { line: -1, name: s.action.name } }); }
+        for (const s of ss) { if (!s) continue; out.push({ chain: [{ f: s.f, p: s.p }], term: null }); if (s.action) out.push({ chain: [{ f: s.action.f }], term: { line: -1, name: s.action.name, ...(s.action.clicked && { clicked: true as const }) } }); }
         return out;
       }
       const k = `${G.id}:${field}`; if (pfMemo.has(k)) return pfMemo.get(k)!; if (pfBusy.has(k)) return []; pfBusy.add(k);
@@ -10823,7 +10885,7 @@ class Checker {
         // (2026-12-21) every action that lets it out, in one message
         const actions: string[] = [];
         for (const p of PF(a.app.comp, a.field)) {
-          if (p.term) { if (escF(p.chain, cls) && !actions.includes(p.term.name)) actions.push(p.term.name); continue; }
+          if (p.term) { if (escF(p.chain, cls) && !(p.term.clicked && argShown(a)) && !actions.includes(p.term.name)) actions.push(p.term.name); continue; }
           if (routes(a.app.site).some(q => escF([...p.chain, ...q], cls))) { pushF({ cls, line: a.app.line, what: `<${a.app.tag} ${a.field === "*" ? "{...…}" : `${a.field}={…}`}>` }); break; }
         }
         if (actions.length) { this.line = a.app.line; this.err("UNCAUGHT_ACTION_FAILURE", "R-f-6", uncaughtProp(actions, a.app.tag, a.field, cls, a.app.line)); }
@@ -10854,9 +10916,9 @@ class Checker {
       for (const key of Object.keys(G.slots ?? {})) fields.add(key);
       const props: CompSig["props"] = {};
       for (const f of fields) {
-        const es = PF(G, f); let df: Catch = "all", dp: Catch = "all", da: Catch | null = null; let an = ""; let rendered = false;
-        for (const e of es) { if (e.term) { da = da === null ? along(e.chain, "f") : meet(da, along(e.chain, "f")); an = e.term.name; } else { rendered = true; df = meet(df, along(e.chain, "f")); dp = meet(dp, along(e.chain, "p")); } }
-        props[f] = { f: df, p: dp, rendered, ...G.slots?.[f], ...(this.syncResults.get(G)?.has(f) ? { syncResult: true } : {}), ...(da !== null ? { action: { f: da, name: an } } : {}), ...(this.carriedProps.get(G)?.has(f) ? { renders: true } : {}), ...((() => { const ts = (this.propHeld.get(G) ?? []).flatMap(([p, h, c]) => p.startsWith(`${f}.`) ? [[p.slice(f.length + 1), h, c] as [string, boolean, string[]]] : []); return ts.length ? { takes: ts } : {}; })()) };
+        const es = PF(G, f); let df: Catch = "all", dp: Catch = "all", da: Catch | null = null; let an = "", clicked = true; let rendered = false;
+        for (const e of es) { if (e.term) { clicked &&= !!e.term.clicked; da = da === null ? along(e.chain, "f") : meet(da, along(e.chain, "f")); an = e.term.name; } else { rendered = true; df = meet(df, along(e.chain, "f")); dp = meet(dp, along(e.chain, "p")); } }
+        props[f] = { f: df, p: dp, rendered, ...G.slots?.[f], ...(this.syncResults.get(G)?.has(f) ? { syncResult: true } : {}), ...(da !== null ? { action: { f: da, name: an, ...(clicked && { clicked: true as const }) } } : {}), ...(this.carriedProps.get(G)?.has(f) ? { renders: true } : {}), ...((() => { const ts = (this.propHeld.get(G) ?? []).flatMap(([p, h, c]) => p.startsWith(`${f}.`) ? [[p.slice(f.length + 1), h, c] as [string, boolean, string[]]] : []); return ts.length ? { takes: ts } : {}; })()) };
       }
       const e = esc(G);
       const file = (this.opts.file ?? "main.rx").split("/").pop();
