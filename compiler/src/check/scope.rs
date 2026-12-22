@@ -17,6 +17,8 @@ pub(super) struct Names<'a> {
     imports: HashSet<SId>,
     /// EF-1b: a type declared in this module, by name: its text
     types: HashMap<String, String>,
+    /// SF-3b: which equations are constants, as far as it was asked
+    pub(super) constants: std::cell::RefCell<HashMap<SId, Option<()>>>,
 }
 impl<'a> Index<SId> for Names<'a> {
     type Output = Sym<'a>;

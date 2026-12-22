@@ -15,7 +15,7 @@ import { misnested, misnestedInside, P_CLOSERS, P_SCOPE, EMPTY_SHAPE, type Shape
 import { ModelBuilder, type Model, type RegionKind, type CompKind } from "./model.ts";
 import { firstAwait, stmtAwait, inferredAction, overlapsPath, pairOf, plainUses, runFacts, runFindings, scalarType, triggerText, type RunCall, type RunEvent, type RunFacts, type RunOpts, type RunWrite, type Uses as Reads } from "./infer.ts";
 import { kept, type Kept } from "./kept.ts";
-import { exprsIn, freeNames, freeNamesDecls, freeNamesStmts } from "./names.ts";
+import { constant, exprsIn, firstRefused, freeNames, freeNamesDecls, freeNamesStmts } from "./names.ts";
 import { first } from "./locals.ts";
 import { putBack, waits as awaitsIn } from "./transient.ts";
 import { asksTogether, heldAnswers, PROMISE_ALL } from "./awaits.ts";
@@ -376,6 +376,7 @@ type Sym = {
   state?: P.State;       // AC-1d (2026-12-23): of an import, where it stands in its module's state and what a call writes and reads there (`state(…)`)
   sigInvokes?: V.At[];   // C-3 (2026-12-17): an action's parameter positions it calls before its call ends (its body's, computed by `reachCalls`, or an import's signature, `invokes(…)`)
   row?: string;            // AC-4b: a declared JS function, by its file and name: one, however many modules import it
+  page?: string[];         // SF-3: an imported fn: what of its module's page a call of it reaches that `state` does not say
   updates?: string[];      // AC-4b: the rows whose answers a call of it may put out of date
   asks?: string[];         // AC-4b: an imported fn or server fn: the rows a call of it asks, `*` for what its module does not read
   serverBody?: { body: Stmt[]; env: Env };
@@ -1039,8 +1040,8 @@ const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
 /** MO-3: what an importer sees of each export — rows, parameters, and for a component its summary. Never its body. */
 export type ExportSig =
   | { kind: "source"; records?: string[][]; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
-  | { kind: "eq"; state?: P.State; records?: string[][]; value?: V.Value; rows: string[]; fails: string[]; io: boolean; fixed?: boolean }   // fixed: E-5a, its value never changes
-  | { kind: "fn"; asks?: string[]; updates?: string[]; state?: P.State; records?: string[][]; lists?: ("return" | number)[]; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; mutates?: V.At[]; accepts?: [number, string[]][]; answers?: [number, string[]][]; answersData?: boolean }   // answersData (2026-12-21): its declared answer is data (`dataExpr`); never printed, so a package's importer reads none
+  | { kind: "eq"; state?: P.State; records?: string[][]; value?: V.Value; rows: string[]; fails: string[]; io: boolean; fixed?: boolean; page?: string[] }   // fixed: E-5a, its value never changes; page: SF-3b, its name, where it is `fixed` and no constant
+  | { kind: "fn"; page?: string[]; asks?: string[]; updates?: string[]; state?: P.State; records?: string[][]; lists?: ("return" | number)[]; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; mutates?: V.At[]; accepts?: [number, string[]][]; answers?: [number, string[]][]; answersData?: boolean }   // answersData (2026-12-21): its declared answer is data (`dataExpr`); never printed, so a package's importer reads none
   | { kind: "action"; state?: P.State; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; strays?: boolean; joins?: string[]; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
   | { kind: "server"; io: boolean; params: string[]; rejects: string[]; asks?: string[]; updates?: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
@@ -2196,6 +2197,7 @@ class Checker {
   private importRx(d: Extract<Decl, { k: "import" }>, env: Env) {
     const sig = this.opts.sigs?.get(d.resolved!);
     if (d.fails) this.err("IMPORT_ROW_MISMATCH", "MO-4", `\`fails\` asserts rows at the JS boundary; ${d.from} is .rx and its rows are its signature's`);
+    if (d.side) this.err("IMPORT_ROW_MISMATCH", "SF-5", `\`${d.side}\` says where a JavaScript module runs, and ${d.from} is .rx: it runs on both sides and is in the files every visitor gets. Take \`${d.side}\` out${d.side === "server" ? "; what only the server may have goes in a `server fn`'s body, or in a JavaScript module it imports with `import server`" : ""}`);
     for (const { name, alias } of d.names) {
       const base: Sym = { kind: "import", name: alias, region: env.region, line: d.line };
       const x = sig?.exports.get(name);
@@ -2209,8 +2211,8 @@ class Checker {
       let sym: Sym;
       switch (x.kind) {
         case "source": sym = { kind: "source", records: x.records, name: alias, region: env.region, line: d.line, question: x.question, value: x.value, imported: d.from, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
-        case "eq": sym = { kind: "eq", records: x.records, name: alias, region: env.region, line: d.line, io: x.io, value: x.value, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails), ...(x.fixed ? { exportFixed: true } : {}) }; break;
-        case "fn": sym = { kind: "fn", asks: x.asks ?? ["*"], updates: x.updates, records: x.records, name: alias, region: env.region, line: d.line, ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.mutates?.length ? { sigMutates: x.mutates } : {}), ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.answersData ? { answersData: true } : {}), value: x.value, needs: x.needs, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, lists: x.lists, exportFixed: x.rows.includes("fixed"), rows: rowsOf(x.rows.filter(r => r !== "fixed")), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) };
+        case "eq": sym = { kind: "eq", records: x.records, name: alias, region: env.region, line: d.line, io: x.io, value: x.value, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails), ...(x.fixed ? { exportFixed: true } : {}), ...(x.page && { page: x.page }) }; break;
+        case "fn": sym = { kind: "fn", ...(x.page && { page: x.page }), asks: x.asks ?? ["*"], updates: x.updates, records: x.records, name: alias, region: env.region, line: d.line, ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.mutates?.length ? { sigMutates: x.mutates } : {}), ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.answersData ? { answersData: true } : {}), value: x.value, needs: x.needs, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, lists: x.lists, exportFixed: x.rows.includes("fixed"), rows: rowsOf(x.rows.filter(r => r !== "fixed")), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) };
           // G3/G4: a native signature's words, as its module wrote them; `handler` only where the signature's own summary runs
           // no such callback in a computation (else the module refused it, or the row was edited)
           { const types = x.params.map(p => p.type), keys = marked(types, "key"), keyed = marked(types, "keyed"), cbs = provenHandlers(marked(types, "handler"), x.value ?? {})[0]; if (keys) sym.keys = keys; if (keyed) sym.keyed = keyed; if (cbs) sym.cbs = cbs; }
@@ -2651,7 +2653,7 @@ class Checker {
   private signatureOf(p: Program): ModSig {
     const origins = new Map<string, [string, number]>();
     const types = new Map<string, TypeViews>();
-    const exports = new Map<string, ExportSig>(); const env = this.rootEnv!;
+    const exports = new Map<string, ExportSig>(); const env = this.rootEnv!;   const reached = new Map<Sym, string | null>();   // SF-3: what each fn reaches of the page
     const again = new Set<string>();   // re-exported: as its module's signature says it
     const arr = (x?: Set<string>) => [...(x ?? [])];
     for (const d of p.decls) {
@@ -2748,7 +2750,7 @@ class Checker {
           // E-5a (2026-12-14): an equation that reads nothing that changes (`export QueryClient = Client`, a JS module's class)
           // never changes: its importers' peek of it keeps nothing
           const c = s.val ? this.chOf(s.val.e, s.val.env, "out") : undefined;
-          exports.set(d.name, { kind: "eq", ...this.records(s), rows: this.exportedRows(s), fails: arr(s.failsT?.().cls), io: !!s.io || !!value.effect, ...(c && !c.yes && !c.deps.size ? { fixed: true } : {}), value });
+          exports.set(d.name, { kind: "eq", ...this.records(s), rows: this.exportedRows(s), fails: arr(s.failsT?.().cls), io: !!s.io || !!value.effect, ...(c && !c.yes && !c.deps.size ? { fixed: true, ...(!this.constantEq(s) && { page: [d.name] }) } : {}), value });   // page: SF-3b
           break;
         }
         case "fn": {
@@ -2781,6 +2783,8 @@ class Checker {
       if (x.kind === "context") { if (s?.ctx) { const state = this.safeIn(s.ctx.key); if (state) x.state = state; } }
       else if (s && x.kind !== "source") {
         const { safe, ...own } = this.stateOfName(s, 0), state = this.publishedState(x.kind === "eq" && safe ? { ...own, safe } : own); if (state) x.state = state;   // what a call of its name rejects with, its own row says
+        // SF-3: a constant of the module is not in its state, and is its page's all the same
+        if (x.kind === "fn" && !x.instantiating && !state?.sees?.length) { const page = this.reach(s, reached); if (page) x.page = [page.what]; }
       }
     }
     return { file: this.opts.file ?? "", exports, types, origins };
@@ -4028,23 +4032,35 @@ class Checker {
     (ctx.server ? this.onServer : this.onPage).add(s);
     if (!ctx.server) { if (s.side === "server") this.err("SERVER_ONLY", "SF-5a", `${s.name} is \`server\` JS: it is not in the client bundle — call it in a \`server fn\` body`); return; }
     if (s.side === "client") { this.err("CLIENT_IN_SERVER", "SF-5c", `${s.name} is \`client\` JS and this is a server function's body`); return; }
-    const what = reactiveKinds.has(s.kind) ? (s.kind === "source" ? "a source" : s.kind === "eq" ? "an equation" : "the component's props") : s.kind === "context" ? "a context" : s.kind === "comp" ? "a component" : s.kind === "action" ? "a client action" : null;
-    const via = what ? null : s.kind === "fn" ? this.reach(s, new Set()) : null;
-    if (what || via) this.err("SERVER_CAPTURE", "SF-3", `a server function's body names ${s.name}, ${what ?? `a fn that reads ${via}`}: it runs in its own request on the server, where that is not the client's — pass what it needs as an argument`);
+    const what = this.constantEq(s) ? null : reactiveKinds.has(s.kind) ? (s.kind === "source" ? "a source" : s.kind === "eq" ? "an equation" : "the component's props") : s.kind === "context" ? "a context" : s.kind === "comp" ? "a component" : s.kind === "action" ? "a client action" : null;
+    const via = what ? null : s.kind === "fn" ? this.reach(s) : null;
+    if (what || via) this.err("SERVER_CAPTURE", "SF-3", `a server function's body names ${s.name}, ${what ?? `a fn that reads ${[...via!.by, via!.what].join(" → ")}`}: it runs in its own request on the server, where that is not the client's — pass what it needs as an argument`);
   }
-  /** SF-3: the reactive state a value fn reads, through the fns it calls; null if none. */
-  private reach(f: Sym, seen: Set<Sym>): string | null {
-    if (seen.has(f) || !f.fnDecl || !f.declEnv) return null; seen.add(f);
-    const d = f.fnDecl; const names = new Set<string>(); const bound = new Set([...d.params.map(p => p.name), ...d.decls.flatMap(x => "name" in x ? [x.name] : [])]);
-    for (const x of d.decls) if (x.k === "eq") freeNames(x.e, bound, names); else if (x.k === "source") freeNames(x.init, bound, names);
-    freeNames(d.tail, bound, names);
-    const u = /"k":"use","name":"([^"]+)"/.exec(JSON.stringify([d.decls, d.tail])); if (u) return `use ${u[1]}`;
-    for (const n0 of names) {
-      const n = n0.startsWith("pre:") ? n0.slice(4) : n0; const s = f.declEnv.lookup(n); if (!s) continue;
-      if (reactiveKinds.has(s.kind) || s.kind === "context") return n;
-      if (s.kind === "fn") { const r = this.reach(s, seen); if (r) return `${n} → ${r}`; }
-    }
-    return null;
+  private readonly constants = new Map<Sym, string | null>();
+  /** SF-3b: an equation whose value is the same in every app and on both sides. */
+  private constantEq(s: Sym): boolean {
+    return s.kind === "eq" && !firstRefused(s, this.constants, t => {
+      const names: Sym[] = [];
+      const is = t.kind === "eq" && (t.expr && t.env ? constant(t.expr, n => { const s = t.env!.lookup(n); if (s) names.push(s); return !!s; }) : !!t.exportFixed && !t.page?.length);
+      return is ? names : t.name;
+    });
+  }
+  /** SF-3: the reactive state a value fn reads, and the fns it calls on the way there; null if none. */
+  private reach(f: Sym, known = new Map<Sym, string | null>()): { by: string[]; what: string } | null {
+    const hit = firstRefused(f, known, t => {
+      if (t.kind !== "fn") return reactiveKinds.has(t.kind) && !this.constantEq(t) || t.kind === "context" ? t.name : [];
+      const d = t.fnDecl;
+      if (!d || !t.declEnv) {   // an imported fn: what its module says that a call of it reads
+        const p = t.state?.sees?.[0]?.[0];
+        return p === undefined ? t.page?.[0] ?? [] : (p.startsWith("use ") ? "use " : "") + (p.includes("#") ? p.slice(p.lastIndexOf("#") + 1) : p.replace(/^use /, ""));
+      }
+      const names = new Set<string>(), bound = new Set([...d.params.map(p => p.name), ...d.decls.flatMap(x => "name" in x ? [x.name] : [])]);
+      for (const x of d.decls) if (x.k === "eq") freeNames(x.e, bound, names); else if (x.k === "source") freeNames(x.init, bound, names);
+      freeNames(d.tail, bound, names);
+      const u = /"k":"use","name":"([^"]+)"/.exec(JSON.stringify([d.decls, d.tail])); if (u) return `use ${u[1]}`;
+      return [...names].flatMap(n => t.declEnv!.lookup(n.replace(/^pre:/, "")) ?? []);
+    });
+    return hit && { by: hit.path.slice(1).filter(s => s.kind === "fn").map(s => s.name), what: hit.what };
   }
   // ---- MO-10k: values the checker confines, by mention ----
   /** The names `e`'s value may come from (`flows`), read in `env`. */

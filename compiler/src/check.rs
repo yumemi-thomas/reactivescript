@@ -429,6 +429,8 @@ struct Sym<'a> {
     /// call of it may put out of date.
     row: Option<String>,
     updates: Vec<String>,
+    /// SF-3: an imported fn: what of its module's page a call of it reaches that `state` does not say.
+    page: Vec<String>,
     /// AC-4b: an imported fn or server fn: the rows a call of it asks, `*` for what its module does not read.
     asks: Option<Vec<String>>,
     /// (2026-12-15) a JS row's `export fn`: surely a function, there
@@ -610,6 +612,7 @@ impl<'a> Sym<'a> {
             rejects_declared: false,
             row: None,
             updates: vec![],
+            page: vec![],
             asks: None,
             answer_ty: None,
             iter_of: None,

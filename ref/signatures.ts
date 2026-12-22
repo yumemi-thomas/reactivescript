@@ -27,6 +27,8 @@ const READ: [row: string, said?: Said][] = [
   ['action x() writes(["*"])'], ['action x(a, b) keeps([0,[1,["k","()"]]]) relays([[0,0,[1,["k"]],["send","**"]]]) invokes([[0,["()"]],[1,["**"]]]) writes(["*","./m.rx#n"])'],
   ['pure fn x() value({"any":true,"fields":[["n",{"reads":["./m.rx#x.m","./m.rx#x.n"]}],["up",{"effect":"action","writes":["*","./m.rx#x.n"]}],["run",{"invokes":[[0,["...","1"]]]}]]})'],
   ['type x views({"render":false,"plain":false,"slots":[],"data":["id","due?"]})'], ['type x views({"render":false,"plain":false,"slots":[],"data":["=a","=*"]})'],
+  // SF-3: what of its page a function reaches
+  ['pure fn x(id): fixed page(["K"])'], ['x: fixed page(["x"])'], ['pure fn x(id): fixed page([""])', { no: "what of its page it reaches" }],
   // AC-4b: the declared questions a function asks, and those it puts out of date
   ['pure fn x(id) rejects(Error) asks(["./db.d.rx#one","*"])'], ['server pure fn x(id) rejects(Error) asks(["./db.d.rx#one"])'], ['server fn x(id) rejects(Error) updates(["./db.d.rx#all","./db.d.rx#one"])'],
   ["type x"], ['type x views({"render":true,"plain":false,"slots":[["a b",{"optional":true,"plain":false}]]})'],

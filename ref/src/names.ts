@@ -25,6 +25,41 @@ export function freeNames(e: Expr, bound: Set<string>, out: Set<string>): void {
     case "catch": go(e.e); freeNames(e.alt, e.name ? new Set([...bound, e.name]) : bound, out); return;
   }
 }
+/** The first thing `next` refuses on the way from `root`, in the order the nodes name one another, with the nodes from `root` to
+ *  it: `next` answers a node's nodes, or what is refused. `known`: what was found before, kept for the next search. No
+ *  recursion, since a chain of names may be longer than the stack (CP-9b). The crate's `first_refused`. */
+export function firstRefused<N>(root: N, known: Map<N, string | null>, next: (n: N) => N[] | string): { path: N[]; what: string } | null {
+  const path: { n: N; rest: Iterator<N> }[] = [], seen = new Set<N>();
+  for (let at: N | undefined = root; ;) {
+    if (at !== undefined) {
+      let hit = known.get(at);
+      if (hit === undefined && !seen.has(at)) { seen.add(at); const x = next(at); if (typeof x === "string") hit = x; else path.push({ n: at, rest: x.values() }); }
+      if (typeof hit === "string") { const nodes = [...path.map(p => p.n), at]; for (const n of nodes) known.set(n, hit); return { path: nodes, what: hit }; }
+    }
+    // nothing on the way is refused only once all of it is read: functions may call one another
+    const top = path.at(-1);
+    if (!top) { for (const n of seen) known.set(n, null); return null; }
+    const x = top.rest.next();
+    if (x.done) { at = undefined; path.pop(); } else at = x.value;
+  }
+}
+/** SF-3b (2026-12-23): whether an equation's value is a constant, the same in every app and on both sides: literals, operators
+ *  on them, lists and records of them, and other names that are (`named`). */
+export function constant(e: Expr, named: (name: string) => boolean): boolean {
+  switch (e.k) {
+    case "lit": return true;
+    case "id": return named(e.name);
+    case "rec": return e.fields.every(f => "spread" in f ? constant(f.spread, named) : !f.computed && constant(f.v, named));
+    case "tpl": return e.parts.every(p => typeof p === "string" || constant(p, named));
+    case "arr": return e.items.every(x => constant(x, named));
+    case "bin": return constant(e.l, named) && constant(e.r, named);
+    case "if": return constant(e.c, named) && constant(e.t, named) && constant(e.f, named);
+    case "un": case "spread": return constant(e.e, named);
+    case "member": return constant(e.o, named);
+    case "index": return constant(e.o, named) && constant(e.i, named);
+    default: return false;
+  }
+}
 /** O-3: the names a fn's own declarations and result mention from outside it (its parameters and declarations bound). */
 export function freeNamesDecls(decls: Decl[], tail: Expr, bound0: Set<string>, out: Set<string>): void {
   const bound = new Set(bound0);

@@ -470,6 +470,7 @@ impl<'a> Checker<'a> {
     fn signature_of(&mut self, p: &'a Program) -> ModSig {
         let mut origins = IndexMap::new();
         let mut exports = IndexMap::new();
+        let mut reached = HashMap::new();   // SF-3: what each fn reaches of the page
         let mut states = IndexMap::new();
         let mut types = IndexMap::new();
         let env = self.syms.root();
@@ -594,7 +595,7 @@ impl<'a> Checker<'a> {
                     // E-5a (2026-12-14): an equation that reads nothing that changes (`export QueryClient = Client`, a JS
                     // module's class) never changes: its importers' peek of it keeps nothing
                     let fixed = self.syms[s].val.is_some_and(|(v, scope)| { let c = self.ch_expr(v, scope, ChMode::Out); !c.yes && c.deps.is_empty() });
-                    ExportSig::Eq { records: self.records(s), rows: arr(rows), fails: arr(fails), io: self.syms[s].io || value.effect.is_some(), fixed, value: Box::new(value.public()) }
+                    ExportSig::Eq { records: self.records(s), rows: arr(rows), fails: arr(fails), io: self.syms[s].io || value.effect.is_some(), fixed, page: if fixed && !self.syms.constant_eq(s) { vec![name.to_string()] } else { vec![] }, value: Box::new(value.public()) }
                 }
                 SymKind::Fn => {
                     let mut rows = if self.syms[s].rows.is_some() { self.sym_rows(s) } else { IndexSet::new() };
@@ -620,7 +621,7 @@ impl<'a> Checker<'a> {
                     // (2026-12-21) declared to answer data, a fixed type of its own: its importers read calls on the answer as built-ins
                     let answers_data = self.declared_data(s);
                     let (asks, updates) = self.exported_asked(s);
-                    ExportSig::Fn { asks, updates, records: self.records(s), tparams, lists: self.exported_lists(s), needs: self.syms[s].needs.clone(), borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.shared(&|w, m| self.syms.origin_text(w, m).is_some()).public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects), keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), mutates: self.exported_mutates(s), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d), data, answers_data }
+                    ExportSig::Fn { page: vec![], asks, updates, records: self.records(s), tparams, lists: self.exported_lists(s), needs: self.syms[s].needs.clone(), borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.shared(&|w, m| self.syms.origin_text(w, m).is_some()).public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects), keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), mutates: self.exported_mutates(s), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d), data, answers_data }
                 }
                 SymKind::Action => { let v = {
                     // C-3, O-4b (2026-12-18, follow-ups 2): and what it answers, as far as calling that goes
@@ -673,7 +674,12 @@ impl<'a> Checker<'a> {
                 value.any |= self.lookup(env, name).is_some_and(|s| self.name_untyped(s, 0));
             }
             if let (ExportSig::Eq { .. } | ExportSig::Fn { .. } | ExportSig::Action { .. } | ExportSig::Context { .. }, Some(s)) = (&x, self.lookup(env, name)) {
-                if let Some(state) = self.exported_state(s) { states.insert(name.to_string(), state); }
+                let state = self.exported_state(s);
+                // SF-3: a constant of the module is not in its state, and is its page's all the same
+                if let ExportSig::Fn { page, instantiating: false, .. } = &mut x {
+                    if state.as_ref().is_none_or(|s| s.sees.is_empty()) { page.extend(self.syms.reach(s, &mut reached).map(|(_, what)| what)); }
+                }
+                if let Some(state) = state { states.insert(name.to_string(), state); }
             }
             exports.insert(name.to_string(), x);
         }

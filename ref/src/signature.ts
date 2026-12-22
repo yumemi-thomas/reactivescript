@@ -263,8 +263,9 @@ export function printSignature(sig: ModSig): string {
     // AC-1d (2026-12-23)
     const state = "state" in printed && printed.state ? ` state(${JSON.stringify(printed.state)})` : "";
     // AC-4b (2026-12-23): the declared JS questions a call of it asks, `*` what is not read here, and those it may put out of date
+    const page = (printed.kind === "fn" || printed.kind === "eq") && printed.page?.length ? ` page(${JSON.stringify(printed.page)})` : "";   // SF-3
     const asked = printed.kind === "fn" || printed.kind === "server" ? (printed.asks?.length ? ` asks(${JSON.stringify(printed.asks)})` : "") + (printed.updates?.length ? ` updates(${JSON.stringify(printed.updates)})` : "") : "";
-    const text = line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${valueText(v)})` : "") + borrow + kept + data + relayed + invoked + writes + stored + waits + changed + lists + records + accepted + state + asked;
+    const text = line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${valueText(v)})` : "") + borrow + kept + data + relayed + invoked + writes + stored + waits + changed + lists + records + accepted + state + page + asked;
     // One physical row per export. Preserve significant newlines in TS types.
     out.push(/[\r\n]|\s\/\//.test(text) ? "export " + JSON.stringify(text.slice(7)).replaceAll("/", "\\/") : text);
     const origin = sig.origins?.get(n);
@@ -418,7 +419,7 @@ function kindOf(r: Tokens): [Kind, string] | undefined {
  *  `actions`, an older printer's for `value`, is read still (MO-9b). */
 const ROWS: Record<string, Kind[]> = {
   records: ["source", "eq", "pure"], lists: ["pure", "action"], writes: ["action"], stores: ["action"], invokes: ["pure", "action"], data: ["pure", "action"], answers: ["pure", "action"], accepts: ["pure", "action"], relays: ["pure", "action"], keeps: ["pure", "action"], mutates: ["pure", "action"], nowait: ["action", "component"], joins: ["action"], strays: ["action"], awaits: ["action", "component"],
-  asks: ["pure", "server", "server pure"], updates: ["pure", "server", "server pure"], state: ["eq", "pure", "action", "context"], borrows: ["pure", "component"], value: ["source", "eq", "pure", "action", "context"], actions: ["eq", "context"], lends: ["component"], drops: ["component"], pends: ["component"], drafts: ["component"], forwards: ["component"], calls: ["component"], changes: ["component"], gives: ["component"],
+  page: ["eq", "pure"], asks: ["pure", "server", "server pure"], updates: ["pure", "server", "server pure"], state: ["eq", "pure", "action", "context"], borrows: ["pure", "component"], value: ["source", "eq", "pure", "action", "context"], actions: ["eq", "context"], lends: ["component"], drops: ["component"], pends: ["component"], drafts: ["component"], forwards: ["component"], calls: ["component"], changes: ["component"], gives: ["component"],
 };
 /** Takes them out of what follows the name: a row stands outside every bracket, so one that a type spells stays in it. */
 function rowsOf(r: Tokens, kind: Kind, fail: Fail): Map<string, unknown> {
@@ -569,6 +570,7 @@ export function parseSignature(src: string, file: string, links?: Map<string, st
     const state = rows.has("state") ? P.readState(rows.get("state")) ?? fail("places in the module's state") : undefined;
     const rowed = (word: string, star: boolean) => list<string>(word, "declared questions", k => typeof k === "string" && (star && k === "*" || k.includes("#")));
     const asks = rowed("asks", true), updates = rowed("updates", false), asked = { ...(asks && { asks }), ...(updates && { updates }) };
+    const page = list<string>("page", "what of its page it reaches", k => typeof k === "string" && k !== "");
     let x: ExportSig;
     if (kind === "type") {
       let views: TypeViews = { render: false, plain: false, slots: [] };
@@ -636,7 +638,7 @@ export function parseSignature(src: string, file: string, links?: Map<string, st
         if (params.length && !borrows?.length && V.empty(value) && !relays?.length) fail("legacy signature lacks mutation information, rebuild the package with rxc build --lib");
         mutates = [...changed].sort((a, b) => a - b);
       }
-      x = { kind: "fn", ...asked, ...(records && { records }), ...(lists && { lists }), tparams: generics, needs, borrows: borrows ?? [], params, instantiating, rows, fails, rejects: rejects ?? [], value, ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(data?.length ? { data } : {}), ...(mutates?.length ? { mutates } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
+      x = { kind: "fn", ...(page && { page }), ...asked, ...(records && { records }), ...(lists && { lists }), tparams: generics, needs, borrows: borrows ?? [], params, instantiating, rows, fails, rejects: rejects ?? [], value, ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(data?.length ? { data } : {}), ...(mutates?.length ? { mutates } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
     } else if (kind === "context") {
       let last = r.ts.length; while (last > r.i && blank(r.ts[last - 1])) last--;   // `= …` stands last: no type ends so
       let given = false;
@@ -692,7 +694,7 @@ export function parseSignature(src: string, file: string, links?: Map<string, st
       x = { kind: "comp", sig };
     } else {
       const { rows, fails } = r.eat(":") ? r.rows() : { rows: [], fails: [] };
-      x = { kind: "eq", ...(records && { records }), rows: rows.filter(x => x !== "io" && x !== "fixed"), fails, io: rows.includes("io"), ...(rows.includes("fixed") ? { fixed: true } : {}), value };
+      x = { kind: "eq", ...(page && { page }), ...(records && { records }), rows: rows.filter(x => x !== "io" && x !== "fixed"), fails, io: rows.includes("io"), ...(rows.includes("fixed") ? { fixed: true } : {}), value };
     }
     if (!r.done) spare();
     if (state && (x.kind === "eq" || x.kind === "fn" || x.kind === "action" || x.kind === "context")) x.state = state;

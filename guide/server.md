@@ -79,7 +79,10 @@ calls `updateStatus`, which `updates(countOpen)`, which `openCount` reads
 - **A failure you declared crosses with its fields**: an `error` of the `.rx`, or one of the `.d.rx`. Any other reaches the
   page as "Internal Server Error". What it was is printed on the server.
 - **Every call can fail**, since the network can. An equation needs an `errored` around what reads it, an action a `try`.
-- A server function reads its arguments, not the page: no `source`, equation or context (`SERVER_CAPTURE`). It answers with
+- A server function may use functions, error classes, server functions and constants (`LIMIT = 50`) of any `.rx` file. An
+  `.rx` file is on the page too, so a secret goes in a `server` JavaScript module.
+- A server function reads its arguments, not the page: no `source`, context or equation computed from them
+  (`SERVER_CAPTURE`). It answers with
   a value, and the action that awaited it writes it.
 
 ## Set up

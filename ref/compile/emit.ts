@@ -12,6 +12,7 @@ import { first } from "../src/locals.ts";
 import { valueOrder } from "../src/order.ts";
 import { inferredAction, scalarType } from "../src/infer.ts";
 import { flat, kept } from "../src/kept.ts";
+import { constant, firstRefused, freeNames, freeNamesDecls, freeNamesStmts } from "../src/names.ts";
 import { abiCheck } from "./abi.ts";
 import { transform } from "@solidjs/compiler";
 import { checkModules, unwrapServer, litKey, argCalls, keyedPath, promisePayload } from "../src/check.ts";
@@ -113,6 +114,14 @@ function waitingInstance(e: Expr, env: Env): boolean {
   return plain && env.parent !== null && e.args.some((a, i) => !refs[i] && !provenSettled(a, env));
 }
 // E-4: `noteSettled` and `provenSettled` are ref/src/pends.ts's, shared with the oracle (emit.rs `note_settled`).
+/** SF-3a: the names from around it that a server body, or a function, names: a value's, a class's a `catch` tests, a computed key's. */
+const bodyNames = (params: string[], body: Stmt[], out: Set<string>) => { freeNamesStmts(body, new Set(params), out); besides(body, out); };
+const fnNames = (f: FnDecl, out: Set<string>) => { freeNamesDecls(f.decls, f.tail, new Set(f.params.map(p => p.name)), out); besides([f.decls, f.tail], out); };
+const besides = (x: unknown, out: Set<string>): void => {
+  if (!x || typeof x !== "object") return;
+  if (!Array.isArray(x)) { const { k, classes, catchClasses } = x as { k?: string; classes?: string[]; catchClasses?: string[] }; for (const c of (k === "catch" ? classes : k === "try" ? catchClasses : undefined) ?? []) out.add(c); if (k === "rec") for (const f of (x as Extract<Expr, { k: "rec" }>).fields) if ("computed" in f && f.computed) freeNames(f.computed, new Set(), out); }
+  Object.values(x).forEach(v => besides(v, out));
+};
 export function compile(p: Program, opts: { extraStmts?: Stmt[][] } = {}): string { return compileModules(singleModule(p), opts).files.get("main.mjs")!; }
 
 /** 09 MO-1: one ES module per `.rx` module. A dependency's module is a factory over the app (`__rt.module` runs it once per app,
@@ -136,6 +145,7 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][] } =
       return imp?.k === "import" && set.signatures?.has(dep) && !/^[./]/.test(imp.from) ? imp.from : "./" + out(dep);
     };
     const abi = abiCheck(g.file);
+    g.specs = new Map(deps.map(d => [d, spec(d)]));
     const head = `// compiled by ReactiveScript ref/compile from ${path.split("/").pop()} — do not edit\n${deps.map(d => `import ${g.depVar(d)} from ${J(spec(d))};`).join("\n")}${deps.length ? "\n" : ""}`;
     if (path === set.entry) { const body = g.block(p.decls, p.view, new Env(null), 2, undefined, true); files.set(out(path), `${head}${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function main(__rt) {\n  ${abi}\n  const __B = __rt.b;\n  return () => {\n${body}\n  };\n}\n`); }
     else {
@@ -146,6 +156,7 @@ export function compileModules(set: ModuleSet, opts: { extraStmts?: Stmt[][] } =
         for (const n of d.names) fields.push(`${J(n.alias)}: __i${g.modIndex(d.resolved)}[${J(n.name)}]`);
       }
       const body = g.block(p.decls, [], new Env(null), 1, `{ ${fields.join(", ")} }`);
+      g.serverPart(p.decls);
       files.set(out(path), `${head}${g.top.join("\n")}${g.top.length ? "\n" : ""}export default function module(__rt) {\n  ${abi}\n  const __B = __rt.b;\n${body}\n}\n`);
     }
   }
@@ -174,10 +185,17 @@ class Gen {
     for (const d of decls) if (d.k === "server" || (d.k === "eq" && unwrapServer(d.e))) this.serverNames.set(d.name, `sf$${d.name}`);
     // a package's JS (\`@solidjs/web/server-functions\`): a real import at module level, where a hoisted server fn's wrappers are
     const seen = new Set<string>();
+    // SF-5d: what the module's server functions reach. The pass that splits them takes away the imports they leave unused, and
+    // no other
+    const need = new Set<string>();
+    const ids = (x: unknown): void => { if (!x || typeof x !== "object") return; if (Array.isArray(x)) { x.forEach(ids); return; } const e = x as Expr; if (e.k === "id") need.add(e.name); Object.values(x).forEach(ids); };
+    for (const d of decls) if (d.k === "server") bodyNames(d.params, d.body, need); else if (d.k === "eq" && unwrapServer(d.e)) ids(d.e);
+    this.serverReach(need);
     for (const d of decls) if (d.k === "import" && !d.typeOnly && !d.resolved && !d.from.startsWith(".")) {
+      if (this.serverModule(d) && !this.serverNames.size) continue;
       if (!d.names.length) { this.top.push(`import ${J(d.from)};`); continue; }   // 07 §1a: for its effect
       const isType = (n: string) => !!d.declared && !!this.mods?.set.declarations?.get(d.declared)?.some(y => y.kind === "type" && y.name === n);   // a type its declaration file declares binds nothing: the JS module exports no such name
-      const names = d.names.filter(n => !isType(n.name));
+      const names = d.names.filter(n => !isType(n.name) && (need.has(n.alias) || !this.serverOnly(d, n.name)));
       if (names.length) this.top.push(`import { ${names.map(n => `${n.name} as w$${n.alias}`).join(", ")} } from ${J(d.from)};`);
       // SV-5a: the error classes its declaration declares that the program does not name, by the module's namespace (a
       // class the module does not export is no class there, not a link error)
@@ -216,31 +234,104 @@ class Gen {
       || [...this.mods?.set.programs.values() ?? []].some(p => p.decls.some(x => x.k === "import" && x.side === "server" && x.declared === d.declared));
   }
   private declaredIn(d: ImportDecl) { return d.declared ? this.mods?.set.declarations?.get(d.declared) : undefined; }
+  /** SF-3a (2026-12-23): the module's names a server body reaches: those it names, and those the functions it calls do. */
+  private serverReach(need: Set<string>): Set<string> {
+if (!need.size) return need;
+    const own = this.declared(this.file);
+    for (const n of need) { const d = own.get(n); if (d?.k === "fn") fnNames(d, need); else if (d?.k === "eq") freeNames(d.e, new Set(), need); }
+    return need;
+  }
+  private readonly serverKnown = new Map<string, string | null>();
+  private readonly declaredNames = new Map<string, Map<string, Decl>>();
+  /** The declaration of the module `path` that binds each name. */
+  private declared(path: string): Map<string, Decl> {
+    let at = this.declaredNames.get(path); if (at) return at;
+    at = new Map();
+    for (const d of this.mods!.set.programs.get(path)!.decls) {
+      if (d.k === "import") { if (!d.typeOnly && d.resolved) for (const n of d.names) if (!at.has(n.alias)) at.set(n.alias, d); }
+      else if (d.k !== "typedecl" && "name" in d && !at.has(d.name)) at.set(d.name, d);
+    }
+    this.declaredNames.set(path, at);
+    return at;
+  }
+  /** SF-3a: whether a server body may name what the module `path` calls `name`: an error class, a server function, a constant
+   *  (SF-3b), or a function that reaches nothing else. `only`: whether it is a constant. */
+  private serverNamed(path: string, name: string, only = false): boolean {
+    const node = (path: string, name: string, only: boolean) => JSON.stringify([path, name, only]);
+    return !firstRefused(node(path, name, only), this.serverKnown, at => {
+      const [path, name, only] = JSON.parse(at) as [string, string, boolean];
+      if (!this.mods!.set.programs.has(path)) {
+        const sig = this.mods!.set.signatures?.get(path)?.exports.get(name);
+        return (sig?.kind === "eq" ? sig.fixed && !sig.page?.length : sig?.kind === "fn" ? !only && !sig.instantiating && !sig.page?.length && !sig.state?.sees?.length && !sig.params.some(p => p.ref) : !only && (sig?.kind === "errclass" || sig?.kind === "server")) ? [] : name;
+      }
+      const own = this.declared(path), d = own.get(name);
+      if (d?.k === "import") return d.names.filter(n => n.alias === name).map(n => node(d.resolved!, n.name, only));
+      if (d?.k === "eq") {
+        if (unwrapServer(d.e)) return only ? name : [];
+        const names: string[] = [];
+        return constant(d.e, n => { names.push(node(path, n, true)); return true; }) ? names : name;
+      }
+      if (only || !d) return name;
+      if (d.k === "error" || d.k === "server") return [];
+      if (d.k !== "fn" || instantiates(d, this.calculations)) return name;
+      const names = new Set<string>(); fnNames(d, names);
+      return [...names].map(n => n.replace(/^pre:/, "")).filter(n => own.has(n)).map(n => node(path, n, false));
+    });
+  }
+  specs = new Map<string, string>();                    // what each `.rx` dependency of the module is imported from
+  /** `name` of the part of the module `path` that needs no page, which is imported with it. */
+  private serverOf(path: string, name: string): string {
+    const local = `__s${this.modIndex(path)}`, line = `import { s$server as ${local} } from ${J(this.specs.get(path)!)};`;
+    if (!this.top.includes(line)) this.top.push(line);
+    return `${local}(__rt)[${J(name)}]`;
+  }
+  /** SF-3a: what the module exports for the server functions of others: `s$server(__rt)`, none if there is nothing. */
+  serverPart(decls: Decl[]) {
+    const own = decls.flatMap(d => (d as { exported?: boolean }).exported && d.k !== "typedecl" && "name" in d && this.serverNamed(this.file, d.name) ? [d.name] : []);
+    const again = decls.flatMap(d => d.k === "import" && d.reexport && !d.typeOnly && d.resolved ? d.names.filter(n => this.serverNamed(d.resolved!, n.name)).map(n => `${J(n.alias)}: ${this.serverOf(d.resolved!, n.name)}`) : []);
+    if (!own.length && !again.length) return;
+    const { env, pre } = this.serverEnv(new Set(own), false);
+    this.top.push(`export function s$server(__rt) {\n  const __B = __rt.b;\n  ${pre.join("\n  ")}\n  return { ${[...own.map(n => `${J(n)}: ${env.lookup(n)!.js}`), ...again].join(", ")} };\n}`);
+  }
   private serverHoist(d: { name: string; params: string[]; body: Stmt[] }, expression = false): string {
     const f = this.serverNames.get(d.name) && !expression && !this.top.some(t => t.includes(`function ${this.serverNames.get(d.name)}(`)) ? this.serverNames.get(d.name)! : `sf$${d.name}$${this.sfSeq++}`;
-    const env = new Env(null); const pre: string[] = [];
-    for (const x of this.modDecls) {
-      // SV-5a: the error classes a server module's declaration declares, known to the request's app: no page's setup runs there
-      if (x.k === "import" && !x.typeOnly && !x.resolved && !x.from.startsWith(".") && this.serverModule(x)) for (const name of x.declaredErrors ?? []) {
-        const named = x.names.find(n => n.name === name);
-        pre.push(`__rt.jsClass(${named ? `w$${named.alias}` : `${errorsNs(x.from)}.${name}`}, ${J(`${x.from}#${name}`)}${x.declaredErrorFields?.[name] ? `, ${J(x.declaredErrorFields[name])}` : ""});`);
-      }
-      if (x.k === "import" && !x.typeOnly && !x.resolved) for (const { name, alias } of x.names) {
-        if (!x.from.startsWith(".")) { env.vars.set(alias, { kind: "val", js: `w$${alias}` }); continue; }   // a package's: module level
-        env.vars.set(alias, { kind: "val", js: mg(alias) });
-        if (x.from === "./prelude" && (name === "log" || BUILTINS.has(name))) { pre.push(`const ${mg(alias)} = __B.${name};`); continue; }
-        pre.push(`const ${mg(alias)} = ${x.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : `__rt.api(${J(name)})`};`);
-      }
-      if (x.k === "error") { env.vars.set(x.name, { kind: "val", js: mg(x.name) }); pre.push(`const ${mg(x.name)} = g$${x.name}(__rt);`); }
-      if (x.k === "server" || (x.k === "eq" && unwrapServer(x.e))) env.vars.set(x.name, { kind: "val", js: this.serverNames.get(x.name)! });
-      if (x.k === "fn" && !instantiates(x, this.calculations)) env.vars.set(x.name, { kind: "fn", js: mg(x.name), fn: x });   // a value fn (SF-3: it reads nothing reactive)
-    }
-    for (const x of this.modDecls) if (x.k === "fn" && env.vars.get(x.name)?.fn === x) pre.push(this.fn(x, env, 0));   // declared again inside: the body is extracted with it (found by S-app-notes)
+    const names = new Set<string>(); bodyNames(d.params, d.body, names);
+    const { env, pre } = this.serverEnv(names, true);
     const body = this.keepIn(d.body, d.params, env, "    ") + this.stmts(d.body, this.params(env, d.params), { imp: true, gen: true }, 2);
     const fn = `async function ${f}(...__a) {\n  "use server";\n  const __rt = globalThis.__rx_app ?? (await import("@reactivescript/runtime/server")).serverApp();\n  ${abiCheck(this.file)}\n  const __B = __rt.b;\n  ${pre.join("\n  ")}\n  return __rt.serverCall(${J(d.name)}, function* (${d.params.map(mg).join(", ")}) {\n${body}\n  }, __a);\n}`;
     if (expression) return fn;
     this.top.push(fn);
     return f;
+  }
+  /** What a server body may name of its module, bound from the request's app. `failures`: with the error classes its server
+   *  modules declare. */
+  private serverEnv(names: Set<string>, failures: boolean) {
+    const env = new Env(null); const pre: string[] = [], need = this.serverReach(names);
+    for (const x of this.modDecls) {
+      // SV-5a: the error classes a server module's declaration declares, known to the request's app: no page's setup runs there
+      if (failures && x.k === "import" && !x.typeOnly && !x.resolved && !x.from.startsWith(".") && this.serverModule(x)) for (const name of x.declaredErrors ?? []) {
+        const named = x.names.find(n => n.name === name);
+        pre.push(`__rt.jsClass(${named ? `w$${named.alias}` : `${errorsNs(x.from)}.${name}`}, ${J(`${x.from}#${name}`)}${x.declaredErrorFields?.[name] ? `, ${J(x.declaredErrorFields[name])}` : ""});`);
+      }
+      if (x.k === "import" && !x.typeOnly && !x.resolved) for (const { name, alias } of x.names) {
+        if (!need.has(alias) && !(failures && x.declaredErrors?.includes(name))) continue;
+        if (!x.from.startsWith(".")) { env.vars.set(alias, { kind: "val", js: `w$${alias}` }); continue; }   // a package's: module level
+        env.vars.set(alias, { kind: "val", js: mg(alias) });
+        if (x.from === "./prelude" && (name === "log" || BUILTINS.has(name))) { pre.push(`const ${mg(alias)} = __B.${name};`); continue; }
+        pre.push(`const ${mg(alias)} = ${x.declaredErrors?.includes(name) ? `__rt.jsError(${J(name)})` : `__rt.api(${J(name)})`};`);
+      }
+      // SF-3a: what another module declares, from the part of it that needs no page
+      if (x.k === "import" && !x.typeOnly && !x.reexport && x.resolved) for (const { name, alias } of x.names) if (need.has(alias) && this.serverNamed(x.resolved, name)) {
+        const b = this.importBind(x.resolved, name, alias); env.vars.set(alias, b); pre.push(`const ${b.js} = ${this.serverOf(x.resolved, name)};`);
+      }
+      if (x.k === "error" && (failures || need.has(x.name))) { env.vars.set(x.name, { kind: "val", js: mg(x.name) }); pre.push(`const ${mg(x.name)} = g$${x.name}(__rt);`); }
+      if (x.k === "server" || (x.k === "eq" && unwrapServer(x.e))) env.vars.set(x.name, { kind: "val", js: this.serverNames.get(x.name)! });
+      if (x.k === "eq" && need.has(x.name) && !unwrapServer(x.e) && this.serverNamed(this.file, x.name, true)) env.vars.set(x.name, { kind: "acc", js: mg(x.name) });   // SF-3b
+      if (x.k === "fn" && need.has(x.name) && !instantiates(x, this.calculations)) env.vars.set(x.name, { kind: "fn", js: mg(x.name), fn: x });   // a value fn (SF-3: it reads nothing reactive)
+    }
+    for (const x of this.modDecls) if (x.k === "eq" && env.vars.get(x.name)?.kind === "acc") pre.push(`const ${mg(x.name)} = () => (${this.expr(x.e, env, { imp: false })});`);
+      else if (x.k === "fn" && env.vars.get(x.name)?.fn === x) pre.push(this.fn(x, env, 0));   // declared again inside: the body is extracted with it (found by S-app-notes)
+    return { env, pre };
   }
   private styleHash: string | null = null;   // CSS-2: the scope class of the view being emitted
   mods?: { set: ModuleSet; out: (path: string) => string };

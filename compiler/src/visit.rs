@@ -272,6 +272,45 @@ pub fn children<'a>(n: Node<'a>, paths: bool) -> Vec<Node<'a>> {
     n.parts(&mut |p, _| if !matches!(p, K(_)) { p.nodes(&mut |n| out.push(n)) });
     out
 }
+/// The first thing `next` refuses on the way from `root`, in the order the nodes name one another, with the nodes from
+/// `root` to it. `known`: what was found before, kept for the next search. No recursion, since a chain of names may be longer
+/// than the stack (CP-9b).
+pub fn first_refused<N: Clone + Eq + std::hash::Hash, H: Clone>(root: N, known: &mut std::collections::HashMap<N, Option<H>>, next: &mut dyn FnMut(&N) -> Result<Vec<N>, H>) -> Option<(Vec<N>, H)> {
+    let mut path: Vec<(N, std::vec::IntoIter<N>)> = vec![];
+    let mut seen: HashSet<N> = HashSet::new();
+    let mut at = Some(root);
+    loop {
+        if let Some(n) = at.take() {
+            let hit = match known.get(&n) {
+                Some(Some(h)) => Some(h.clone()),
+                Some(None) => None,
+                None if !seen.insert(n.clone()) => None,
+                None => match next(&n) { Ok(ns) => { path.push((n.clone(), ns.into_iter())); None } Err(h) => Some(h) },
+            };
+            if let Some(h) = hit {
+                let nodes: Vec<N> = path.into_iter().map(|(n, _)| n).chain([n]).collect();
+                known.extend(nodes.iter().map(|n| (n.clone(), Some(h.clone()))));
+                return Some((nodes, h));
+            }
+        }
+        // nothing on the way is refused only once all of it is read: functions may call one another
+        let Some((_, rest)) = path.last_mut() else { known.extend(seen.into_iter().map(|n| (n, None))); return None };
+        at = rest.next();
+        if at.is_none() { path.pop(); }
+    }
+}
+/// SF-3b (2026-12-23): whether an equation's value is a constant, the same in every app and on both sides: literals,
+/// operators on them, lists and records of them, and other names that are (`named`).
+pub fn constant(e: &Expr, named: &mut dyn FnMut(&str) -> bool) -> bool {
+    match &e.k {
+        ExprKind::Lit(_) => true,
+        ExprKind::Id(n) => named(n),
+        ExprKind::Rec(fs) if fs.iter().any(|f| matches!(f, Field::Kv { computed: Some(_), .. })) => false,
+        ExprKind::Bin { .. } | ExprKind::Un { .. } | ExprKind::If { .. } | ExprKind::Tpl(_) | ExprKind::Member { .. } | ExprKind::Index { .. } | ExprKind::Arr(_) | ExprKind::Rec(_) | ExprKind::Spread(_) =>
+            children(Node::E(e), false).into_iter().all(|n| matches!(n, Node::E(x) if constant(x, named))),
+        _ => false,
+    }
+}
 /// Free identifiers of an expression (`pre:x` for `pre x`), minus names bound inside it.
 pub fn free_names(e: &Expr, bound: &HashSet<String>, out: &mut IndexSet<String>) {
     match &e.k {

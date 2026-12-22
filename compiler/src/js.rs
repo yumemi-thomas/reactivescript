@@ -100,6 +100,8 @@ pub enum S {
     /// `import * as local from "src"`
     ImportNs(String, String),
     ExportDefault(Func),
+    /// `export { name }`
+    ExportName(String),
     /// `s`, lowered from `.rx` line `line` (1-based): no JavaScript of its own, only the position its spans map to (CP-1c)
     At(usize, Box<S>),
 }

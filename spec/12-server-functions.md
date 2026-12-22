@@ -75,14 +75,35 @@ rule the checker can state precisely.
 
 - **SF-3 (Capture).** A server function's body may name its parameters and
   locals, and these module-level declarations: other server functions,
-  value `fn`s, error classes, types, and imports (JS or `.rx`) whose rows
-  allow it. It may **not** name reactive state — a `source`, an equation,
+  value `fn`s, constants (SF-3b), error classes, types, and imports (JS or
+  `.rx`) whose rows allow it. It may **not** name reactive state — a
+  `source`, an equation that is no constant,
   a context, a component, a client action — wherever it is declared:
   `SERVER_CAPTURE` (bin S), naming the binding. A server function runs in
   its own request (SV-4): a module's sources there are that request's,
   holding their initializers, never the client's values; reading one would
   compile and quietly read the wrong world. What a server function needs
   from the client is an argument.
+
+- **SF-3a (From other modules, 2026-12-23).** What a body may name of its
+  own module it may name of another `.rx` module: a value `fn`, an error
+  class, a server function, through any barrel. A module gives these apart
+  from its state (`s$server(app)`, an export of the compiled module), so a
+  request makes none of that module's sources and asks none of its
+  questions. A function that reaches what is the page's is refused where
+  the body names it, as in one module: its signature says so, by `state`
+  or, for an equation that never changes and is no constant, by
+  `page(["LIMIT"])`. Before this
+  the checker accepted all of these and the compiler stopped at `unbound`;
+  a function that reads a source did so to any server function beside it.
+- **SF-3b (Constants, 2026-12-23).** An equation made of literals,
+  operators, lists and records of them, and other such equations, in this
+  module or another, is a constant: `LIMIT = 50`. It is the same in every
+  app and on both sides, so a server function's body may name it. One that
+  calls a function is not a constant, even where it never changes: what it
+  answers may depend on where it runs. A constant only server functions
+  use is not in the client bundle; one the page uses too, or that is
+  exported, is.
 
   (Solid's rule is lexical because a directive has no other information:
   module top-level is allowed, closures are not. Here the checker knows
@@ -136,6 +157,11 @@ rule the checker can state precisely.
   to the page. The compiled body imports its app (SF-7c) from
   `@reactivescript/runtime/server-function`, which exports nothing for a
   browser, so that build fails and the file it names says what to set.
+- An import that no server function uses, or not yet, is no exception
+  (2026-12-23): the pass that splits the module takes away only what the
+  bodies leave unused, so the compiler names no such import at all.
+- `server` or `client` on an `.rx` import is `IMPORT_ROW_MISMATCH`: such a
+  module runs on both sides, and the word would promise that it does not.
 - `server` or `client` on an import takes a function declared for both
   sides for one; it cannot contradict a declaration that says the other
   (`IMPORT_ROW_MISMATCH`).

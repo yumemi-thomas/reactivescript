@@ -7,6 +7,13 @@
 - **A `server` module was in the page's files.** `import server { readThread } from "./db.js"` in a module the page imports
   put `db.js` in the client bundle, though only server functions called it. It is no longer there. Rebuild an app that
   uses `import server` or `export server`, and change any secret written in such a module.
+- So was one that nothing used yet, or of which one name was unused.
+- A `server fn` can use a function, an error class and a server function of another `.rx` file, through a barrel too. The
+  checker accepted it and the build stopped at `unbound`. So did a function that reads a source, in the same file as any
+  `server fn`.
+- A `server fn` can use a constant, `LIMIT = 50`, of its file or another. It was `SERVER_CAPTURE`.
+- A `server fn` that calls another file's function that reads a source is `SERVER_CAPTURE`, as in one file.
+- `import server { … }` of an `.rx` module is refused: it is on the page all the same.
 - New advice `SERVER_IMPORT`: only server functions use an import, and it is not marked `server`, so its module is on the
   page. `import server { … }` is accepted for a function whose declaration is for both sides.
 - A `server fn` answers a request where no page is rendered on the server, as with `solid({ serverFunctions: true })`: each

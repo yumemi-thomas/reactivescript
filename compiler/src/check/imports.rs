@@ -54,13 +54,18 @@ impl<'a> Checker<'a> {
         self.bind(env, PROMISE_ALL, s);
     }
     pub(super) fn import_rx(&mut self, d: &'a Decl, env: EId) {
-        let Decl::Import { names, from, pure, line, fails, resolved, .. } = d else { return };
+        let Decl::Import { names, from, pure, line, fails, side, resolved, .. } = d else { return };
         let region = self.reg(env);
         let line = *line as i64;
         let sigs = self.opts.sigs;
         let sig = sigs.get(resolved.as_ref().unwrap());
         if fails.is_some() {
             self.err("IMPORT_ROW_MISMATCH", "MO-4", format!("`fails` asserts rows at the JS boundary; {} is .rx and its rows are its signature's", from));
+        }
+        if let Some(side) = side {
+            let instead = if *side == Side::Server { "; what only the server may have goes in a `server fn`'s body, or in a JavaScript module it imports with `import server`" } else { "" };
+            let side = side.as_str();
+            self.err("IMPORT_ROW_MISMATCH", "SF-5", format!("`{side}` says where a JavaScript module runs, and {from} is .rx: it runs on both sides and is in the files every visitor gets. Take `{side}` out{instead}"));
         }
         for ImportName { name, alias, name_span, .. } in names {
             let base = || Sym::new(SymKind::Import, alias, region, line);
@@ -89,21 +94,23 @@ impl<'a> Checker<'a> {
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
                     s
                 }
-                ExportSig::Eq { records, rows, fails, io, fixed, value } => {
+                ExportSig::Eq { records, rows, fails, io, fixed, page, value } => {
                     let mut s = Sym::new(SymKind::Eq, alias, region, line);
                     s.io = *io;
                     s.records = records.clone();
                     s.export_fixed = *fixed;
+                    s.page = page.clone();
                     s.value = Some(value.clone());
                     s.from_module = Some(from.clone());
                     s.rows = Some(RowsT::Fixed(set(rows)));
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
                     s
                 }
-                ExportSig::Fn { asks, updates, records, params, lists, instantiating, needs, rows, fails, rejects, value, borrows, keeps, relays, invokes, mutates, accepts, answers, data, answers_data, .. } => {
+                ExportSig::Fn { page, asks, updates, records, params, lists, instantiating, needs, rows, fails, rejects, value, borrows, keeps, relays, invokes, mutates, accepts, answers, data, answers_data, .. } => {
                     let mut s = Sym::new(SymKind::Fn, alias, region, line);
                     s.asks = Some(if asks.is_empty() { vec!["*".into()] } else { asks.clone() }); // AC-4b
                     s.updates = updates.clone();
+                    s.page = page.clone();
                     s.answers_data = *answers_data;
                     s.sig_data = Some(data.clone()); // C-3, O-4b (2026-12-18, follow-ups 3): as its signature says, even none
                     s.sig_keeps = keeps.clone(); // O-4a

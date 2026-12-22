@@ -1057,6 +1057,9 @@ defines the build layout.
     component it is in, when this one only hands its prop on. An unkeyed
     application that gives one of those props something that can be replaced
     is advised (`DRAFT_IDENTITY`).
+  - `page(["LIMIT"])` on a function names what of its module's page a call of it
+    reaches where `state` says nothing, and on a `fixed` equation its own name
+    where it is no constant: no server function may name it (12 SF-3a, SF-3b).
   - A function's `asks(["./db.d.rx#taskById"])` lists the declared questions
     its body asks, and `updates(["./db.d.rx#taskById"])` those a command it
     calls may put out of date (06 AC-4b), through the functions it calls and

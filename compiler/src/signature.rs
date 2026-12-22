@@ -173,8 +173,11 @@ pub enum ListUse {
 pub enum ExportSig {
     Source { records: Vec<Vec<String>>, value: Box<Value>, question: bool, rows: Vec<String>, fails: Vec<String> },
     /// `fixed` (E-5a, 2026-12-14): its value never changes (it reads nothing that does)
-    Eq { records: Vec<Vec<String>>, rows: Vec<String>, fails: Vec<String>, io: bool, fixed: bool, value: Box<Value> },
+    /// `page` (SF-3b): its name, where it is `fixed` and no constant
+    Eq { records: Vec<Vec<String>>, rows: Vec<String>, fails: Vec<String>, io: bool, fixed: bool, page: Vec<String>, value: Box<Value> },
     Fn { records: Vec<Vec<String>>, tparams: Option<String>, lists: Vec<ListUse>, needs: Vec<String>, borrows: Vec<Vec<String>>, value: Box<Value>, params: Vec<SigParam>, instantiating: bool, rows: Vec<String>, fails: Vec<String>, rejects: Vec<String>, keeps: Vec<At>, relays: Vec<Relay>, invokes: Vec<At>, mutates: Vec<At>, accepts: Vec<(usize, Vec<String>)>, answers: Vec<(usize, Vec<String>)>, data: Vec<usize>, asks: Vec<String>, updates: Vec<String>,
+        /// SF-3 (2026-12-23): what of its page a call of it reaches that `state` does not say (a constant), so no server body may call it
+        page: Vec<String>,
         /// (2026-12-21) its declared answer is data (`Checker::data_expr`). Never printed: a package's importer reads none,
         /// and calls on what it answers are deferred as before.
         answers_data: bool },
@@ -696,6 +699,7 @@ fn print_with(sig: &ModSig, relative: &dyn Fn(&str) -> String) -> String {
             text.push_str(&format!(" state({})", serde_json::to_string(&s).unwrap()));
         }
         // AC-4b (2026-12-23)
+        if let ExportSig::Fn { page, .. } | ExportSig::Eq { page, .. } = &printed { if !page.is_empty() { text.push_str(&format!(" page({})", serde_json::json!(page))); } }
         if let ExportSig::Fn { asks, updates, .. } | ExportSig::Server { asks, updates, .. } = &printed {
             for (word, ks) in [("asks", asks), ("updates", updates)] { if !ks.is_empty() { text.push_str(&format!(" {word}({})", serde_json::json!(ks))); } }
         }
@@ -1008,7 +1012,7 @@ fn link_id(s: &str) -> bool {
 struct Rows(Vec<(&'static str, Option<String>)>);
 impl Rows {
     /// `actions`, an older printer's for `value`, is read still (MO-9b).
-    const WORDS: [&'static str; 29] = ["asks", "updates", "records", "state", "changes", "gives", "strays", "joins", "lists", "writes", "stores", "answers", "accepts", "mutates", "nowait", "awaits", "relays", "invokes", "keeps", "lends", "borrows", "value", "actions", "drops", "pends", "drafts", "forwards", "calls", "data"];
+    const WORDS: [&'static str; 30] = ["page", "asks", "updates", "records", "state", "changes", "gives", "strays", "joins", "lists", "writes", "stores", "answers", "accepts", "mutates", "nowait", "awaits", "relays", "invokes", "keeps", "lends", "borrows", "value", "actions", "drops", "pends", "drafts", "forwards", "calls", "data"];
     /// Takes them out of `s`, read once from `i`, the end of the export's name: a row stands outside every bracket and quote,
     /// so a literal type that spells one, `" borrows(["`, stays part of its type. `Err`: what is wrong.
     fn take(s: &mut String, mut i: usize, kind: Kind) -> Read<Rows> {
@@ -1053,6 +1057,7 @@ impl Rows {
             ("strays", _) => json.is_none() && kind == Kind::Action,
             ("answers" | "accepts" | "relays" | "keeps", _) => matches!(kind, Kind::Action | Kind::Fn),
             ("asks" | "updates", _) => matches!(kind, Kind::Fn | Kind::Server { .. }),
+            ("page", _) => matches!(kind, Kind::Fn | Kind::Eq),
             ("writes" | "stores" | "joins", _) => kind == Kind::Action,
             ("invokes" | "data" | "lists", _) => matches!(kind, Kind::Action | Kind::Fn),
             ("nowait", _) => matches!(kind, Kind::Action | Kind::Comp),
@@ -1213,6 +1218,8 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
         let asks: Vec<String> = rows.list("asks").map_err(|_| fail("declared questions"))?;
         let updates: Vec<String> = rows.list("updates").map_err(|_| fail("declared questions"))?;
         if asks.iter().any(|k| k != "*" && !k.contains('#')) || updates.iter().any(|k| !k.contains('#')) { return Err(fail("declared questions")); }
+        let page: Vec<String> = rows.list("page").map_err(|_| fail("what of its page it reaches"))?;
+        if page.iter().any(|n| n.is_empty()) { return Err(fail("what of its page it reaches")); }
         let data: Vec<usize> = rows.list("data").map_err(|_| fail("data arguments"))?;
         let lends: std::collections::BTreeMap<String, Vec<usize>> = rows.read("lends").map_err(|_| fail("lent arguments"))?;
         let lends: IndexMap<String, Vec<usize>> = lends.into_iter().collect();
@@ -1314,7 +1321,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
                 if !params.is_empty() && borrows.is_empty() && value.empty() && relays.is_empty() { return Err(fail("legacy signature lacks mutation information, rebuild the package with rxc build --lib")); }
                 mutates.sort_unstable(); mutates.dedup();
             }
-            ExportSig::Fn { asks, updates, records, needs: needs.unwrap_or_default(), tparams, lists, borrows, value, params, instantiating, rows, fails, rejects: rejects.unwrap_or_default(), keeps, relays, invokes, mutates, accepts, answers, data, answers_data: false }
+            ExportSig::Fn { page, asks, updates, records, needs: needs.unwrap_or_default(), tparams, lists, borrows, value, params, instantiating, rows, fails, rejects: rejects.unwrap_or_default(), keeps, relays, invokes, mutates, accepts, answers, data, answers_data: false }
         }
         Kind::Context => {
             // `= …` stands last: no type ends so
@@ -1387,7 +1394,7 @@ fn parse_linked(src: &str, file: &str, links: &[(String, String)], installed: bo
         Kind::Eq => {
             let (rows, fails) = if r.eat(":") { r.rows() } else { Default::default() };
             let has = |w: &str| rows.iter().any(|x| x == w);
-            ExportSig::Eq { records, value, io: has("io"), fixed: has("fixed"), rows: rows.iter().filter(|x| *x != "io" && *x != "fixed").cloned().collect(), fails }
+            ExportSig::Eq { page, records, value, io: has("io"), fixed: has("fixed"), rows: rows.iter().filter(|x| *x != "io" && *x != "fixed").cloned().collect(), fails }
         }
         };
         if !r.done() { return Err(fail(&format!("{} rows {}", kind.of(), r.near()))); }

@@ -604,7 +604,7 @@ async function build() {
         map.sources = [relative(path.dirname(js), file)];
         map.sourcesContent = [readFileSync(file, "utf8")];
         // Equal-length extension replacement keeps every mapping valid.
-        const code = mod.code.replace(/^(import \w+ from "\.{1,2}\/[^"]*)\.rx";/gm, '$1.js";');
+        const code = mod.code.replace(/^(import (?:\w+|\{ s\$server as \w+ \}) from "\.{1,2}\/[^"]*)\.rx";/gm, '$1.js";');
         const css = mod.css && target === "dom" ? "\nimport " + JSON.stringify("./" + path.basename(js) + ".css") + ";\n" : "";
         write(js, code + css + "\n//# sourceMappingURL=" + path.basename(js) + ".map\n");
         write(js + ".map", JSON.stringify(map));

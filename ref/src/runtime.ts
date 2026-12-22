@@ -146,7 +146,7 @@ type Write = { node: Node; path: (string | number)[]; value: unknown };
 type ViewInst = { region: Region; items: VItem[] };
 type Row = { elem: unknown; update: (next: unknown) => void; region: Region; inst: ViewInst };
 type ReaderItem = { k: "read"; node: Node; shown: string | null };
-type BoundaryItem = { classes?: unknown[]; k: "loading" | "errored"; m: Extract<Markup, { k: "loading" | "errored" }>; region: Region; parent: BoundaryItem | null; armed: boolean; onNode: Node | null; fallback: ViewInst | null; mkFallback: () => ViewInst; content: ViewInst; showingFallback: boolean; committedFallback: boolean; caught: Node[]; stillWaiting: boolean; armedBy: number; laneAttached: boolean; bornCandidates: number };
+type BoundaryItem = { classes?: unknown[]; k: "loading" | "errored"; m: Extract<Markup, { k: "loading" | "errored" }>; region: Region; parent: BoundaryItem | null; armed: boolean; onNode: Node | null; fallback: ViewInst | null; mkFallback: () => ViewInst; content: ViewInst; errNode?: Node; showingFallback: boolean; committedFallback: boolean; caught: Node[]; stillWaiting: boolean; armedBy: number; laneAttached: boolean; bornCandidates: number };
 type VItem =
   | { k: "text"; s: string } | ReaderItem | { k: "comp"; inst: ViewInst; portal?: boolean }   // portal: RG-8 — settled and committed here, shown at the end of the document
   | { k: "el"; tag: string; attrs: { name: string; node: Node }[]; children: VItem[] }
@@ -746,6 +746,8 @@ export class Runtime {
           const owners = (i.caught.length ? i.caught : this.contentReaders(i.content)).flatMap(r => [...r.taint]).filter(t => this.openChanges.has(this.find(t)) || t === this.instant);
           i.armedBy = owners.length ? owners[0] : this.instant;
         }
+        const now = i.caught[0]?.value;   // R-f-4: another failure is what is caught now, and `fallback(e)` says it
+        if (i.errNode?.hasValue && now instanceof ErrVal && now.err !== i.errNode.value) this.markDirty(i.errNode);
         if (i.showingFallback) this.settle(i.fallback ??= i.mkFallback(), holding, boundary);   // H-12: a fallback is made when it shows (Solid: when a boundary catches)
         return;
       }
@@ -1715,7 +1717,7 @@ export class Runtime {
         item.content = this.instantiate(m.body, cr);
         item.mkFallback = () => {
           const fr = new Region(region, this, region.boundary);
-          if (m.k === "errored" && m.errName) fr.scope.set(m.errName, this.mkNode("eq", m.errName, fr, () => { const c = item.caught[0]; const v = c?.value; return v instanceof ErrVal ? v.err : undefined; }));   // `fallback(e)`: the caught error, a value
+          if (m.k === "errored" && m.errName) fr.scope.set(m.errName, item.errNode = this.mkNode("eq", m.errName, fr, () => { const c = item.caught[0]; const v = c?.value; return v instanceof ErrVal ? v.err : undefined; }));   // `fallback(e)`: the caught error, a value
           return this.instantiate(m.fallback, fr);
         };
         return item;

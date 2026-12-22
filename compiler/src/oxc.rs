@@ -197,6 +197,11 @@ impl<'a> Build<'a> {
                 ImportOrExportKind::Value,
                 b,
             ),
+            S::ExportName(name) => {
+                let at = || ModuleExportName::new_identifier_name(SPAN, self.s(name), b);
+                let local = ModuleExportName::new_identifier_reference(SPAN, self.s(name), b);
+                Statement::new_export_named_declaration(SPAN, self.vec([ExportSpecifier::new(SPAN, local, at(), ImportOrExportKind::Value, b)]), ImportOrExportKind::Value, b)
+            }
             S::ExportDefault(f) => {
                 let (params, body) = self.func_parts(f, FormalParameterKind::FormalParameter);
                 let decl = ExportDefaultDeclarationKind::new_function_declaration(

@@ -44,7 +44,9 @@ impl<'a> Checker<'a> {
             self.err("CLIENT_IN_SERVER", "SF-5c", format!("{} is `client` JS and this is a server function's body", name));
             return;
         }
-        let what = if kind.reactive() {
+        let what = if self.syms.constant_eq(s) {
+            None
+        } else if kind.reactive() {
             Some(match kind {
                 SymKind::Source => "a source",
                 SymKind::Eq => "an equation",
@@ -58,7 +60,7 @@ impl<'a> Checker<'a> {
                 _ => None,
             }
         };
-        let via = if what.is_some() { None } else if kind == SymKind::Fn { self.syms.reach(s, &mut HashSet::new()) } else { None };
+        let via = if what.is_some() { None } else if kind == SymKind::Fn { self.syms.reach(s, &mut HashMap::new()).map(|(by, what)| by.into_iter().chain([what]).collect::<Vec<_>>().join(" → ")) } else { None };
         if what.is_some() || via.is_some() {
             let w = match what {
                 Some(w) => w.to_string(),
@@ -591,44 +593,46 @@ impl<'a> Checker<'a> {
     }
 }
 impl<'a> Names<'a> {
-    /// SF-3: the reactive state a value fn reads, through the fns it calls; `None` if none.
-    pub(super) fn reach(&self, f: SId, seen: &mut HashSet<SId>) -> Option<String> {
-        if seen.contains(&f) {
-            return None;
-        }
-        let (Some(d), Some(denv)) = (self[f].fn_decl, self[f].decl_env) else { return None };
-        seen.insert(f);
-        let Decl::Fn { params, decls, tail, .. } = d else { return None };
-        let mut bound: HashSet<String> = params.iter().map(|p| p.name.clone()).collect();
-        for x in decls {
-            if let Some(n) = x.name() {
-                bound.insert(n.to_string());
-            }
-        }
-        let mut names = IndexSet::new();
-        for x in decls {
-            match x {
-                Decl::Eq { e, .. } => free_names(e, &bound, &mut names),
-                Decl::Source { init, .. } => free_names(init, &bound, &mut names),
-                _ => {}
-            }
-        }
-        free_names(tail, &bound, &mut names);
-        let used = |p: Sub<'a>| p.first(|n| if let Node::E(Expr { k: ExprKind::Use(c), .. }) = n { Some(c) } else { None });
-        if let Some(c) = used(Sub::D(decls)).or_else(|| used(Sub::E(tail))) { return Some(format!("use {c}")); }
-        for n0 in names {
-            let n = strip_pre(&n0);
-            let Some(s) = self.lookup(denv, n) else { continue };
-            let k = self[s].kind;
-            if k.reactive() || k == SymKind::Context {
-                return Some(n.to_string());
-            }
-            if k == SymKind::Fn {
-                if let Some(r) = self.reach(s, seen) {
-                    return Some(format!("{} → {}", n, r));
+    /// SF-3b: an equation whose value is the same in every app and on both sides.
+    pub(super) fn constant_eq(&self, s: SId) -> bool {
+        self[s].kind == SymKind::Eq && crate::visit::first_refused(s, &mut self.constants.borrow_mut(), &mut |&s| {
+            let t = &self[s];
+            let mut names = vec![];
+            let is = t.kind == SymKind::Eq && match t.expr {
+                Some((e, env)) => crate::visit::constant(e, &mut |n| { let s = self.lookup(env, n); names.extend(s); s.is_some() }),
+                None => t.export_fixed && t.page.is_empty(),
+            };
+            if is { Ok(names) } else { Err(()) }
+        }).is_none()
+    }
+    /// SF-3: the reactive state a value fn reads, and the fns it calls on the way there; `None` if none.
+    pub(super) fn reach(&self, f: SId, known: &mut HashMap<SId, Option<String>>) -> Option<(Vec<String>, String)> {
+        let (path, what) = crate::visit::first_refused(f, known, &mut |&f| {
+            let t = &self[f];
+            if t.kind != SymKind::Fn { return if t.kind.reactive() && !self.constant_eq(f) || t.kind == SymKind::Context { Err(t.name.clone()) } else { Ok(vec![]) }; }
+            let (Some(Decl::Fn { params, decls, tail, .. }), Some(denv)) = (t.fn_decl, t.decl_env) else {
+                // an imported fn: what its module says that a call of it reads
+                let place = t.state.as_ref().and_then(|s| s.sees.first()?.first());
+                let what = place.map(|p| match (p.strip_prefix("use "), p.rfind('#')) {
+                    (Some(_), at) => format!("use {}", &p[at.map_or(4, |i| i + 1)..]),
+                    (None, at) => p[at.map_or(0, |i| i + 1)..].to_string(),
+                }).or_else(|| t.page.first().cloned());
+                return what.map_or(Ok(vec![]), Err);
+            };
+            let bound: HashSet<String> = params.iter().map(|p| p.name.clone()).chain(decls.iter().filter_map(|x| x.name()).map(str::to_string)).collect();
+            let mut names = IndexSet::new();
+            for x in decls {
+                match x {
+                    Decl::Eq { e, .. } => free_names(e, &bound, &mut names),
+                    Decl::Source { init, .. } => free_names(init, &bound, &mut names),
+                    _ => {}
                 }
             }
-        }
-        None
+            free_names(tail, &bound, &mut names);
+            let used = |p: Sub<'a>| p.first(|n| if let Node::E(Expr { k: ExprKind::Use(c), .. }) = n { Some(c) } else { None });
+            if let Some(c) = used(Sub::D(decls)).or_else(|| used(Sub::E(tail))) { return Err(format!("use {c}")); }
+            Ok(names.iter().filter_map(|n| self.lookup(denv, strip_pre(n))).collect())
+        })?;
+        Some((path[1..].iter().filter(|&&s| self[s].kind == SymKind::Fn).map(|&s| self[s].name.clone()).collect(), what))
     }
 }
