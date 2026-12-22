@@ -94,6 +94,8 @@ export function plan(mode, changes) {
     for (const name of ["equiv", "props", "soundness"]) add(name, ts(name + ".ts"));
   }
   if (core) {
+    // its build links `rxc` again, and another group may be starting it
+    setup.splice(1, 0, "cd compiler && cargo test --locked --release --no-run");
     add("cargo", "cd compiler && cargo test --locked --release", "cd compiler && cargo test --locked --release --test installed_types -- --ignored");
     add("safety", test("safety"), test("draft-callbacks"));
     add("roundtrip", test("roundtrip"));

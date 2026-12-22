@@ -141,3 +141,86 @@ early("an action that waits for nothing", [], `st.look(); refresh all`);
 early("another branch", [], `if (failure == "") { saveTask(1, "x") } else { refresh all }`);
 early("another is asked for", [], `refresh one; let t = await fetchTask(2) catch (e) => null; failure := t ? t.title : ""`);
 early("a closure asks", [], `saveTask(1, "x").then(() => { refresh all })`, undefined, ["PROMISE_CALLBACK"]);
+
+// ---- a command whose declaration says what it changes, and nothing asks for that again
+const STALE = ["STALE_AFTER_UPDATE"];
+const ROWS = API.replace("export fn sureTask", "export fn move(id: number): Promise<Task> updates(fetchTask, fetchTasks)\nexport fn drop(id: number): void updates(fetchTasks)\nexport fn sureTask");
+const stale = (id, advice, body, { on = "onClick={save}", top = "", more = "", files = {}, want } = {}) => add("stale, " + id, advice, `import { move, drop } from "./api"
+import { load, both } from "./load.rx"
+${top}
+component Row(props: { id: number; onDone: () => void }) {
+  source failure := ""
+  source at := 1
+  ${more}
+  action again() { refresh fetchTask; refresh fetchTasks }
+  action save() { ${body} }
+  <button ${on}>{at}{failure}</button><button onClick={again}>x</button>
+}
+export default component App() {
+  source n := 0
+  {errored fallback(e) { <p>{e.message}</p> } { {loading fallback { <p>…</p> } { <div><Row id={1} onDone={() => { n := v => v + 1 }} />{n}</div> }} }}
+}
+`, want, { "api.d.rx": ROWS, "load.rx": `import pure { fetchTask, fetchTasks } from "./api"
+export fn load(id: number) => fetchTask(id)
+export fn both() => fetchTasks()
+`, ...files });
+const MOVE = `try { await move(1) } catch (e) { failure := e.message }`, ALL = `all = await fetchTasks()`, ONE = `source one = await fetchTask(at)`;
+stale("nothing asks", STALE, MOVE);
+stale("one of two", STALE, `${MOVE}; refresh fetchTask`);
+stale("both", [], `${MOVE}; refresh fetchTask; refresh fetchTasks`);
+stale("in finally", [], `try { await move(1) } catch (e) { failure := e.message } finally { refresh fetchTask; refresh fetchTasks }`);
+stale("two commands, said for each", ["STALE_AFTER_UPDATE", "STALE_AFTER_UPDATE"], `drop(1); ${MOVE}`);
+stale("in a handler", STALE, "", { on: "onClick={() => { drop(1) }}" });
+stale("the handler's one expression", STALE, "", { on: "onClick={() => drop(1)}" });
+stale("a handler asks", [], "", { on: "onClick={() => { drop(1); refresh fetchTasks }}" });
+stale("answers here are refreshed", [], `${MOVE}; refresh one; refresh all`, { more: `${ALL}; ${ONE}` });
+stale("an answer here is not", STALE, `${MOVE}; refresh all`, { more: `${ALL}; ${ONE}` });
+stale("the answer is written", [], `try { one := await move(1) } catch (e) { failure := e.message }; refresh all`, { more: `${ALL}; ${ONE}` });
+stale("what the question reads is written", [], `try { await move(1); at := 2 } catch (e) { failure := e.message }; refresh all`, { more: `${ALL}; ${ONE}` });
+stale("the answer is used, and nothing here asks", [], `try { let t = await move(1); failure := t.title } catch (e) { failure := e.message }`);
+stale("the answer is used, and an answer here is old", STALE, `try { let t = await move(1); failure := t.title } catch (e) { failure := e.message }`, { more: ALL });
+stale("a prop may ask", [], `try { await move(1); props.onDone() } catch (e) { failure := e.message }`);
+stale("an action asks", [], `${MOVE}; again()`);
+stale("through functions here", [], `${MOVE}; refresh mine; refresh fetchTasks`, { top: "fn mine(id: number) => id > 0 ? fetchTask(id) : fetchTask(1)" });
+stale("a function of another file may ask", [], `${MOVE}; refresh load; refresh both`);
+stale("another function here asks another", STALE, `${MOVE}; refresh mine`, { top: "fn mine(id: number) => fetchTask(id)" });
+stale("in the action of a hook", STALE, "", { top: `fn useMoves() {
+  source failure := ""
+  action go() { ${MOVE} }
+  { failure, go }
+}`, more: "m = useMoves()", on: "onClick={m.go}" });
+stale("in another file", STALE, "", { top: `import { go } from "./go.rx"`, on: "onClick={go}", files: { "go.rx": `import { move } from "./api"
+export action go() { await move(1) catch (e) => null }
+` } });
+stale("a name that is no question", [], "", { want: ["PARSE"], files: { "api.d.rx": ROWS.replace("updates(fetchTasks)", "updates(fetchTaskz)") } });
+// what a server function, or an exported fn, asks and changes is said in its signature
+const DB = { "db.d.rx": `export server pure fn taskById(id: number): Promise<{ id: number; title: string }>
+export server pure fn allTasks(): Promise<{ id: number; title: string }[]>
+export server fn saveTitle(id: number, t: string): Promise<void> updates(taskById, allTasks)
+`, "db.js": "", "server.rx": `import server { taskById, allTasks, saveTitle } from "./db.js"
+export server fn one(id: number) { return await taskById(id) }
+export server fn list() { let xs = await allTasks(); return xs }
+export server fn rename(id: number, t: string) { await saveTitle(id, t) }
+export server fn twice(id: number, t: string) { await rename(id, t); await rename(id, t) }
+` };
+const served = (id, advice, body, more = "") => stale("server, " + id, advice, `try { ${body} } catch (e) { failure := e.message }`, { top: `import { one, list, rename, twice } from "./server.rx"`, more, files: DB });
+served("nothing asks", STALE, `await rename(1, "x")`);
+served("through another server function", STALE, `await twice(1, "x"); refresh one`);
+served("one of two", STALE, `await rename(1, "x"); refresh list`);
+served("both", [], `await rename(1, "x"); refresh one; refresh list`);
+served("the answer here", [], `await rename(1, "x"); refresh t; refresh list`, "t = await one(at)");
+served("another answer here", STALE, `await rename(1, "x"); refresh t`, "t = await one(at)");
+stale("an exported fn calls the command", STALE, `try { await rename(1) } catch (e) { failure := e.message }`, { top: `import { rename } from "./cmd.rx"`, files: { "cmd.rx": `import { move } from "./api"
+export fn rename(id: number) => move(id)
+` } });
+stale("an exported fn calls it, and both are asked", [], `try { await rename(1) } catch (e) { failure := e.message }; refresh fetchTask; refresh fetchTasks`, { top: `import { rename } from "./cmd.rx"`, files: { "cmd.rx": `import { move } from "./api"
+export fn rename(id: number) => move(id)
+` } });
+// functions that call one another ask what each of them asks
+const RING = `fn mine(id: number) => id > 1 ? other(id) : fetchTask(id)
+fn other(id: number) => id > 2 ? mine(id - 1) : fetchTasks()`;
+stale("one of a ring of functions is asked", [], `${MOVE}; refresh mine`, { top: RING });
+stale("one of a ring calls the command", STALE, `try { await step(2) } catch (e) { failure := e.message }`, { top: `import { step } from "./ring.rx"`, files: { "ring.rx": `import { move } from "./api"
+export fn step(id: number) => id > 1 ? again(id) : move(id)
+export fn again(id: number) => step(id - 1)
+` } });

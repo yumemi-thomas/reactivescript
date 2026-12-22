@@ -137,6 +137,7 @@ function mapErrors(x: ExportSig, map: (key: string) => string) {
   };
   if ("value" in x && x.value) contexts(x.value);
   if ("state" in x && x.state) x.state = P.mapKeys(x.state, k => k.startsWith(P.USE) ? P.USE + key(k.slice(P.USE.length)) : key(k));
+  if (x.kind === "fn" || x.kind === "server") { if (x.asks) x.asks = x.asks.map(k => k === "*" ? k : key(k)); if (x.updates) x.updates = x.updates.map(key); }
   if (x.kind === "action" && x.writes) x.writes = x.writes.map(key);
   if (x.kind === "action" && x.stores) x.stores = x.stores.map(([at, [k, ...p]]) => [at, [key(k), ...p]]);
   if ("fails" in x) x.fails = x.fails.map(key);
@@ -261,7 +262,9 @@ export function printSignature(sig: ModSig): string {
     const accepted = x.kind === "fn" || x.kind === "action" ? paths("accepts", x.accepts) + paths("answers", x.answers) : "";
     // AC-1d (2026-12-23)
     const state = "state" in printed && printed.state ? ` state(${JSON.stringify(printed.state)})` : "";
-    const text = line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${valueText(v)})` : "") + borrow + kept + data + relayed + invoked + writes + stored + waits + changed + lists + records + accepted + state;
+    // AC-4b (2026-12-23): the declared JS questions a call of it asks, `*` what is not read here, and those it may put out of date
+    const asked = printed.kind === "fn" || printed.kind === "server" ? (printed.asks?.length ? ` asks(${JSON.stringify(printed.asks)})` : "") + (printed.updates?.length ? ` updates(${JSON.stringify(printed.updates)})` : "") : "";
+    const text = line(sig.file, n, printed) + (v && !V.empty(v) ? ` value(${valueText(v)})` : "") + borrow + kept + data + relayed + invoked + writes + stored + waits + changed + lists + records + accepted + state + asked;
     // One physical row per export. Preserve significant newlines in TS types.
     out.push(/[\r\n]|\s\/\//.test(text) ? "export " + JSON.stringify(text.slice(7)).replaceAll("/", "\\/") : text);
     const origin = sig.origins?.get(n);
@@ -415,7 +418,7 @@ function kindOf(r: Tokens): [Kind, string] | undefined {
  *  `actions`, an older printer's for `value`, is read still (MO-9b). */
 const ROWS: Record<string, Kind[]> = {
   records: ["source", "eq", "pure"], lists: ["pure", "action"], writes: ["action"], stores: ["action"], invokes: ["pure", "action"], data: ["pure", "action"], answers: ["pure", "action"], accepts: ["pure", "action"], relays: ["pure", "action"], keeps: ["pure", "action"], mutates: ["pure", "action"], nowait: ["action", "component"], joins: ["action"], strays: ["action"], awaits: ["action", "component"],
-  state: ["eq", "pure", "action", "context"], borrows: ["pure", "component"], value: ["source", "eq", "pure", "action", "context"], actions: ["eq", "context"], lends: ["component"], drops: ["component"], pends: ["component"], drafts: ["component"], forwards: ["component"], calls: ["component"], changes: ["component"], gives: ["component"],
+  asks: ["pure", "server", "server pure"], updates: ["pure", "server", "server pure"], state: ["eq", "pure", "action", "context"], borrows: ["pure", "component"], value: ["source", "eq", "pure", "action", "context"], actions: ["eq", "context"], lends: ["component"], drops: ["component"], pends: ["component"], drafts: ["component"], forwards: ["component"], calls: ["component"], changes: ["component"], gives: ["component"],
 };
 /** Takes them out of what follows the name: a row stands outside every bracket, so one that a type spells stays in it. */
 function rowsOf(r: Tokens, kind: Kind, fail: Fail): Map<string, unknown> {
@@ -564,6 +567,8 @@ export function parseSignature(src: string, file: string, links?: Map<string, st
     const old = rows.has("actions") ? checkedPaths(rows.get("actions"), fail) : [];
     const value: V.Value = old.length ? V.legacy(old) : rows.has("value") ? readValue(rows.get("value"), fail) : {};
     const state = rows.has("state") ? P.readState(rows.get("state")) ?? fail("places in the module's state") : undefined;
+    const rowed = (word: string, star: boolean) => list<string>(word, "declared questions", k => typeof k === "string" && (star && k === "*" || k.includes("#")));
+    const asks = rowed("asks", true), updates = rowed("updates", false), asked = { ...(asks && { asks }), ...(updates && { updates }) };
     let x: ExportSig;
     if (kind === "type") {
       let views: TypeViews = { render: false, plain: false, slots: [] };
@@ -595,7 +600,7 @@ export function parseSignature(src: string, file: string, links?: Map<string, st
       x = { kind: "source", ...(records && { records }), value, question, rows, fails };
     } else if (kind === "server" || kind === "server pure") {
       const wrong: Fail = () => fail("a server fn's parameters"), params = r.group("(") ?? wrong("");
-      x = { kind: "server", io: kind === "server", params: params.names(wrong), rejects: classesOf(text(r.row("rejects")?.ts ?? [])) };
+      x = { kind: "server", io: kind === "server", params: params.names(wrong), rejects: classesOf(text(r.row("rejects")?.ts ?? [])), ...asked };
     } else if (kind === "pure") {
       const inner = r.next === "(" ? r.bracket() : undefined; if (!inner) fail("a fn's parameters");
       const list = new Tokens(inner!.slice(1, -1)), written: Tokens[] = [];
@@ -631,7 +636,7 @@ export function parseSignature(src: string, file: string, links?: Map<string, st
         if (params.length && !borrows?.length && V.empty(value) && !relays?.length) fail("legacy signature lacks mutation information, rebuild the package with rxc build --lib");
         mutates = [...changed].sort((a, b) => a - b);
       }
-      x = { kind: "fn", ...(records && { records }), ...(lists && { lists }), tparams: generics, needs, borrows: borrows ?? [], params, instantiating, rows, fails, rejects: rejects ?? [], value, ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(data?.length ? { data } : {}), ...(mutates?.length ? { mutates } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
+      x = { kind: "fn", ...asked, ...(records && { records }), ...(lists && { lists }), tparams: generics, needs, borrows: borrows ?? [], params, instantiating, rows, fails, rejects: rejects ?? [], value, ...(keeps?.length ? { keeps } : {}), ...(relays?.length ? { relays } : {}), ...(invokes?.length ? { invokes } : {}), ...(data?.length ? { data } : {}), ...(mutates?.length ? { mutates } : {}), ...(accepts ? { accepts } : {}), ...(answers ? { answers } : {}) };
     } else if (kind === "context") {
       let last = r.ts.length; while (last > r.i && blank(r.ts[last - 1])) last--;   // `= …` stands last: no type ends so
       let given = false;

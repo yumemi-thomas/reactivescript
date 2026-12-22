@@ -815,3 +815,43 @@ export fn relay(send: (read: () => number) => void, read: () => number): void re
         (relay_call
           (identifier)
           (identifier))))))
+
+==================
+A declaration's command and the questions it changes
+==================
+
+export pure fn person(id: string): Promise<string>
+export fn rename(id: string): Promise<void> updates(person)
+
+---
+
+(program
+  (export_statement
+    (fn_signature
+      (pure)
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (predefined_type))))
+      (type_annotation
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (predefined_type))))))
+  (export_statement
+    (fn_signature
+      (identifier)
+      (formal_parameters
+        (required_parameter
+          (identifier)
+          (type_annotation
+            (predefined_type))))
+      (type_annotation
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (predefined_type))))
+      (updates_clause
+        (identifier)))))

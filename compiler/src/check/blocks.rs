@@ -619,7 +619,8 @@ impl<'a> Checker<'a> {
                     let data = if value.empty() { vec![] } else { self.data_positions(s) };
                     // (2026-12-21) declared to answer data, a fixed type of its own: its importers read calls on the answer as built-ins
                     let answers_data = self.declared_data(s);
-                    ExportSig::Fn { records: self.records(s), tparams, lists: self.exported_lists(s), needs: self.syms[s].needs.clone(), borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.shared(&|w, m| self.syms.origin_text(w, m).is_some()).public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects), keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), mutates: self.exported_mutates(s), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d), data, answers_data }
+                    let (asks, updates) = self.exported_asked(s);
+                    ExportSig::Fn { asks, updates, records: self.records(s), tparams, lists: self.exported_lists(s), needs: self.syms[s].needs.clone(), borrows: self.borrows(Consumer::Helper(s)), value: Box::new(value.shared(&|w, m| self.syms.origin_text(w, m).is_some()).public()), params: self.syms[s].params.clone().unwrap_or_default(), instantiating: self.syms[s].instantiating, rows: arr(rows), fails: arr(fails), rejects: arr(rejects), keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), mutates: self.exported_mutates(s), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d), data, answers_data }
                 }
                 SymKind::Action => { let v = {
                     // C-3, O-4b (2026-12-18, follow-ups 2): and what it answers, as far as calling that goes
@@ -634,7 +635,8 @@ impl<'a> Checker<'a> {
                 }, keeps: self.exported_keeps(s), relays: self.exported_relays(s), invokes: self.syms[s].sig_invokes.clone(), awaits: self.syms[s].awaits, joins: self.syms[s].joins.clone(), strays: self.syms[s].strays, nowait: { let mut n = self.syms[s].nowait.clone(); n.sort(); n }, rejects: self.syms[s].rejects.iter().flatten().cloned().collect(), accepts: self.drops.exported_accepts(d), answers: self.exported_answers(d) } },
                 SymKind::Server => {
                     let rejects = if self.syms[s].server_rejects.is_some() { self.sym_server_rejects(s) } else { IndexSet::new() };
-                    ExportSig::Server { io: self.syms[s].io, params: self.syms[s].params.clone().unwrap_or_default().into_iter().map(|p| p.name).collect(), rejects: arr(rejects) }
+                    let (asks, updates) = self.exported_asked(s);
+                    ExportSig::Server { asks, updates, io: self.syms[s].io, params: self.syms[s].params.clone().unwrap_or_default().into_iter().map(|p| p.name).collect(), rejects: arr(rejects) }
                 }
                 SymKind::ErrClass => ExportSig::ErrClass { params: if let Decl::Error { params, .. } = d { params.clone() } else { vec![] } },
                 SymKind::Comp => {

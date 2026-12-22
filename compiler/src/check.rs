@@ -425,6 +425,12 @@ struct Sym<'a> {
     /// R-f-6 (2026-12-14): a JS fn whose row declares `rejects(…)` itself (not the default `Error` of any JS promise): a
     /// call that drops its promise drops a failure the row says happens (REJECTION_DROPPED), as for an action
     rejects_declared: bool,
+    /// AC-4b: a declared JS function, by its file and name: one, however many modules import it; and the rows whose answers a
+    /// call of it may put out of date.
+    row: Option<String>,
+    updates: Vec<String>,
+    /// AC-4b: an imported fn or server fn: the rows a call of it asks, `*` for what its module does not read.
+    asks: Option<Vec<String>>,
     /// (2026-12-15) a JS row's `export fn`: surely a function, there
     /// W-1b: what a declared JS fn answers, as written
     answer_ty: Option<String>,
@@ -602,6 +608,9 @@ impl<'a> Sym<'a> {
             generated: None,
             read_binding: None,
             rejects_declared: false,
+            row: None,
+            updates: vec![],
+            asks: None,
             answer_ty: None,
             iter_of: None,
             open_result: false,
@@ -1022,6 +1031,7 @@ pub struct Checker<'a> {
     /// equations each read by the next was n inferences of the whole chain (n²). The reference's `factoryInf`.
     factory_inf: Option<(EId, Inference)>,
     /// (2026-12-18) what inferences share: a closure's text, and while nothing can change, values and summaries
+    questions: unasked::Questions,
     sharing: Sharing,
     /// (2026-12-18, CP-9b) how deep inferences are open, and where the reading was cut
     depth: Depth,
@@ -1193,6 +1203,7 @@ impl<'a> Checker<'a> {
             transient: Default::default(),
             later: vec![],
             factory_inf: None,
+            questions: Default::default(),
             sharing: Default::default(),
             depth: Default::default(),
             rows_busy: HashSet::new(),

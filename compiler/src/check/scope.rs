@@ -97,6 +97,9 @@ impl<'a> Names<'a> {
     pub(super) fn bound(&self, env: EId) -> impl Iterator<Item = SId> + '_ {
         self.envs[env].vars.values().copied()
     }
+    pub(super) fn names(&self, env: EId) -> impl Iterator<Item = (&str, SId)> + '_ {
+        self.envs[env].vars.iter().map(|(n, &s)| (n.as_str(), s))
+    }
     pub(super) fn outer(&self, env: EId) -> Option<EId> {
         self.envs[env].parent
     }

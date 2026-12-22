@@ -1057,6 +1057,12 @@ defines the build layout.
     component it is in, when this one only hands its prop on. An unkeyed
     application that gives one of those props something that can be replaced
     is advised (`DRAFT_IDENTITY`).
+  - A function's `asks(["./db.d.rx#taskById"])` lists the declared questions
+    its body asks, and `updates(["./db.d.rx#taskById"])` those a command it
+    calls may put out of date (06 AC-4b), through the functions it calls and
+    the body of a `server fn`. `*` stands for a call the checker does not
+    follow. Without `asks` a function's questions are not known (`*`), so an
+    older signature gives no advice.
   - A component's `drops(["click"])` lists the props it calls where what
     the call answers is dropped (a handler, a statement, a local never
     awaited, a component it gives the prop to that drops it), so an
@@ -1842,6 +1848,10 @@ export default component App() {
   A callback's effect and whether it is retained are independent.
   Generated native module signatures use positional indices instead
   (S-region-10, S-region-12).
+- **What a command changes (06 AC-4b).** `updates(person, people)` after an
+  io fn's result names `pure fn`s of the same file, above or below it: what
+  they answered may be out of date after a call. A name that is not one, a
+  repeated one, or `updates` on a `pure fn` is refused.
 - **MO-10l (Keyed work) — 2026-12-12.** Some libraries cache what a
   callback computes under a key the program passes beside it, and answer
   later calls with the same key from the cache: a query's function under

@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 
 // Capture the word itself. Its preceding delimiter can be more than one
 // byte and must stay with the return type.
-re!(ROW, r"(?:^|[^A-Za-z0-9_])(rejects\()|(?:^|[^A-Za-z0-9_$])((?:uses|provides|nests|under|joins|methods|cleanup|keeps|relays)\(|(?:renders|carries|trusted|forwards)\b|instantiates(?:[^A-Za-z0-9_$]|$))");
+re!(ROW, r"(?:^|[^A-Za-z0-9_])(rejects\()|(?:^|[^A-Za-z0-9_$])((?:uses|provides|nests|under|joins|methods|cleanup|keeps|relays|updates)\(|(?:renders|carries|trusted|forwards)\b|instantiates(?:[^A-Za-z0-9_$]|$))");
 // MO-10f: a row word written before a type where no record field took it (a tuple's part, a member of a union, a type argument)
 re!(OLD_HOLDS, r"(^|[:,\[{]\s*)holds\b");
 
@@ -34,7 +34,7 @@ fn stray_cleanup(c: &Cursor, t: &str, ty: &ty::Ty, answer: bool) -> R<()> {
 pub enum JsDecl {
     /// ret: the type text with `ref` taken out (for TY); MO-10: refs (ref parameters), shape (what the result is),
     /// instantiates (written, or inferred from a ref on either side)
-    Fn { name: String, pure: bool, trusted: bool, overlay: bool, params: Vec<String>, rejects: Option<Vec<String>>, line: usize, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, joins: Option<String>, forwards: bool, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, keys: Vec<Option<(bool, Vec<String>)>>, keyed: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, renders: bool, renders_root: bool, carries: Vec<String>, sigs: Vec<bool>, carrier: bool, under: Option<(String, String)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, methods: Vec<String>, cleanup: bool, keeps: Vec<usize>, relays: Vec<[usize; 3]>, draft_args: Vec<usize> },
+    Fn { name: String, pure: bool, trusted: bool, overlay: bool, params: Vec<String>, rejects: Option<Vec<String>>, line: usize, side: Option<Side>, ptypes: Vec<Option<String>>, ret: Option<String>, refs: Vec<bool>, shape: Shape, instantiates: bool, uses: Vec<String>, provides: Vec<String>, tparams: Option<String>, nests: Option<(String, String)>, joins: Option<String>, forwards: bool, held: Vec<(String, bool, Vec<String>)>, cbs: Vec<Option<(bool, Vec<String>)>>, keys: Vec<Option<(bool, Vec<String>)>>, keyed: Vec<Option<(bool, Vec<String>)>>, opts: Vec<bool>, renders: bool, renders_root: bool, carries: Vec<String>, sigs: Vec<bool>, carrier: bool, under: Option<(String, String)>, drafts: Vec<(usize, Vec<usize>)>, part_drafts: Vec<(String, Vec<(usize, Vec<usize>)>)>, methods: Vec<String>, cleanup: bool, keeps: Vec<usize>, relays: Vec<[usize; 3]>, updates: Vec<String>, draft_args: Vec<usize> },
     /// SV-5a: `fields`, what of an instance is sent to the client (`export error HttpError(status, code)`); none, name and message only
     Error { name: String, line: usize, fields: Vec<String> },
     Type { name: String, line: usize, text: String },
@@ -491,9 +491,17 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
     let mut c = Cursor::new(src);
     let mut out = vec![];
     let mut starts = vec![];
+    let mut outdated: Vec<(usize, String, String)> = vec![];
     loop {
         c.ws(true);
         if c.eof() {
+            // AC-4b: what a command changes is a question this file declares, above or below it
+            for (at, name, of) in outdated {
+                if !out.iter().any(|x| matches!(x, JsDecl::Fn { name, pure: true, .. } if *name == of)) {
+                    c.i = at;
+                    return c.fail(&format!("updates({of}) on fn {name}: expected a `pure fn` this file declares (AC-4b)"));
+                }
+            }
             return Ok((out, starts, c.trusted));
         }
         let line = c.line();
@@ -765,6 +773,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
         let mut keeps = vec![];
         let mut trusted = false;
         let mut relays: Vec<[usize; 3]> = vec![];
+        let mut updates: Vec<String> = vec![];
         let mut joins: Option<String> = None;
         loop {
             // MO-12b: `instantiates`, `uses(…)`, `provides(…)`, in any order
@@ -789,6 +798,24 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
                     };
                     if keeps.contains(&i) { return c.fail(&format!("keeps({arg}): repeated parameter of {name} (O-4a)")); }
                     keeps.push(i);
+                    c.ws(true);
+                    if !c.eat(",") { break; }
+                }
+                c.expect(")")?;
+                continue;
+            }
+            if c.keyword("updates") {
+                // AC-4b: `updates(fetchPerson)`, after a call what those functions answered may be out of date
+                c.ws(false);
+                c.expect("(")?;
+                loop {
+                    c.ws(true);
+                    let at = c.i;
+                    let of = c.ident_or("updates(name, …): a function whose answer it changes")?;
+                    if pure { return c.fail(&format!("updates({of}): fn {name} is `pure`, so a call of it changes nothing (AC-4b)")); }
+                    if updates.contains(&of) { return c.fail(&format!("updates({of}): repeated (AC-4b)")); }
+                    outdated.push((at, name.clone(), of.clone()));
+                    updates.push(of);
                     c.ws(true);
                     if !c.eat(",") { break; }
                 }
@@ -1003,7 +1030,7 @@ pub fn parse_declaration_rows(src: &str) -> R<(Vec<JsDecl>, Vec<usize>, Vec<usiz
         let plain = |t: String| ty::strip(&t, &["key", "keyed", "tracked", "handler", "draft"]);
         let ptypes: Vec<Option<String>> = ptypes.into_iter().map(|t| t.map(plain)).collect();
         let ret = ret.map(plain);
-        out.push(JsDecl::Fn { name, pure, trusted, overlay, params, rejects, line, side, ptypes, ret, refs, shape, instantiates, uses, provides, tparams, nests, joins, forwards, held, cbs, keys, keyed, opts, renders, renders_root, carries, sigs, carrier, under, drafts, part_drafts, methods, cleanup, keeps, relays, draft_args });
+        out.push(JsDecl::Fn { name, pure, trusted, overlay, params, rejects, line, side, ptypes, ret, refs, shape, instantiates, uses, provides, tparams, nests, joins, forwards, held, cbs, keys, keyed, opts, renders, renders_root, carries, sigs, carrier, under, drafts, part_drafts, methods, cleanup, keeps, relays, updates, draft_args });
     }
 }
 

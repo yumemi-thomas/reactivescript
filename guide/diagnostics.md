@@ -1777,6 +1777,55 @@ export default component App() {
 }
 ```
 
+### STALE_AFTER_UPDATE
+
+Advice: the program compiles. A `.d.rx` says what a command changes, `export fn add(…): Promise<void> updates(fetchTitles)`,
+and this action or handler calls `add` without asking `fetchTitles` again (AC-4b). The answers on the page stay as they
+were. `refresh fetchTitles` asks again every answer that called it, in any file, so it can stand right after the command.
+
+`refresh titles`, a write of the answer (`titles := await add("tea")`) or a write of what its question reads is as good.
+An action called there, a prop or a context may do it, so a run that calls one is left alone.
+
+It passes through functions, in any file. When `add` is a `server fn` whose body calls the database's `add`, and `titles`
+comes from a `server fn` that reads `fetchTitles`, the page is told to `refresh` that one.
+
+```rx advice
+-- module: ./api.d.rx
+export fn add(title: string): Promise<void> updates(fetchTitles)
+export pure fn fetchTitles(): Promise<string[]>
+-- main
+import { add } from "./api.js"
+import pure { fetchTitles } from "./api.js"
+export default component App() {
+  source failure := ""
+  titles = await fetchTitles()
+  action save() {
+    try { await add("tea") } catch (e) { failure := e.message }
+  }
+  {errored fallback(e) { <p>{e.message}</p> } { <ul>{for t in titles { <li>{t}</li> }}</ul> }}
+  <button onClick={save}>add {failure}</button>
+}
+```
+
+```rx after
+-- module: ./api.d.rx
+export fn add(title: string): Promise<void> updates(fetchTitles)
+export pure fn fetchTitles(): Promise<string[]>
+-- main
+import { add } from "./api.js"
+import pure { fetchTitles } from "./api.js"
+export default component App() {
+  source failure := ""
+  titles = await fetchTitles()
+  action save() {
+    try { await add("tea") } catch (e) { failure := e.message }
+    refresh fetchTitles
+  }
+  {errored fallback(e) { <p>{e.message}</p> } { <ul>{for t in titles { <li>{t}</li> }}</ul> }}
+  <button onClick={save}>add {failure}</button>
+}
+```
+
 ### AWAIT_IN_EXPRESSION
 
 In imperative code a run suspends only at a statement (AC-1). Bind the answer first, `let v = await e`, then use `v`. An

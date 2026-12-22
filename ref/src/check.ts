@@ -250,6 +250,10 @@ function draftsOf(d: Extract<Decl, { k: "component" }>, given: PropReads): Draft
   });
 }
 /** AC-4: what `refresh` takes by the function that asks. */
+/** AC-4b: the declared questions something asks, and those it puts out of date. */
+type Rows = { asks: Set<string>; updates: Set<string> };
+const noRows = (): Rows => ({ asks: new Set(), updates: new Set() });
+const addRows = (to: Rows, from: Rows) => { if (to === from) return; for (const k of from.asks) to.asks.add(k); for (const k of from.updates) to.updates.add(k); };
 const LOADERS = new Set(["import", "fn", "server"]);
 /** MO-3: an exported component as an importer sees it — what escapes its root, the provisions it needs from above, and per prop
  *  what it discharges on every path from its reads (`f`, `p`), and what an action reading it catches. */
@@ -371,6 +375,10 @@ type Sym = {
   sigData?: number[];    // C-3, O-4b (2026-12-18, follow-ups 3): an imported fn's or action's parameter positions declared as data (\`data(…)\`); set (even empty) on every import
   state?: P.State;       // AC-1d (2026-12-23): of an import, where it stands in its module's state and what a call writes and reads there (`state(…)`)
   sigInvokes?: V.At[];   // C-3 (2026-12-17): an action's parameter positions it calls before its call ends (its body's, computed by `reachCalls`, or an import's signature, `invokes(…)`)
+  row?: string;            // AC-4b: a declared JS function, by its file and name: one, however many modules import it
+  updates?: string[];      // AC-4b: the rows whose answers a call of it may put out of date
+  asks?: string[];         // AC-4b: an imported fn or server fn: the rows a call of it asks, `*` for what its module does not read
+  serverBody?: { body: Stmt[]; env: Env };
   sigRelays?: V.Relay[];   // O-4b: an imported fn or action: [r, p, a], it calls its parameter r with its parameter a at position p
   mapsRecords?: boolean;               // an unkeyed equation that maps into fresh records (ST-4b)
   rows?: () => Set<string>;            // inferred rows of its value (R-13)
@@ -916,6 +924,7 @@ function readsOutsidePeek(e: Expr, out: Set<string>): void {
   }
 }
 /** The expressions directly under `e` (a record's field values and spreads included). */
+const rootOf = (e: Expr): Expr => e.k === "member" || e.k === "index" ? rootOf(e.o) : e;
 export function subExprs(e: Expr): Expr[] {
   const out: Expr[] = [];
   for (const v of Object.values(e as object)) {
@@ -1031,9 +1040,9 @@ const ROW_WORDS = /^((?:io|pending|lane|fails\([^)]*\))\s+)+/;
 export type ExportSig =
   | { kind: "source"; records?: string[][]; value?: V.Value; question: boolean; rows: string[]; fails: string[] }
   | { kind: "eq"; state?: P.State; records?: string[][]; value?: V.Value; rows: string[]; fails: string[]; io: boolean; fixed?: boolean }   // fixed: E-5a, its value never changes
-  | { kind: "fn"; state?: P.State; records?: string[][]; lists?: ("return" | number)[]; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; mutates?: V.At[]; accepts?: [number, string[]][]; answers?: [number, string[]][]; answersData?: boolean }   // answersData (2026-12-21): its declared answer is data (`dataExpr`); never printed, so a package's importer reads none
+  | { kind: "fn"; asks?: string[]; updates?: string[]; state?: P.State; records?: string[][]; lists?: ("return" | number)[]; tparams?: string; needs?: string[]; borrows?: string[][]; value?: V.Value; params: Param[]; instantiating: boolean; rows: string[]; fails: string[]; rejects: string[]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; mutates?: V.At[]; accepts?: [number, string[]][]; answers?: [number, string[]][]; answersData?: boolean }   // answersData (2026-12-21): its declared answer is data (`dataExpr`); never printed, so a package's importer reads none
   | { kind: "action"; state?: P.State; mutates?: V.At[]; lists?: ("return" | number)[]; params?: string[]; value?: V.Value; writes?: string[]; stores?: [V.At, string[]][]; keeps?: V.At[]; relays?: V.Relay[]; invokes?: V.At[]; data?: number[]; awaits?: boolean; strays?: boolean; joins?: string[]; nowait?: number[]; rejects?: string[]; accepts?: [number, string[]][]; answers?: [number, string[]][] }   // keeps: O-4a, the argument positions kept beyond the call; relays (O-4b): [r, p, a], it calls parameter r with parameter a at position p
-  | { kind: "server"; io: boolean; params: string[]; rejects: string[] }   // 12 SF-1c
+  | { kind: "server"; io: boolean; params: string[]; rejects: string[]; asks?: string[]; updates?: string[] }   // 12 SF-1c
   | { kind: "errclass"; params: string[] }
   | { kind: "comp"; sig: CompSig }
   | { kind: "context"; state?: P.State; value?: V.Value; key: string; source: boolean; dflt: boolean; rows: string[]; fails: string[]; type?: string }
@@ -1236,7 +1245,7 @@ class Checker {
   private sourceBindings = new Map<Expr, [string, string]>();
   private tracksReads = false;
   private arrowWrites = new Map<Expr, string[]>();   // C-3: the module sources a closure writes, through the functions it calls (an action's are its symbol's)
-  private runs: { facts: RunFacts; env: Env; action: boolean; inferred: boolean; self?: Sym; fn?: Expr; stmts: Stmt[]; bound: string[]; kept: Kept }[] = [];
+  private runs: { facts: RunFacts; env: Env; action: boolean; inferred: boolean; self?: Sym; fn?: Expr; stmts: Stmt[]; bound: string[]; kept: Kept; line: number }[] = [];
   /** RG-1c, SC-2e: each `{if x { … }}` that narrows a name: the branch's scope, the name and what it names outside. */
   private narrowings: { env: Env; name: string; s: Sym }[] = [];
   private questions: Sym[] = [];   // the equations and the sources with a question
@@ -2200,14 +2209,14 @@ class Checker {
       switch (x.kind) {
         case "source": sym = { kind: "source", records: x.records, name: alias, region: env.region, line: d.line, question: x.question, value: x.value, imported: d.from, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails) }; break;
         case "eq": sym = { kind: "eq", records: x.records, name: alias, region: env.region, line: d.line, io: x.io, value: x.value, fromModule: d.from, rows: rowsOf(x.rows), failsT: failsOf(x.fails), ...(x.fixed ? { exportFixed: true } : {}) }; break;
-        case "fn": sym = { kind: "fn", records: x.records, name: alias, region: env.region, line: d.line, ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.mutates?.length ? { sigMutates: x.mutates } : {}), ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.answersData ? { answersData: true } : {}), value: x.value, needs: x.needs, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, lists: x.lists, exportFixed: x.rows.includes("fixed"), rows: rowsOf(x.rows.filter(r => r !== "fixed")), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) };
+        case "fn": sym = { kind: "fn", asks: x.asks ?? ["*"], updates: x.updates, records: x.records, name: alias, region: env.region, line: d.line, ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.mutates?.length ? { sigMutates: x.mutates } : {}), ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.answersData ? { answersData: true } : {}), value: x.value, needs: x.needs, borrows: x.borrows, callRead: { ...(x.rows.includes("pending") && { pending: true }), ...(x.fails.length && { fails: x.fails }) }, params: x.params, instantiating: x.instantiating, lists: x.lists, exportFixed: x.rows.includes("fixed"), rows: rowsOf(x.rows.filter(r => r !== "fixed")), failsT: failsOf(x.fails), canFail: [...x.fails].length > 0, rejects: new Set(x.rejects) };
           // G3/G4: a native signature's words, as its module wrote them; `handler` only where the signature's own summary runs
           // no such callback in a computation (else the module refused it, or the row was edited)
           { const types = x.params.map(p => p.type), keys = marked(types, "key"), keyed = marked(types, "keyed"), cbs = provenHandlers(marked(types, "handler"), x.value ?? {})[0]; if (keys) sym.keys = keys; if (keyed) sym.keyed = keyed; if (cbs) sym.cbs = cbs; }
           break;
         case "action": sym = { kind: "action", sigMutates: x.mutates, lists: x.lists, ...(x.value && { value: x.value }), sigWrites: x.writes, ...(x.stores?.length && { sigStores: x.stores }), name: alias, region: env.region, line: d.line, io: true, ...(x.accepts?.length ? { sigAccepts: x.accepts } : {}), ...(x.answers?.length ? { sigAnswers: x.answers } : {}), ...(x.rejects?.length ? { rejects: new Set(x.rejects) } : {}), ...(x.keeps?.length ? { sigKeeps: x.keeps } : {}), ...(x.relays?.length ? { sigRelays: x.relays } : {}), ...(x.invokes?.length ? { sigInvokes: x.invokes } : {}), sigData: x.data ?? [], ...(x.awaits ? { awaits: true } : {}), ...(x.strays ? { strays: true } : {}), ...(x.joins?.length ? { joins: x.joins } : {}), ...(x.nowait?.length ? { nowait: x.nowait } : {}),
           arity: x.params && [x.params.filter(n => !n.endsWith("?")).length, x.params.length] }; break;
-        case "server": { const rj = new Set(x.rejects); sym = { kind: "server", name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
+        case "server": { const rj = new Set(x.rejects); sym = { kind: "server", asks: x.asks ?? ["*"], updates: x.updates, name: alias, region: env.region, line: d.line, io: x.io, params: x.params.map(n => ({ name: n, ref: false })), rejects: rj, serverRejects: () => rj }; break; }
         case "errclass": sym = { kind: "errclass", errorKey: sig.origins?.has(name) ? key : name, name: alias, region: env.region, line: d.line }; break;
         case "comp": { const r = this.region(null, "imported", { component: true, name: alias }); r.sig = x.sig; r.key = key; sym = { kind: "comp", name: alias, region: env.region, line: d.line, compRegion: r, ...(x.sig.outlet ? { outlet: true } : {}) };   /* MO-11p */ { const cp = Object.entries(x.sig.props).filter(([, v]) => v.renders).map(([k]) => k); if (cp.length) this.carriedProps.set(r, new Set(cp)); } { const ph = Object.entries(x.sig.props).flatMap(([k, v]) => (v.takes ?? []).map(([p, h, c]) => [`${k}.${p}`, h, c] as [string, boolean, string[]])); if (ph.length) this.propHeld.set(r, ph); } break; }   // E-5a; MO-11o: the props it renders what they carry
         case "context": sym = { kind: "context", value: x.value, name: alias, region: env.region, line: d.line, ctx: { key: x.key, source: x.source, dflt: x.dflt, contract: { rows: new Set(x.rows), fails: new Set(x.fails) }, ...(x.state && { state: x.state }) } }; break;
@@ -2291,7 +2300,7 @@ class Checker {
       const manualHost = !x.pure && !x.uses?.length && !x.refs?.some(Boolean) && present.length === 1 && tyDisposer(present[0]);
       if (x.instantiates) { this.bind(env, alias, { kind: "fn", answerTy: ret, records, ...(value && { value }), name: alias, region: env.region, line: d.line, params: x.params.map((n, i) => ({ name: n, ref: !!x.refs?.[i] })), instantiating: true, manualHost, foreign: x.shape, rows: () => new Set(), failsT: () => ({ cls: new Set(), props: [] }), rejects: new Set(), ...(x.uses ? { needs: jsKeys(x.uses) } : {}), ...(x.provides ? { gives: jsKeys(x.provides) } : {}), ...(x.nests ? { nests: x.nests } : {}), ...(x.held ? { held: x.held.map(([p, held, fails]) => [p, held, fails.map(errorKey)] as [string, boolean, string[]]) } : {}), ...(x.cbs ? { cbs: x.cbs } : {}), ...(x.keys ? { keys: x.keys } : {}), ...(x.keyed ? { keyed: x.keyed } : {}), sigKeeps: x.keeps, ...(x.relays ? { sigRelays: x.relays } : {}), ...(x.renders ? { renders: true } : {}), ...(x.rendersRoot ? { rendersRoot: true } : {}), ...(x.carries ? { carries: jsKeys(x.carries) } : {}), ...(x.carrier ? { carrier: true } : {}), ...(x.under ? { under: x.under } : {}), ...(x.drafts ? { drafts: x.drafts } : {}), ...(x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.forwards ? { forwards: true } : {}), ...(x.methods ? { methods: x.methods } : {}), ...(ret ? { retTy: ret } : {}), ...(x.ret !== undefined && tyAdmitsNothing(x.ret) ? { retNothing: true } : {}), ...(generated ? { generated } : {}) }); continue; }   /* R-g (2026-12-14): retTy is the declared answer through its aliases (\`Router\` is its record), so a method's declared type is read */   // MO-10a: a primitive is an instantiation (RG-6)
       const readBinding = io && draftIO && !(ret && (["void", "never", "undefined"].includes((promisePayload(ret) ?? ret).trim()) || tyDisposer(ret))) ? name : undefined;
-      this.bind(env, alias, { kind: "import", answerTy: ret, records, readBinding, ...(value && { value }), name: alias, region: env.region, line: d.line, io, ...(x.ret !== undefined && tyAdmitsNothing(x.ret) ? { retNothing: true } : {}), returnsPromise: x.kind === "fn" && (!!x.rejects || ret !== undefined && promisePayload(ret) !== undefined), waits: params.flatMap((t, i) => { const item = t && tyStep(t, "elem"); return item && promisePayload(item) !== undefined ? [i] : []; }), ...(!x.pure && ret !== undefined && tyDisposer(ret) ? { value: { ...value, disposer: true } } : {}), rejects: new Set(x.rejects?.map(errorKey) ?? ["Error"]), side: x.side, ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.keys ? { keys: x.keys } : {}), ...(x.kind === "fn" && x.keyed ? { keyed: x.keyed } : {}), sigKeeps: x.kind === "fn" ? x.keeps : undefined, ...(x.kind === "fn" && x.relays ? { sigRelays: x.relays } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.kind === "fn" && x.forwards ? { forwards: true } : {}), ...(x.kind === "fn" && x.rejects?.length ? { rejectsDeclared: true } : {}), ...(x.kind === "fn" ? { declaredFn: true, openResult: !ret || /^(any|unknown|object)$/.test(ret.trim()) } : {}), ...(generated ? { generated } : {}) });
+      this.bind(env, alias, { kind: "import", answerTy: ret, records, readBinding, ...(value && { value }), name: alias, region: env.region, line: d.line, io, ...(x.ret !== undefined && tyAdmitsNothing(x.ret) ? { retNothing: true } : {}), returnsPromise: x.kind === "fn" && (!!x.rejects || ret !== undefined && promisePayload(ret) !== undefined), waits: params.flatMap((t, i) => { const item = t && tyStep(t, "elem"); return item && promisePayload(item) !== undefined ? [i] : []; }), ...(!x.pure && ret !== undefined && tyDisposer(ret) ? { value: { ...value, disposer: true } } : {}), rejects: new Set(x.rejects?.map(errorKey) ?? ["Error"]), side: x.side, ...(x.kind === "fn" && x.cbs ? { cbs: x.cbs } : {}), ...(x.kind === "fn" && x.keys ? { keys: x.keys } : {}), ...(x.kind === "fn" && x.keyed ? { keyed: x.keyed } : {}), sigKeeps: x.kind === "fn" ? x.keeps : undefined, ...(x.kind === "fn" && x.relays ? { sigRelays: x.relays } : {}), ...(x.kind === "fn" && x.drafts ? { drafts: x.drafts } : {}), ...(x.kind === "fn" && x.draftArgs ? { draftArgs: x.draftArgs } : {}), ...(x.kind === "fn" && x.partDrafts ? { partDrafts: x.partDrafts } : {}), ...(x.kind === "fn" && x.forwards ? { forwards: true } : {}), ...(x.kind === "fn" && x.rejects?.length ? { rejectsDeclared: true } : {}), ...(x.kind === "fn" ? { row: `${d.declared}#${name}`, ...(x.updates && { updates: x.updates.map(n => `${d.declared}#${n}`) }), declaredFn: true, openResult: !ret || /^(any|unknown|object)$/.test(ret.trim()) } : {}), ...(generated ? { generated } : {}) });
     }
   }
   /** CN-3d: `e` can have no value on the first load: it awaits without a first paint, here or in an equation it reads,
@@ -2745,12 +2754,12 @@ class Checker {
           const value = V.join(s.value ?? {}, s.fnTail && s.fnEnv ? this.summary(s.fnTail, s.fnEnv, new Inference([s]), [], s.fnDecl) : {});
           // An enclosing stateful factory still needs an owner.
           if (s.instantiating && !s.value?.disposer) delete value.disposer;
-          exports.set(d.name, { kind: "fn", ...this.records(s), ...this.exportedLists(s), tparams: s.fnDecl?.tparams, needs: s.needs, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: [...arr(s.rows?.()), ...(this.seededResult(s) ? ["seeded"] : []), ...(this.constant(s) ? ["fixed"] : [])], fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.shared(value), ...(this.exportedKeeps(s).length ? { keeps: this.exportedKeeps(s) } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(this.exportedMutates(s).length ? { mutates: this.exportedMutates(s) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "fn" }>), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })(),
+          exports.set(d.name, { kind: "fn", ...this.exportedAsked(s), ...this.records(s), ...this.exportedLists(s), tparams: s.fnDecl?.tparams, needs: s.needs, borrows: this.borrows(s), params: s.params ?? [], instantiating: !!s.instantiating, rows: [...arr(s.rows?.()), ...(this.seededResult(s) ? ["seeded"] : []), ...(this.constant(s) ? ["fixed"] : [])], fails: arr(s.failsT?.().cls), rejects: arr(s.fnTail && s.fnEnv ? this.rejects(s.fnTail, s.fnEnv, new Set()) : s.rejects), value: V.shared(value), ...(this.exportedKeeps(s).length ? { keeps: this.exportedKeeps(s) } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(this.exportedMutates(s).length ? { mutates: this.exportedMutates(s) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "fn" }>), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })(),
             // (2026-12-21) declared to answer data, a fixed type of its own: its importers read calls on the answer as built-ins
             ...(d.k === "fn" && this.declaredData(s) ? { answersData: true } : {}) }); break;
         }
         case "action": { const keeps = this.exportedKeeps(s), answer = this.actionAnswer(s, new Inference()), value = V.join(d.k === "action" ? this.releasedBy(d.body, 0) : {}, answer ?? {});   /* C-3, O-4b (2026-12-18, follow-ups 2): and what it answers */ exports.set(d.name, { kind: "action", ...this.exportedLists(s), ...(this.exportedMutates(s).length && { mutates: this.exportedMutates(s) }), ...(!V.empty(value) && { value: V.shared(value) }), ...(s.sigWrites?.length && { writes: s.sigWrites }), ...(() => { const stores = this.closedStores(this.storesOf(s)); return stores.length ? { stores } : {}; })(), params: d.k === "action" ? d.params.map((n, i) => n + (d.optionalFrom !== undefined && i >= d.optionalFrom ? "?" : "")) : undefined, ...(keeps.length ? { keeps } : {}), ...(this.exportedRelays(s).length ? { relays: this.exportedRelays(s) } : {}), ...(s.sigInvokes?.length ? { invokes: s.sigInvokes } : {}), ...(s.awaits ? { awaits: true } : {}), ...(s.strays ? { strays: true } : {}), ...(s.joins?.length ? { joins: s.joins } : {}), ...(s.nowait?.length ? { nowait: [...s.nowait].sort((a, b) => a - b) } : {}), ...this.exportedAccepts(d as Extract<Decl, { k: "action" }>), ...(s.rejects?.size ? { rejects: [...s.rejects] } : {}), ...(() => { const data = V.empty(value) ? [] : this.dataPositions(s); return data.length ? { data } : {}; })() }); break; }
-        case "server": exports.set(d.name, { kind: "server", io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
+        case "server": exports.set(d.name, { kind: "server", ...this.exportedAsked(s), io: !!s.io, params: (s.params ?? []).map(p => p.name), rejects: arr(s.serverRejects?.()) }); break;
         case "errclass": exports.set(d.name, { kind: "errclass", params: d.k === "error" ? d.params : [] }); break;
         case "comp": {
           // CP-9b: a module refused for depth ran no tree pass (\`compSig\` is made there): its components promise nothing
@@ -2970,6 +2979,7 @@ class Checker {
         for (const p of d.params) inner.vars.set(p, { kind: "value", name: p, region: env.region, line: d.line });
         this.comp("server", env, { name: d.name }, () => this.stmts(d.body, inner, { scope: "imperative", server: true }));
         let cache: Set<string> | null = null;
+        env.lookup(d.name)!.serverBody = { body: d.body, env: inner };
         env.lookup(d.name)!.serverRejects = () => cache ??= new Set([...this.stmtsFails(d.body, inner, new Map()).cls, "Error"]);   // SF-6b: every call can also fail in transit
         return;
       }
@@ -6351,6 +6361,7 @@ class Checker {
         for (const p of e.params) inner.vars.set(p, { kind: "value", name: p, region: env.region, line: this.line });
         this.comp("server", env, {}, () => this.stmts(e.body, inner, { scope: "imperative", server: true }));
         const sym = this.serverExprs.get(e); let cache: Set<string> | null = null;
+        if (sym) sym.serverBody = { body: e.body, env: inner };
         if (sym) sym.serverRejects = () => cache ??= new Set([...this.stmtsFails(e.body, inner, new Map()).cls, "Error"]);
         return;
       }
@@ -7254,6 +7265,7 @@ class Checker {
     this.recordKeys();
     this.keptIdentity();
     this.refreshTooEarly();
+    this.staleAfterUpdate();
     this.propsAfterAwait();
     this.draftIdentity();
     for (const w of rmws) {
@@ -7920,7 +7932,7 @@ class Checker {
   private runChecks(stmts: Stmt[], action: boolean, bound: string[], inferred = false, o: RunOpts & { env?: Env; self?: Sym; fn?: Expr } = {}, env0?: Env) {
     const { env: envOpt, self, fn, ...opts } = o; const env = envOpt ?? env0; const facts = runFacts();
     const keeps = env && kept(stmts, bound, n => !!env.lookup(n));
-    if (env) this.runs.push({ facts, env, action, inferred, self, fn, stmts, bound, kept: keeps! });
+    if (env) this.runs.push({ facts, env, action, inferred, self, fn, stmts, bound, kept: keeps!, line: this.line });
     // Keep the expression in its original scope. Only the run analysis needs a statement site.
     const body: Stmt[] = fn?.k === "fn" && !fn.stmts ? [{ k: "expr", e: fn.body, line: this.line }] : stmts;
     const found = runFindings(body, action, bound, inferred, { ...opts, facts, source: n => env?.lookup(n)?.kind === "source", sure: n => { const t = env?.lookup(n); return t?.kind === "action" && !t.rejects?.size; } });
@@ -8006,6 +8018,130 @@ class Checker {
           : undefined;
         if (msg) this.advice.push({ code: "REFRESH_TOO_EARLY", rule: "AC-4", line: q.line ?? this.line, msg, ...(this.opts.file ? { file: this.opts.file } : {}) });
       });
+    }
+  }
+  /** AC-4b: the declared JS functions a run of `n` calls, through the functions of this module and what the signatures of
+   *  others say: the questions (`*`: something not read here), and what those commands may put out of date. */
+  private rowsIn(n: unknown, env: Env): Rows {
+    const out = noRows(), calls = new Set<Sym>();
+    this.callsIn(n, env, out, calls);
+    for (const g of calls) addRows(out, this.askedRows(g));
+    return out;
+  }
+  /** What `n` asks by itself, and the functions it calls. */
+  private callsIn(n: unknown, env: Env, out: Rows, calls: Set<Sym>): void {
+    if (Array.isArray(n)) { for (const x of n) this.callsIn(x, env, out, calls); return; }
+    if (!n || typeof n !== "object") return;
+    const e = n as Expr;
+    if (e.k === "call") {
+      const r = rootOf(e.f), g = r.k === "id" ? env.lookup(r.name) : undefined;
+      if (e.f.k !== "id") { if (r.k === "use" || g?.kind === "props" || g?.kind === "import") out.asks.add("*"); }
+      else if (g) calls.add(g);
+    }
+    for (const v of Object.values(n)) this.callsIn(v, env, out, calls);
+  }
+  private readonly rowsOf = new Map<Sym, Rows>();
+  /** The rows of a function and of all it calls, found once for each: functions that call one another have the same. No
+   *  recursion from one to the next, since a chain of them may be longer than the stack (CP-9b). */
+  private askedRows(g: Sym): Rows {
+    type At = { g: Sym; own: Rows; calls: Sym[]; next: number; index: number; low: number };
+    const met = new Map<Sym, At>(), path: At[] = [], open: At[] = [];
+    const enter = (g: Sym) => {
+      const own = noRows(), calls = new Set<Sym>();
+      if (g.row && !g.io) own.asks.add(g.row);
+      for (const k of g.asks ?? []) own.asks.add(k);
+      for (const k of g.updates ?? []) own.updates.add(k);
+      if (g.row || g.asks) { /* its row says it all */ }
+      else if (g.fnTail && g.fnEnv) this.callsIn(g.fnTail, g.fnEnv, own, calls);
+      else if (g.serverBody) this.callsIn(g.serverBody.body, g.serverBody.env, own, calls);
+      else own.asks.add("*");
+      const at = { g, own, calls: [...calls], next: 0, index: met.size, low: met.size };
+      met.set(g, at); path.push(at); open.push(at);
+    };
+    if (!this.rowsOf.has(g)) enter(g);
+    while (path.length) {
+      const at = path.at(-1)!;
+      if (at.next < at.calls.length) {
+        const c = at.calls[at.next++], known = this.rowsOf.get(c), on = met.get(c);
+        if (known) addRows(at.own, known); else if (on) at.low = Math.min(at.low, on.index); else enter(c);
+        continue;
+      }
+      path.pop();
+      const by = path.at(-1);
+      if (at.low < at.index) { by!.low = Math.min(by!.low, at.low); continue; }
+      const group = open.splice(open.lastIndexOf(at));
+      for (const x of group) { addRows(at.own, x.own); this.rowsOf.set(x.g, at.own); }
+      if (by) addRows(by.own, at.own);
+    }
+    return this.rowsOf.get(g)!;
+  }
+  private exportedAsked(s: Sym) {
+    const { asks, updates } = this.askedRows(s);
+    return { ...([...asks].some(k => k !== "*") && { asks: [...asks].sort() }), ...(updates.size && { updates: [...updates].sort() }) };
+  }
+  private callsRow(e: Expr, env: Env, row: string): "yes" | "maybe" | "no" {
+    const { asks } = this.rowsIn(e, env);
+    return asks.has(row) ? "yes" : asks.has("*") ? "maybe" : "no";
+  }
+  /** What to refresh here for the declared function `row`: itself, or a function of the module's scope that asks it. */
+  private asker(row: string, env: Env): string | undefined {
+    const found: string[] = [];
+    for (let at: Env | null = env; at; at = at.parent) for (const [n, s] of at.vars) if (["import", "fn", "server"].includes(s.kind) && !s.instantiating && env.lookup(n) === s) {
+      if (s.row === row) return n;
+      if (!s.row && this.askedRows(s).asks.has(row)) found.push(n);
+    }
+    return found.sort()[0];
+  }
+  /** AC-4b (2026-12-23), advice: a run calls a command whose row says `updates(f)`, and nothing in it asks again what called
+   *  `f`: by `refresh`, by a write of the answer or of what the question reads, or by a call that may. The crate's
+   *  `stale_after_update`. */
+  private staleAfterUpdate() {
+    const said = new Set<string>();
+    const walk = (n: unknown, f: (n: Expr | Stmt) => void): void => {
+      if (Array.isArray(n)) { for (const x of n) walk(x, f); return; }
+      if (!n || typeof n !== "object") return;
+      if ("k" in n) f(n as Expr | Stmt);
+      for (const v of Object.values(n)) walk(v, f);
+    };
+    for (const r of this.runs) {
+      const calls = new Map<string, string>(), asked: Sym[] = [], wrote = new Set<string>();
+      let other = false, answered = false, line = Infinity;
+      const command = (e: Expr | undefined): Sym | undefined => {
+        while (e?.k === "catch" || e?.k === "await") e = e.e;
+        const t = e?.k === "call" && e.f.k === "id" ? r.env.lookup(e.f.name) : undefined; return t && LOADERS.has(t.kind) && this.askedRows(t).updates.size ? t : undefined;
+      };
+      let at = r.line;
+      walk(r.fn?.k === "fn" && !r.fn.stmts ? r.fn.body : r.stmts, n => {
+        if ("line" in n && typeof n.line === "number") at = n.line;
+        switch (n.k) {
+          case "refresh": { const t = r.env.lookup(n.name); if (t) asked.push(t); else other = true; break; }
+          case "write": case "optimistic": if (n.target.ctx) other = true; else if (n.k === "write") wrote.add(n.target.name); if (command(n.e)) answered = true; break;
+          case "let": case "return": if (command(n.e)) answered = true; break;
+          case "id": if (r.env.lookup(n.name)?.kind === "action") other = true; break;
+          case "call": {
+            const x = rootOf(n.f), s = x.k === "id" ? r.env.lookup(x.name) : undefined;
+            if (n.f.k === "id") { if (s ? !["import", "fn", "server"].includes(s.kind) : r.bound.includes(n.f.name)) other = true; }
+            else if (x.k === "use" || s?.kind === "props" || s?.kind === "import" || s && this.value(n.f, r.env).effect === "action") other = true;
+            const old = n.f.k === "id" && s && LOADERS.has(s.kind) ? this.askedRows(s).updates : undefined;
+            if (old?.size) { line = Math.min(line, at); for (const f of [...old].sort()) if (!calls.has(f)) calls.set(f, s!.name); }
+          }
+        }
+      });
+      if (other) continue;
+      const old = new Map<string, string[]>();
+      for (const [f, by] of calls) {
+        const calling = (t: Sym) => LOADERS.has(t.kind) ? [f, "*"].some(k => this.askedRows(t).asks.has(k)) : !t.expr || !t.env || this.callsRow(t.expr, t.env, f) !== "no";
+        if (asked.some(calling)) continue;
+        const live = this.questions.filter(q => q.expr && q.env && this.callsRow(q.expr, q.env, f) === "yes");
+        const moved = (q: Sym) => { const reads = new Set<string>(); freeNames(q.expr!, new Set(), reads); return wrote.has(q.name) || [...reads].some(n => wrote.has(n) || wrote.size > 0 && q.env!.lookup(n)?.kind === "eq"); };
+        if (live.length ? !live.every(moved) : !answered) { const n = this.asker(f, r.env) ?? f.slice(f.lastIndexOf("#") + 1), ns = old.get(by) ?? []; if (!ns.includes(n)) old.set(by, [...ns, n]); }
+      }
+      for (const [by, fs] of old) {
+        const msg = `\`${by}(…)\` may change what ${fs.map(f => `\`${f}\``).join(" and ")} answer${fs.length > 1 ? "" : "s"}, as \`updates\` says, and nothing here asks again: the answers on the page stay as they were. Write \`${fs.map(f => `refresh ${f}`).join("; ")}\` once \`${by}(…)\` is done`;
+        if (said.has(`${line} ${msg}`)) continue;
+        said.add(`${line} ${msg}`);
+        this.advice.push({ code: "STALE_AFTER_UPDATE", rule: "AC-4b", line, msg, ...(this.opts.file ? { file: this.opts.file } : {}) });
+      }
     }
   }
   private refreshed = new Map<Sym, number[]>();

@@ -281,6 +281,7 @@
   "cleanup"
   "keeps"
   "relays"
+  "updates"
   "under"
   "later"
   "root"

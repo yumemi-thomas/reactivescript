@@ -3215,6 +3215,10 @@
           "named": true
         },
         {
+          "type": "updates_clause",
+          "named": true
+        },
+        {
           "type": "uses_clause",
           "named": true
         }
@@ -7846,6 +7850,22 @@
     }
   },
   {
+    "type": "updates_clause",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "use_expression",
     "named": true,
     "fields": {
@@ -8975,6 +8995,10 @@
   },
   {
     "type": "unless",
+    "named": false
+  },
+  {
+    "type": "updates",
     "named": false
   },
   {

@@ -124,6 +124,8 @@ Expr      ::= TypeScript's, without assignment, `this`, `function`, `new` on rea
 - A `try` whose JS call nobody awaits catches nothing (`CATCH_WITHOUT_AWAIT`, AC-7), and a guess needs a `refresh` of
   what it guessed (`GUESS_WITHOUT_REFRESH`, AC-3). The `refresh` goes after the `await` (`REFRESH_TOO_EARLY`, AC-4). All
   three are advice.
+- `updates(fetchTasks)` on a command in a `.d.rx` says what it changes. An action that calls the command and never asks
+  again gets advice, `STALE_AFTER_UPDATE` (AC-4b), in any file.
 - An action's error: `err := ""` at the start and `err := e.message` in the catch. Add `guess err := ""` to hide the old
   one at once. Clearing after the `await` can wipe a later run's error (guide/async.md §3).
 - `onFlush(() => { … })`: runs right after this run's instant, even while the action holds it. Use it for a write

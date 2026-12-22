@@ -100,8 +100,10 @@ impl<'a> Checker<'a> {
                     s.fails_t = Some(FailsT::Fixed(set(fails)));
                     s
                 }
-                ExportSig::Fn { records, params, lists, instantiating, needs, rows, fails, rejects, value, borrows, keeps, relays, invokes, mutates, accepts, answers, data, answers_data, .. } => {
+                ExportSig::Fn { asks, updates, records, params, lists, instantiating, needs, rows, fails, rejects, value, borrows, keeps, relays, invokes, mutates, accepts, answers, data, answers_data, .. } => {
                     let mut s = Sym::new(SymKind::Fn, alias, region, line);
+                    s.asks = Some(if asks.is_empty() { vec!["*".into()] } else { asks.clone() }); // AC-4b
+                    s.updates = updates.clone();
                     s.answers_data = *answers_data;
                     s.sig_data = Some(data.clone()); // C-3, O-4b (2026-12-18, follow-ups 3): as its signature says, even none
                     s.sig_keeps = keeps.clone(); // O-4a
@@ -154,8 +156,10 @@ impl<'a> Checker<'a> {
                     s.io = true;
                     s
                 }
-                ExportSig::Server { io, params, rejects } => {
+                ExportSig::Server { io, params, rejects, asks, updates } => {
                     let mut s = Sym::new(SymKind::Server, alias, region, line);
+                    s.asks = Some(if asks.is_empty() { vec!["*".into()] } else { asks.clone() }); // AC-4b
+                    s.updates = updates.clone();
                     s.io = *io;
                     s.params = Some(params.iter().map(|n| SigParam { name: n.clone(), rest: false, optional: false, r#ref: false, ty: None }).collect());
                     s.rejects = Some(set(rejects));
@@ -351,7 +355,7 @@ impl<'a> Checker<'a> {
                     bind_comp(self, x, alias);
                     continue;
                 }
-                JsDecl::Fn { pure: xpure, side: xside, rejects, params: xparams, refs, shape, instantiates, uses: xuses, provides: xprovides, nests: xnests, held: xheld, cbs: xcbs, keys: xkeys, keyed: xkeyed, keeps: xkeeps, relays: xrelays, renders: xrenders, renders_root: xroot, carries: xcarries, carrier: xcarrier, under: xunder, drafts: xdrafts, part_drafts: xpart_drafts, forwards: xforwards, methods: xmethods, cleanup, ret: xret, draft_args: xdraft_args, ptypes, tparams, .. } => {
+                JsDecl::Fn { pure: xpure, side: xside, rejects, params: xparams, refs, shape, instantiates, uses: xuses, provides: xprovides, nests: xnests, held: xheld, cbs: xcbs, keys: xkeys, keyed: xkeyed, keeps: xkeeps, relays: xrelays, updates: xupdates, renders: xrenders, renders_root: xroot, carries: xcarries, carrier: xcarrier, under: xunder, drafts: xdrafts, part_drafts: xpart_drafts, forwards: xforwards, methods: xmethods, cleanup, ret: xret, draft_args: xdraft_args, ptypes, tparams, .. } => {
                     // Import-local only. Other imports still see the original row,
                     // including its IO default and every non-purity contract.
                     let draft_io = crate::modules::draft_io(declared, marked, x);
@@ -446,6 +450,8 @@ impl<'a> Checker<'a> {
                     s.rejects = Some(rejects.as_ref().map_or_else(|| IndexSet::from(["Error".into()]), |ns| ns.iter().map(error_key).collect()));
                     s.rejects_declared = rejects.as_ref().is_some_and(|r| !r.is_empty());
                     s.declared_fn = true;
+                    s.row = Some(format!("{declared}#{name}"));
+                    s.updates = xupdates.iter().map(|n| format!("{declared}#{n}")).collect();
                     s.open_result = matches!(ret.map(str::trim), None | Some("any" | "unknown" | "object"));
                     s.side = *xside;
                     s.cbs = xcbs.clone();

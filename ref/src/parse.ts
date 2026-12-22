@@ -255,7 +255,7 @@ export function parseProgram(src: string): Program {
  *  changes itself (its change goes to `by`'s callback), and the prop it reads once instead, as it mounts. */
 export type Controlled = { value: string; by: string; default?: string };
 export type JsDecl =
-  | { kind: "fn"; name: string; pure: boolean; trusted?: boolean; overlay?: boolean; params: string[]; draftArgs?: number[]; rejects?: string[]; line: number; side?: "server" | "client"; ptypes?: (string | undefined)[]; ret?: string; refs?: boolean[]; shape?: Shape; instantiates?: boolean; uses?: string[]; provides?: string[]; tparams?: string; forwards?: boolean; joins?: string; nests?: { kids: string; inside: string }; held?: [string, boolean, string[]][]; cbs?: ([boolean, string[]] | null)[]; keys?: ([boolean, string[]] | null)[]; keyed?: ([boolean, string[]] | null)[]; opts?: boolean[]; renders?: boolean; rendersRoot?: boolean; carries?: string[]; sigs?: boolean[]; carrier?: boolean; under?: { parent: string; inside: string }; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]>; methods?: string[]; cleanup?: boolean; keeps?: number[]; relays?: [number, number, number][] }   // relays: O-4b, [r, p, a]: it calls parameter r with parameter a at position p   // methods: E-10 (RFC 14, bounded)   // drafts, partDrafts: MO-10i   // opts: MO-8e, parameters a caller may leave out; renders: MO-11l   // side: 12 SF-5; types: text, for TY (types/), `ref` taken out; MO-10: refs (ref parameters), shape (what its result is), instantiates (written, or inferred from a ref)
+  | { kind: "fn"; name: string; pure: boolean; trusted?: boolean; overlay?: boolean; params: string[]; draftArgs?: number[]; rejects?: string[]; line: number; side?: "server" | "client"; ptypes?: (string | undefined)[]; ret?: string; refs?: boolean[]; shape?: Shape; instantiates?: boolean; uses?: string[]; provides?: string[]; tparams?: string; forwards?: boolean; joins?: string; nests?: { kids: string; inside: string }; held?: [string, boolean, string[]][]; cbs?: ([boolean, string[]] | null)[]; keys?: ([boolean, string[]] | null)[]; keyed?: ([boolean, string[]] | null)[]; opts?: boolean[]; renders?: boolean; rendersRoot?: boolean; carries?: string[]; sigs?: boolean[]; carrier?: boolean; under?: { parent: string; inside: string }; drafts?: [number, number[]][]; partDrafts?: Record<string, [number, number[]][]>; methods?: string[]; cleanup?: boolean; keeps?: number[]; relays?: [number, number, number][]; updates?: string[] }   // updates: AC-4b   // relays: O-4b, [r, p, a]: it calls parameter r with parameter a at position p   // methods: E-10 (RFC 14, bounded)   // drafts, partDrafts: MO-10i   // opts: MO-8e, parameters a caller may leave out; renders: MO-11l   // side: 12 SF-5; types: text, for TY (types/), `ref` taken out; MO-10: refs (ref parameters), shape (what its result is), instantiates (written, or inferred from a ref)
   | { kind: "error"; name: string; line: number; fields?: string[] }   // fields: SV-5a, what of an instance is sent (`export error HttpError(status, code?)`; `code?`: it may be absent)
   | { kind: "type"; name: string; line: number; text?: string }
   | { kind: "from"; name: string; of: string; path?: string; exported: boolean; line: number }   // a name a TypeScript file imports, or (exported) exports under another or from another file: `of` there, in the file `path` ("": one that is not read; none: its own) — `tsTypes`
@@ -283,9 +283,15 @@ function typeImport(c: Cursor, line: number): JsDecl[] {
   return names.map(name => ({ kind: "from", name, of: name, path: from, exported: false, line }));
 }
 export function parseDeclarations(src: string): JsDecl[] {
-  const c = new Cursor(src); const out: JsDecl[] = [];
+  const c = new Cursor(src); const out: JsDecl[] = []; const outdated: [number, string, string][] = [];
   for (;;) {
-    c.ws(); if (c.eof()) return out;
+    c.ws();
+    if (c.eof()) {   // AC-4b: what a command changes is a question this file declares, above or below it
+      for (const [at, name, of] of outdated) {
+        if (!out.some(x => x.kind === "fn" && x.name === of && x.pure)) { c.i = at; c.fail(`updates(${of}) on fn ${name}: expected a \`pure fn\` this file declares (AC-4b)`); }
+      }
+      return out;
+    }
     const line = c.line;
     if (c.keyword("import")) { out.push(...typeImport(c, line)); continue; }   // MO-8 (2026-12-21): `import type { Card } from "./api"`, the types another declaration file declares
     if (!c.keyword("export")) c.fail("a declaration file declares exports: `export pure fn …`, `export fn …`, `export component …`, `export error …`, `export type …`");
@@ -330,7 +336,7 @@ export function parseDeclarations(src: string): JsDecl[] {
     c.expect(")");
     if (pure && draftArgs.length) c.fail(`${name}: a fn that changes what it is given (\`draft ${params[draftArgs[0]]}\`) is not \`pure\` (MO-10i)`);
     const save = c.i; c.ws(false); let cleanup = false; let ret: string | undefined; let shape: Shape | undefined; let held: [string, boolean, string[]][] | undefined;
-    if (c.peek() === ":" ) { c.i++; c.ws(); const line0 = c.src.slice(c.i).split("\n")[0]; const t = codeOf(line0); const r = /\brejects\(|\binstantiates\b|\buses\(|\bprovides\(|\bnests\(|\brenders\b|\bcarries\b|\bunder\(|\btrusted\b|\bforwards\b|\bjoins\(|\bmethods\(|\bcleanup\(|\bkeeps\(|\brelays\(/.exec(masked(t));   /* row words only at the row's top level: not in a string literal or inside brackets (`: "trusted"`, `: { trusted: boolean }`) */ if (/(^|[:,\[{]\s*)holds\b/.test(r ? t.slice(0, r.index) : t)) c.fail("`holds` on a field is now `pending`, the row `.rx` reads it with (MO-8i)"); const fr = fieldRows((r ? t.slice(0, r.index) : t).trim()); const raw = fr.text; held = fr.held; if (typeWords(raw).some(w => w.name === "pending" || w.name === "fails")) c.fail("`pending` and `fails(…)` are written on a field of a result that is a record, `{ data: pending fails(Error) T }` (MO-10f): the read of that field is what holds or fails. A tuple's part that holds is an accessor, `ref T`; a result that may be absent, or one inside another type, has no field the checker could follow"); const setup = /^setup\s+/.test(raw);
+    if (c.peek() === ":" ) { c.i++; c.ws(); const line0 = c.src.slice(c.i).split("\n")[0]; const t = codeOf(line0); const r = /\brejects\(|\binstantiates\b|\buses\(|\bprovides\(|\bnests\(|\brenders\b|\bcarries\b|\bunder\(|\btrusted\b|\bforwards\b|\bjoins\(|\bmethods\(|\bcleanup\(|\bkeeps\(|\brelays\(|\bupdates\(/.exec(masked(t));   /* row words only at the row's top level: not in a string literal or inside brackets (`: "trusted"`, `: { trusted: boolean }`) */ if (/(^|[:,\[{]\s*)holds\b/.test(r ? t.slice(0, r.index) : t)) c.fail("`holds` on a field is now `pending`, the row `.rx` reads it with (MO-8i)"); const fr = fieldRows((r ? t.slice(0, r.index) : t).trim()); const raw = fr.text; held = fr.held; if (typeWords(raw).some(w => w.name === "pending" || w.name === "fails")) c.fail("`pending` and `fails(…)` are written on a field of a result that is a record, `{ data: pending fails(Error) T }` (MO-10f): the read of that field is what holds or fails. A tuple's part that holds is an accessor, `ref T`; a result that may be absent, or one inside another type, has no field the checker could follow"); const setup = /^setup\s+/.test(raw);
       const release = releaseType(raw); cleanup = release !== undefined || /^cleanup\s/.test(raw);
       const result = setup ? raw.slice(5).trim() : release ?? raw;
       if (cleanup && (pure || release === undefined)) c.fail("cleanup requires an io function returning () => void (EF-5a)");
@@ -340,7 +346,7 @@ export function parseDeclarations(src: string): JsDecl[] {
       ret = result.replace(/\bref\s+/g, "") || undefined; c.i += r ? r.index : line0.length; } else c.i = save;   // MO-10b: `ref T` is an accessor, read as T
     c.ws(false); let rejects: string[] | undefined;
     if (c.keyword("rejects")) { c.ws(); c.expect("("); rejects = parseClasses(c) ?? ["Error"]; c.ws(); c.expect(")"); }
-    let trusted = false, written = false; let uses: string[] | undefined; let provides: string[] | undefined; let nests: { kids: string; inside: string } | undefined; let renders = false; let forwards = false; let joins: string | undefined; let rendersRoot = false; const carries: string[] = []; let carrier = false; let under: { parent: string; inside: string } | undefined; const methods: string[] = []; const keeps: number[] = []; const relays: [number, number, number][] = [];
+    let trusted = false, written = false; let uses: string[] | undefined; let provides: string[] | undefined; let nests: { kids: string; inside: string } | undefined; let renders = false; let forwards = false; let joins: string | undefined; let rendersRoot = false; const carries: string[] = []; let carrier = false; let under: { parent: string; inside: string } | undefined; const methods: string[] = []; const keeps: number[] = []; const relays: [number, number, number][] = []; const updates: string[] = [];
     for (;;) {                                                                             // MO-12b: `instantiates`, `uses(…)`, `provides(…)`, in any order
       c.ws(false);
       if (c.keyword("instantiates")) { written = true; continue; }
@@ -355,6 +361,17 @@ export function parseDeclarations(src: string): JsDecl[] {
           if (i < 0) c.fail(`keeps(${arg}): expected a named parameter of ${name} (O-4a)`);
           if (keeps.includes(i)) c.fail(`keeps(${arg}): repeated parameter of ${name} (O-4a)`);
           keeps.push(i);
+          c.ws(); if (!c.eat(",")) break;
+        }
+        c.expect(")"); continue;
+      }
+      if (c.keyword("updates")) {   // AC-4b: `updates(fetchPerson)`, after a call what those functions answered may be out of date
+        c.ws(false); c.expect("(");
+        for (;;) {
+          c.ws(); const at = c.i, of = c.ident() ?? c.fail("updates(name, …): a function whose answer it changes");
+          if (pure) c.fail(`updates(${of}): fn ${name} is \`pure\`, so a call of it changes nothing (AC-4b)`);
+          if (updates.includes(of)) c.fail(`updates(${of}): repeated (AC-4b)`);
+          updates.push(of); outdated.push([at, name, of]);
           c.ws(); if (!c.eat(",")) break;
         }
         c.expect(")"); continue;
@@ -428,7 +445,7 @@ export function parseDeclarations(src: string): JsDecl[] {
     if (keyed && !keys) c.fail(`\`keyed\` on fn ${name}: work cached under a key needs a parameter or field marked \`key\` (MO-10l)`);
     const bare = (t: string | undefined) => t === undefined ? t : withoutWords(t, [...CONTRACT_WORDS, "draft"]);
     for (let i = 0; i < ptypes.length; i++) ptypes[i] = bare(ptypes[i]); ret = bare(ret);
-    out.push({ kind: "fn", name, pure, ...(trusted && { trusted }), params, rejects, line, ptypes, ret, ...(overlay && { overlay }), ...(draftArgs.length ? { draftArgs } : {}), ...(drafts.length ? { drafts } : {}), ...(partDrafts ? { partDrafts } : {}), ...(side ? { side } : {}), ...(instantiates ? { refs, shape: shape ?? "value", instantiates } : {}), ...(uses ? { uses } : {}), ...(provides ? { provides } : {}), ...(tparams ? { tparams } : {}), ...(nests ? { nests } : {}), ...(joins ? { joins } : {}), ...(forwards ? { forwards } : {}), ...(held ? { held } : {}), ...(cbs ? { cbs } : {}), ...(keys ? { keys } : {}), ...(keyed ? { keyed } : {}), ...(opts.some(Boolean) ? { opts } : {}), ...(renders ? { renders } : {}), ...(rendersRoot ? { rendersRoot } : {}), ...(carries.length ? { carries } : {}), ...(sigs.some(Boolean) ? { sigs } : {}), ...(carrier ? { carrier } : {}), ...(under ? { under } : {}), ...(methods.length ? { methods } : {}), ...(cleanup && { cleanup }), ...(keeps.length ? { keeps } : {}), ...(relays.length ? { relays } : {}) });
+    out.push({ kind: "fn", name, pure, ...(trusted && { trusted }), params, rejects, line, ptypes, ret, ...(overlay && { overlay }), ...(draftArgs.length ? { draftArgs } : {}), ...(drafts.length ? { drafts } : {}), ...(partDrafts ? { partDrafts } : {}), ...(side ? { side } : {}), ...(instantiates ? { refs, shape: shape ?? "value", instantiates } : {}), ...(uses ? { uses } : {}), ...(provides ? { provides } : {}), ...(tparams ? { tparams } : {}), ...(nests ? { nests } : {}), ...(joins ? { joins } : {}), ...(forwards ? { forwards } : {}), ...(held ? { held } : {}), ...(cbs ? { cbs } : {}), ...(keys ? { keys } : {}), ...(keyed ? { keyed } : {}), ...(opts.some(Boolean) ? { opts } : {}), ...(renders ? { renders } : {}), ...(rendersRoot ? { rendersRoot } : {}), ...(carries.length ? { carries } : {}), ...(sigs.some(Boolean) ? { sigs } : {}), ...(carrier ? { carrier } : {}), ...(under ? { under } : {}), ...(methods.length ? { methods } : {}), ...(cleanup && { cleanup }), ...(keeps.length ? { keeps } : {}), ...(relays.length ? { relays } : {}), ...(updates.length ? { updates } : {}) });
   }
 }
 /** `t` with every character inside a string literal, or inside brackets (`()`, `[]`, `{}`, `<>`), replaced by `_`: the

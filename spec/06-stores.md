@@ -829,6 +829,22 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   A run that asks before the work it follows is done, `save(x); refresh
   list` or `refresh list; await save(x)`, gets the old answer:
   `REFRESH_TOO_EARLY`, advice (2026-12-23).
+- **AC-4b (updates, 2026-12-23).** A `.d.rx` may say of a command which
+  questions of the same file it may put out of date:
+  `export fn rename(id: string): Promise<void> updates(person, people)`. It
+  changes nothing at run time. A run (an action, a handler) that calls it
+  and asks none of them again gets `STALE_AFTER_UPDATE`, advice, in
+  whatever file or package the call is. What asks again: `refresh f`,
+  `refresh x` of an answer that calls `f` or something not read here, a
+  write of each answer here that calls `f` or of what its question reads,
+  and a call that may do any of it (an action, a prop, a context, a member
+  of an import). With no such answer in the module, a run that uses what the
+  command answered is left alone.
+  An RX `fn` and a `server fn` pass it on: one that calls the command
+  changes what the command does, and one that calls `f` is a question that
+  is out of date with `f`. So a page that calls `rename(…)`, whose server
+  body calls the database's, is told to `refresh load`, whose server body
+  reads it. The signature says both (09 MO-3).
 - **AC-5 (affects).** `affects x`, in imperative scope anywhere, declares
   that work now in flight will change `x`: `pending? x` is `true` until
   the change it was declared in commits (S-solid-26 instants 6–8). In an

@@ -266,6 +266,7 @@ module.exports = grammar(tsx, {
       $.methods_clause,
       $.keeps_clause,
       $.relays_clause,
+      $.updates_clause,
     ),
 
     // `instantiates`, `forwards` (MO-11g), `trusted` (MO-8j), a component's `outlet` (MO-11p), a fn's bare `renders`
@@ -312,6 +313,9 @@ module.exports = grammar(tsx, {
     // A JS host calls a parameter with another: `relays(send(read))`, `_` skips a position (O-4a).
     relays_clause: $ => seq('relays', '(', commaSep1($.relay_call), ')'),
     relay_call: $ => seq(field('receiver', $.identifier), token.immediate('('), commaSep1(field('argument', $.identifier)), ')'),
+
+    // `updates(fetchPerson)`: the questions whose answers a call of it may put out of date (06 AC-4b)
+    updates_clause: $ => seq('updates', '(', commaSep1(field('name', $.identifier)), ')'),
 
     // `methods(addChildren)`: the methods of the instance a primitive makes that make a value once (02 E-10)
     methods_clause: $ => seq('methods', '(', commaSep1(field('name', alias($.identifier, $.property_identifier))), optional(','), ')'),

@@ -88,6 +88,10 @@ export fn saveNote(text: string): Promise<string>
 export fn moveTask(id: number, to: string): Promise<void>
 ```
 
+Say what a command changes with `updates(…)`: `export fn moveTask(id: number, to: string): Promise<void>
+updates(fetchTasks, fetchCount)`. The compiler then tells you of every action, in any file, that calls `moveTask` and
+leaves an old answer on the page.
+
 An equation with `await` asks again whenever its inputs change and drops late answers. You need no sequence number,
 cancel flag or effect.
 
