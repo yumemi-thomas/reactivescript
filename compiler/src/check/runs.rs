@@ -26,7 +26,8 @@ impl<'a> Runs<'a> {
     pub(super) fn mention(&mut self, used: (HashSet<String>, HashSet<String>)) { self.used = used; }
     pub(super) fn keep_drafts(&mut self, drafts: HashMap<RId, Vec<crate::signature::Draft>>) { self.drafts = drafts; }
     pub(super) fn drafts_of(&self, comp: RId) -> &[crate::signature::Draft] { self.drafts.get(&comp).map_or(&[], Vec::as_slice) }
-    /// SC-2e: the runs' bodies, once, for the check after the module is bound.
+    /// SC-2e: the runs' bodies, for a check that reports as it reads them, and gives them back.
+    pub(super) fn give_bodies(&mut self, bodies: Vec<RunBody<'a>>) { self.bodies = bodies; }
     pub(super) fn take_bodies(&mut self) -> Vec<RunBody<'a>> { std::mem::take(&mut self.bodies) }
     pub(super) fn bodies(&self) -> &[RunBody<'a>] { &self.bodies }
     pub(super) fn narrows(&mut self, env: EId, name: &str, s: SId) { self.narrowed.push((env, name.to_string(), s)); }
@@ -173,9 +174,8 @@ impl<'a> Runs<'a> {
     }
     /// C-3 (2026-12-17): a statement-bodied arrow's (2026-12-18: or an expression closure's) parameters it calls before its
     /// call ends.
-    pub(super) fn invoked_by(&self, arrow: &Expr) -> &[At] {
-        self.arrow_invokes.get(&(arrow as *const Expr as usize)).map_or(&[], Vec::as_slice)
-    }
+    pub(super) fn invoked_by(&self, arrow: &Expr) -> &[At] { self.invoked_at(arrow) }
+    pub(super) fn invoked_at(&self, arrow: *const Expr) -> &[At] { self.arrow_invokes.get(&(arrow as usize)).map_or(&[], Vec::as_slice) }
     /// C-3: the module sources a closure writes, through the functions it calls: what an importer is told.
     pub(super) fn written_by(&self, arrow: &Expr) -> &[String] {
         self.arrow_writes.get(&(arrow as *const Expr as usize)).map_or(&[], Vec::as_slice)
@@ -1582,7 +1582,6 @@ impl<'a> Checker<'a> {
         self.record_keys();
         self.kept_identity();
         self.refresh_too_early();
-        self.stale_after_update();
         self.props_after_await();
         self.draft_identity();
         for ((t, n, path, line, span, site, via, beside), at) in rmws.iter().zip(&local) {
@@ -1735,6 +1734,7 @@ impl<'a> Checker<'a> {
         self.sharing.boundary(false);
         self.line = line0;
         self.runs.known = known.with(runs);
+        self.stale_after_update();   // reads what is known of the runs
     }
     fn crossed(&mut self, said: Vec<super::crossing::Said>) {
         for (line, at, kind, msg) in said {

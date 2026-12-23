@@ -1784,8 +1784,8 @@ and this action or handler calls `add` without asking `fetchTitles` again (AC-4b
 were. `refresh fetchTitles` asks again every answer that called it, in any file, so it can stand right after the command.
 
 `refresh titles`, a write of the answer (`titles := await add("tea")`) or a write of what its question reads is as good.
-An action of the same file that does one of these counts too. A context or another file's action may do it, so a run that
-calls one is left alone.
+An action that does one of these counts too, from any file, hook or record. An action of a context may do it, so a run
+that calls one is left alone.
 
 A component may get the command as a prop, `<Save save={add} />`, or call it and then `props.onDone()`. The advice is then
 where the component is used, unless the component asks again itself. Give it a function that does,

@@ -12,15 +12,18 @@ export type Place = string[];
  *  first `await`; turns, the places it writes as a function of the value there; hands, what the values it stores, sends or gives on were
  *  computed from; puts, the places a parameter is written to as it is given; held, in a signature, those of `turns` and `puts` an
  *  action of the module holds a write to; own: the prefix of its own sources, which each instance replaces; result: what it answers. made: a call answered it, and what a method of it does is not known. safe: a call of it rejects with nothing, as long as
- *  none of these does (R-f-6); without the word it may. */
-export type State = { from?: Place[]; uses?: Place[]; moves?: Place[]; late?: Place[]; counts?: Place[]; sees?: Place[]; asks?: Place[]; turns?: Place[]; hands?: Place[]; held?: Place[]; puts?: [number, Place][]; own?: string; made?: true; fields?: [string, State][]; safe?: Place[]; result?: State };
+ *  none of these does (R-f-6); without the word it may. again: the declared questions a call of it asks again (AC-4b); without the word it
+ *  may ask any. */
+export type State = { from?: Place[]; uses?: Place[]; moves?: Place[]; late?: Place[]; counts?: Place[]; sees?: Place[]; asks?: Place[]; turns?: Place[]; hands?: Place[]; held?: Place[]; puts?: [number, Place][]; own?: string; made?: true; fields?: [string, State][]; safe?: Place[]; again?: Place[]; result?: State };
 export const USE = "use ", PROPS = "props ";
+/** In `again`, a run of this module, by its number: what it asks is known once all of them are read. */
+export const RUN = "@run";
 export const given = (p: Place): boolean => p[0].startsWith(USE) || p[0].startsWith(PROPS);
 const LISTS = ["from", "uses", "moves", "late", "counts", "sees", "asks", "turns", "hands", "held"] as const;
 /** More places than this of one kind are not told apart: a module that reads more is read by its sources alone. */
 const MOST = 48, DEEP = 6;
 
-export const nothing = (s: State): boolean => !LISTS.some(k => s[k]?.length) && !s.puts?.length && !s.fields?.some(([, f]) => !nothing(f)) && !s.safe && !(s.result && !nothing(s.result));
+export const nothing = (s: State): boolean => !LISTS.some(k => s[k]?.length) && !s.puts?.length && !s.fields?.some(([, f]) => !nothing(f)) && !s.safe && !s.again && !(s.result && !nothing(s.result));
 const covers = (a: Place, b: Place): boolean => a.length <= b.length && a.every((k, i) => k === b[i]);
 /** Each once, and none that another one holds. */
 export function places(ps: Place[]): Place[] {
@@ -39,6 +42,7 @@ export function either(a: State, b: State, depth = 0): State {
   put(s, "puts", [...a.puts ?? [], ...(b.puts ?? []).filter(p => !a.puts?.some(q => JSON.stringify(q) === JSON.stringify(p)))]);
   put(s, "own", a.own ?? b.own); put(s, "made", a.made || b.made);
   if (a.safe && b.safe) s.safe = places([...a.safe, ...b.safe]);
+  if (a.again && b.again) s.again = places([...a.again, ...b.again]);
   if (depth < DEEP) {
     const names = [...new Set([...a.fields ?? [], ...b.fields ?? []].map(([k]) => k))];
     put(s, "fields", names.map((k): [string, State] => [k, either(field(a, k) ?? {}, field(b, k) ?? {}, depth + 1)]));
@@ -87,6 +91,7 @@ export function mapKeys(s: State, key: (k: string) => string): State {
   if (s.puts) out.puts = s.puts.map(([i, p]) => [i, move(p)]);
   if (s.own) out.own = key(s.own);
   if (s.safe) out.safe = s.safe.map(move);
+  if (s.again) out.again = s.again.map(move);
   if (s.fields) out.fields = s.fields.map(([k, f]) => [k, mapKeys(f, key)]);
   if (s.result) out.result = mapKeys(s.result, key);
   return out;
@@ -103,6 +108,7 @@ export function instance(s: State, own: string | undefined, at: string | undefin
     put(out, "own", s.own); put(out, "made", s.made);
     put(out, "fields", s.fields?.map(([k, f]): [string, State] => [k, go(f)]));
     if (s.safe) out.safe = s.safe;
+    if (s.again) out.again = s.again;
     if (s.result) out.result = go(s.result);
     return out;
   };
@@ -169,6 +175,7 @@ export function published(s: State): State | undefined {
   if (out.from || out.uses) put(out, "made", s.made);
   put(out, "fields", s.fields?.flatMap(([k, f]): [string, State][] => { const x = published(f); return x ? [[k, x]] : []; }).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
   if (s.safe && !s.safe.length) out.safe = [];
+  if (s.again && !s.again.some(p => p[0] === RUN)) out.again = [...s.again].sort(before);
   if (r) out.result = r;
   return nothing(out) ? undefined : out;
 }
@@ -190,6 +197,7 @@ export function readState(x: unknown, depth = 0): State | null {
     else if (k === "puts") { if (!Array.isArray(v) || !v.length || !v.every(p => Array.isArray(p) && p.length === 2 && Number.isSafeInteger(p[0]) && p[0] >= 0 && place(p[1]))) return null; out.puts = v; }
     else if (k === "made") { if (v !== true) return null; out.made = true; }
     else if (k === "safe") { if (!Array.isArray(v) || v.length) return null; out.safe = []; }
+    else if (k === "again") { if (!Array.isArray(v) || !v.every(p => place(p) && p.length === 1 && p[0].includes("#"))) return null; out.again = v; }
     else if (k === "own") { if (typeof v !== "string" || !v.includes("#")) return null; out.own = v; }
     else if (k === "fields") {
       if (!Array.isArray(v) || !v.length) return null;

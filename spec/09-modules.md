@@ -198,7 +198,8 @@ computed from, and where it puts each argument; `held` those an action of
 the module holds; `late` what a call writes after its first `await`, and
 `counts` what it computes from the value it replaces, whenever it does.
 `"made":true` is a value some call answered: what a method of it does is not
-known. `"safe":[]` is a function whose promise never rejects (04 R-f-6). A hook's own sources stand under `own`, which each
+known. `"safe":[]` is a function whose promise never rejects (04 R-f-6). `"again":[["./db.d.rx#people"]]` lists the declared
+questions a call asks again (06 AC-4b): `[]` none, and without the word it may ask any. A hook's own sources stand under `own`, which each
 instance replaces with its name. A signature without these words claims
 nothing: version 16 always prints them where there is something to say.
 

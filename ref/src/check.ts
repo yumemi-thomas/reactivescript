@@ -261,10 +261,13 @@ const LOADERS = new Set(["import", "fn", "server"]);
 export type PropRun = { calls: string[]; updates?: [string, string][]; asks?: string[]; used?: true };
 /** What put a question out of date. to: the prop it is given as; here: a closure of this module that is given does it. */
 type Old = { by: string; line: number; env?: Env; to?: { tag: string; prop: string }; here?: true };
-/** acts: the actions it calls or hands on. */
-type Does = { calls: Set<string>; asks: Set<string>; acts: Set<Sym>; updates: Map<string, Old>; used: boolean };
+/** acts: the runs of the actions it calls or hands on, by number. */
+type Does = { calls: Set<string>; asks: Set<string>; acts: Set<number>; updates: Map<string, Old>; used: boolean };
 /** Each question of the module, with the declared ones it asks. */
 type Answers = () => [Sym, Set<string>][];
+/** What an action not read here may write: anything it was given where it was made, and what only its module names. */
+type Far = { any: boolean; given: Set<Sym> };
+const noFar = (): Far => ({ any: false, given: new Set() });
 const noDoes = (): Does => ({ calls: new Set(), asks: new Set(), acts: new Set(), updates: new Map(), used: false });
 /** `save` of `props.save`. */
 const propOf = (e: Expr, env: Env): string | undefined => e.k === "member" && e.o.k === "id" && env.lookup(e.o.name)?.kind === "props" ? e.p : undefined;
@@ -827,6 +830,12 @@ const STYLE_EXPRESSION_MSG = "a <style> holds CSS as written: braces and backquo
 const undoes = (v: V.Value): V.Value => { const fields = (v.fields ?? []).filter(([, f]) => looseValue(f, false)).map(([k, f]): [string, V.Value] => [k, undoes(f)]); return { ...(v.disposer && { disposer: true as const }), ...(fields.length && { fields }) }; };
 /** What an event's dispatch is steered with: nothing once it is over. */
 const EVENT_CONTROLS = ["preventDefault", "stopPropagation", "stopImmediatePropagation"];
+/** AC-4b: whether what a run calls out of an argument is a function its caller wrote: no method of data, of an event or of its element. */
+const callsGiven = (at: V.At): boolean => {
+  if (typeof at === "number") return true;
+  const [, path] = at, last = path[path.length - 1];
+  return last === undefined || path[0] !== "target" && path[0] !== "currentTarget" && !DATA_METHODS.has(last) && !EVENT_CONTROLS.includes(last);
+};
 const looseValue = (v: V.Value, taken: boolean): boolean => !!v.disposer && !(taken && v.cleanup) || !!v.fields?.some(([, f]) => looseValue(f, taken));
 /** Whether `x` uses the closure `name` only by calling it here: never hands it on, nor calls it from a closure of its own (but
  *  a list method's, which runs now). */
@@ -1259,7 +1268,7 @@ class Checker {
   private sourceBindings = new Map<Expr, [string, string]>();
   private tracksReads = false;
   private arrowWrites = new Map<Expr, string[]>();   // C-3: the module sources a closure writes, through the functions it calls (an action's are its symbol's)
-  private runs: { facts: RunFacts; env: Env; action: boolean; inferred: boolean; self?: Sym; fn?: Expr; stmts: Stmt[]; bound: string[]; kept: Kept; line: number }[] = [];
+  private runs: { no: number; facts: RunFacts; env: Env; action: boolean; inferred: boolean; self?: Sym; fn?: Expr; stmts: Stmt[]; bound: string[]; kept: Kept; line: number }[] = [];
   /** RG-1c, SC-2e: each `{if x { … }}` that narrows a name: the branch's scope, the name and what it names outside. */
   private narrowings: { env: Env; name: string; s: Sym }[] = [];
   private questions: Sym[] = [];   // the equations and the sources with a question
@@ -7975,7 +7984,7 @@ class Checker {
   private runChecks(stmts: Stmt[], action: boolean, bound: string[], inferred = false, o: RunOpts & { env?: Env; self?: Sym; fn?: Expr } = {}, env0?: Env) {
     const { env: envOpt, self, fn, ...opts } = o; const env = envOpt ?? env0; const facts = runFacts();
     const keeps = env && kept(stmts, bound, n => !!env.lookup(n));
-    if (env) this.runs.push({ facts, env, action, inferred, self, fn, stmts, bound, kept: keeps!, line: this.line });
+    if (env) this.runs.push({ no: this.runs.length, facts, env, action, inferred, self, fn, stmts, bound, kept: keeps!, line: this.line });
     // Keep the expression in its original scope. Only the run analysis needs a statement site.
     const body: Stmt[] = fn?.k === "fn" && !fn.stmts ? [{ k: "expr", e: fn.body, line: this.line }] : stmts;
     const found = runFindings(body, action, bound, inferred, { ...opts, facts, source: n => env?.lookup(n)?.kind === "source", sure: n => { const t = env?.lookup(n); return t?.kind === "action" && !t.rejects?.size; } });
@@ -8133,7 +8142,7 @@ class Checker {
   }
   /** AC-4b: what a run calls of the props of its component, what it puts out of date and what it asks again. */
   private doesOf(r: Pick<(typeof this.runs)[number], "fn" | "stmts" | "env" | "bound" | "line">, answers: Answers): Does {
-    const out = noDoes(), asked: Sym[] = [], wrote = new Set<string>(), old = new Map<string, string>();
+    const out = noDoes(), asked: Sym[] = [], wrote = new Set<Sym>(), old = new Map<string, string>(), far = noFar();
     const walk = (n: unknown, f: (n: Expr | Stmt) => void): void => {
       if (Array.isArray(n)) { for (const x of n) walk(x, f); return; }
       if (!n || typeof n !== "object") return;
@@ -8151,14 +8160,14 @@ class Checker {
       if ("line" in n && typeof n.line === "number") at = n.line;
       switch (n.k) {
         case "refresh": { const t = r.env.lookup(n.name); if (t) asked.push(t); else out.asks.add("*"); break; }
-        case "write": case "optimistic": if (n.target.ctx) out.asks.add("*"); else if (n.k === "write") wrote.add(n.target.name); answered(n.e); break;
+        case "write": case "optimistic": if (n.target.ctx) out.asks.add("*"); else if (n.k === "write") { const t = r.env.lookup(n.target.name); if (t) wrote.add(t); } answered(n.e); break;
         case "let": case "return": answered(n.e); break;
-        case "id": { const s = r.env.lookup(n.name); if (s?.kind === "action") out.acts.add(s); break; }
+        case "id": if (r.env.lookup(n.name)?.kind === "action") this.outside(n, r.env, out, far); break;
         case "call": {
           const x = rootOf(n.f), s = x.k === "id" ? r.env.lookup(x.name) : undefined, prop = propOf(n.f, r.env);
           if (prop !== undefined) out.calls.add(prop);
-          else if (n.f.k === "id") { if (s ? !LOADERS.has(s.kind) && s.kind !== "action" : r.bound.includes(n.f.name)) out.asks.add("*"); }
-          else if (x.k === "use" || s?.kind === "props" || s?.kind === "import" || s && this.value(n.f, r.env).effect === "action") out.asks.add("*");
+          else if (n.f.k === "id") { if (s) { if (!LOADERS.has(s.kind) && s.kind !== "action") this.outside(n.f, r.env, out, far); } else if (r.bound.includes(n.f.name)) out.asks.add("*"); }
+          else if (x.k === "use" || s?.kind === "props" || s?.kind === "import" || s && this.value(n.f, r.env).effect === "action") this.outside(n.f, r.env, out, far);
           const rows = n.f.k === "id" && s && LOADERS.has(s.kind) ? this.askedRows(s).updates : undefined;
           if (rows?.size) { line = Math.min(line, at); for (const f of [...rows].sort()) if (!old.has(f)) old.set(f, s!.name); }
         }
@@ -8166,13 +8175,31 @@ class Checker {
     });
     for (const [row, by] of old) out.updates.set(row, { by, line, env: r.env });
     for (const t of asked) for (const k of LOADERS.has(t.kind) ? this.askedRows(t).asks : t.expr && t.env ? this.rowsIn(t.expr, t.env).asks : ["*"]) out.asks.add(k);
-    if (wrote.size && !out.asks.has("*")) {
-      const moved = (q: Sym) => { const reads = new Set<string>(); freeNames(q.expr!, new Set(), reads); return wrote.has(q.name) || [...reads].some(n => wrote.has(n) || q.env!.lookup(n)?.kind === "eq"); };
-      const still = new Set<string>(), now = new Set<string>();
-      for (const [q, asks] of answers()) for (const k of asks) (moved(q) ? now : still).add(k);
-      for (const k of now) if (k !== "*" && !still.has(k)) out.asks.add(k);
-    }
+    this.movedAsk(out, answers, wrote, far);
     return out;
+  }
+  /** What calling `e` asks again, an action of this module, of another, of a hook or of a record. */
+  private outside(e: Expr, env: Env, out: Does, far: Far): void {
+    const r = rootOf(e), s = r.k === "id" ? env.lookup(r.name) : undefined, again = this.stateOf(e, this.ownEnv(e, env)).again;
+    if (!again) { out.asks.add("*"); return; }
+    for (const [k, i] of again) if (k === P.RUN) out.acts.add(+i); else out.asks.add(k);
+    if (s?.kind === "action" && this.runOf.has(s)) return;   // its writes are read in its run
+    far.any = true;
+    if (s && s.kind !== "action" && s.expr) { const names = new Set<string>(); freeNames(s.expr, new Set(), names); for (const n of names) { const t = s.env?.lookup(n); if (t) far.given.add(t); } }
+  }
+  /** What a write asks again: the questions that read it, where each answer here of the same question does. */
+  private movedAsk(out: Does, answers: Answers, wrote: Set<Sym>, far: Far): void {
+    if (!wrote.size && !far.any || out.asks.has("*")) return;
+    const moved = (q: Sym) => {
+      const reads = new Set<string>(); freeNames(q.expr!, new Set(), reads);
+      return wrote.has(q) || [...reads].some(n => {
+        const s = q.env!.lookup(n); if (!s || LOADERS.has(s.kind)) return false;
+        return wrote.has(s) || wrote.size > 0 && s.kind === "eq" || far.any && (s.kind !== "source" || !!s.exportKey || far.given.has(s));
+      });
+    };
+    const still = new Set<string>(), now = new Set<string>();
+    for (const [q, asks] of answers()) for (const k of asks) (moved(q) ? now : still).add(k);
+    for (const k of now) if (k !== "*" && !still.has(k)) out.asks.add(k);
   }
   /** AC-4b (2026-12-23), advice: a run calls a command whose row says `updates(f)`, and nothing in it asks again what called
    *  `f`: by `refresh`, by a write of the answer or of what the question reads, or by a call that may. What a component's run
@@ -8183,13 +8210,13 @@ class Checker {
     let rows: [Sym, Set<string>][] | undefined;
     const answers: Answers = () => rows ??= this.questions.filter(q => q.expr && q.env).map(q => [q, this.rowsIn(q.expr!, q.env!).asks]);
     const live = (row: string) => answers().some(([, asks]) => asks.has(row));
-    const known = new Map<Run, Does>(), own = (r: Run) => { let d = known.get(r); if (!d) known.set(r, d = this.doesOf(r, answers)); return d; };
+    const known = new Map<Run, Does>(), own = (r: Run) => { let d = known.get(r); if (!d) { known.set(r, d = this.doesOf(r, answers)); if ((r.self?.sigInvokes ?? (r.fn && this.arrowInvokes.get(r.fn)) ?? []).some(callsGiven)) d.asks.add("*"); } return d; };
     // what the actions a run calls ask is asked by it too; what they put out of date is said of their own runs
     const followed = (d: Does): Does => {
       if (!d.acts.size) return d;
       const out: Does = { ...d, asks: new Set(d.asks), acts: new Set() }, met = [...d.acts];
       for (const a of met) {   // grows as it goes
-        const r = this.runOf.get(a), x = r && own(r); if (!x || x.calls.size || met.length > 64) { out.asks.add("*"); break; }
+        const x = own(this.runs[a]); if (x.calls.size || met.length > 64) { out.asks.add("*"); break; }
         for (const k of x.asks) out.asks.add(k);
         for (const b of x.acts) if (!met.includes(b)) met.push(b);
       }
@@ -8200,7 +8227,7 @@ class Checker {
     const given = new Set<Run>();
     const give = (e: Expr, env: Env, line: number, to: { tag: string; prop: string } | undefined, out: Does): void => {
       while (e.k === "peek") e = e.e;
-      const s = e.k === "id" ? env.lookup(e.name) : undefined, prop = propOf(e, env), action = s?.kind === "action" ? this.runOf.get(s) : undefined;
+      const s = e.k === "id" ? env.lookup(e.name) : undefined, prop = propOf(e, env);
       if (e.k === "lit" && e.v == null) return;
       if (prop !== undefined) out.calls.add(prop);
       else if (e.k === "fn") {
@@ -8211,22 +8238,25 @@ class Checker {
         for (const [k, o] of d.updates) if (!out.updates.has(k)) out.updates.set(k, { ...o, here: true });
         out.used ||= d.used;
       }
-      else if (action) { const d = does(action); for (const k of d.calls.size ? ["*"] : d.asks) out.asks.add(k); }   // what it puts out of date is said of its own run
       else if (s && LOADERS.has(s.kind)) for (const k of [...this.askedRows(s).updates].sort()) { if (!out.updates.has(k)) out.updates.set(k, { by: s.name, line, env, ...(to && { to }) }); }
-      else out.asks.add("*");
+      else {   // an action: what it puts out of date is said of its own run
+        const d = noDoes(), far = noFar(); this.outside(e, env, d, far); this.movedAsk(d, answers, new Set(), far);
+        for (const k of followed(d).asks) out.asks.add(k);
+      }
     };
     type Item = { d: Does; comp?: Region | null; own?: Run; up?: { tag: string; props: string[]; line: number } };
     const work: Item[] = this.runs.map(r => ({ d: does(r), comp: r.env.region.component, own: r }));
+    for (const { d } of work) this.runAsks.push(d.calls.size || d.asks.has("*") ? undefined : [...d.asks].map(k => [k]));
     const handled = (e: Expr, env: Env, line: number) => { if (e.k === "fn") return; const d = noDoes(); give(e, env, line, undefined, d); work.push({ d, comp: env.region.component }); };
     for (const h of this.handlers) handled(h.h, h.env, h.line);
     for (const a of this.apps) if (a.comp.js || a.comp.sig?.made) for (const x of a.passed) if (x.field !== "ref" && isHandler(x.field)) handled(x.e, x.env, a.line);
     for (const comp of new Set(this.apps.map(a => a.comp))) for (const r of comp.sig?.runs ?? [])
       work.push({ comp, d: { calls: new Set(r.calls), asks: new Set(r.asks), acts: new Set(), used: !!r.used, updates: new Map((r.updates ?? []).map(([k, by]) => [k, { by, line: 0 }])) } });
-    const done = new Set<string>(), numbers = new Map(this.runs.map((r, i) => [r, i])), open: Item[] = [], out: Item[] = [];
+    const done = new Set<string>(), open: Item[] = [], out: Item[] = [];
     for (let i = 0; i < work.length; i++) {
       const it = work[i], { d, comp, own, up } = it;
       if (!d.calls.size) { out.push(it); continue; }
-      const key = JSON.stringify([comp?.id, own && numbers.get(own), up?.line, up?.tag, [...d.calls].sort(), [...d.asks].sort(), d.used, [...d.updates].map(([k, o]) => [k, o.by, o.line])]);
+      const key = JSON.stringify([comp?.id, own?.no, up?.line, up?.tag, [...d.calls].sort(), [...d.asks].sort(), d.used, [...d.updates].map(([k, o]) => [k, o.by, o.line])]);
       if (!comp || done.has(key)) continue;
       done.add(key); open.push(it);
       for (const a of this.apps) if (a.comp === comp) {
@@ -8267,6 +8297,7 @@ class Checker {
     }
   }
   private openRuns = new Map<Region, PropRun[]>();
+  private runAsks: (P.Place[] | undefined)[] = [];   // what each run asks again, none where it may ask any
   private refreshed = new Map<Sym, number[]>();
   /** AC-3, AC-4 (2026-12-22), advice: an action guesses a server's answer, waits, and nothing asks for the answer again: the
    *  guess leaves with the action, and the page goes back to the old answer though the server took the change. Only where all
@@ -10873,6 +10904,7 @@ class Checker {
         const hands = P.places([...out.hands ?? [], ...tails.flatMap((c, i) => this.takes(c.f, inner, calls[i]) ? c.args.flatMap(a => P.reads(this.stateOf(a, inner, undefined, depth + 1))) : [])]);
         if (hands.length) out.hands = hands;
         const all = P.either(out, run), safe = this.safeAnswer(e.body, inner, depth + 1); if (safe) all.safe = safe;
+        if (run.again) all.again = run.again;
         return all;
       }
       default: return {};
@@ -10971,7 +11003,7 @@ class Checker {
     const sure = (x: P.State): P.State => s.kind === "action" && !s.rejects?.size ? { ...x, safe: [] } : x;   // R-f-6: it catches what it does not declare
     if (s.state || s.kind === "action" && !this.runOf.has(s)) return sure(s.state ?? {});
     if (s.fromModule !== undefined || s.imported !== undefined || s.rowOf || s.iterOf || s.paramOf || s.ofFn) return {};
-    this.states.set(s, {});                                                                // one that names itself
+    const self = s.kind === "action" ? this.runOf.get(s) : undefined; this.states.set(s, self ? { again: [[P.RUN, String(self.no)]] } : {});                                                                // one that names itself
     let out: P.State = {};
     if (s.kind === "eq" || s.kind === "value") {
       const v = s.val ?? (s.expr && s.env ? { e: s.expr, env: s.env } : undefined);
@@ -11040,7 +11072,9 @@ class Checker {
   /** As an export says it: `heldPuts` is decided here, where the module's actions are known, and what it counts while one of them holds it is refused here. */
   private publishedState(s: P.State): P.State | undefined {
     const held = (s: P.State) => P.places([...s.held ?? [], ...[...s.turns ?? [], ...(s.puts ?? []).map(([, p]) => p)].filter(p => this.heldPlace(p))]);
-    const go = (s: P.State): P.State => ({ ...s, ...((s.puts || s.turns) && { held: held(s) }), ...(s.counts && { counts: s.counts.filter(p => !this.heldPlace(p)) }), ...(s.fields && { fields: s.fields.map(([k, f]): [string, P.State] => [k, go(f)]) }), ...(s.result && { result: go(s.result) }) });
+    // AC-4b: what its runs ask again, none where one may ask any
+    const again = (s: P.State) => { const xs = s.again!.map(([k, i]) => k === P.RUN ? this.runAsks[+i] : [[k]]); return xs.every(x => x) ? P.places(xs.flatMap(x => x!)) : undefined; };
+    const go = (s: P.State): P.State => ({ ...s, ...(s.again && { again: again(s) }), ...((s.puts || s.turns) && { held: held(s) }), ...(s.counts && { counts: s.counts.filter(p => !this.heldPlace(p)) }), ...(s.fields && { fields: s.fields.map(([k, f]): [string, P.State] => [k, go(f)]) }), ...(s.result && { result: go(s.result) }) });
     return P.published(go(s));
   }
   /** AC-1d, AC-1h (2026-12-23): what a component does in one change with what it is given, where it is given: at each of its
@@ -11106,7 +11140,7 @@ class Checker {
   }
   private stateOfRun(r: (typeof this.runs)[number], depth: number): P.State {
     const had = this.states.get(r.facts); if (had) return had;
-    this.states.set(r.facts, {});                                                          // one that calls itself
+    const again: P.Place[] = [[P.RUN, String(r.no)]]; this.states.set(r.facts, { again });                                                          // one that calls itself
     const { writes, calls, reads } = r.facts;
     const moves = writes.flatMap(w => { const t = w.epoch ? undefined : r.env.lookup(w.name); return t?.kind === "source" ? [[this.placeKey(t), ...w.path]] : []; });
     const each = calls.map(c => this.stateOf(c.f, this.ownEnv(c.f, r.env), undefined, depth + 1));
@@ -11122,6 +11156,7 @@ class Checker {
     const puts = r.facts.passes.flatMap((p): [number, P.Place][] => { const t = r.env.lookup(p.name); return t?.kind === "source" ? [[p.ix, [this.placeKey(t), ...p.path]]] : []; });
     for (const [i, s] of each.entries()) for (const [at, p] of s.puts ?? []) for (const ix of calls[i].params[at] ?? []) puts.push([ix, p]);
     if (puts.length) out.puts = [...new Map(puts.map(p => [JSON.stringify(p), p])).values()];
+    out.again = again;
     this.states.set(r.facts, out);
     return out;
   }

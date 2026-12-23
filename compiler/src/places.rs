@@ -11,6 +11,8 @@ pub type Place = Vec<String>;
 type Places = Vec<Place>;
 pub const USE: &str = "use ";
 pub const PROPS: &str = "props ";
+/// In `again`, a run of this module, by its number: what it asks is known once all of them are read.
+pub const RUN: &str = "@run";
 /// The last of a path whose name is called: `rows.includes(x)` reads the rows, `api.save()` nothing of `api`. Which of the two a
 /// name given from outside is, is known where it is given.
 pub const CALLED: &str = "()";
@@ -23,6 +25,7 @@ pub const CALLED: &str = "()";
 /// a signature, those of `turns` and `puts` an action of the module holds a write to; own: the prefix of its own sources, which
 /// each instance replaces; result: what it answers. made: a call answered it, and what a method of it does is not known.
 /// safe: a call of it rejects with nothing, as long as none of these does (R-f-6); without the word it may.
+/// again: the declared questions a call of it asks again (AC-4b); without the word it may ask any.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct State {
@@ -54,6 +57,8 @@ pub struct State {
     pub made: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub safe: Option<Places>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub again: Option<Places>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<(String, State)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -82,7 +87,7 @@ impl State {
     pub fn at(p: Place) -> State { State { from: vec![p], ..State::default() } }
     pub fn used(uses: Places) -> State { State { uses, ..State::default() } }
     pub fn nothing(&self) -> bool {
-        self.lists().iter().all(|l| l.is_empty()) && self.puts.is_empty() && self.safe.is_none() && self.fields.iter().all(|(_, f)| f.nothing()) && self.result.as_ref().is_none_or(|r| r.nothing())
+        self.lists().iter().all(|l| l.is_empty()) && self.puts.is_empty() && self.safe.is_none() && self.again.is_none() && self.fields.iter().all(|(_, f)| f.nothing()) && self.result.as_ref().is_none_or(|r| r.nothing())
     }
     fn lists(&self) -> [&Places; 10] { [&self.from, &self.uses, &self.moves, &self.late, &self.counts, &self.sees, &self.asks, &self.turns, &self.hands, &self.held] }
     fn lists_mut(&mut self) -> [&mut Places; 10] {
@@ -116,6 +121,7 @@ impl State {
         s.own = self.own.clone().or_else(|| b.own.clone());
         s.made = self.made || b.made;
         if let (Some(x), Some(y)) = (&self.safe, &b.safe) { s.safe = Some(union(x, y)); }
+        if let (Some(x), Some(y)) = (&self.again, &b.again) { s.again = Some(union(x, y)); }
         if depth < DEEP {
             let none = State::default();
             let mut names: Vec<&String> = vec![];
@@ -185,7 +191,7 @@ impl State {
         for l in self.lists_mut() { for p in l { key(&mut p[0]); } }
         for (_, p) in &mut self.puts { key(&mut p[0]); }
         if let Some(o) = &mut self.own { key(o); }
-        for p in self.safe.iter_mut().flatten() { key(&mut p[0]); }
+        for p in self.safe.iter_mut().chain(&mut self.again).flatten() { key(&mut p[0]); }
         for (_, f) in &mut self.fields { f.map_keys(key); }
         if let Some(r) = &mut self.result { r.map_keys(key); }
     }
@@ -217,11 +223,14 @@ impl State {
         if let Some(r) = self.result.as_ref().and_then(|r| r.published()) { out.result = Some(Box::new(r)); out.own = self.own.clone(); }
         out.made = self.made && !(out.from.is_empty() && out.uses.is_empty());
         out.safe = self.safe.clone().filter(Vec::is_empty);
+        out.again = self.again.clone().filter(|a| !a.iter().any(|p| p[0] == RUN));
+        if let Some(a) = &mut out.again { a.sort(); }
         (!out.nothing()).then_some(out)
     }
     /// Whether a signature may say so.
     pub fn sound(&self) -> bool {
         self.lists().iter().all(|l| l.iter().all(is_place)) && self.puts.iter().all(|(_, p)| is_place(p)) && self.own.as_ref().is_none_or(|o| o.contains('#'))
+            && self.again.iter().flatten().all(|p| p.len() == 1 && is_place(p) && p[0].contains('#'))
             && self.fields.iter().all(|(_, f)| f.sound()) && self.result.as_ref().is_none_or(|r| r.sound())
     }
 }

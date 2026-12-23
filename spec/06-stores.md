@@ -837,9 +837,13 @@ selected = draft(pre selected -> {}) { d[id] := true; d[prevId] := false }
   whatever file or package the call is. What asks again: `refresh f`,
   `refresh x` of an answer that calls `f` or something not read here, a
   write of each answer here that calls `f` or of what its question reads,
-  an action of this module that does one of these, called or handed on, and
-  a call that may do any of it (another module's action, a context, a member
-  of an import, an action here that calls a prop). With no such answer in the module, a run that uses what the
+  an action that does one of these, called or handed on, and a call that
+  may do any of it (a context, a function a JS module answers, an action
+  that calls a prop or an argument). An action may be of this module, of
+  another, of a hook or of a record: its signature says what it asks
+  (`state`'s `again`, 09 MO-3). What another module's action writes is not
+  followed here: a question that reads an exported source, an equation, or
+  what the hook was given is taken to be asked again. With no such answer in the module, a run that uses what the
   command answered is left alone.
   An RX `fn` and a `server fn` pass it on: one that calls the command
   changes what the command does, and one that calls `f` is a question that

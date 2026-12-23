@@ -3,6 +3,7 @@
 
 use super::clicked::Starts;
 use super::*;
+use crate::places::{Place, RUN};
 use crate::signature::PropRun;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -36,31 +37,39 @@ impl Asked {
     }
 }
 /// What each function asks and changes, found once. open: what the runs of each component do with what it is given.
+/// runs: the questions each run asks again, `None` where it may ask any.
 #[derive(Default)]
-pub(super) struct Questions { of: RefCell<HashMap<SId, Rc<Asked>>>, open: HashMap<RId, Vec<PropRun>> }
+pub(super) struct Questions { of: RefCell<HashMap<SId, Rc<Asked>>>, open: HashMap<RId, Vec<PropRun>>, runs: Vec<Option<Vec<Place>>> }
 /// What put a question out of date. to: the application's tag and the prop it is given as; here: a closure of this module that is
 /// given does it.
 #[derive(Clone)]
 struct Old { by: String, line: i64, env: Option<EId>, to: Option<(String, String)>, here: bool }
-/// AC-4b: what a run does with declared questions and with the props of its component. acts: the actions it calls or hands on.
+/// AC-4b: what a run does with declared questions and with the props of its component. acts: the runs of the
+/// actions it calls or hands on.
 #[derive(Clone, Default)]
-struct Does { calls: BTreeSet<String>, asks: BTreeSet<String>, acts: IndexSet<SId>, updates: IndexMap<String, Old>, used: bool }
+struct Does { calls: BTreeSet<String>, asks: BTreeSet<String>, acts: IndexSet<usize>, updates: IndexMap<String, Old>, used: bool }
+/// What an action not read here may write: anything it was given where it was made, and what only its module names.
+#[derive(Default)]
+struct Far { any: bool, given: HashSet<SId> }
 /// Each question of the module, with the declared ones it asks, read once.
-type Answer<'a> = (String, &'a Expr, EId, BTreeSet<String>);
+type Answer<'a> = (SId, &'a Expr, EId, BTreeSet<String>);
 #[derive(Default)]
 struct Answers<'a>(std::cell::OnceCell<Vec<Answer<'a>>>);
 impl<'a> Answers<'a> {
     fn get(&self, c: &Checker<'a>) -> &[Answer<'a>] {
-        self.0.get_or_init(|| c.syms.all().filter(|s| s.kind == SymKind::Eq && s.eq_decl.is_some() || s.kind == SymKind::Source && s.question).filter_map(|s| s.expr.map(|(e, env)| (s.name.clone(), e, env, c.asked_in(Sub::E(e), env).asks))).collect())
+        self.0.get_or_init(|| (0..c.syms.len()).map(|i| (i, &c.syms[i])).filter(|(_, s)| s.kind == SymKind::Eq && s.eq_decl.is_some() || s.kind == SymKind::Source && s.question).filter_map(|(i, s)| s.expr.map(|(e, env)| (i, e, env, c.asked_in(Sub::E(e), env).asks))).collect())
     }
 }
 /// What is given to a component, read. given: the closures it calls: what asks after them may be its own.
-struct Giving<'c, 'a> { c: &'c Checker<'a>, answers: Answers<'a>, known: RefCell<HashMap<usize, Rc<Does>>>, given: RefCell<HashSet<usize>>, of: HashMap<SId, usize>, of_fn: HashMap<*const Expr, usize> }
+struct Giving<'c, 'a> { c: &'c Checker<'a>, answers: Answers<'a>, known: RefCell<HashMap<usize, Rc<Does>>>, given: RefCell<HashSet<usize>>, of_fn: HashMap<*const Expr, usize> }
 impl<'a> Giving<'_, 'a> {
     fn own(&self, r: usize) -> Rc<Does> {
         if let Some(d) = self.known.borrow().get(&r) { return d.clone(); }
         let b = &self.c.runs.bodies()[r];
-        let d = Rc::new(self.c.does_of(b.expression.map_or(Sub::S(b.stmts), Sub::E), b.env, b.bound, b.line, &self.answers));
+        let mut d = self.c.does_of(b.expression.map_or(Sub::S(b.stmts), Sub::E), b.env, b.bound, b.line, &self.answers);
+        let called = match (b.me, b.arrow) { (Some(s), _) => &self.c.syms[s].sig_invokes[..], (_, Some(f)) => self.c.runs.invoked_at(f), _ => &[] };
+        if called.iter().any(super::given::calls_given) { d.asks.insert("*".into()); }
+        let d = Rc::new(d);
         self.known.borrow_mut().insert(r, d.clone());
         d
     }
@@ -68,8 +77,9 @@ impl<'a> Giving<'_, 'a> {
     fn followed(&self, mut d: Does) -> Does {
         let mut met = std::mem::take(&mut d.acts);
         let mut i = 0;
-        while let Some(a) = met.get_index(i) {
-            let Some(x) = self.of.get(a).map(|&r| self.own(r)).filter(|x| x.calls.is_empty() && met.len() <= 64) else { d.asks.insert("*".into()); break };
+        while let Some(&a) = met.get_index(i) {
+            let x = self.own(a);
+            if !x.calls.is_empty() || met.len() > 64 { d.asks.insert("*".into()); break; }
             d.asks.extend(x.asks.iter().cloned());
             met.extend(x.acts.iter().copied());
             i += 1;
@@ -97,14 +107,15 @@ impl<'a> Giving<'_, 'a> {
                 for (k, o) in d.updates { out.updates.entry(k).or_insert(Old { here: true, ..o }); }
                 out.used |= d.used;
             }
-            (_, Some(s)) if c.syms[s].kind == SymKind::Action && self.of.contains_key(&s) => {   // what it puts out of date is said of its own run
-                let d = self.does(self.of[&s]);
-                if d.calls.is_empty() { out.asks.extend(d.asks); } else { out.asks.insert("*".into()); }
-            }
             (_, Some(s)) if loader(c.syms[s].kind) => for k in &c.asked(s).updates {
                 out.updates.entry(k.clone()).or_insert_with(|| Old { by: c.syms[s].name.clone(), line, env: Some(env), to: to.map(|(t, p)| (t.to_string(), p.to_string())), here: false });
             },
-            _ => { out.asks.insert("*".into()); }
+            _ => {   // an action: what it puts out of date is said of its own run
+                let (mut d, mut far) = (Does::default(), Far::default());
+                c.outside(e, env, &mut d, &mut far);
+                c.moved_ask(&mut d, &self.answers, &HashSet::new(), &far);
+                out.asks.extend(self.followed(d).asks);
+            }
         }
     }
 }
@@ -284,7 +295,7 @@ impl<'a> Checker<'a> {
             match kind(f) { Some(s) => loader(self.syms[s].kind) && !self.asked(s).updates.is_empty(), None => self.prop_of(f, env).is_some() }
         };
         let mut old: IndexMap<String, String> = IndexMap::new();
-        let (mut asked, mut wrote): (Vec<SId>, HashSet<&str>) = Default::default();
+        let (mut asked, mut wrote, mut far): (Vec<SId>, HashSet<SId>, Far) = Default::default();
         let (mut first, mut at, mut other) = (i64::MAX, line, false);
         body.visit(&mut |n: Node<'a>| {
             match n {
@@ -293,26 +304,24 @@ impl<'a> Checker<'a> {
                     match &s.k {
                         StmtKind::Refresh(n) => match self.lookup(env, n) { Some(t) => asked.push(t), None => other = true },
                         StmtKind::Write { target, e, .. } | StmtKind::Optimistic { target, e, .. } => {
-                            if target.is_ctx() { other = true; } else if matches!(s.k, StmtKind::Write { .. }) { wrote.insert(&target.name); }
+                            if target.is_ctx() { other = true; } else if matches!(s.k, StmtKind::Write { .. }) { wrote.extend(self.lookup(env, &target.name)); }
                             out.used |= answered(e);
                         }
                         StmtKind::Let { e, .. } | StmtKind::Return(Some(e)) => out.used |= answered(e),
                         _ => {}
                     }
                 }
-                Node::E(e @ Expr { k: ExprKind::Id(_), .. }) => { out.acts.extend(kind(e).filter(|&s| self.syms[s].kind == SymKind::Action)); }
+                Node::E(e @ Expr { k: ExprKind::Id(_), .. }) => { if kind(e).is_some_and(|s| self.syms[s].kind == SymKind::Action) { self.outside(e, env, &mut out, &mut far); } }
                 Node::E(Expr { k: ExprKind::Call { f, .. }, .. }) => {
                     let x = root(f);
                     let id = kind(x);
                     let s = id.map(|s| &self.syms[s]);
                     if let Some(p) = self.prop_of(f, env) { out.calls.insert(p.to_string()); }
                     else if let ExprKind::Id(n) = &f.k {
-                        other |= match s { Some(s) => !loader(s.kind) && s.kind != SymKind::Action, None => bound.contains(n) };
+                        match s { Some(s) => if !loader(s.kind) && s.kind != SymKind::Action { self.outside(f, env, &mut out, &mut far); }, None => other |= bound.contains(n) }
                         let rows = id.filter(|&s| loader(self.syms[s].kind)).map(|s| self.asked(s));
                         for f in rows.iter().flat_map(|a| &a.updates) { first = first.min(at); old.entry(f.clone()).or_insert_with(|| s.unwrap().name.clone()); }
-                    } else {
-                        other |= matches!(x.k, ExprKind::Use(_)) || s.is_some_and(|s| matches!(s.kind, SymKind::Props | SymKind::Import)) || s.is_some() && self.value_of(f, env).effect == Some(Effect::Action);
-                    }
+                    } else if matches!(x.k, ExprKind::Use(_)) || s.is_some_and(|s| matches!(s.kind, SymKind::Props | SymKind::Import)) || s.is_some() && self.value_of(f, env).effect == Some(Effect::Action) { self.outside(f, env, &mut out, &mut far); }
                 }
                 _ => {}
             }
@@ -326,27 +335,50 @@ impl<'a> Checker<'a> {
             else if let Some((e, env)) = s.expr { out.asks.extend(self.asked_in(Sub::E(e), env).asks); }
             else { out.asks.insert("*".into()); }
         }
-        if !wrote.is_empty() && !out.asks.contains("*") {
-            let (mut still, mut now): (HashSet<&str>, BTreeSet<&str>) = Default::default();
-            for (name, e, env, asks) in answers.get(self) {
-                let mut reads = IndexSet::new();
-                free_names(e, &HashSet::new(), &mut reads);
-                let moved = wrote.contains(name.as_str()) || reads.iter().any(|n| wrote.contains(n.as_str()) || self.lookup(*env, n).is_some_and(|s| self.syms[s].kind == SymKind::Eq));
-                for k in asks { if moved { now.insert(k); } else { still.insert(k); } }
-            }
-            out.asks.extend(now.into_iter().filter(|k| *k != "*" && !still.contains(k)).map(String::from));
-        }
+        self.moved_ask(&mut out, answers, &wrote, &far);
         out
+    }
+    /// What calling `e` asks again, an action of this module, of another, of a hook or of a record.
+    fn outside(&self, e: &Expr, env: EId, out: &mut Does, far: &mut Far) {
+        let s = if let ExprKind::Id(n) = &root(e).k { self.lookup(env, n) } else { None };
+        let reach = self.reach();
+        let Some(again) = reach.state(e, env).again else { out.asks.insert("*".into()); return };
+        for p in again { if p[0] == RUN { out.acts.extend(p[1].parse::<usize>().ok()); } else { out.asks.extend(p.into_iter().next()); } }
+        let action = |s: SId| self.syms[s].kind == SymKind::Action;
+        if s.is_some_and(|s| action(s) && reach.known.of.contains_key(&s)) { return; }   // its writes are read in its run
+        far.any = true;
+        if let Some((e, env)) = s.filter(|&s| !action(s)).and_then(|s| self.syms[s].expr) {
+            let mut names = IndexSet::new();
+            free_names(e, &HashSet::new(), &mut names);
+            far.given.extend(names.iter().filter_map(|n| self.lookup(env, n)));
+        }
+    }
+    /// What a write asks again: the questions that read it, where each answer here of the same question does.
+    fn moved_ask(&self, out: &mut Does, answers: &Answers<'a>, wrote: &HashSet<SId>, far: &Far) {
+        if wrote.is_empty() && !far.any || out.asks.contains("*") { return; }
+        let (mut still, mut now): (HashSet<&str>, BTreeSet<&str>) = Default::default();
+        for (q, e, env, asks) in answers.get(self) {
+            let mut reads = IndexSet::new();
+            free_names(e, &HashSet::new(), &mut reads);
+            let moved = wrote.contains(q) || reads.iter().filter_map(|n| self.lookup(*env, n)).any(|s| {
+                let t = &self.syms[s];
+                !loader(t.kind) && (wrote.contains(&s) || !wrote.is_empty() && t.kind == SymKind::Eq || far.any && (t.kind != SymKind::Source || t.export_key.is_some() || far.given.contains(&s)))
+            });
+            for k in asks { if moved { now.insert(k); } else { still.insert(k); } }
+        }
+        out.asks.extend(now.into_iter().filter(|k| *k != "*" && !still.contains(k)).map(String::from));
     }
     /// AC-4b (2026-12-23), advice: a run calls a command whose row says `updates(f)`, and nothing in it asks again what called
     /// `f`: by `refresh`, by a write of the answer or of what the question reads, or by a call that may. What a component's run
     /// calls of its props is known where the component is applied: a command given to it, and a callback that may ask. What is
     /// still open is said in its signature (`runs`).
     pub(super) fn stale_after_update(&mut self) {
-        let (said, open) = self.stale_runs();
+        let (said, open, runs) = self.stale_runs();
         for (line, msg) in said { self.report.advise(Span::NONE, line, "STALE_AFTER_UPDATE", "AC-4b", msg); }
         self.questions.open = open;
+        self.questions.runs = runs;
     }
+    pub(super) fn asked_again(&self) -> &[Option<Vec<Place>>] { &self.questions.runs }
     pub(super) fn open_runs(&self, g: RId) -> Vec<PropRun> {
         let mut out: Vec<(String, PropRun)> = vec![];
         for r in self.questions.open.get(&g).into_iter().flatten() {
@@ -356,12 +388,13 @@ impl<'a> Checker<'a> {
         out.sort_by(|a, b| a.0.cmp(&b.0));
         out.into_iter().map(|(_, r)| r).collect()
     }
-    fn stale_runs(&self) -> (IndexSet<(i64, String)>, HashMap<RId, Vec<PropRun>>) {
-        let g = Giving { c: self, answers: Answers::default(), known: Default::default(), given: Default::default(), of: self.runs.bodies().iter().enumerate().filter_map(|(i, r)| Some((r.me?, i))).collect(), of_fn: self.runs.bodies().iter().enumerate().filter_map(|(i, r)| Some((r.arrow?, i))).collect() };
+    fn stale_runs(&self) -> (IndexSet<(i64, String)>, HashMap<RId, Vec<PropRun>>, Vec<Option<Vec<Place>>>) {
+        let g = Giving { c: self, answers: Answers::default(), known: Default::default(), given: Default::default(), of_fn: self.runs.bodies().iter().enumerate().filter_map(|(i, r)| Some((r.arrow?, i))).collect() };
         let live = |row: &str| g.answers.get(self).iter().any(|(.., asks)| asks.contains(row));
         let component = |env: EId| self.regions[self.reg(env)].component;
         struct Item { d: Does, comp: Option<RId>, own: Option<usize>, up: Option<(String, Vec<String>, i64)> }
         let mut work: Vec<Item> = self.runs.bodies().iter().enumerate().map(|(i, r)| Item { d: g.does(i), comp: component(r.env), own: Some(i), up: None }).collect();
+        let runs = work.iter().map(|Item { d, .. }| (d.calls.is_empty() && !d.asks.contains("*")).then(|| d.asks.iter().map(|k| vec![k.clone()]).collect())).collect();
         {
             let mut handled = |e: &'a Expr, env: EId, line: i64| {
                 if matches!(e.k, ExprKind::Fn { .. }) { return; }
@@ -441,7 +474,7 @@ impl<'a> Checker<'a> {
                 });
             }
         }
-        (said, kept)
+        (said, kept, runs)
     }
     /// A `try` that waits for nothing and drops the promise of a JS call: what follows runs before the work is done, and its
     /// `catch` never sees a refusal. Silent where another statement calls something: the `catch` may be for that. A call

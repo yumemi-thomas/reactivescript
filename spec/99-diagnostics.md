@@ -273,7 +273,9 @@ The following cases have regression tests in S-await-1 and S-infer-3.
   `updates(…)`; one advice for each command of a run. It is per run: an
   action that leaves the `refresh` to its caller is told too, since another
   caller would miss it. A run that calls a prop is told at each application
-  that leaves the answer old, with the application's line and tag.
+  that leaves the answer old, with the application's line and tag. A call of
+  another module's action is read by its signature; one that says nothing of
+  what it asks, and every action of a context, is taken to ask.
 - `rx-tsc` prints every advice as a warning (2026-12-23; it printed two
   codes). None fails the check.
 - `DRAFT_UNDECIDED` (09 MO-8l, 2026-12-14, revised after review) stands

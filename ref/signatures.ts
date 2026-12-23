@@ -72,6 +72,8 @@ const READ: [row: string, said?: Said][] = [
   ...['{"from":[[]]}', '{"moves":[]}', '[]', '{"from":[["n"]]}', '{"puts":[[-1,["./m.rx#n"]]]}', '{"puts":[[0,["./m.rx#n"],true]]}', '{"own":"x"}', '{"reads":[["./m.rx#n"]]}', '{"result":{"from":[["n"]]}}', '{"fields":[["n"]]}'].map((s): [string, Said] => [`x state(${s})`, { no: "places in the module's state" }]),
   ['action x() awaits state({"late":[["./m.rx#n"]],"counts":[["./m.rx#n"]],"safe":[]})'], ['context x: {} state({"fields":[["add",{"safe":[]}]]})'],
   ['component x(props: { save; "save()": unrendered action go catches(nothing) }) changes([{"kind":"holds","first":{"asks":[["props","save"]]},"then":{},"names":["go(…) calls props.save(…)",""]}])'],
+  ['action x() state({"again":[]})'], ['x state({"fields":[["save",{"again":[["./db.d.rx#one"],["./db.d.rx#two"]]}]]})'],
+  ...['[["one"]]', '[["./db.d.rx#one","id"]]', '[[]]', '["./db.d.rx#one"]', 'true', 'null', '[["@run","0"]]'].map((s): [string, Said] => [`action x() state({"again":${s}})`, { no: "places in the module's state" }]),
   ['action x() counts(["n"])', { no: "an action's rows near" }],
   ['source x := … state({"from":[["./m.rx#x"]]})', { no: "not an export" }], ['action x changes([])', { no: "not an export" }],
   ...['[]', '[{}]', '[{"kind":"late","first":{},"then":{},"names":["a","b"]}]', '[{"kind":"lost","first":{},"then":{},"names":["a","b"]}]', '[{"kind":"stale","first":{},"then":{},"names":["a","b"],"ix":0}]', '[{"kind":"stale","first":{"at":[["n"]]},"then":{},"names":["a","b"]}]', '[{"kind":"stale","first":{},"then":{},"names":["a"]}]'].map((s): [string, Said] => [`component x(props: {}) changes(${s})`, { no: "changes across props" }]),

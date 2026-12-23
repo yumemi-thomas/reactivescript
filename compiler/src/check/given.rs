@@ -6,6 +6,12 @@ use crate::signature::Draft;
 
 /// What an event's dispatch is steered with: nothing once it is over.
 const EVENT_CONTROLS: [&str; 3] = ["preventDefault", "stopPropagation", "stopImmediatePropagation"];
+/// AC-4b: whether what a run calls out of an argument is a function its caller wrote: no method of data, of an event or of its
+/// element.
+pub(super) fn calls_given(at: &At) -> bool {
+    let Some(last) = at.1.last().map(String::as_str) else { return true };
+    !matches!(at.1[0].as_str(), "target" | "currentTarget") && !crate::reads::DATA_METHODS.contains(&last) && !EVENT_CONTROLS.contains(&last)
+}
 
 impl<'a> Checker<'a> {
     /// SC-2e: data a component was given, read by a run after it waited: the props may describe another entity by then, or
@@ -48,6 +54,7 @@ impl<'a> Checker<'a> {
         for r in &runs { read(self, r, false, &mut late); }
         let mut i = 0;
         while let Some(&r) = late.get_index(i) { read(self, &runs[r], true, &mut late); i += 1; }
+        self.runs.give_bodies(runs);
         for (x, (what, method, later)) in expired {
             // SAFETY: as above
             let x = unsafe { &*x };

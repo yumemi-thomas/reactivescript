@@ -1,7 +1,7 @@
 //! 06 AC-1d, AC-1h (2026-12-23): which places of the module's state (`places.rs`) an expression reads and a call writes, and what
 //! a component does in one change with what it is given (`stateOf` … `readOf` in `ref/src/check.ts`).
 use super::*;
-use crate::places::{given, meets, place_name, places, published_crossings, Crosses, Crossing, Place, Side, State, CALLED, PROPS, USE};
+use crate::places::{given, meets, place_name, places, published_crossings, Crosses, Crossing, Place, Side, State, CALLED, PROPS, RUN, USE};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -10,7 +10,7 @@ use std::rc::Rc;
 pub(super) struct Known {
     runs: Vec<LostRun>,
     /// the run of an action, and of a closure
-    of: HashMap<SId, usize>,
+    pub(super) of: HashMap<SId, usize>,
     of_fn: HashMap<*const Expr, usize>,
     /// AC-1h: the places an action holds a write to, here or in the module of what it calls
     pub(super) held: Vec<Place>,
@@ -62,15 +62,19 @@ impl Known {
         all.into_iter().filter(|p| s.held.iter().any(|q| meets(p, q)) || self.is_held(p)).cloned().collect()
     }
     /// As an export says it: what is held is decided here, where the module's actions are known, and what it counts while one of
-    /// them holds it is refused here.
-    fn published(&self, mut s: State) -> Option<State> {
-        fn go(k: &Known, s: &mut State) {
+    /// them holds it is refused here. asks: what each run asks again, `None` where it may ask any (AC-4b).
+    fn published(&self, mut s: State, asks: &[Option<Vec<Place>>]) -> Option<State> {
+        fn go(k: &Known, s: &mut State, asks: &[Option<Vec<Place>>]) {
+            s.again = s.again.take().and_then(|a| {
+                let all: Option<Vec<Vec<Place>>> = a.into_iter().map(|p| if p[0] == RUN { asks.get(p[1].parse::<usize>().ok()?)?.clone() } else { Some(vec![p]) }).collect();
+                all.map(|a| places(a.into_iter().flatten()))
+            });
             s.held = places(std::mem::take(&mut s.held).into_iter().chain(s.turns.iter().chain(s.puts.iter().map(|(_, p)| p)).filter(|p| k.is_held(p)).cloned()));
             s.counts.retain(|p| !k.is_held(p));
-            for (_, f) in &mut s.fields { go(k, f); }
-            if let Some(r) = &mut s.result { go(k, r); }
+            for (_, f) in &mut s.fields { go(k, f, asks); }
+            if let Some(r) = &mut s.result { go(k, r, asks); }
         }
-        go(self, &mut s);
+        go(self, &mut s, asks);
         s.published()
     }
 }
@@ -159,6 +163,7 @@ impl<'a> Reach<'_, 'a> {
                 out.hands = places(std::mem::take(&mut out.hands).into_iter().chain(hands));
                 let mut all = out.either(&run);
                 all.safe = self.safe_answer(body, inner, depth + 1);
+                all.again = run.again;
                 all
             }
             _ => State::default(),
@@ -260,9 +265,9 @@ impl<'a> Reach<'_, 'a> {
         }
         c.declaration_key(id)
     }
-    fn kept(&self, of: Of, make: impl FnOnce() -> State) -> State {
+    fn kept(&self, of: Of, run: Option<usize>, make: impl FnOnce() -> State) -> State {
         if let Some(had) = self.known.states.borrow().get(&of) { return (**had).clone(); }
-        self.known.states.borrow_mut().insert(of, Rc::default());   // one that names or calls itself
+        self.known.states.borrow_mut().insert(of, Rc::new(State { again: run.map(again), ..State::default() }));   // one that names or calls itself
         let out = make();
         self.known.states.borrow_mut().insert(of, Rc::new(out.clone()));
         out
@@ -275,7 +280,7 @@ impl<'a> Reach<'_, 'a> {
         let sure = |x: State| if s.kind == SymKind::Action && s.rejects.as_ref().is_none_or(|r| r.is_empty()) { State { safe: Some(vec![]), ..x } } else { x };
         if s.state.is_some() || s.kind == SymKind::Action && !self.known.of.contains_key(&id) { return sure(s.state.clone().unwrap_or_default()); }
         if s.from_module.is_some() || s.imported.is_some() || s.row_of.is_some() || s.iter_of.is_some() || s.param_of.is_some() || s.of_fn.is_some() { return State::default(); }
-        self.kept(Of::Name(id), || match s.kind {
+        self.kept(Of::Name(id), self.known.of.get(&id).copied().filter(|_| s.kind == SymKind::Action), || match s.kind {
             SymKind::Eq | SymKind::Value => s.val.or(s.expr).map_or_else(State::default, |(e, env)| self.of(e, env, Some(&self.key(id)), depth + 1)),
             SymKind::Fn => s.fn_tail.map_or_else(State::default, |(e, env)| {
                 let mut out = calling(self.of(e, env, None, depth + 1), &[], &[], &[], vec![], self.seen(e, env, depth + 1));
@@ -288,7 +293,7 @@ impl<'a> Reach<'_, 'a> {
         })
     }
     fn run(&self, i: usize, depth: usize) -> State {
-        self.kept(Of::Run(i), || {
+        self.kept(Of::Run(i), Some(i), || {
             let (f, env, ..) = &self.runs[i];
             let moves = f.writes.iter().filter(|w| w.epoch == 0).filter_map(|w| Some(self.source(&w.name, &w.path, *env)?)).collect();
             // SAFETY: calls of the program this checker borrows
@@ -314,6 +319,7 @@ impl<'a> Reach<'_, 'a> {
                 for (at, p) in &s.puts { for &ix in c.params.get(*at).into_iter().flatten() { puts.push((ix, p.clone())); } }
             }
             for p in puts { if !out.puts.contains(&p) { out.puts.push(p); } }
+            out.again = Some(again(i));
             out
         })
     }
@@ -579,6 +585,8 @@ impl<'a> Reach<'_, 'a> {
     }
 }
 /// Of a function that answers `result`: what it calls before its first `await`, what it calls at all, and what after it.
+/// What a run asks again, by its number: known once all of them are read.
+fn again(run: usize) -> Vec<Place> { vec![vec![RUN.into(), run.to_string()]] }
 fn calling(result: State, now: &[State], all: &[State], later: &[State], moves: Vec<Place>, sees: Vec<Place>) -> State {
     State {
         moves: places(moves.into_iter().chain(now.iter().flat_map(|s| s.moves.iter().cloned()))),
@@ -599,14 +607,14 @@ impl Known {
 /// `props.save`: a prop, and no field of one.
 fn one_prop(p: &Place) -> bool { p.len() == 2 && p[1] != "*" }
 impl<'a> Checker<'a> {
-    fn reach(&self) -> Reach<'_, 'a> { Reach { c: self, runs: &self.runs.known().runs, known: self.runs.known() } }
+    pub(super) fn reach(&self) -> Reach<'_, 'a> { Reach { c: self, runs: &self.runs.known().runs, known: self.runs.known() } }
     /// What an importer reads of an export (`state(…)`).
     pub(super) fn exported_state(&self, s: SId) -> Option<State> {
         let r = self.reach();
         if let Some(c) = &self.syms[s].ctx { return r.safe_in(&c.key); }
         let mut out = r.name(s, 0);
         if self.syms[s].kind != SymKind::Eq { out.safe = None; }   // what a call of its name rejects with, its own row says
-        r.known.published(out)
+        r.known.published(out, self.asked_again())
     }
     /// R-f-6 (2026-12-23): what a call of `f` rejects with where an action awaits it, by what its value says: the props it
     /// depends on, or `None` where it may.
@@ -675,7 +683,7 @@ impl<'a> Checker<'a> {
         let gives = self.walk.provisions().iter().filter(|p| !p.dflt && self.reg(p.env) == g).filter_map(|p| {
             let mut s = r.of(p.e, p.env, None, 0);
             s.map_keys(&|k| if *k == mine { *k = "props".into(); });
-            Some((p.key.clone(), r.known.published(s)?))
+            Some((p.key.clone(), r.known.published(s, self.asked_again())?))
         }).collect();
         (r.known.crossings.get(&g).map(|cs| published_crossings(cs, id)).unwrap_or_default(), gives)
     }

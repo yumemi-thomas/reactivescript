@@ -145,7 +145,7 @@ early("a closure asks", [], `saveTask(1, "x").then(() => { refresh all })`, unde
 // ---- a command whose declaration says what it changes, and nothing asks for that again
 const STALE = ["STALE_AFTER_UPDATE"];
 const ROWS = API.replace("export fn sureTask", "export fn move(id: number): Promise<Task> updates(fetchTask, fetchTasks)\nexport fn drop(id: number): void updates(fetchTasks)\nexport fn sureTask");
-const stale = (id, advice, body, { on = "onClick={save}", top = "", more = "", app = "onDone={() => { n := v => v + 1 }}", files = {}, want } = {}) => add("stale, " + id, advice, `import { move, drop } from "./api"
+const stale = (id, advice, body, { on = "onClick={save}", top = "", more = "", app = "onDone={() => { n := v => v + 1 }}", files = {}, want, args = "" } = {}) => add("stale, " + id, advice, `import { move, drop } from "./api"
 import { load, both } from "./load.rx"
 ${top}
 component Row(props: { id: number; onDone: () => void }) {
@@ -153,7 +153,7 @@ component Row(props: { id: number; onDone: () => void }) {
   source at := 1
   ${more}
   action again() { refresh fetchTask; refresh fetchTasks }
-  action save() { ${body} }
+  action save(${args}) { ${body} }
   <button ${on}>{at}{failure}</button><button onClick={again}>x</button>
 }
 export default component App() {
@@ -288,7 +288,7 @@ given("a command, and the callback asks", [], `<Then save={move} onDone={() => {
 given("a command, and the callback asks one of two", STALE, `<Then save={move} onDone={() => { refresh fetchTask }} />`);
 given("a command, and the callback does something else", STALE, `<Then save={move} onDone={() => { n := v => v + 1 }} />`);
 given("a command, and no callback", STALE, `<Then save={move} />`);
-given("a command, and an action that is not read here", [], `<Then save={move} onDone={() => { m.go() }} />`, { more: "m = useGo()", top: "fn useGo() {\n  source k := 0\n  action go() { k := 1 }\n  { k, go }\n}\n" });
+given("a command, and an action of a hook, called", STALE, `<Then save={move} onDone={() => { m.go() }} />`, { more: "m = useGo()", top: "fn useGo() {\n  source k := 0\n  action go() { k := 1 }\n  { k, go }\n}\n" });
 given("a command, and an action asks nothing, called", STALE, `<Then save={move} onDone={() => { bump() }} />`, { more: "action bump() { n := 1 }" });
 given("a command, and an action asks through another", [], `<Then save={move} onDone={() => { ask() }} />`, { more: `action ask() { n := 1; again() }\n  action again() { ${BOTH} }` });
 given("a command, and an action asks nothing", STALE, `<Then save={move} onDone={bump} />`, { more: "action bump() { n := 1 }" });
@@ -311,6 +311,66 @@ given("what a spread of a record gives is not read", [], "<Save {...on} />", { m
 given("a component that applies itself", STALE, "<Again deep={2} save={move} />");
 given("what another value gives is not read", [], "<Save save={n > 0 ? move : move} />");
 stale("a handler that is the command", STALE, "", { on: "onClick={drop}", files: { "api.d.rx": ROWS.replace("drop(id: number)", "drop(e: any)") } });
+
+// what an action of a hook, a record or another file asks again is in its `state`
+const STORE2 = `import { move } from "./api"
+import pure { fetchTask, fetchTasks } from "./api"
+export source tab := 1
+export source open := false
+export action askBoth() { refresh fetchTask; refresh fetchTasks }
+export action askAll() { refresh fetchTasks }
+export action twice() { askAll(); refresh fetchTask }
+export action close() { open := false }
+export action pick(n: number) { tab := n }
+export action told(done: () => void) { done() }
+export action telling(o: { done: () => void }) { o.done() }
+export action toldOn(done: () => void) { telling({ done }) }
+export action each(fs: (() => void)[]) { fs.forEach(f => f()) }
+export action named(e: any, name: string) { e.preventDefault(); e.target.reset(); tab := name.trim().length }
+export action work() { await saveIt() catch (e) => null; refresh fetchTask; refresh fetchTasks }
+fn saveIt() => move(1)
+export acts = { askBoth, close, deep: { askAll } }
+export fn useStore(first: number) {
+  source at := first
+  action askBoth() { refresh fetchTask; refresh fetchTasks }
+  action next() { at := v => v + 1 }
+  action close() { open := false }
+  { at, askBoth, next, close, deep: { askBoth } }
+}
+`;
+const NAMES2 = "tab, open, askBoth, askAll, twice, close, pick, told, telling, toldOn, each, named, work, acts, useStore";
+const act = (id, advice, body, more = "m = useStore(1)", on) => {
+  for (const [where, files, top] of [["here", {}, STORE2.replaceAll("export ", "").replace(/^import.*\n/gm, "")], ["elsewhere", { "store.rx": STORE2 }, `import { ${NAMES2} } from "./store.rx"`],
+    ["through a barrel", { "store.rx": STORE2, "all.rx": `export { ${NAMES2} } from "./store.rx"\n` }, `import { ${NAMES2} } from "./all.rx"`]])
+    stale(`action, ${where}: ${id}`, advice, body, { top, more, files, on });
+};
+act("asks both", [], `${MOVE}; askBoth()`);
+act("asks one of two", STALE, `${MOVE}; askAll()`);
+act("asks through another", [], `${MOVE}; twice()`);
+act("asks after its own work", [], `drop(1); work()`);
+act("asks nothing", STALE, `${MOVE}; close()`);
+act("asks nothing, and an answer here is old", STALE, `${MOVE}; close()`, ALL);
+act("runs what it is given", [], `${MOVE}; told(() => {})`);
+act("calls a field of what it is given", [], `${MOVE}; telling({ done: () => {} })`);
+act("hands on what it is given", [], `${MOVE}; toldOn(() => {})`);
+act("calls each of what it is given", [], `${MOVE}; each([])`);
+act("calls methods of an event and of text", STALE, `named({}, "a"); ${MOVE}`);
+stale("an action that calls a field of what it is given", [], `${MOVE}; o.done()`, { args: "o" });
+stale("an action that prevents its event", STALE, `e.preventDefault(); e.target.reset(); ${MOVE}`, { args: "e" });
+act("moves the question", [], `${MOVE}; pick(2); refresh fetchTasks`, "one = await fetchTask(tab)");
+act("does not move the question", STALE, `${MOVE}; pick(2); refresh fetchTasks`, ONE);
+act("of a hook, asks both", [], `${MOVE}; m.askBoth()`);
+act("of a hook, asks nothing", STALE, `${MOVE}; m.close()`);
+act("of a hook, moves the question", [], `${MOVE}; m.next(); refresh fetchTasks`, "m = useStore(1)\n  one = await fetchTask(m.at)");
+act("of a hook, does not move the question", STALE, `${MOVE}; m.next(); refresh fetchTasks`, `m = useStore(1)\n  ${ONE}`);
+act("of a hook, in a record", [], `${MOVE}; m.deep.askBoth()`);
+act("of a record, asks both", [], `${MOVE}; acts.askBoth()`);
+act("of a record, one of two", STALE, `${MOVE}; acts.deep.askAll()`);
+act("of a record, asks nothing", STALE, `${MOVE}; acts.close()`);
+act("one or the other may ask", [], `${MOVE}; (at > 1 ? askBoth : askAll)()`);
+act("by another name", [], `${MOVE}; go()`, "go = askBoth");
+given("a command, and an action of a hook asks nothing", STALE, `<Then save={move} onDone={m.go} />`, { more: "m = useGo()", top: "fn useGo() {\n  source k := 0\n  action go() { k := 1 }\n  { k, go }\n}\n" });
+given("a command, and an action of a hook asks", [], `<Then save={move} onDone={m.go} />`, { more: "m = useGo()", top: `fn useGo() {\n  source k := 0\n  action go() { k := 1; ${BOTH} }\n  { k, go }\n}\n` });
 
 // ---- a JS import only server functions use, that does not say so (SF-5e): its module is in the page's files
 const SIDE = { "db.d.rx": `export pure fn read(id: number): Promise<string>

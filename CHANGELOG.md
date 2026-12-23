@@ -59,6 +59,8 @@
   again, and so does a component that calls `rename` and then `props.onDone()`, where `onDone` does not. A component's
   signature says what its runs call, change and ask (`runs`). A closure given to a component that asks after it no longer
   gets the advice, and a run that calls an action of its file which asks nothing now does.
+- An action of another file, of a hook or of a record is followed too: its signature says what it asks again (`again`, in
+  `state`). A run that calls the command and then such an action, which asks nothing, gets the advice. It was left alone.
 - In the reference interpreter, what an action writes beside a `refresh` now waits for the answer, as in Solid.
 - A signature says it: `state`, `changes` and `gives`. Version 16 covers them. The word `counts` of an action is in `state`.
 - `ref/shapes.ts` writes one program in sixteen shapes and asks the same verdict of each. `npm run overlaps -- --shapes`
